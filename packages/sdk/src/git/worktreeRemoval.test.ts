@@ -12,6 +12,7 @@ import type { GitRepoFixture } from "./test/gitRepo.ts";
 import { createGitRepo } from "./test/gitRepo.ts";
 import {
   completeWorktreeRemoval,
+  isSshConnectionMaster,
   launcherOf,
   listProcessesInside,
   parseProcessTable,
@@ -201,6 +202,19 @@ const psTable = `
  3000     1 01:00:00 tmux
  3001  3000       12:00 -zsh
 `;
+
+describe("isSshConnectionMaster", () => {
+  it("recognizes the title ssh gives its connection master, and nothing else", () => {
+    expect(
+      isSshConnectionMaster("ssh: /Users/me/.ssh/main-git@github.com:22 [mux]"),
+    ).toBe(true);
+    expect(isSshConnectionMaster("ssh git@github.com")).toBe(false);
+    expect(isSshConnectionMaster("ssh -O exit git@github.com [mux]")).toBe(
+      false,
+    );
+    expect(isSshConnectionMaster("")).toBe(false);
+  });
+});
 
 describe("parseProcessTable", () => {
   it("reads the parent, the elapsed time in every etime form and a path with spaces", () => {

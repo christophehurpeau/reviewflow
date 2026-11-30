@@ -231,11 +231,22 @@ const readCommandLines = async (
   return commandLines;
 };
 
+const sshConnectionMasterPattern = /^ssh: \S.* \[mux\]$/;
+
+/**
+ * An ssh connection master (`ControlPersist`) keeps the working directory of
+ * the `git fetch` that opened it, often for hours, yet never reads it: its
+ * socket path is absolute, so removing the worktree leaves it working.
+ */
+export const isSshConnectionMaster = (commandLine: string): boolean =>
+  sshConnectionMasterPattern.test(commandLine);
+
 /**
  * `lsof -d cwd` lists every process's working directory in one call; without
  * `lsof` at all nothing can be told, and null refuses nothing. This server's
- * own process is not listed. `ps` then names each one; a process that ended
- * in between is dropped, and without `ps` the bare names `lsof` gave are kept.
+ * own process and ssh connection masters are not listed. `ps` then names each
+ * one; a process that ended in between is dropped, and without `ps` the bare
+ * names `lsof` gave are kept.
  */
 export const listProcessesInside = async (
   directory: string,
@@ -264,8 +275,11 @@ export const listProcessesInside = async (
     readProcessTable(),
     readCommandLines(processIds),
   ]);
+  const holdingIds = processIds.filter(
+    (id) => !isSshConnectionMaster(commandLines.get(id) ?? ""),
+  );
   if (table === null) {
-    return processIds.map((id) => ({
+    return holdingIds.map((id) => ({
       pid: id,
       command: names.get(id) ?? "",
       startedAt: null,
@@ -273,7 +287,7 @@ export const listProcessesInside = async (
     }));
   }
   const now = Date.now();
-  return processIds.flatMap((id) => {
+  return holdingIds.flatMap((id) => {
     const row = table.get(id);
     if (row === undefined) return [];
     return [
