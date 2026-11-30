@@ -7,6 +7,7 @@ import { tryToAutomerge } from "./actions/tryToAutomerge.ts";
 import { updateBranch } from "./actions/updateBranch.ts";
 import { updatePrCommentBodyOptions } from "./actions/updatePrCommentBody.ts";
 import { updateStatusCheckFromStepsState } from "./actions/updateStatusCheckFromStepsState.ts";
+import { isApproveOnLabel } from "./actions/utils/autoApproveLabel.ts";
 import hasLabelInPR from "./actions/utils/labels/hasLabelInPR.ts";
 import { updateReviewflowPrLabels } from "./actions/utils/labels/reviewflowPrLabels.ts";
 import { calcStepsState } from "./actions/utils/steps/calcStepsState.ts";
@@ -37,16 +38,45 @@ export default function labelsChanged(
     appContext,
     ["pull_request.labeled", "pull_request.unlabeled"],
     (payload, context, repoContext) => {
-      if (payload.sender.type === "Bot" && !isFromRenovate(payload)) {
+      if (repoContext.shouldIgnore) return null;
+
+      if (
+        payload.sender.type === "Bot" &&
+        !isFromRenovate(payload) &&
+        !isApproveOnLabel({
+          approveOnLabel: repoContext.config.approveOnLabel,
+          labelName: payload.label?.name,
+          repositoryName: repoContext.repoEmbed.name,
+        })
+      ) {
         return null;
       }
-
-      if (repoContext.shouldIgnore) return null;
 
       return payload.pull_request;
     },
     async (pullRequest, context, repoContext, reviewflowPrContext) => {
       if (reviewflowPrContext === null) return;
+
+      if (
+        isApproveOnLabel({
+          approveOnLabel: repoContext.config.approveOnLabel,
+          labelName: context.payload.label?.name,
+          repositoryName: repoContext.repoEmbed.name,
+        })
+      ) {
+        const isFromFork =
+          pullRequest.head.repo?.full_name !== pullRequest.base.repo.full_name;
+        if (
+          context.payload.action === "labeled" &&
+          pullRequest.state === "open" &&
+          !isFromFork
+        ) {
+          await context.octokit.rest.pulls.createReview(
+            context.pullRequest({ event: "APPROVE" }),
+          );
+        }
+        return;
+      }
 
       const fromRenovate = isFromRenovate(context.payload);
       const updatedPr = await fetchPr(context, pullRequest.number);
