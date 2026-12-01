@@ -19,6 +19,7 @@ import {
   Tab,
   Tabs,
   Text,
+  TooltipIconButton,
   View,
   WarningMessage,
 } from "alouette";
@@ -62,7 +63,6 @@ import {
 } from "./pull-request-part-notice.tsx";
 import type { WalkthroughLayout } from "./pull-request-walkthrough.tsx";
 import { revealTopOf } from "./scroll-parent.ts";
-import { TooltipIconButton } from "./tooltip-icon-button.tsx";
 
 type Scope = "all" | "since";
 
@@ -466,6 +466,7 @@ function WalkthroughControls({
         </Text>
         {update === null ? null : (
           <ActionButton
+            expectedDurationMs={1000}
             text="Update the walkthrough"
             accent="brand"
             variant="tonal"
@@ -476,6 +477,7 @@ function WalkthroughControls({
         )}
         {request === null ? null : (
           <ActionButton
+            expectedDurationMs={1000}
             text="Write a new one"
             accent="neutral"
             variant="tonal"
@@ -491,6 +493,7 @@ function WalkthroughControls({
   return (
     <WalkthroughStatusLine>
       <ActionButton
+        expectedDurationMs={1000}
         text="Write a walkthrough"
         accent="neutral"
         variant="tonal"

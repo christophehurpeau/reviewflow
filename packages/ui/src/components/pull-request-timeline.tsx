@@ -136,6 +136,7 @@ function CloseWithComment({
 
   return (
     <ActionButton
+      expectedDurationMs={1000}
       text="Close with comment"
       accent="danger"
       variant="tonal"

@@ -108,6 +108,7 @@ export function PullRequestReviewButton({
               }}
             />
             <ActionButton
+              expectedDurationMs={1000}
               text="Submit review"
               accent="brand"
               variant="tonal"

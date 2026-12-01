@@ -150,6 +150,7 @@ function ConnectionSection(): ReactNode {
       />
       <View className="flex-row gap-xs">
         <ActionButton
+          expectedDurationMs={1000}
           text="Save"
           accent="brand"
           disabled={token.trim() === "" || shownUrl.trim() === ""}
@@ -175,6 +176,7 @@ function ConnectionSection(): ReactNode {
       </View>
 
       <WarningAlertDialog
+        expectedDurationMs={100}
         visible={confirmForget}
         title="Forget the reviewflow token?"
         confirmText="Forget"
@@ -251,6 +253,7 @@ function RepositoriesFoldersDiscovery({
     <View className="gap-xs">
       <View className="flex-row">
         <ActionButton
+          expectedDurationMs={1000}
           text={suggestions === null ? "Autodiscover" : "Autodiscover again"}
           accent="neutral"
           size="sm"
@@ -276,6 +279,7 @@ function RepositoriesFoldersDiscovery({
               : `${String(suggestion.checkouts)} checkouts`}
           </Text>
           <ActionButton
+            expectedDurationMs={100}
             text="Add"
             size="sm"
             errorMessageVariant="flat"
@@ -328,6 +332,7 @@ function RepositoriesFolders({ file }: RepositoriesFoldersProps): ReactNode {
       {paths.map((path) => (
         <FolderRow key={path} path={path}>
           <ActionButton
+            expectedDurationMs={100}
             text="Remove"
             accent="neutral"
             variant="soft"
@@ -355,6 +360,7 @@ function RepositoriesFolders({ file }: RepositoriesFoldersProps): ReactNode {
           />
         </View>
         <ActionButton
+          expectedDurationMs={100}
           text="Add"
           disabledReason={
             typed.trim() === "" ? "Type an absolute path or ~/path" : null

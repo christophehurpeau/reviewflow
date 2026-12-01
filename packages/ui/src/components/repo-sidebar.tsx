@@ -24,6 +24,7 @@ import {
   PressableBox,
   SectionTitle,
   Text,
+  TooltipIconButton,
   View,
   WarningMessage,
 } from "alouette";
@@ -40,7 +41,6 @@ import {
   checkoutSummaryParts,
 } from "../services/checkoutSummary.ts";
 import type { CheckoutRead } from "./checkout-view.tsx";
-import { TooltipIconButton } from "./tooltip-icon-button.tsx";
 
 /** Past this many, the older branches wait behind a press. */
 const shownBranches = 20;
@@ -53,10 +53,17 @@ export type RepoSelection =
 const folderName = (path: string): string =>
   path.split(/[/\\]/).findLast((part) => part !== "") ?? path;
 
-function Loading(): ReactNode {
+interface LoadingProps {
+  expectedDurationMs: number;
+}
+
+function Loading({ expectedDurationMs }: LoadingProps): ReactNode {
   return (
     <View className="items-center py-l">
-      <IndeterminateCircularProgress loading />
+      <IndeterminateCircularProgress
+        loading
+        expectedDurationMs={expectedDurationMs}
+      />
     </View>
   );
 }
@@ -504,7 +511,9 @@ function PullRequestsSection({
           {`Could not read the open pull requests: ${pulls.error}`}
         </WarningMessage>
       )}
-      {pulls.value === null && pulls.error === null ? <Loading /> : null}
+      {pulls.value === null && pulls.error === null ? (
+        <Loading expectedDurationMs={1000} />
+      ) : null}
       {pulls.value !== null && without.length === 0 ? (
         <Text className="px-sm text-sm text-muted">
           Every open pull request has its branch here.
@@ -631,7 +640,9 @@ export function RepoSidebar({
   const pullRequests = pulls.value?.pullRequests ?? [];
   const body = ((): ReactNode => {
     if (overview === null) {
-      return branches.error === null ? <Loading /> : null;
+      return branches.error === null ? (
+        <Loading expectedDurationMs={100} />
+      ) : null;
     }
     const openablePaths = new Set(
       overview.worktrees

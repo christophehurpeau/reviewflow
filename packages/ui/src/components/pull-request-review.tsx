@@ -88,7 +88,11 @@ function ChecksBlocker({
     }
     return (
       <View className="flex-row items-center gap-xs">
-        <IndeterminateCircularProgress loading size="xs" />
+        <IndeterminateCircularProgress
+          loading
+          expectedDurationMs={1000}
+          size="xs"
+        />
         <Text className="text-sm text-muted">
           Reading the checks from reviewflow…
         </Text>

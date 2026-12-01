@@ -14,6 +14,7 @@ import {
   Tab,
   Tabs,
   Text,
+  TooltipIconButton,
   View,
   WarningMessage,
   useCurrentBreakpointNameFiltered,
@@ -73,7 +74,6 @@ import {
   groupsOfPatch,
 } from "./pull-request-walkthrough.tsx";
 import { cssVariableOf, scrollToTopOf } from "./scroll-parent.ts";
-import { TooltipIconButton } from "./tooltip-icon-button.tsx";
 
 const PullRequestDiffViewer = lazy(
   () => import("./pull-request-diff-viewer.tsx"),
@@ -122,7 +122,7 @@ const stepLabels: Record<DiffStep, string> = {
 function DiffLoading({ step }: { step?: DiffStep | null }): ReactNode {
   return (
     <View className="items-center gap-xs py-xl">
-      <IndeterminateCircularProgress loading />
+      <IndeterminateCircularProgress loading expectedDurationMs={1000} />
       {step === null || step === undefined ? null : (
         <Text className="text-sm text-muted">{stepLabels[step]}</Text>
       )}

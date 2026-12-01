@@ -28,6 +28,7 @@ export function PullRequestReadyForReview({
         This pull request is still a work in progress.
       </Text>
       <ActionButton
+        expectedDurationMs={1000}
         text="Ready for review"
         accent="brand"
         variant="tonal"
@@ -53,6 +54,7 @@ export function PullRequestConvertToDraft({
     <View className="flex-row flex-wrap items-center gap-xs">
       <Text className="text-xs text-muted">Still in progress?</Text>
       <ActionButton
+        expectedDurationMs={1000}
         text="Convert to draft"
         accent="neutral"
         variant="tonal"

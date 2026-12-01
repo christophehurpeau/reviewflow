@@ -9,9 +9,8 @@ import { Icon, PressableBox, Text, View } from "alouette";
 import { CaretDownRegularIcon } from "alouette-icons/phosphor-icons/CaretDown";
 import { CaretRightRegularIcon } from "alouette-icons/phosphor-icons/CaretRight";
 import { PackageDuotoneIcon } from "alouette-icons/phosphor-icons/Package";
-import type { ReactNode } from "react";
+import type { ComponentRef, ReactNode } from "react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { View as RNView } from "react-native";
 import { FileTypeIcon } from "./file-type-icon.tsx";
 import { PullRequestDiffImpactsSummary } from "./pull-request-diff-impacts-summary.tsx";
 import type { ImpactsStatus } from "./pull-request-diff-impacts.ts";
@@ -27,6 +26,8 @@ import {
   statusLetters,
 } from "./pull-request-diff-tree-files.ts";
 import { revealWithinScrollParent } from "./scroll-parent.ts";
+
+type ViewInstance = ComponentRef<typeof View>;
 
 /** Past this many names over the range, the rows carry their counts only. */
 export const maxOverviewNames = 50;
@@ -321,7 +322,7 @@ interface TreeRowFocus {
   /** the one row the Tab key reaches: the others are reached with the arrows */
   tabbable: boolean;
   onFocus: () => void;
-  rowRef: (node: RNView | null) => () => void;
+  rowRef: (node: ViewInstance | null) => () => void;
 }
 
 interface TreeWorkspaceRowProps extends TreeRowFocus {
@@ -481,7 +482,7 @@ function TreeFileRow({
   );
 }
 
-const focusRow = (node: RNView | undefined): void => {
+const focusRow = (node: ViewInstance | undefined): void => {
   if (typeof HTMLElement !== "undefined" && node instanceof HTMLElement) {
     node.focus();
   }
@@ -513,8 +514,8 @@ function OverviewTree({
 }: OverviewTreeProps): ReactNode {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [focusedId, setFocusedId] = useState<string | null>(null);
-  const treeRef = useRef<RNView>(null);
-  const rowNodes = useRef(new Map<string, RNView>());
+  const treeRef = useRef<ViewInstance>(null);
+  const rowNodes = useRef(new Map<string, ViewInstance>());
 
   const rows: OverviewTreeRow[] = workspaces.flatMap(({ name, names }) => {
     const id = workspaceIdOf(name);

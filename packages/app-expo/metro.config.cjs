@@ -2,7 +2,7 @@
 
 const path = require("node:path");
 const { withAlouetteConfig } = require("alouette/metro.cjs");
-const { getDefaultConfig } = require("expo/metro-config.js");
+const { getDefaultConfig } = require("expo/metro-config");
 
 // refreshes .storybook/storybook.requires.ts (committed) from the globs in
 // main.ts, so a new story is picked up by `expo start`. Skipped in production,

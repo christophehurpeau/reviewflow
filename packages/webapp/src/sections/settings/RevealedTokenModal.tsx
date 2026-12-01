@@ -34,9 +34,10 @@ export function RevealedTokenModal({
           It will not be shown again. Store it now: a lost token can only be
           regenerated.
         </WarningMessage>
-        <CodeBlock>{token}</CodeBlock>
+        <CodeBlock variant="flat">{token}</CodeBlock>
         <View className="flex-row">
           <ActionButton
+            expectedDurationMs={100}
             text="Copy"
             icon={<CopyRegularIcon />}
             errorMessageVariant="flat"

@@ -153,6 +153,7 @@ export function PullRequestMergeStatus({
       ) : null}
       {canUpdateBranch ? (
         <ActionButton
+          expectedDurationMs={1000}
           text="Update branch"
           accent="neutral"
           variant="tonal"
@@ -277,6 +278,7 @@ export function PullRequestMergeButton({
       />
       {method === undefined ? null : (
         <QuestionAlertDialog
+          expectedDurationMs={1000}
           visible={confirming}
           accent="success"
           title="Merge this pull request?"
@@ -326,6 +328,7 @@ export function PullRequestReopen({
 
   return (
     <ActionButton
+      expectedDurationMs={1000}
       text="Reopen pull request"
       accent="neutral"
       variant="tonal"

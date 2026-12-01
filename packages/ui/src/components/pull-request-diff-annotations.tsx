@@ -191,6 +191,7 @@ export function ThreadAnnotation({
                 content="Open the thread again, here and on GitHub"
                 render={(triggerProps) => (
                   <ActionButton
+                    expectedDurationMs={1000}
                     {...triggerProps}
                     size="sm"
                     accent="neutral"
@@ -214,6 +215,7 @@ export function ThreadAnnotation({
                 content="Mark the thread done: it folds, here and on GitHub"
                 render={(triggerProps) => (
                   <ActionButton
+                    expectedDurationMs={1000}
                     {...triggerProps}
                     size="sm"
                     accent="neutral"
@@ -233,6 +235,7 @@ export function ThreadAnnotation({
               />
             ) : null}
             <ActionButton
+              expectedDurationMs={1000}
               size="sm"
               text="Reply"
               errorMessageVariant="flat"
@@ -437,6 +440,7 @@ export function ComposerAnnotation({
             content="Post this comment now, on its own, outside any review"
             render={(triggerProps) => (
               <ActionButton
+                expectedDurationMs={1000}
                 {...triggerProps}
                 size="sm"
                 text="Add single comment"

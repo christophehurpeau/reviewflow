@@ -336,6 +336,7 @@ export function RemoveWorktreeButton({
         onPress={open}
       />
       <WarningAlertDialog
+        expectedDurationMs={1000}
         visible={confirming}
         title={title}
         confirmText={confirmText}

@@ -106,6 +106,7 @@ function OrgSettingsContent({
               : `${configRepoUrl}/defaultConfig.ts`}
           </Code>
           <ActionButton
+            expectedDurationMs={10_000}
             text="Force sync"
             size="sm"
             errorToMessage={errorToMessage}

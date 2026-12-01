@@ -250,6 +250,7 @@ function BlockNodes({ nodes }: { nodes: BlockNode[] }): ReactNode {
       return (
         <CopyableCodeBlock
           key={key}
+          variant="flat"
           size="md"
           title={node.title ?? node.lang}
           language={node.lang}
@@ -755,6 +756,7 @@ function GithubCode({
   if (node.lang === "suggestion") return <SuggestedChange value={node.value} />;
   return (
     <CopyableCodeBlock
+      variant="flat"
       size="md"
       title={node.title ?? node.lang}
       language={node.lang}
@@ -861,6 +863,7 @@ function GithubBlocks({ nodes }: { nodes: GhBlockNode[] }): ReactNode {
       return (
         <CopyableCodeBlock
           key={key}
+          variant="flat"
           size="md"
           text={textOf(children).replace(/^\n+|\n+$/g, "")}
         />

@@ -1,7 +1,7 @@
 import type { StateCommand } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import type { SVGIconElement } from "alouette";
-import { IconButton, Tooltip, View } from "alouette";
+import { TooltipIconButton, View } from "alouette";
 import { CodeRegularIcon } from "alouette-icons/phosphor-icons/Code";
 import { CodeBlockRegularIcon } from "alouette-icons/phosphor-icons/CodeBlock";
 import { LinkSimpleRegularIcon } from "alouette-icons/phosphor-icons/LinkSimple";
@@ -50,23 +50,17 @@ function FormatButton({
   viewRef,
 }: FormatButtonProps): ReactNode {
   return (
-    <Tooltip
-      content={label}
-      render={(triggerProps) => (
-        <IconButton
-          {...triggerProps}
-          icon={icon}
-          aria-label={label}
-          variant="soft"
-          size="sm"
-          onPress={() => {
-            const view = viewRef.current;
-            if (view === null) return;
-            command(view);
-            view.focus();
-          }}
-        />
-      )}
+    <TooltipIconButton
+      icon={icon}
+      aria-label={label}
+      variant="soft"
+      size="sm"
+      onPress={() => {
+        const view = viewRef.current;
+        if (view === null) return;
+        command(view);
+        view.focus();
+      }}
     />
   );
 }

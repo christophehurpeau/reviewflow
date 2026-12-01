@@ -55,6 +55,7 @@ export function Thread({ editing, thread }: ThreadProps): ReactNode {
     : thread.viewerCanResolve;
   const toggleResolved = canToggle ? (
     <ActionButton
+      expectedDurationMs={1000}
       text={thread.resolved ? "Unresolve conversation" : "Resolve conversation"}
       accent="neutral"
       variant="tonal"
@@ -108,7 +109,9 @@ export function Thread({ editing, thread }: ThreadProps): ReactNode {
       </View>
       {open ? (
         <View className="gap-m">
-          <CodeBlock size="sm">{hunkTail(thread.diffHunk)}</CodeBlock>
+          <CodeBlock variant="flat" size="sm">
+            {hunkTail(thread.diffHunk)}
+          </CodeBlock>
           <SuggestionOriginalContext value={original}>
             {thread.comments.map((comment) => (
               <CommentCard

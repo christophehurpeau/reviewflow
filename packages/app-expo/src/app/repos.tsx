@@ -167,7 +167,9 @@ export default function ReposPage(): ReactNode {
             />
           </View>
         </View>
-        {isPending ? <IndeterminateCircularProgress loading /> : null}
+        {isPending ? (
+          <IndeterminateCircularProgress loading expectedDurationMs={100} />
+        ) : null}
         {error === null ? null : <ErrorMessage>{error.message}</ErrorMessage>}
         {refreshError === null ? null : (
           <ErrorMessage>{errorToMessage(refreshError)}</ErrorMessage>

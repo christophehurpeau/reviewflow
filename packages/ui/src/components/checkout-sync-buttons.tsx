@@ -43,6 +43,7 @@ export function CheckoutSyncButtons({
     <>
       {pullRefusal(status) === null ? (
         <ActionButton
+          expectedDurationMs={1000}
           text={`Pull ${String(status.behind)}`}
           icon={<CloudArrowDownRegularIcon />}
           accent="brand"
@@ -56,6 +57,7 @@ export function CheckoutSyncButtons({
       ) : null}
       {pushRefusal(status, hasOrigin) === null ? (
         <ActionButton
+          expectedDurationMs={1000}
           text={
             status.upstream === null
               ? "Publish"
