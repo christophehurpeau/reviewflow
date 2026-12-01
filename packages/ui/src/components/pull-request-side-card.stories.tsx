@@ -46,6 +46,21 @@ export const PreviewStory: StoryObj<typeof PullRequestSideCard> = {
 
 export const VariantsStory: StoryObj<typeof PullRequestSideCard> = {
   name: "PullRequestSideCard Variants",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // blocked and behind its base: both wait on something auto-merge can wait for
+    await expect(
+      await canvas.findAllByRole("button", {
+        name: "Enable GitHub's auto-merge (squash)",
+      }),
+    ).toHaveLength(2);
+    await expect(
+      canvas.getByText("Auto-merge enabled by @ada (squash)"),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole("button", { name: "Cancel auto-merge" }),
+    ).toBeVisible();
+  },
   render: () => (
     <Story>
       <Story.Section title="open, in a 320px column">
@@ -71,6 +86,28 @@ export const VariantsStory: StoryObj<typeof PullRequestSideCard> = {
           checks={answered}
           summary={{ ...fixtures.summary, reviewState: "approved" }}
           candidates={fixtures.candidates}
+          onEdit={onEdit}
+        />
+      </Story.Section>
+      <Story.Section title="open, blocked: GitHub's auto-merge offered beside the merge">
+        <PullRequestSideCard
+          detail={withPullRequest({ mergeState: "blocked" })}
+          checks={answered}
+          onEdit={onEdit}
+        />
+      </Story.Section>
+      <Story.Section title="open, auto-merge enabled">
+        <PullRequestSideCard
+          detail={withPullRequest({
+            mergeState: "blocked",
+            autoMerge: {
+              method: "squash",
+              enabledBy: "ada",
+              enabledAt: "2026-11-30T10:00:00Z",
+            },
+            viewerCanDisableAutoMerge: true,
+          })}
+          checks={answered}
           onEdit={onEdit}
         />
       </Story.Section>

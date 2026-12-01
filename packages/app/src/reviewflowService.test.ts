@@ -72,6 +72,8 @@ const detail = (
   openedAt: null,
   approvedAt: null,
   unresolvedThreads: null,
+  conversationResolutionRequired: null,
+  automergeLabel: null,
   mergeable: "mergeable",
   closedAt: null,
   commentActivityAt: null,

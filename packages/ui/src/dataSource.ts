@@ -271,6 +271,25 @@ export const usePullRequestDataSource = (): PullRequestDataSource => {
   return source;
 };
 
+/** For a component a host may render from props alone, outside any provider. */
+export const useOptionalPullRequestDataSource =
+  (): PullRequestDataSource | null => use(DataSourceContext);
+
+const useNoReviewflowPr = (
+  _ref: PullRequestRef,
+): PullRequestReadState<ReviewflowPrResponse> | null => null;
+
+/**
+ * reviewflow's copy of the pull request; null for a data source without
+ * reviewflow, and outside any provider.
+ */
+export const useReviewflowPrRead = (
+  ref: PullRequestRef,
+): PullRequestReadState<ReviewflowPrResponse> | null =>
+  (useOptionalPullRequestDataSource()?.useReviewflowPr ?? useNoReviewflowPr)(
+    ref,
+  );
+
 /** The shas a diff and a review are pinned to. */
 export interface PullRequestShas {
   head: string;

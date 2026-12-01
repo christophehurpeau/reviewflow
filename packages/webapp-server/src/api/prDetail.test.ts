@@ -29,6 +29,7 @@ const pr = {
   account: { id: 1, login: "elax", type: "Organization" },
   repo: { id: 20, name: "api" },
   pr: { number: 412 },
+  baseRef: "main",
   commentId: 1,
   title: "feat: add the read api",
   isDraft: false,
@@ -57,7 +58,20 @@ const createApp = (tokenId: string) => {
     const matches =
       accountId === 1 &&
       new RegExp(fullName.$regex, fullName.$options).test("elax/api");
-    return Promise.resolve(matches ? { _id: 20, fullName: "elax/api" } : null);
+    return Promise.resolve(
+      matches
+        ? {
+            _id: 20,
+            fullName: "elax/api",
+            settings: {
+              defaultBranch: "main",
+              defaultBranchProtectionRules: {
+                requiresConversationResolution: true,
+              },
+            },
+          }
+        : null,
+    );
   });
   const prsFindOne = vi.fn((criteria: Record<string, unknown>) =>
     Promise.resolve(
@@ -131,6 +145,8 @@ describe("GET /api/pr/v1/:owner/:repo/:number", () => {
       state: "open",
       myBuckets: ["requested-reviews"],
       updatedAt: "2026-10-02T10:00:00.000Z",
+      conversationResolutionRequired: true,
+      automergeLabel: null,
     });
     expect(prsFindOne).toHaveBeenCalledWith({
       "account.id": 1,

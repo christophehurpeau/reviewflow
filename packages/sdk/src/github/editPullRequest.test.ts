@@ -73,6 +73,37 @@ describe("parsePullRequestEdit, the review edits", () => {
     ).toEqual({ kind: "merge", method: "squash", expectedHeadSha: sha });
   });
 
+  it("reads an auto-merge request with a known method and the head sha", () => {
+    expect(
+      parsePullRequestEdit({
+        kind: "enableAutoMerge",
+        method: "ff",
+        expectedHeadSha: sha,
+      }),
+    ).toMatch(/merge method/);
+    expect(
+      parsePullRequestEdit({
+        kind: "enableAutoMerge",
+        method: "squash",
+        expectedHeadSha: "abc",
+      }),
+    ).toMatch(/head sha/);
+    expect(
+      parsePullRequestEdit({
+        kind: "enableAutoMerge",
+        method: "rebase",
+        expectedHeadSha: sha,
+      }),
+    ).toEqual({
+      kind: "enableAutoMerge",
+      method: "rebase",
+      expectedHeadSha: sha,
+    });
+    expect(parsePullRequestEdit({ kind: "disableAutoMerge" })).toEqual({
+      kind: "disableAutoMerge",
+    });
+  });
+
   it("takes a commit message for a merge commit or a squash, never a rebase", () => {
     const merge = (method: string, commitMessage: unknown) =>
       parsePullRequestEdit({
@@ -362,6 +393,71 @@ describe("editPullRequest", () => {
       "markPullRequestReadyForReview",
     );
     expect(ghGraphql.mock.calls[1]?.[1]).toEqual({ id: "PR_node" });
+  });
+
+  it("enables auto-merge through GraphQL, in GitHub's enum and pinned to the head", async () => {
+    ghGraphql
+      .mockResolvedValueOnce({
+        data: { repository: { pullRequest: { id: "PR_node" } } },
+        errors: [],
+      })
+      .mockResolvedValueOnce({ data: {}, errors: [] });
+
+    await editPullRequest(transport, {
+      ...ref,
+      edit: { kind: "enableAutoMerge", method: "squash", expectedHeadSha: sha },
+    });
+
+    expect(ghGraphql.mock.calls[1]?.[0]).toContain(
+      "enablePullRequestAutoMerge",
+    );
+    expect(ghGraphql.mock.calls[1]?.[1]).toEqual({
+      id: "PR_node",
+      mergeMethod: "SQUASH",
+      expectedHeadOid: sha,
+    });
+  });
+
+  it("disables auto-merge, and raises what GitHub refused", async () => {
+    ghGraphql
+      .mockResolvedValueOnce({
+        data: { repository: { pullRequest: { id: "PR_node" } } },
+        errors: [],
+      })
+      .mockResolvedValueOnce({ data: {}, errors: [] });
+
+    await editPullRequest(transport, {
+      ...ref,
+      edit: { kind: "disableAutoMerge" },
+    });
+
+    expect(ghGraphql.mock.calls[1]?.[0]).toContain(
+      "disablePullRequestAutoMerge",
+    );
+    expect(ghGraphql.mock.calls[1]?.[1]).toEqual({ id: "PR_node" });
+
+    ghGraphql
+      .mockResolvedValueOnce({
+        data: { repository: { pullRequest: { id: "PR_node" } } },
+        errors: [],
+      })
+      .mockResolvedValueOnce({
+        data: null,
+        errors: ["Pull request is in clean status"],
+      });
+
+    await expect(
+      editPullRequest(transport, {
+        ...ref,
+        edit: {
+          kind: "enableAutoMerge",
+          method: "merge",
+          expectedHeadSha: sha,
+        },
+      }),
+    ).rejects.toThrow(
+      "GitHub refused auto-merge: Pull request is in clean status",
+    );
   });
 
   it("raises what GitHub refused on the draft change", async () => {

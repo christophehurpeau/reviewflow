@@ -289,6 +289,9 @@ The response is the pull request object, abridged here:
 
 - `owner` and `repo` are case-insensitive.
 - Only pull requests reviewflow has handled are known; one it never saw is `404`.
+- Two fields are added to the shape, here only:
+  - `automergeLabel` (string | null): the label that asks reviewflow to merge the pull request. Added on GitHub, reviewflow merges it, or sets GitHub's auto-merge with the commit message it writes. `null` when the account's configuration turns automerge off or has no such label.
+  - `conversationResolutionRequired` (boolean | null): whether a merge into the base branch waits on every review conversation being resolved, from the branch protection rules and rulesets reviewflow last read. Those describe the default branch only: `null` for a pull request into another branch, and until reviewflow has read the repository's settings.
 
 Errors:
 

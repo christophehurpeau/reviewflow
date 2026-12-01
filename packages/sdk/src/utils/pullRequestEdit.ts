@@ -45,7 +45,9 @@ export const pullRequestPartsStaleAfter = (
       return ["detail", "timeline", "files"];
     }
     case "assignees":
+    case "disableAutoMerge":
     case "draft":
+    case "enableAutoMerge":
     case "labels":
     case "merge":
     case "reviewers":
@@ -93,7 +95,9 @@ export const pullRequestEditMovesBoard = (edit: PullRequestEdit): boolean => {
     case "assignees":
     case "body":
     case "comment":
+    case "disableAutoMerge":
     case "editComment":
+    case "enableAutoMerge":
     case "inlineComment":
     case "labels":
     case "reaction":

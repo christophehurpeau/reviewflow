@@ -82,6 +82,9 @@ export const detail: PullRequestDetailResponse = {
     viewerCanUpdate: true,
     viewerCanUpdateBranch: false,
     viewerCanApplySuggestion: true,
+    autoMerge: null,
+    viewerCanEnableAutoMerge: true,
+    viewerCanDisableAutoMerge: false,
     reviewDecision: "reviewRequired",
     labels: [
       { name: "performance", color: "0e8a16", description: null },
@@ -191,6 +194,8 @@ export const reviewflowPr: ReviewflowPrDetail = {
   approvedAt: null,
   changes: null,
   unresolvedThreads: 1,
+  conversationResolutionRequired: null,
+  automergeLabel: null,
   mergeable: "mergeable",
   closedAt: null,
   commentActivityAt: null,

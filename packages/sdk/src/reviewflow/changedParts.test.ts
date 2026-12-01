@@ -40,6 +40,8 @@ const detail = (
   openedAt: null,
   approvedAt: null,
   unresolvedThreads: 0,
+  conversationResolutionRequired: null,
+  automergeLabel: null,
   mergeable: "mergeable",
   closedAt: null,
   commentActivityAt: null,

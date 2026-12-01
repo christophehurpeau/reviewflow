@@ -3,9 +3,7 @@ import type {
   PullRequestDetail,
   PullRequestDetailResponse,
   PullRequestEdit,
-  PullRequestRef,
   ReviewflowPrDetail,
-  ReviewflowPrResponse,
 } from "@reviewflow/sdk";
 import { checksFromReviewflow } from "@reviewflow/sdk";
 import {
@@ -17,8 +15,10 @@ import {
   WarningMessage,
 } from "alouette";
 import type { ReactNode } from "react";
-import type { PullRequestReadState } from "../dataSource.ts";
-import { usePullRequestDataSource } from "../dataSource.ts";
+import {
+  usePullRequestDataSource,
+  useReviewflowPrRead,
+} from "../dataSource.ts";
 import { CheckLine } from "./pull-request-checks.tsx";
 import { PullRequestFiles } from "./pull-request-files.tsx";
 import {
@@ -26,11 +26,6 @@ import {
   PullRequestTimelineEntries,
   conversationCount,
 } from "./pull-request-timeline.tsx";
-
-/** A data source without reviewflow judges no check. */
-const useNoReviewflowPr = (
-  _ref: PullRequestRef,
-): PullRequestReadState<ReviewflowPrResponse> | null => null;
 
 const countText = (count: number, what: string): string =>
   `${String(count)} ${what}`;
@@ -75,8 +70,8 @@ function ChecksBlocker({
 }: {
   pullRequest: PullRequestDetail;
 }): ReactNode {
-  const dataSource = usePullRequestDataSource();
-  const read = (dataSource.useReviewflowPr ?? useNoReviewflowPr)(pullRequest);
+  const read = useReviewflowPrRead(pullRequest);
+  // a data source without reviewflow judges no check
   if (read === null) return null;
   if (read.value === null) {
     if (read.error !== null) {

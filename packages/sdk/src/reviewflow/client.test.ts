@@ -109,6 +109,8 @@ describe("readPrDetail", () => {
       openedAt: null,
       approvedAt: null,
       unresolvedThreads: null,
+      conversationResolutionRequired: null,
+      automergeLabel: null,
       mergeable: "mergeable",
       closedAt: null,
       commentActivityAt: null,
@@ -441,7 +443,13 @@ describe("createReviewflowClient", () => {
   it("reads one pull request, and none where reviewflow cannot answer for it", async () => {
     const { fetch, calls } = fakeFetch((path) => {
       if (path === "/pr/v1/reviewflow/app/1") {
-        return json(prDetail({ number: 1 }));
+        return json(
+          prDetail({
+            number: 1,
+            conversationResolutionRequired: true,
+            automergeLabel: ":vertical_traffic_light: automerge",
+          }),
+        );
       }
       if (path === "/pr/v1/other/app/1") {
         return json({ error: { code: "forbidden", message: "" } }, 403);
@@ -455,6 +463,8 @@ describe("createReviewflowClient", () => {
     await expect(client(fetch).pr("reviewflow/app", 1)).resolves.toMatchObject({
       number: 1,
       baseRef: "main",
+      conversationResolutionRequired: true,
+      automergeLabel: ":vertical_traffic_light: automerge",
     });
     await expect(client(fetch).pr("other/app", 1)).resolves.toBeNull();
     await expect(client(fetch).pr("reviewflow/app", 2)).resolves.toBeNull();

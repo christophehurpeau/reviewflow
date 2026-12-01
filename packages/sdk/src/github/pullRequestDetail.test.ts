@@ -40,6 +40,9 @@ const pullRequest = (
   viewerCanUpdate: true,
   viewerCanUpdateBranch: false,
   viewerCanApplySuggestion: true,
+  viewerCanEnableAutoMerge: false,
+  viewerCanDisableAutoMerge: false,
+  autoMergeRequest: null,
   mergeCommitHeadline:
     "Merge pull request #12 from christophehurpeau/feat/thing",
   mergeCommitBody: "Add the thing",
@@ -646,6 +649,40 @@ describe("parsePullRequestDetail", () => {
     expect(parse({ mergeStateStatus: "???" }).pullRequest.mergeState).toBe(
       "unknown",
     );
+  });
+
+  it("reads GitHub's auto-merge and whether the viewer may set it", () => {
+    expect(parse({}).pullRequest).toMatchObject({
+      autoMerge: null,
+      viewerCanEnableAutoMerge: false,
+      viewerCanDisableAutoMerge: false,
+    });
+    expect(
+      parse({
+        viewerCanDisableAutoMerge: true,
+        autoMergeRequest: {
+          enabledAt: "2026-11-30T10:00:00Z",
+          enabledBy: { login: "christophehurpeau" },
+          mergeMethod: "SQUASH",
+        },
+      }).pullRequest,
+    ).toMatchObject({
+      autoMerge: {
+        method: "squash",
+        enabledBy: "christophehurpeau",
+        enabledAt: "2026-11-30T10:00:00Z",
+      },
+      viewerCanDisableAutoMerge: true,
+    });
+    expect(
+      parse({
+        autoMergeRequest: {
+          enabledAt: null,
+          enabledBy: null,
+          mergeMethod: "REBASE",
+        },
+      }).pullRequest.autoMerge,
+    ).toEqual({ method: "rebase", enabledBy: null, enabledAt: null });
   });
 
   it("reads the commits and the viewer's last reviewed head", () => {

@@ -4,6 +4,7 @@ import type {
   PullRequestMergeCommitMessage,
   PullRequestMergeMethod,
   PullRequestMergeState,
+  ReviewflowPrDetail,
 } from "@reviewflow/sdk";
 import {
   ActionButton,
@@ -19,8 +20,15 @@ import {
 } from "alouette";
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { useReviewflowPrRead } from "../dataSource.ts";
 import { errorToMessage } from "../services/errorToMessage.ts";
+import { autoMergeOffer } from "./auto-merge-offer.ts";
+import { blockedMergeReason } from "./merge-blockers.ts";
 import type { PullRequestActionProps } from "./pull-request-actions-review.tsx";
+import {
+  AutoMergeStatus,
+  EnableAutoMergeButton,
+} from "./pull-request-auto-merge.tsx";
 
 const isMergeMethod = (value: string): value is PullRequestMergeMethod =>
   value === "merge" || value === "squash" || value === "rebase";
@@ -32,7 +40,9 @@ const mergeMethodLabel = (method: PullRequestMergeMethod): string => {
 };
 
 /** null: GitHub would take the merge. `unstable` is non-required checks failing. */
-const mergeBlockReason = (state: PullRequestMergeState): string | null => {
+const mergeBlockReason = (
+  state: Exclude<PullRequestMergeState, "blocked">,
+): string | null => {
   switch (state) {
     case "clean":
     case "hasHooks":
@@ -40,8 +50,6 @@ const mergeBlockReason = (state: PullRequestMergeState): string | null => {
       return null;
     case "behind":
       return "The branch is behind its base: update it first.";
-    case "blocked":
-      return "Blocked: required reviews or checks are missing.";
     case "dirty":
       return "The branch has conflicts that must be resolved.";
     case "draft":
@@ -64,8 +72,8 @@ interface MergeButtonProps {
 }
 
 /**
- * `SplitButton` has no `disabledReason`: the Status says why anyway, so only
- * the single-method `Button` carries it.
+ * A blocked merge is a plain `Button`, whatever the methods: `SplitButton` has
+ * no `disabledReason`, and its caret is disabled with it anyway.
  */
 function MergeButton({
   mergeMethods,
@@ -74,7 +82,7 @@ function MergeButton({
   onMethodChange,
   onPress,
 }: MergeButtonProps): ReactNode {
-  if (method === undefined || mergeMethods.length < 2) {
+  if (method === undefined || mergeMethods.length < 2 || blockReason !== null) {
     return (
       <Button
         text={method === undefined ? "Merge" : mergeMethodLabel(method)}
@@ -94,7 +102,6 @@ function MergeButton({
       accent="success"
       variant="tonal"
       size="sm"
-      disabled={blockReason !== null}
       onValueChange={(next) => {
         if (isMergeMethod(next)) onMethodChange(next);
       }}
@@ -115,10 +122,16 @@ function MergeButton({
 
 const pullRequestBlockReason = (
   pullRequest: PullRequestDetail,
-): string | null =>
-  pullRequest.mergeMethods.length === 0
-    ? "The repository allows no merge method."
-    : mergeBlockReason(pullRequest.mergeState);
+  reviewflowPr: ReviewflowPrDetail | null,
+): string | null => {
+  if (pullRequest.mergeMethods.length === 0) {
+    return "The repository allows no merge method.";
+  }
+  if (pullRequest.mergeState === "blocked") {
+    return blockedMergeReason({ pullRequest, reviewflowPr });
+  }
+  return mergeBlockReason(pullRequest.mergeState);
+};
 
 /**
  * GitHub's merge box, the part read rather than pressed, for the Status: why
@@ -135,7 +148,7 @@ export function PullRequestMergeStatus({
   const blockReason =
     pullRequest.mergeState === "blocked"
       ? null
-      : pullRequestBlockReason(pullRequest);
+      : pullRequestBlockReason(pullRequest, null);
   const unstable = pullRequest.mergeState === "unstable";
   const canUpdateBranch =
     pullRequest.viewerCanUpdateBranch || pullRequest.mergeState === "behind";
@@ -242,7 +255,10 @@ function MergeCommitMessageFields({
  * confirmation. The button is an affordance read from a state that may be
  * stale; GitHub's refusal, with the head sha the screen saw, is the guard.
  * The confirmation shows the commit GitHub would write, sent only when edited
- * so that an untouched one stays GitHub's own.
+ * so that an untouched one stays GitHub's own. A blocked merge offers
+ * auto-merge beside it, and an auto-merge set or asked for takes its place;
+ * each read of the pull request picks again, so an approval landing turns the
+ * box back to the merge button.
  */
 export function PullRequestMergeButton({
   detail,
@@ -252,18 +268,39 @@ export function PullRequestMergeButton({
   const [chosen, setChosen] = useState<PullRequestMergeMethod | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [commit, setCommit] = useState<CommitMessageDraft | null>(null);
+  const reviewflowRead = useReviewflowPrRead(pullRequest);
   if (pullRequest.state !== "open") return null;
 
+  const reviewflowPr = reviewflowRead?.value?.pr ?? null;
   const { mergeMethods } = pullRequest;
   const method =
     chosen !== null && mergeMethods.includes(chosen) ? chosen : mergeMethods[0];
+  const blockReason = pullRequestBlockReason(pullRequest, reviewflowPr);
+  const offer = autoMergeOffer({
+    pullRequest,
+    blockReason,
+    reviewflowPr,
+    reviewflowReading:
+      reviewflowRead?.value === null && reviewflowRead.error === null,
+  });
+
+  if (offer.kind === "enabled" || offer.kind === "requested") {
+    return (
+      <AutoMergeStatus
+        pullRequest={pullRequest}
+        offer={offer}
+        blockReason={blockReason}
+        onEdit={onEdit}
+      />
+    );
+  }
 
   return (
     <>
       <MergeButton
         mergeMethods={mergeMethods}
         method={method}
-        blockReason={pullRequestBlockReason(pullRequest)}
+        blockReason={blockReason}
         onMethodChange={setChosen}
         onPress={() => {
           if (method === undefined) return;
@@ -276,6 +313,15 @@ export function PullRequestMergeButton({
           setConfirming(true);
         }}
       />
+      {method !== undefined &&
+      (offer.kind === "available" || offer.kind === "unavailable") ? (
+        <EnableAutoMergeButton
+          pullRequest={pullRequest}
+          offer={offer}
+          method={method}
+          onEdit={onEdit}
+        />
+      ) : null}
       {method === undefined ? null : (
         <QuestionAlertDialog
           expectedDurationMs={1000}

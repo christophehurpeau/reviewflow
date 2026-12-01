@@ -80,6 +80,18 @@ export interface ReviewflowPrDetail {
   approvedAt: string | null;
   changes: ReviewflowPrChanges | null;
   unresolvedThreads: number | null;
+  /**
+   * a merge into the base waits on every conversation being resolved; answered
+   * by `pr` alone, null elsewhere, for a base other than the default branch,
+   * and from a reviewflow that predates it
+   */
+  conversationResolutionRequired: boolean | null;
+  /**
+   * the label asking reviewflow to merge, or to set GitHub's auto-merge with
+   * the commit message it writes; answered by `pr` alone, null elsewhere, when
+   * the account turns automerge off, and from a reviewflow that predates it
+   */
+  automergeLabel: string | null;
   mergeable: ReviewflowMergeable;
   closedAt: string | null;
   /** the last conversation comment created, edited or deleted */
@@ -351,6 +363,14 @@ export const readPrDetail = (value: unknown): ReviewflowPrDetail => {
     unresolvedThreads:
       typeof value.unresolvedThreads === "number"
         ? value.unresolvedThreads
+        : null,
+    conversationResolutionRequired:
+      typeof value.conversationResolutionRequired === "boolean"
+        ? value.conversationResolutionRequired
+        : null,
+    automergeLabel:
+      typeof value.automergeLabel === "string" && value.automergeLabel !== ""
+        ? value.automergeLabel
         : null,
     mergeable:
       enumOrNull<ReviewflowMergeable>(value.mergeable, mergeables) ?? "unknown",
