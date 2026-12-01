@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { BlockedMergeReasonParams } from "./merge-blockers.ts";
-import { blockedMergeReason } from "./merge-blockers.ts";
+import type { MergeBlockersParams } from "./merge-blockers.ts";
+import { mergeBlockReason, mergeBlockerLines } from "./merge-blockers.ts";
 
-type ReviewflowBlockers = NonNullable<BlockedMergeReasonParams["reviewflowPr"]>;
+type ReviewflowBlockers = NonNullable<MergeBlockersParams["reviewflowPr"]>;
 
 const reviewflowPr = (
   overrides: Partial<ReviewflowBlockers> = {},
@@ -22,16 +22,30 @@ const reviewflowPr = (
   ...overrides,
 });
 
-const approved: BlockedMergeReasonParams["pullRequest"] = {
+const blocked = (
+  overrides: Partial<MergeBlockersParams["pullRequest"]> = {},
+): MergeBlockersParams["pullRequest"] => ({
+  mergeMethods: ["squash"],
+  mergeState: "blocked",
   reviewDecision: "approved",
   reviews: [],
-};
+  ...overrides,
+});
 
-describe("blockedMergeReason", () => {
+const failingChecks = reviewflowPr({
+  checks: {
+    ...reviewflowPr().checks,
+    conclusion: "failed",
+    failed: 4,
+    failedNames: ["test (24)", "lint", "build", "e2e"],
+  },
+});
+
+describe("mergeBlockReason", () => {
   it("says an approval is missing", () => {
     expect(
-      blockedMergeReason({
-        pullRequest: { reviewDecision: "reviewRequired", reviews: [] },
+      mergeBlockReason({
+        pullRequest: blocked({ reviewDecision: "reviewRequired" }),
         reviewflowPr: null,
       }),
     ).toBe("Blocked: an approving review is required.");
@@ -39,14 +53,14 @@ describe("blockedMergeReason", () => {
 
   it("names who requested changes", () => {
     expect(
-      blockedMergeReason({
-        pullRequest: {
+      mergeBlockReason({
+        pullRequest: blocked({
           reviewDecision: "changesRequested",
           reviews: [
             { author: "alice", state: "changesRequested", submittedAt: null },
             { author: "bob", state: "approved", submittedAt: null },
           ],
-        },
+        }),
         reviewflowPr: null,
       }),
     ).toBe("Blocked: changes requested by @alice.");
@@ -54,24 +68,14 @@ describe("blockedMergeReason", () => {
 
   it("names the failing checks, the rest counted", () => {
     expect(
-      blockedMergeReason({
-        pullRequest: approved,
-        reviewflowPr: reviewflowPr({
-          checks: {
-            ...reviewflowPr().checks,
-            conclusion: "failed",
-            failed: 4,
-            failedNames: ["test (24)", "lint", "build", "e2e"],
-          },
-        }),
-      }),
+      mergeBlockReason({ pullRequest: blocked(), reviewflowPr: failingChecks }),
     ).toBe("Blocked: 4 checks failing: test (24), lint, build +1.");
   });
 
   it("counts the checks still running", () => {
     expect(
-      blockedMergeReason({
-        pullRequest: approved,
+      mergeBlockReason({
+        pullRequest: blocked(),
         reviewflowPr: reviewflowPr({
           checks: {
             ...reviewflowPr().checks,
@@ -85,8 +89,8 @@ describe("blockedMergeReason", () => {
 
   it("counts the unresolved conversations only when the base requires them resolved", () => {
     expect(
-      blockedMergeReason({
-        pullRequest: approved,
+      mergeBlockReason({
+        pullRequest: blocked(),
         reviewflowPr: reviewflowPr({
           unresolvedThreads: 2,
           conversationResolutionRequired: true,
@@ -96,8 +100,8 @@ describe("blockedMergeReason", () => {
       "Blocked: 2 unresolved conversations (the base branch requires them resolved).",
     );
     expect(
-      blockedMergeReason({
-        pullRequest: approved,
+      mergeBlockReason({
+        pullRequest: blocked(),
         reviewflowPr: reviewflowPr({
           unresolvedThreads: 2,
           conversationResolutionRequired: null,
@@ -106,28 +110,70 @@ describe("blockedMergeReason", () => {
     ).toBe("Blocked: required reviews or checks are missing.");
   });
 
-  it("lists every blocker it knows", () => {
+  it("falls back to a generic reason without reviewflow nor review decision", () => {
     expect(
-      blockedMergeReason({
-        pullRequest: { reviewDecision: "reviewRequired", reviews: [] },
+      mergeBlockReason({ pullRequest: blocked(), reviewflowPr: null }),
+    ).toBe("Blocked: required reviews or checks are missing.");
+  });
+
+  it("says why for the other states, and nothing for a mergeable one", () => {
+    expect(
+      mergeBlockReason({
+        pullRequest: blocked({ mergeState: "behind" }),
+        reviewflowPr: null,
+      }),
+    ).toBe("The branch is behind its base: update it first.");
+    expect(
+      mergeBlockReason({
+        pullRequest: blocked({ mergeMethods: [] }),
+        reviewflowPr: null,
+      }),
+    ).toBe("The repository allows no merge method.");
+    expect(
+      mergeBlockReason({
+        pullRequest: blocked({ mergeState: "clean" }),
+        reviewflowPr: null,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("mergeBlockerLines", () => {
+  it("lists each blocker as a sentence", () => {
+    expect(
+      mergeBlockerLines({
+        pullRequest: blocked({ reviewDecision: "reviewRequired" }),
         reviewflowPr: reviewflowPr({
-          checks: {
-            ...reviewflowPr().checks,
-            conclusion: "failed",
-            failedNames: ["lint"],
-          },
+          checks: failingChecks.checks,
           unresolvedThreads: 1,
           conversationResolutionRequired: true,
         }),
       }),
-    ).toBe(
-      "Blocked: an approving review is required; 1 check failing: lint; 1 unresolved conversation (the base branch requires them resolved).",
-    );
+    ).toEqual([
+      "An approving review is required.",
+      "4 checks failing: test (24), lint, build +1.",
+      "1 unresolved conversation (the base branch requires them resolved).",
+    ]);
   });
 
-  it("falls back to a generic reason without reviewflow nor review decision", () => {
+  it("is the generic reason when nothing known blocks", () => {
     expect(
-      blockedMergeReason({ pullRequest: approved, reviewflowPr: null }),
-    ).toBe("Blocked: required reviews or checks are missing.");
+      mergeBlockerLines({ pullRequest: blocked(), reviewflowPr: null }),
+    ).toEqual(["Required reviews or checks are missing."]);
+  });
+
+  it("is the state's reason outside blocked, and empty once mergeable", () => {
+    expect(
+      mergeBlockerLines({
+        pullRequest: blocked({ mergeState: "dirty" }),
+        reviewflowPr: null,
+      }),
+    ).toEqual(["The branch has conflicts that must be resolved."]);
+    expect(
+      mergeBlockerLines({
+        pullRequest: blocked({ mergeState: "unstable" }),
+        reviewflowPr: null,
+      }),
+    ).toEqual([]);
   });
 });

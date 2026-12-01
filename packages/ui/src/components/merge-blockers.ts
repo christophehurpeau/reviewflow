@@ -1,4 +1,8 @@
-import type { PullRequestDetail, ReviewflowPrDetail } from "@reviewflow/sdk";
+import type {
+  PullRequestDetail,
+  PullRequestMergeState,
+  ReviewflowPrDetail,
+} from "@reviewflow/sdk";
 import { pluralOf } from "@reviewflow/sdk";
 
 type ReviewflowBlockers = Pick<
@@ -8,6 +12,34 @@ type ReviewflowBlockers = Pick<
 
 /** past this many failing checks, the rest are counted */
 const maxCheckNames = 3;
+
+const noMergeMethod = "The repository allows no merge method.";
+/** GitHub gives no reason of its own for `blocked`: what is not known here falls back to this */
+const blockedUnknown = "required reviews or checks are missing";
+
+/** null: GitHub would take the merge. `unstable` is non-required checks failing. */
+const mergeStateBlocker = (
+  state: Exclude<PullRequestMergeState, "blocked">,
+): string | null => {
+  switch (state) {
+    case "clean":
+    case "hasHooks":
+    case "unstable":
+      return null;
+    case "behind":
+      return "The branch is behind its base: update it first.";
+    case "dirty":
+      return "The branch has conflicts that must be resolved.";
+    case "draft":
+      return "A draft cannot be merged.";
+    case "unknown":
+      return "GitHub is still computing mergeability: refresh in a moment.";
+    default: {
+      const unhandled: never = state;
+      return unhandled;
+    }
+  }
+};
 
 const reviewBlocker = ({
   reviewDecision,
@@ -55,29 +87,53 @@ const conversationsBlocker = ({
     ? `${pluralOf(unresolvedThreads, "unresolved conversation")} (the base branch requires them resolved)`
     : null;
 
-export interface BlockedMergeReasonParams {
-  pullRequest: Pick<PullRequestDetail, "reviewDecision" | "reviews">;
+export interface MergeBlockersParams {
+  pullRequest: Pick<
+    PullRequestDetail,
+    "mergeMethods" | "mergeState" | "reviewDecision" | "reviews"
+  >;
   /** null: reviewflow is not connected, has no copy, or is still being read */
   reviewflowPr: ReviewflowBlockers | null;
 }
 
 /**
- * Why GitHub's `blocked` refuses the merge, as far as it can be told: the
- * review decision from GitHub, the checks and the conversations from
- * reviewflow. GitHub gives no reason of its own, so what is not known here
- * (signed commits, deployments, a merge queue) falls back to a generic one.
+ * What `blocked` waits on, as far as it can be told: the review decision from
+ * GitHub, the checks and the conversations from reviewflow.
  */
-export const blockedMergeReason = ({
+const blockedFragments = ({
   pullRequest,
   reviewflowPr,
-}: BlockedMergeReasonParams): string => {
-  const blockers = [
+}: MergeBlockersParams): string[] => {
+  const known = [
     reviewBlocker(pullRequest),
     ...(reviewflowPr === null ? [] : checksBlockers(reviewflowPr)),
     reviewflowPr === null ? null : conversationsBlocker(reviewflowPr),
   ].filter((blocker) => blocker !== null);
-  if (blockers.length === 0) {
-    return "Blocked: required reviews or checks are missing.";
+  return known.length === 0 ? [blockedUnknown] : known;
+};
+
+/** The merge button's `disabledReason`, in one line; null when it can be merged. */
+export const mergeBlockReason = (
+  params: MergeBlockersParams,
+): string | null => {
+  const { pullRequest } = params;
+  if (pullRequest.mergeMethods.length === 0) return noMergeMethod;
+  if (pullRequest.mergeState !== "blocked") {
+    return mergeStateBlocker(pullRequest.mergeState);
   }
-  return `Blocked: ${blockers.join("; ")}.`;
+  return `Blocked: ${blockedFragments(params).join("; ")}.`;
+};
+
+const sentence = (fragment: string): string =>
+  `${fragment.charAt(0).toUpperCase()}${fragment.slice(1)}.`;
+
+/** The same reasons, one sentence each, for a list; empty when it can be merged. */
+export const mergeBlockerLines = (params: MergeBlockersParams): string[] => {
+  const { pullRequest } = params;
+  if (pullRequest.mergeMethods.length === 0) return [noMergeMethod];
+  if (pullRequest.mergeState !== "blocked") {
+    const blocker = mergeStateBlocker(pullRequest.mergeState);
+    return blocker === null ? [] : [blocker];
+  }
+  return blockedFragments(params).map(sentence);
 };

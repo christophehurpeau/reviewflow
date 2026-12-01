@@ -159,6 +159,36 @@ export const ReviewChecksPassedStory: Story = {
   ),
 };
 
+export const ReviewMergeBlockedStory: Story = {
+  name: "PullRequestScreen Review, merge blocked",
+  render: () => (
+    <ScreenCase
+      initialTab="review"
+      detail={{
+        ...fixtures.detail,
+        pullRequest: { ...fixtures.detail.pullRequest, mergeState: "blocked" },
+      }}
+      reviewflowPr={{
+        pr: { ...fixtures.reviewflowPr, conversationResolutionRequired: true },
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByText("This pull request cannot be merged yet"),
+    ).toBeVisible();
+    await expect(
+      canvas.getByText("An approving review is required."),
+    ).toBeVisible();
+    await expect(
+      canvas.getByText(
+        "1 unresolved conversation (the base branch requires them resolved).",
+      ),
+    ).toBeVisible();
+  },
+};
+
 export const ReviewUnknownToReviewflowStory: Story = {
   name: "PullRequestScreen Review, unknown to reviewflow",
   render: () => <ScreenCase initialTab="review" reviewflowPr={{ pr: null }} />,

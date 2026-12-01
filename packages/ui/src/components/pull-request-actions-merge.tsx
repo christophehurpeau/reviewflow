@@ -1,10 +1,7 @@
 import type {
   PullRequestCommittingMergeMethod,
-  PullRequestDetail,
   PullRequestMergeCommitMessage,
   PullRequestMergeMethod,
-  PullRequestMergeState,
-  ReviewflowPrDetail,
 } from "@reviewflow/sdk";
 import {
   ActionButton,
@@ -23,7 +20,7 @@ import { useState } from "react";
 import { useReviewflowPrRead } from "../dataSource.ts";
 import { errorToMessage } from "../services/errorToMessage.ts";
 import { autoMergeOffer } from "./auto-merge-offer.ts";
-import { blockedMergeReason } from "./merge-blockers.ts";
+import { mergeBlockReason } from "./merge-blockers.ts";
 import type { PullRequestActionProps } from "./pull-request-actions-review.tsx";
 import {
   AutoMergeStatus,
@@ -37,30 +34,6 @@ const mergeMethodLabel = (method: PullRequestMergeMethod): string => {
   if (method === "squash") return "Squash and merge";
   if (method === "rebase") return "Rebase and merge";
   return "Create a merge commit";
-};
-
-/** null: GitHub would take the merge. `unstable` is non-required checks failing. */
-const mergeBlockReason = (
-  state: Exclude<PullRequestMergeState, "blocked">,
-): string | null => {
-  switch (state) {
-    case "clean":
-    case "hasHooks":
-    case "unstable":
-      return null;
-    case "behind":
-      return "The branch is behind its base: update it first.";
-    case "dirty":
-      return "The branch has conflicts that must be resolved.";
-    case "draft":
-      return "A draft cannot be merged.";
-    case "unknown":
-      return "GitHub is still computing mergeability: refresh in a moment.";
-    default: {
-      const unhandled: never = state;
-      return unhandled;
-    }
-  }
 };
 
 interface MergeButtonProps {
@@ -120,19 +93,6 @@ function MergeButton({
   );
 }
 
-const pullRequestBlockReason = (
-  pullRequest: PullRequestDetail,
-  reviewflowPr: ReviewflowPrDetail | null,
-): string | null => {
-  if (pullRequest.mergeMethods.length === 0) {
-    return "The repository allows no merge method.";
-  }
-  if (pullRequest.mergeState === "blocked") {
-    return blockedMergeReason({ pullRequest, reviewflowPr });
-  }
-  return mergeBlockReason(pullRequest.mergeState);
-};
-
 /**
  * GitHub's merge box, the part read rather than pressed, for the Status: why
  * the merge is refused, and Update branch when the base moved. `blocked` is
@@ -148,7 +108,7 @@ export function PullRequestMergeStatus({
   const blockReason =
     pullRequest.mergeState === "blocked"
       ? null
-      : pullRequestBlockReason(pullRequest, null);
+      : mergeBlockReason({ pullRequest, reviewflowPr: null });
   const unstable = pullRequest.mergeState === "unstable";
   const canUpdateBranch =
     pullRequest.viewerCanUpdateBranch || pullRequest.mergeState === "behind";
@@ -275,7 +235,7 @@ export function PullRequestMergeButton({
   const { mergeMethods } = pullRequest;
   const method =
     chosen !== null && mergeMethods.includes(chosen) ? chosen : mergeMethods[0];
-  const blockReason = pullRequestBlockReason(pullRequest, reviewflowPr);
+  const blockReason = mergeBlockReason({ pullRequest, reviewflowPr });
   const offer = autoMergeOffer({
     pullRequest,
     blockReason,
