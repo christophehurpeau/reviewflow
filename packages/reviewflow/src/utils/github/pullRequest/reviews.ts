@@ -20,6 +20,8 @@ export interface ReviewerWithState extends Reviewer {
    * the only thing left telling a first review apart from one asked again.
    */
   review?: Omit<ReviewerReview, "id" | "login">;
+  /** their association with the repository when they submitted `state` */
+  authorAssociation?: string;
 }
 
 export interface ReviewsState {
@@ -63,6 +65,7 @@ export const getReviewsState = async <EventName extends EventsWithRepository>(
         }
         if (state !== "COMMENTED") {
           reviewer.state = state as ReviewState;
+          reviewer.authorAssociation = review.author_association;
           reviewer.review.endedAt = new Date(review.submitted_at ?? Date.now());
         }
       });

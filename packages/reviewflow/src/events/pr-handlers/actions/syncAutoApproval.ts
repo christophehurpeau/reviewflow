@@ -18,6 +18,20 @@ import {
 } from "./utils/autoApproval.ts";
 import { readPullRequestCommits } from "./utils/readPullRequestCommits.ts";
 
+// the bot's approval counts toward required reviews: an approval from someone
+// who cannot write to the repository must not turn into one
+const TRUSTED_AUTHOR_ASSOCIATIONS = new Set([
+  "OWNER",
+  "MEMBER",
+  "COLLABORATOR",
+]);
+
+const isTrustedAuthorAssociation = (
+  authorAssociation: string | undefined,
+): boolean =>
+  authorAssociation !== undefined &&
+  TRUSTED_AUTHOR_ASSOCIATIONS.has(authorAssociation);
+
 interface SyncAutoApprovalParams<Name extends EventsWithRepository> {
   pullRequest: PullRequestWithDecentData;
   context: ProbotEvent<Name>;
@@ -54,7 +68,9 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
 
   const hasHumanApproval = reviewers.some(
     (reviewer) =>
-      reviewer.state === "APPROVED" && !checkIfUserIsBot(repoContext, reviewer),
+      reviewer.state === "APPROVED" &&
+      isTrustedAuthorAssociation(reviewer.authorAssociation) &&
+      !checkIfUserIsBot(repoContext, reviewer),
   );
 
   const labelNames = pullRequest.labels.map((label) => label.name);

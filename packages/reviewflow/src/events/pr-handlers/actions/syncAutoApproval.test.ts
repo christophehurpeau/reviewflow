@@ -11,6 +11,7 @@ const autoApproveLabel = { id: 10, name: ":white_check_mark: bot approval" };
 interface FakeReview {
   user: typeof botUser;
   state: string;
+  author_association?: string;
 }
 
 const createContext = (reviews: FakeReview[], commitAuthors: unknown[]) => {
@@ -88,11 +89,11 @@ describe("syncAutoApproval", () => {
     });
   });
 
-  test("approves again once a human approves", async () => {
+  test("approves again once a member approves", async () => {
     const { context, createReview } = createContext(
       [
         { user: botUser, state: "CHANGES_REQUESTED" },
-        { user: humanUser, state: "APPROVED" },
+        { user: humanUser, state: "APPROVED", author_association: "MEMBER" },
       ],
       [],
     );
@@ -104,6 +105,28 @@ describe("syncAutoApproval", () => {
       }),
     ).resolves.toBe("APPROVE");
     expect(createReview).toHaveBeenCalledWith({ event: "APPROVE" });
+  });
+
+  test("keeps waiting when someone who cannot write to the repository approves", async () => {
+    const { context, createReview } = createContext(
+      [
+        { user: botUser, state: "CHANGES_REQUESTED" },
+        {
+          user: humanUser,
+          state: "APPROVED",
+          author_association: "CONTRIBUTOR",
+        },
+      ],
+      [],
+    );
+    await expect(
+      syncAutoApproval({
+        pullRequest: createPullRequest([]),
+        context,
+        repoContext,
+      }),
+    ).resolves.toBe(null);
+    expect(createReview).not.toHaveBeenCalled();
   });
 
   test("does nothing on a pull request it never reviewed", async () => {
