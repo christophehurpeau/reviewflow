@@ -30,11 +30,17 @@ export default function reviewDismissed(
       const sender = context.payload.sender;
       const reviewer = context.payload.review.user!;
 
-      if (reviewflowPrContext && checkIfIsThisBot(reviewer)) {
-        // a person dismissing the wait for a human review overrides it until
-        // the pull request changes again
-        if (isAwaitingHumanReviewBody(context.payload.review.body)) return;
+      const isByThisBot = checkIfIsThisBot(reviewer);
+      // a person dismissing the wait for a human review overrides it until
+      // the pull request changes again
+      const isAwaitingHumanReviewDismissed =
+        isByThisBot && isAwaitingHumanReviewBody(context.payload.review.body);
 
+      if (
+        reviewflowPrContext &&
+        isByThisBot &&
+        !isAwaitingHumanReviewDismissed
+      ) {
         // reviewflow's approval, probably dismissed as stale by a new commit
         await syncAutoApproval({
           pullRequest: await fetchPr(context, pullRequest.number),
@@ -61,6 +67,8 @@ export default function reviewDismissed(
           reviewflowPrContext,
           reviewsState,
         );
+        if (isAwaitingHumanReviewDismissed) return;
+
         await syncAutoApproval({
           pullRequest: updatedPr,
           context,
