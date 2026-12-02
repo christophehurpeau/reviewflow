@@ -77,7 +77,9 @@ interface WarnOnForcePushAfterReviewStarted {
 /**
  * Makes the bot approve a pull request of one of `repositoryNames` when anyone
  * adds one of `labelNames`, its author included: only configure a label whoever
- * can add it is trusted to. Does not enable automerge.
+ * can add it is trusted to. Does not enable automerge. Once all of them are
+ * removed, the bot requests changes, waiting for a human review, and approves
+ * again when one is added back or a human approves.
  */
 export interface ApproveOnLabel {
   labelNames: string[];

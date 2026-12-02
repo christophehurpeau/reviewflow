@@ -3,6 +3,7 @@ import type { AppContext } from "../../context/AppContext.ts";
 import type { LabelResponse } from "../../context/initRepoLabels.ts";
 import type { ProbotEvent } from "../probot-types.ts";
 import { disableGithubAutoMerge } from "./actions/enableGithubAutoMerge.ts";
+import { syncAutoApproval } from "./actions/syncAutoApproval.ts";
 import { tryToAutomerge } from "./actions/tryToAutomerge.ts";
 import { updateBranch } from "./actions/updateBranch.ts";
 import { updatePrCommentBodyOptions } from "./actions/updatePrCommentBody.ts";
@@ -64,17 +65,12 @@ export default function labelsChanged(
           repositoryName: repoContext.repoEmbed.name,
         })
       ) {
-        const isFromFork =
-          pullRequest.head.repo?.full_name !== pullRequest.base.repo.full_name;
-        if (
-          context.payload.action === "labeled" &&
-          pullRequest.state === "open" &&
-          !isFromFork
-        ) {
-          await context.octokit.rest.pulls.createReview(
-            context.pullRequest({ event: "APPROVE" }),
-          );
-        }
+        await syncAutoApproval({
+          pullRequest,
+          context,
+          repoContext,
+          canStartApproving: context.payload.action === "labeled",
+        });
         return;
       }
 
@@ -196,7 +192,12 @@ export default function labelsChanged(
             });
             return;
           }
-        } else if (context.payload.action === "unlabeled") {
+        } else if (label.id === autoApproveLabel?.id) {
+          await syncAutoApproval({
+            pullRequest: updatedPr,
+            context,
+            repoContext,
+          });
         }
         return;
       }
@@ -235,6 +236,14 @@ export default function labelsChanged(
         appContext,
         reviewflowPrContext,
       );
+
+      if (label.id === repoContext.labels["review/auto-approve"]?.id) {
+        await syncAutoApproval({
+          pullRequest: updatedPr,
+          context,
+          repoContext,
+        });
+      }
 
       // not an else if
       if (label.id === autoMergeLabel?.id) {
