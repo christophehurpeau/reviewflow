@@ -54,7 +54,7 @@ const pullRequest = (
   labels: { nodes: [] },
   assignees: { nodes: [] },
   reviewRequests: { nodes: [] },
-  latestReviews: { nodes: [] },
+  latestOpinionatedReviews: { nodes: [] },
   commits: { totalCount: 0 },
   ...overrides,
 });

@@ -315,6 +315,11 @@ export interface PullRequestDetail
   labels: PullRequestLabel[];
   assignees: PullRequestPerson[];
   requestedReviewers: PullRequestRequestedReviewer[];
+  /**
+   * Each reviewer's latest approval, change request or dismissed review: a
+   * comment left after it does not replace it, and a reviewer who only
+   * commented is not listed.
+   */
   reviews: PullRequestReview[];
   commitsTotal: number;
 }

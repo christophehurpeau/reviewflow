@@ -154,7 +154,7 @@ export const pullRequestDetailQuery = pullRequestQuery({
           }
         }
       }
-      latestReviews(first: 50) { nodes { author { login } state submittedAt } }
+      latestOpinionatedReviews(first: 50) { nodes { author { login } state submittedAt } }
       commits { totalCount }`,
 });
 
@@ -485,7 +485,7 @@ export interface GhPullRequestDetail extends GhReactable {
   reviewRequests: {
     nodes: ({ requestedReviewer: GhRequestedReviewer | null } | null)[] | null;
   } | null;
-  latestReviews: {
+  latestOpinionatedReviews: {
     nodes:
       | ({
           author: { login: string } | null;
@@ -1092,11 +1092,13 @@ const toDetail = (
   labels: present(pullRequest.labels?.nodes).map(toLabel),
   assignees: present(pullRequest.assignees?.nodes).map(toPerson),
   requestedReviewers: toRequestedReviewers(pullRequest),
-  reviews: present(pullRequest.latestReviews?.nodes).map((review) => ({
-    author: review.author?.login ?? "ghost",
-    state: reviewStates.get(review.state) ?? "commented",
-    submittedAt: review.submittedAt,
-  })),
+  reviews: present(pullRequest.latestOpinionatedReviews?.nodes).map(
+    (review) => ({
+      author: review.author?.login ?? "ghost",
+      state: reviewStates.get(review.state) ?? "commented",
+      submittedAt: review.submittedAt,
+    }),
+  ),
   commitsTotal: pullRequest.commits.totalCount,
 });
 
