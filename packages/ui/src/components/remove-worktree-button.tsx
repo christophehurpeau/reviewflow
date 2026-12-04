@@ -14,6 +14,7 @@ import {
   Checkbox,
   Code,
   ConfirmationMessage,
+  IndeterminateCircularProgress,
   Text,
   View,
   WarningAlertDialog,
@@ -171,6 +172,28 @@ interface CheckState {
 
 const unread: CheckState = { check: null, error: null };
 
+/** a `git status` and a process scan: answered in about a second */
+const expectedCheckDurationMs = 1000;
+
+function CheckInProgress(): ReactNode {
+  return (
+    <View
+      className="flex-row items-center gap-xs"
+      role="status"
+      aria-label="Checking the worktree"
+    >
+      <IndeterminateCircularProgress
+        loading
+        expectedDurationMs={expectedCheckDurationMs}
+        size="xs"
+      />
+      <Text className="flex-1 text-sm text-muted">
+        Checking for uncommitted files, unpushed commits and processes inside…
+      </Text>
+    </View>
+  );
+}
+
 const branchDetails =
   "Only the local branch: git refuses while it is unmerged, and the remote is never touched.";
 
@@ -313,13 +336,7 @@ export function RemoveWorktreeButton({
         </WarningMessage>
       );
     }
-    if (check === null) {
-      return (
-        <Text className="text-sm text-muted">
-          Checking for uncommitted files, unpushed commits and processes inside…
-        </Text>
-      );
-    }
+    if (check === null) return <CheckInProgress />;
     return <WorktreeRemovalMessages check={check} />;
   })();
 
