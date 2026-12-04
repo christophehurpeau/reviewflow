@@ -108,7 +108,7 @@ export { MarkdownText } from "./components/markdown-text.tsx";
 export { DiffSettingsProvider } from "./components/branch-diff/use-diff-settings.tsx";
 export type { DiffFileOrder } from "@reviewflow/sdk";
 export { isDiffFileOrder } from "@reviewflow/sdk";
-// From the sdk, not `branch-diff/diff-themes.ts`: that one registers the reviewflow themes with
+// From the sdk, not `branch-diff/diff-themes.ts`: that one registers the reviewflow and springbok themes with
 // @pierre/diffs, which this index would put in every importer's main bundle.
 export type { DiffTheme } from "@reviewflow/sdk";
 export { diffThemeNames, diffThemeOptions, diffThemes } from "@reviewflow/sdk";

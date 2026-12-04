@@ -61,6 +61,7 @@
   },
   "scripts": {
     "build:code-theme": "node build-code-theme.ts",
+    "build:springbok-diff-theme": "node build-springbok-diff-theme.ts",
     "lint": "pnpm run lint:oxlint && pnpm run lint:eslint",
     "lint:eslint": "pnpm --dir '../..' exec eslint --quiet 'packages/ui'",
     "lint:oxlint": "pnpm --dir '../..' exec oxlint --quiet 'packages/ui'",
