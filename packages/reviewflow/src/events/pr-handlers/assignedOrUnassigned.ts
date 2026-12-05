@@ -16,7 +16,7 @@ export default function assignedOrUnassignedHandler(
     appContext,
     ["pull_request.assigned", "pull_request.unassigned"],
     (payload, context, repoContext) => {
-      if (checkIfIsThisBot(payload.sender!)) {
+      if (checkIfIsThisBot(payload.sender)) {
         // ignore assigned from this bot
         return null;
       }
@@ -64,17 +64,17 @@ export default function assignedOrUnassignedHandler(
               ? []
               : [pullRequest.user]),
           ].map((assigneeOrOwner) => {
-            if (assigneeOrOwner!.id === sender!.id) return undefined;
+            if (assigneeOrOwner!.id === sender.id) return undefined;
             return repoContext.slack.postMessage(
               "pr-review",
               assigneeOrOwner!,
               {
                 text: `${
                   isUnassigned ? ":man-gesturing-no:" : ":man-raising-hand:"
-                } ${repoContext.slack.mention(sender!.login)} ${
+                } ${repoContext.slack.mention(sender.login)} ${
                   isUnassigned ? "unassigned" : "assigned"
                 } ${(() => {
-                  if (sender!.login === newlyAssigned!.login) return "himself";
+                  if (sender.login === newlyAssigned!.login) return "himself";
                   return newlyAssigned!.id === assigneeOrOwner!.id
                     ? "you"
                     : repoContext.slack.mention(newlyAssigned!.login);
