@@ -43,7 +43,7 @@
   },
   "dependencies": {
     "@reviewflow/modules": "workspace:*",
-    "@sentry/node": "11.8.0",
+    "@sentry/node": "11.22.0",
     "emoji-regex": "11.0.0",
     "gemoji": "8.1.0",
     "liwi-mongo": "15.2.0",
