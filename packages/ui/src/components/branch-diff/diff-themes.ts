@@ -27,11 +27,11 @@ export const changeBackgroundCSS = (theme: DiffTheme): string =>
     ? `:host [data-line], :host [data-no-newline] { --mix-light: ${String(100 - reviewflowChangeMix.light)}%; --mix-dark: ${String(100 - reviewflowChangeMix.dark)}%; }`
     : "";
 
-let reviewflowThemesRegistered = false;
+let customThemesRegistered = false;
 
-const registerReviewflowThemes = (): void => {
-  if (reviewflowThemesRegistered) return;
-  reviewflowThemesRegistered = true;
+const registerCustomThemes = (): void => {
+  if (customThemesRegistered) return;
+  customThemesRegistered = true;
   registerCustomTheme("reviewflow-light", () =>
     import("./reviewflow-diff-themes.ts").then(
       ({ reviewflowLightTheme }) => reviewflowLightTheme,
@@ -42,17 +42,27 @@ const registerReviewflowThemes = (): void => {
       ({ reviewflowDarkTheme }) => reviewflowDarkTheme,
     ),
   );
+  registerCustomTheme("springbok-light", () =>
+    import("./springbok-diff-themes.ts").then(
+      ({ springbokLightTheme }) => springbokLightTheme,
+    ),
+  );
+  registerCustomTheme("springbok-dark", () =>
+    import("./springbok-diff-themes.ts").then(
+      ({ springbokDarkTheme }) => springbokDarkTheme,
+    ),
+  );
 };
 
 /**
  * The shiki theme names of `theme`, for `@pierre/diffs`. Registers the
- * reviewflow themes first, which pierre resolves from its own registry: a
+ * reviewflow and springbok themes first, which pierre resolves from its own registry: a
  * module import with that side effect could be dropped by a bundler, since
  * this package declares itself free of side effects.
  */
 export const diffThemeNames = (
   theme: DiffTheme,
 ): { light: string; dark: string } => {
-  registerReviewflowThemes();
+  registerCustomThemes();
   return sdkDiffThemeNames(theme);
 };

@@ -3,6 +3,89 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.7.0](https://github.com/christophehurpeau/reviewflow/compare/v7.6.0...v7.7.0) (2026-12-01)
+
+### Features
+
+* say why a blocked merge is refused and offer auto-merge
+* **ui:** full-row review verdicts, a neutral editor and a danger dialog on requested changes
+* **ui:** warn at the top of the review tab what blocks the merge
+
+Version bump for dependency: @reviewflow/sdk
+
+
+## [7.6.0](https://github.com/christophehurpeau/reviewflow/compare/v7.5.0...v7.6.0) (2026-11-30)
+
+Version bump for dependency: @reviewflow/sdk
+
+
+## [7.5.0](https://github.com/christophehurpeau/reviewflow/compare/v7.4.0...v7.5.0) (2026-11-26)
+
+### Features
+
+* **ui:** read the diff through a walkthrough or step by step from its entry points
+
+### Bug Fixes
+
+* **ui:** say how to reach the reading steps while the walkthrough is shown
+
+Version bump for dependency: @reviewflow/sdk
+
+
+## [7.4.0](https://github.com/christophehurpeau/reviewflow/compare/v7.3.0...v7.4.0) (2026-11-23)
+
+### Features
+
+* **ui:** virtualize the diff viewers
+
+### Bug Fixes
+
+* **ui:** keep the review diff in place when its range changes
+
+## [7.3.0](https://github.com/christophehurpeau/reviewflow/compare/v7.2.0...v7.3.0) (2026-11-23)
+
+Version bump for dependency: @reviewflow/sdk
+
+
+## [7.2.0](https://github.com/christophehurpeau/reviewflow/compare/v7.1.0...v7.2.0) (2026-11-23)
+
+### Features
+
+* **sdk:** move DiffFileOrder from the ui to the sdk
+
+Version bump for dependency: @reviewflow/sdk
+
+
+## [7.1.0](https://github.com/christophehurpeau/reviewflow/compare/v7.0.0...v7.1.0) (2026-11-20)
+
+### Features
+
+* **ui:** align table columns and space a document in MarkdownText
+* **ui:** color the code blocks MarkdownText renders
+* **ui:** set markdown text in text-base and space headings in plain rendering
+
+## [7.0.0](https://github.com/christophehurpeau/reviewflow/compare/v6.34.1...v7.0.0) (2026-11-20)
+
+### ⚠ BREAKING CHANGES
+
+* **sdk:** WorktreeRemovalStatus.processesInside is a ProcessInside[]
+  (pid, command, startedAt, launchedBy) instead of a count, and
+  countProcessesInside is renamed listProcessesInside.
+
+### Features
+
+* **sdk:** name the processes running inside a worktree
+* **ui:** mark passages and act on the selection in rendered content
+* **ui:** mark passages and act on the selection in the editors
+
+### Bug Fixes
+
+* **ui:** give the editor's bold its weight
+* **ui:** set the editor's passages over the text they come with
+
+Version bump for dependency: @reviewflow/sdk
+
+
 ## [6.34.1](https://github.com/christophehurpeau/reviewflow/compare/v6.34.0...v6.34.1) (2026-11-15)
 
 Version bump for dependency: @reviewflow/sdk

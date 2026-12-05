@@ -369,18 +369,6 @@
         "clear": true,
         "isBackground": false
       }
-    },
-    {
-      "label": "watch",
-      "problemMatcher": [],
-      "type": "npm",
-      "script": "watch",
-      "presentation": {
-        "panel": "dedicated",
-        "clear": true,
-        "isBackground": false
-      },
-      "isBackground": true
     }
   ]
 }

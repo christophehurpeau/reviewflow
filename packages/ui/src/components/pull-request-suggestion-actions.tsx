@@ -169,6 +169,7 @@ export function SuggestionActions({
         onPress={open}
       />
       <QuestionAlertDialog
+        expectedDurationMs={1000}
         visible={message !== null}
         title={
           committing.length === 1

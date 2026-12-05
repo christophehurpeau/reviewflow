@@ -374,7 +374,7 @@ async function initRepoContext<
     if (!repoContext.settings.allowAutoMerge) return;
 
     clearWaitingToReschedule(pr.number);
-    rescheduleContext.log.info(pr, "reschedule", { time });
+    rescheduleContext.log.info({ ...pr, time, attempt }, "reschedule");
     // the context of the event that scheduled it, never the one that created
     // this repo context: that one's `repo()` keeps the owner and name the
     // repository had then, which a rename hands to another repository

@@ -4,10 +4,12 @@ import type { LabelResponse } from "../../context/initRepoLabels.ts";
 import { toLabelResponse } from "../../context/initRepoLabels.ts";
 import type { ProbotEvent } from "../probot-types.ts";
 import { disableGithubAutoMerge } from "./actions/enableGithubAutoMerge.ts";
+import { syncAutoApproval } from "./actions/syncAutoApproval.ts";
 import { tryToAutomerge } from "./actions/tryToAutomerge.ts";
 import { updateBranch } from "./actions/updateBranch.ts";
 import { updatePrCommentBodyOptions } from "./actions/updatePrCommentBody.ts";
 import { updateStatusCheckFromStepsState } from "./actions/updateStatusCheckFromStepsState.ts";
+import { isApproveOnLabel } from "./actions/utils/autoApproveLabel.ts";
 import hasLabelInPR from "./actions/utils/labels/hasLabelInPR.ts";
 import { updateReviewflowPrLabels } from "./actions/utils/labels/reviewflowPrLabels.ts";
 import { calcStepsState } from "./actions/utils/steps/calcStepsState.ts";
@@ -38,16 +40,40 @@ export default function labelsChanged(
     appContext,
     ["pull_request.labeled", "pull_request.unlabeled"],
     (payload, context, repoContext) => {
-      if (payload.sender.type === "Bot" && !isFromRenovate(payload)) {
+      if (repoContext.shouldIgnore) return null;
+
+      if (
+        payload.sender.type === "Bot" &&
+        !isFromRenovate(payload) &&
+        !isApproveOnLabel({
+          approveOnLabel: repoContext.config.approveOnLabel,
+          labelName: payload.label?.name,
+          repositoryName: repoContext.repoEmbed.name,
+        })
+      ) {
         return null;
       }
-
-      if (repoContext.shouldIgnore) return null;
 
       return payload.pull_request;
     },
     async (pullRequest, context, repoContext, reviewflowPrContext) => {
       if (reviewflowPrContext === null) return;
+
+      if (
+        isApproveOnLabel({
+          approveOnLabel: repoContext.config.approveOnLabel,
+          labelName: context.payload.label?.name,
+          repositoryName: repoContext.repoEmbed.name,
+        })
+      ) {
+        await syncAutoApproval({
+          pullRequest,
+          context,
+          repoContext,
+          canStartApproving: context.payload.action === "labeled",
+        });
+        return;
+      }
 
       const fromRenovate = isFromRenovate(context.payload);
       const updatedPr = await fetchPr(context, pullRequest.number);
@@ -168,7 +194,12 @@ export default function labelsChanged(
             });
             return;
           }
-        } else if (context.payload.action === "unlabeled") {
+        } else if (label.id === autoApproveLabel?.id) {
+          await syncAutoApproval({
+            pullRequest: updatedPr,
+            context,
+            repoContext,
+          });
         }
         return;
       }
@@ -207,6 +238,14 @@ export default function labelsChanged(
         appContext,
         reviewflowPrContext,
       );
+
+      if (label.id === repoContext.labels["review/auto-approve"]?.id) {
+        await syncAutoApproval({
+          pullRequest: updatedPr,
+          context,
+          repoContext,
+        });
+      }
 
       // not an else if
       if (label.id === autoMergeLabel?.id) {

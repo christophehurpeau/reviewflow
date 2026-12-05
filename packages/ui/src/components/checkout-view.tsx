@@ -23,6 +23,7 @@ import {
   Tab,
   Tabs,
   Text,
+  TooltipIconButton,
   View,
   WarningMessage,
   useCurrentBreakpointNameFiltered,
@@ -64,7 +65,6 @@ import {
 import { diffTreeFilesOf } from "./pull-request-diff-tree-files.ts";
 import type { DiffStyle } from "./pull-request-diff-viewer.tsx";
 import { cssVariableOf, scrollToTopOf } from "./scroll-parent.ts";
-import { TooltipIconButton } from "./tooltip-icon-button.tsx";
 
 const DiffViewer = lazy(() => import("./diff-viewer.tsx"));
 const PullRequestDiffTree = lazy(() => import("./pull-request-diff-tree.tsx"));
@@ -93,7 +93,7 @@ const shortSha = (sha: string): string => sha.slice(0, 7);
 function Loading(): ReactNode {
   return (
     <View className="items-center py-xl">
-      <IndeterminateCircularProgress loading />
+      <IndeterminateCircularProgress loading expectedDurationMs={100} />
     </View>
   );
 }

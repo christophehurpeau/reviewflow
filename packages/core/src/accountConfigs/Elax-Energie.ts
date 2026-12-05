@@ -6,6 +6,10 @@ const config: Config<never> = {
   cleanTitle: "conventionalCommit",
   lintPullRequestTitleWithConventionalCommit: /^(aquastats)$/,
   requiresReviewRequest: true,
+  approveOnLabel: {
+    labelNames: ["risk: low"],
+    repositoryNames: ["aquastats"],
+  },
   prDefaultOptions: {
     autoMerge: false,
     autoMergeWithSkipCi: false,

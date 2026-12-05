@@ -33,6 +33,7 @@ export function UserScreen({ me, onForceSync }: UserScreenProps): ReactNode {
               </ConfirmationMessage>
               <View className="flex-row">
                 <ActionButton
+                  expectedDurationMs={10_000}
                   text="Force sync"
                   errorToMessage={errorToMessage}
                   onPress={onForceSync}

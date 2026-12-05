@@ -19,6 +19,7 @@ import {
 } from "./apiErrors.ts";
 import type { ApiAuth } from "./authenticatePersonalToken.ts";
 import { authenticatePersonalToken } from "./authenticatePersonalToken.ts";
+import { automergeLabel } from "./automergeLabel.ts";
 import {
   parseBucket,
   parsePage,
@@ -27,6 +28,7 @@ import {
   readClosedPrs,
   resolveBoardAccounts,
 } from "./board.ts";
+import { conversationResolutionRequired } from "./conversationResolution.ts";
 import type { GetRelayState } from "./health.ts";
 import { toHealthV1 } from "./health.ts";
 import { lookupPrs, parseLookupTargets } from "./prsLookup.ts";
@@ -166,24 +168,29 @@ export default function apiRouter(
       throw new ApiError("forbidden", "The token cannot read this account");
     }
 
-    const pr =
-      resolved.status === "ok" && prNumber !== null
-        ? await mongoStores.prs.findOne({
-            "account.id": resolved.account.id,
-            "repo.id": resolved.repository._id,
-            "pr.number": prNumber,
-          })
-        : undefined;
-    if (!pr) throw new ApiError("notFound", "Pull request not found");
+    const notFound = new ApiError("notFound", "Pull request not found");
+    if (resolved.status !== "ok" || prNumber === null) throw notFound;
+    const pr = await mongoStores.prs.findOne({
+      "account.id": resolved.account.id,
+      "repo.id": resolved.repository._id,
+      "pr.number": prNumber,
+    });
+    if (!pr) throw notFound;
 
-    res.json(
-      createToPrDetail({
-        userId: auth.user.id,
-        accounts: [
-          { accountId: resolved.account.id, teams: resolved.account.teams },
-        ],
-      })(pr),
-    );
+    const detail = createToPrDetail({
+      userId: auth.user.id,
+      accounts: [
+        { accountId: resolved.account.id, teams: resolved.account.teams },
+      ],
+    })(pr);
+    res.json({
+      ...detail,
+      conversationResolutionRequired: conversationResolutionRequired(
+        resolved.repository.settings,
+        detail.baseRef,
+      ),
+      automergeLabel: automergeLabel(resolved.account.login),
+    });
   });
 
   router.get("/board/v1", async (req, res) => {

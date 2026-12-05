@@ -65,6 +65,7 @@ export function BodyEditor({
           }}
         />
         <ActionButton
+          expectedDurationMs={1000}
           text="Save"
           accent="brand"
           variant="tonal"
@@ -129,6 +130,7 @@ export function Composer({
           },
         })}
         <ActionButton
+          expectedDurationMs={1000}
           text={buttonText}
           accent="brand"
           variant="tonal"

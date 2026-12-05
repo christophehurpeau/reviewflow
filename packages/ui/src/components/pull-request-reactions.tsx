@@ -61,6 +61,7 @@ function ReactionButton({
   const people = pluralOf(count, "person", "people");
   return (
     <ActionButton
+      expectedDurationMs={1000}
       text={`${reactionEmoji[content]} ${String(count)}`}
       aria-label={`${reactionName[content]}: ${people}${viewerHasReacted ? ", you included" : ""}`}
       accent={viewerHasReacted ? "brand" : "neutral"}

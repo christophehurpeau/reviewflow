@@ -22,21 +22,6 @@ export default [
     ],
   }),
   {
-    files: ["packages/webapp/package.json", "packages/app-expo/package.json"],
-    rules: {
-      "check-package-dependencies/require-direct-peer-dependencies": [
-        "error",
-        {
-          // storybook pins reanimated to an exact patch; the app tracks the
-          // newer one expo and renovate give it
-          onlyWarnsFor: {
-            "@storybook/react-native": ["react-native-reanimated"],
-          },
-        },
-      ],
-    },
-  },
-  {
     files: ["packages/reviewflow/package.json"],
     rules: {
       "check-package-dependencies/satisfies-versions-from-dependencies": [

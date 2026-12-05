@@ -61,6 +61,7 @@ export function RepositoryScreen({
                 </Text>
                 <View className="flex-row gap-sm">
                   <ActionButton
+                    expectedDurationMs={1000}
                     text="Resync"
                     errorToMessage={errorToMessage}
                     onPress={() => onSync(repositoryData._id)}

@@ -40,6 +40,14 @@ export type PullRequestReviewState =
   | "dismissed"
   | "pending";
 
+/** GitHub's auto-merge, set: it merges by itself once nothing blocks. */
+export interface PullRequestAutoMerge {
+  method: PullRequestMergeMethod;
+  /** null for a deleted account */
+  enabledBy: string | null;
+  enabledAt: IsoDateTime | null;
+}
+
 /** The latest review of each reviewer, as GitHub folds them. */
 export interface PullRequestReview {
   author: string;
@@ -295,10 +303,23 @@ export interface PullRequestDetail
   viewerCanUpdateBranch: boolean;
   /** the viewer may commit a suggestion to the head branch */
   viewerCanApplySuggestion: boolean;
+  /** null when GitHub's auto-merge is not set */
+  autoMerge: PullRequestAutoMerge | null;
+  /**
+   * GitHub's own answer: the repository allows auto-merge, the viewer may set
+   * it, and the pull request is not mergeable right away
+   */
+  viewerCanEnableAutoMerge: boolean;
+  viewerCanDisableAutoMerge: boolean;
   reviewDecision: PrReviewDecision;
   labels: PullRequestLabel[];
   assignees: PullRequestPerson[];
   requestedReviewers: PullRequestRequestedReviewer[];
+  /**
+   * Each reviewer's latest approval, change request or dismissed review: a
+   * comment left after it does not replace it, and a reviewer who only
+   * commented is not listed.
+   */
   reviews: PullRequestReview[];
   commitsTotal: number;
 }
@@ -570,6 +591,13 @@ export type PullRequestEdit =
   | { kind: "body"; body: string }
   | { kind: "comment"; body: string }
   | { kind: "draft"; draft: boolean }
+  | {
+      kind: "enableAutoMerge";
+      method: PullRequestMergeMethod;
+      /** refused by GitHub when the head moved since the screen read it */
+      expectedHeadSha: string;
+    }
+  | { kind: "disableAutoMerge" }
   | { kind: "labels"; add: string[]; remove: string[] }
   | { kind: "resolveThread"; threadId: string; resolved: boolean }
   | { kind: "state"; state: "closed" | "open" }

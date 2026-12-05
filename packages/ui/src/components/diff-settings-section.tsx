@@ -172,7 +172,7 @@ export function DiffSettingsSection({
       <Suspense
         fallback={
           <View className="items-center py-m">
-            <IndeterminateCircularProgress loading />
+            <IndeterminateCircularProgress loading expectedDurationMs={100} />
           </View>
         }
       >

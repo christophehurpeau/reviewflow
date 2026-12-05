@@ -8,6 +8,7 @@ export type {
   PullRequestReadingOrderState,
   PullRequestReadState,
   PullRequestShas,
+  PullRequestWalkthroughState,
   RepositoryAttachment,
 } from "./dataSource.ts";
 export {
@@ -18,6 +19,7 @@ export type {
   MarkdownEditorProps,
   PullRequestSlots,
   RepositoryRefusalReason,
+  WalkthroughWritingProps,
 } from "./slots.tsx";
 export { PullRequestSlotsProvider, usePullRequestSlots } from "./slots.tsx";
 export type { PullRequestScreenProps } from "./components/pull-request-screen.tsx";
@@ -67,6 +69,7 @@ export { RepoSidebar } from "./components/repo-sidebar.tsx";
 export type {
   CloseProcessesOption,
   IgnoredFilesProps,
+  ProcessesInsideProps,
   RemoveWorktreeButtonProps,
   RemoveWorktreeOptions,
   WorktreeRemovalCheck,
@@ -74,6 +77,7 @@ export type {
 } from "./components/remove-worktree-button.tsx";
 export {
   IgnoredFiles,
+  ProcessesInside,
   RemoveWorktreeButton,
   WorktreeRemovalMessages,
 } from "./components/remove-worktree-button.tsx";
@@ -101,12 +105,10 @@ export { diffFontFamily } from "./components/branch-diff/diff-font.ts";
 export { linkInRow } from "./components/link-in-row.ts";
 export { scrollParentOf } from "./components/scroll-parent.ts";
 export { MarkdownText } from "./components/markdown-text.tsx";
-export {
-  DiffSettingsProvider,
-  isDiffFileOrder,
-} from "./components/branch-diff/use-diff-settings.tsx";
-export type { DiffFileOrder } from "./components/branch-diff/use-diff-settings.tsx";
-// From the sdk, not `branch-diff/diff-themes.ts`: that one registers the reviewflow themes with
+export { DiffSettingsProvider } from "./components/branch-diff/use-diff-settings.tsx";
+export type { DiffFileOrder } from "@reviewflow/sdk";
+export { isDiffFileOrder } from "@reviewflow/sdk";
+// From the sdk, not `branch-diff/diff-themes.ts`: that one registers the reviewflow and springbok themes with
 // @pierre/diffs, which this index would put in every importer's main bundle.
 export type { DiffTheme } from "@reviewflow/sdk";
 export { diffThemeNames, diffThemeOptions, diffThemes } from "@reviewflow/sdk";
@@ -135,6 +137,13 @@ export { prStatusAccents } from "./prStatus.ts";
 export * from "./board/index.ts";
 export { MarkdownEditor } from "./editor/markdown-editor.tsx";
 export type { MarkdownEditorFieldProps } from "./editor/markdown-editor.tsx";
+export type {
+  EditorHighlight,
+  EditorTextSelection,
+} from "./editor/highlights.ts";
+export type { EditorAnnotationProps } from "./editor/useEditorAnnotations.tsx";
+export { TextHighlights } from "./components/text-highlights.tsx";
+export type { TextHighlightsProps } from "./components/text-highlights.tsx";
 export { CodeEditor } from "./editor/code-editor.tsx";
 export type { CodeEditorProps } from "./editor/code-editor.tsx";
 export type { CodeLanguage } from "./editor/codeEditorExtensions.ts";
