@@ -392,8 +392,8 @@ importers:
         specifier: 15.2.0
         version: 15.2.0(bufferutil@4.1.0)(utf-8-validate@6.0.6)
       nock:
-        specifier: 15.0.6
-        version: 15.0.6(supports-color@8.1.1)
+        specifier: 15.0.7
+        version: 15.0.7(supports-color@8.1.1)
       smee-client:
         specifier: 5.0.0
         version: 5.0.0
@@ -1917,8 +1917,8 @@ packages:
   '@mongodb-js/saslprep@1.5.4':
     resolution: {integrity: sha512-05UC0jQsjKAOuXQ0H9Ud9vUTJpZIg+n/FinpR30tI5I8pY2inTfPOZ5OF/cg3Ce/N9MoD1xhRCeOsJtuTbFYlw==}
 
-  '@mswjs/interceptors@0.45.12':
-    resolution: {integrity: sha512-LLttQ/SSmseGFD/sNiHv9q34hd4gmPLN9uQdIIsU/V/o2AgTJm3dWoKHA4KTj0BzAans6CoEmpHYmp80yp69VA==}
+  '@mswjs/interceptors@0.45.14':
+    resolution: {integrity: sha512-2y8lEnhEKzgxSoALB7ibIPpUJ68YqWmvGjYO2D6Z4dAmMAr7kG9Poh6HiW1poT+okHGSr6LgsbqO8rDDH7MsSg==}
     engines: {node: '>=22'}
 
   '@napi-rs/lzma-linux-x64-gnu@1.5.3':
@@ -6704,8 +6704,8 @@ packages:
     resolution: {integrity: sha512-MGsxgfDURV6LOLc5joCtlD4HjraGQSZcdXz72O8NI+hEy838UhV+BT2bMy7asAB7cbwMfACZL7WyrqoLbHDwbg==}
     engines: {node: '>=22.18.0'}
 
-  nock@15.0.6:
-    resolution: {integrity: sha512-eyOJ1wemcgJZ+PQC3lecfF3gQc2SAmGlQ4mHGfFXcOa/+7v0qjnX+ft/NV2F+4vCwzkXZqik3gS6ZIjh+QcigQ==}
+  nock@15.0.7:
+    resolution: {integrity: sha512-BH7UHCRo/zHX0PT0oyz6RH0KZwkYo6TiSF5eJ3gg8lrvtSW6aKiNAXTmWUbHxmjMfvvrTT0ygl7/WM15XoAthg==}
     engines: {node: '>=22.20.0'}
 
   node-fetch@2.7.0:
@@ -9735,7 +9735,7 @@ snapshots:
     dependencies:
       sparse-bitfield: 3.0.3
 
-  '@mswjs/interceptors@0.45.12(supports-color@8.1.1)':
+  '@mswjs/interceptors@0.45.14(supports-color@8.1.1)':
     dependencies:
       '@open-draft/until': 3.0.1
       '@types/debug': 4.1.13
@@ -14550,9 +14550,9 @@ snapshots:
       nightingale-logger: 18.2.0
       nightingale-types: 18.2.0
 
-  nock@15.0.6(supports-color@8.1.1):
+  nock@15.0.7(supports-color@8.1.1):
     dependencies:
-      '@mswjs/interceptors': 0.45.12(supports-color@8.1.1)
+      '@mswjs/interceptors': 0.45.14(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
 
