@@ -1,5 +1,12 @@
 import type { PullRequestCommit } from "@reviewflow/sdk";
-import { Button, Code, PressableListItem, Text, View } from "alouette";
+import {
+  Button,
+  Code,
+  PressableListItem,
+  Text,
+  TooltipIconButton,
+  View,
+} from "alouette";
 import { ArrowLeftRegularIcon } from "alouette-icons/phosphor-icons/ArrowLeft";
 import { CaretDownRegularIcon } from "alouette-icons/phosphor-icons/CaretDown";
 import { CaretUpRegularIcon } from "alouette-icons/phosphor-icons/CaretUp";
@@ -7,7 +14,6 @@ import type { ReactNode } from "react";
 import { formatDataAge } from "../services/formatDataAge.ts";
 import { groupByDay } from "../services/groupByDay.ts";
 import { PersonAvatar } from "./pull-request-conversation-person.tsx";
-import { TooltipIconButton } from "./tooltip-icon-button.tsx";
 
 const shortSha = (oid: string): string => oid.slice(0, 7);
 

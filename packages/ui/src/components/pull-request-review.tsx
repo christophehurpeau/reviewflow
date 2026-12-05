@@ -3,12 +3,11 @@ import type {
   PullRequestDetail,
   PullRequestDetailResponse,
   PullRequestEdit,
-  PullRequestRef,
   ReviewflowPrDetail,
-  ReviewflowPrResponse,
 } from "@reviewflow/sdk";
 import { checksFromReviewflow } from "@reviewflow/sdk";
 import {
+  Bullet,
   Disclosure,
   ErrorMessage,
   IndeterminateCircularProgress,
@@ -16,9 +15,13 @@ import {
   View,
   WarningMessage,
 } from "alouette";
+import { XCircleRegularIcon } from "alouette-icons/phosphor-icons/XCircle";
 import type { ReactNode } from "react";
-import type { PullRequestReadState } from "../dataSource.ts";
-import { usePullRequestDataSource } from "../dataSource.ts";
+import {
+  usePullRequestDataSource,
+  useReviewflowPrRead,
+} from "../dataSource.ts";
+import { mergeBlockerLines } from "./merge-blockers.ts";
 import { CheckLine } from "./pull-request-checks.tsx";
 import { PullRequestFiles } from "./pull-request-files.tsx";
 import {
@@ -26,11 +29,6 @@ import {
   PullRequestTimelineEntries,
   conversationCount,
 } from "./pull-request-timeline.tsx";
-
-/** A data source without reviewflow judges no check. */
-const useNoReviewflowPr = (
-  _ref: PullRequestRef,
-): PullRequestReadState<ReviewflowPrResponse> | null => null;
 
 const countText = (count: number, what: string): string =>
   `${String(count)} ${what}`;
@@ -75,8 +73,8 @@ function ChecksBlocker({
 }: {
   pullRequest: PullRequestDetail;
 }): ReactNode {
-  const dataSource = usePullRequestDataSource();
-  const read = (dataSource.useReviewflowPr ?? useNoReviewflowPr)(pullRequest);
+  const read = useReviewflowPrRead(pullRequest);
+  // a data source without reviewflow judges no check
   if (read === null) return null;
   if (read.value === null) {
     if (read.error !== null) {
@@ -88,7 +86,11 @@ function ChecksBlocker({
     }
     return (
       <View className="flex-row items-center gap-xs">
-        <IndeterminateCircularProgress loading size="xs" />
+        <IndeterminateCircularProgress
+          loading
+          expectedDurationMs={1000}
+          size="xs"
+        />
         <Text className="text-sm text-muted">
           Reading the checks from reviewflow…
         </Text>
@@ -121,6 +123,38 @@ function ChecksBlocker({
   );
 }
 
+/**
+ * What still refuses the merge, the merge button's reasons one per line, so a
+ * reviewer sees them before reading. Left out while GitHub computes the
+ * mergeability, which the next read settles.
+ */
+function MergeBlockers({
+  pullRequest,
+}: {
+  pullRequest: PullRequestDetail;
+}): ReactNode {
+  const reviewflowPr = useReviewflowPrRead(pullRequest)?.value?.pr ?? null;
+  if (pullRequest.state !== "open" || pullRequest.mergeState === "unknown") {
+    return null;
+  }
+  const lines = mergeBlockerLines({ pullRequest, reviewflowPr });
+  if (lines.length === 0) return null;
+  return (
+    <WarningMessage>
+      <View className="gap-xs">
+        <Text className="font-body-bold">
+          This pull request cannot be merged yet
+        </Text>
+        {lines.map((line) => (
+          <Bullet key={line} icon={<XCircleRegularIcon />}>
+            {line}
+          </Bullet>
+        ))}
+      </View>
+    </WarningMessage>
+  );
+}
+
 const useConversationLabel = (pullRequest: PullRequestDetail): string => {
   const { value } = usePullRequestDataSource().usePart(pullRequest, "timeline");
   return value === null
@@ -135,9 +169,9 @@ export interface PullRequestReviewProps {
 }
 
 /**
- * The pull request as a reviewer reads it, top to bottom: what the checks
- * still say against it, the description, the conversation folded away, then
- * the files to review.
+ * The pull request as a reviewer reads it, top to bottom: what still
+ * refuses the merge, what the checks still say against it, the description,
+ * the conversation folded away, then the files to review.
  */
 export function PullRequestReview({
   detail,
@@ -147,6 +181,7 @@ export function PullRequestReview({
   const conversationLabel = useConversationLabel(pullRequest);
   return (
     <View className="gap-l">
+      <MergeBlockers pullRequest={pullRequest} />
       <ChecksBlocker pullRequest={pullRequest} />
       <PullRequestDescription detail={detail} onEdited={onEdited} />
       <Disclosure label={conversationLabel}>

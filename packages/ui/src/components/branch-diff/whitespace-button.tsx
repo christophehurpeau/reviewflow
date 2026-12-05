@@ -1,7 +1,7 @@
 import type { DiffWhitespace } from "@reviewflow/sdk";
+import { TooltipIconButton } from "alouette";
 import { ParagraphRegularIcon } from "alouette-icons/phosphor-icons/Paragraph";
 import type { ReactNode } from "react";
-import { TooltipIconButton } from "../tooltip-icon-button.tsx";
 
 interface WhitespaceButtonProps {
   whitespace: DiffWhitespace;

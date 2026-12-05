@@ -104,7 +104,7 @@ function RemovalNotice({ removal, onDismiss }: RemovalNoticeProps): ReactNode {
 function Loading(): ReactNode {
   return (
     <View className="flex-1 items-center justify-center">
-      <IndeterminateCircularProgress loading />
+      <IndeterminateCircularProgress loading expectedDurationMs={100} />
     </View>
   );
 }

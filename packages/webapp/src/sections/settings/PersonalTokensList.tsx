@@ -83,6 +83,7 @@ function CreateTokenModal({
   return (
     <Modal visible={visible} title="New personal token" onClose={onClose}>
       <SimpleVForm<CreateTokenValues>
+        submitExpectedDurationMs={100}
         defaultValues={{ name: "" }}
         submitLabel="Create"
         submitErrorToMessage={submitErrorToMessage}
@@ -249,6 +250,7 @@ export function PersonalTokensList({
         }}
       />
       <WarningAlertDialog
+        expectedDurationMs={100}
         primaryAction="cancel"
         visible={pendingAction?.type === "regenerate"}
         title="Regenerate token"
@@ -265,6 +267,7 @@ export function PersonalTokensList({
         {`"${pendingAction?.token.name}" stops working immediately and is replaced by a new token.`}
       </WarningAlertDialog>
       <WarningAlertDialog
+        expectedDurationMs={100}
         primaryAction="cancel"
         visible={pendingAction?.type === "revoke"}
         title="Revoke token"

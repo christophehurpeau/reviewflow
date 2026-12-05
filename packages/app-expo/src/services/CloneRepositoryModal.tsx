@@ -80,6 +80,7 @@ export function CloneRepositoryModal({
           dismissDisabled={cloning}
           primary={
             <ActionButton
+              expectedDurationMs={10_000}
               text={cloning ? "Cloning…" : "Clone"}
               disabledReason={noFolderReason}
               errorMessageVariant="flat"

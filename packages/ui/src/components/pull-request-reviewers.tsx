@@ -384,6 +384,7 @@ export function Reviewers({
 
   return (
     <FormEditableSection<ReviewersValues>
+      submitExpectedDurationMs={1000}
       title="Reviewers"
       editAriaLabel="Edit the requested reviewers"
       cancelLabel="Cancel"

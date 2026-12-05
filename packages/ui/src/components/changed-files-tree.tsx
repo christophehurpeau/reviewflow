@@ -160,7 +160,7 @@ function ChangedFilesList({
 function Loading(): ReactNode {
   return (
     <View className="items-center py-m">
-      <IndeterminateCircularProgress loading />
+      <IndeterminateCircularProgress loading expectedDurationMs={100} />
     </View>
   );
 }

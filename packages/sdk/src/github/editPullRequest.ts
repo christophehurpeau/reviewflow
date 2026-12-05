@@ -237,6 +237,22 @@ export const parsePullRequestEdit = (
       if (typeof commitMessage === "string") return commitMessage;
       return { ...merge, commitMessage };
     }
+    case "enableAutoMerge": {
+      if (!mergeMethods.includes(edit.method as PullRequestMergeMethod)) {
+        return "a merge method must be merge, rebase or squash";
+      }
+      if (!isSha(edit.expectedHeadSha)) {
+        return "auto-merge needs the head sha the screen read";
+      }
+      return {
+        kind: "enableAutoMerge",
+        method: edit.method as PullRequestMergeMethod,
+        expectedHeadSha: edit.expectedHeadSha,
+      };
+    }
+    case "disableAutoMerge": {
+      return { kind: "disableAutoMerge" };
+    }
     case "updateBranch": {
       if (!isSha(edit.expectedHeadSha)) {
         return "updating the branch needs the head sha the screen read";
@@ -333,6 +349,20 @@ const readyForReviewMutation = `mutation ReadyForReview($id: ID!) {
 const convertToDraftMutation = `mutation ConvertToDraft($id: ID!) {
   convertPullRequestToDraft(input: { pullRequestId: $id }) { pullRequest { isDraft } }
 }`;
+
+const enableAutoMergeMutation = `mutation EnableAutoMerge($id: ID!, $mergeMethod: PullRequestMergeMethod!, $expectedHeadOid: GitObjectID!) {
+  enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: $mergeMethod, expectedHeadOid: $expectedHeadOid }) { clientMutationId }
+}`;
+
+const disableAutoMergeMutation = `mutation DisableAutoMerge($id: ID!) {
+  disablePullRequestAutoMerge(input: { pullRequestId: $id }) { clientMutationId }
+}`;
+
+const mergeMethodEnums: Record<PullRequestMergeMethod, string> = {
+  merge: "MERGE",
+  rebase: "REBASE",
+  squash: "SQUASH",
+};
 
 const resolveThreadMutation = `mutation ResolveThread($threadId: ID!) {
   resolveReviewThread(input: { threadId: $threadId }) { thread { isResolved } }
@@ -690,6 +720,30 @@ export const editPullRequest = async (
               }),
         },
       });
+      return null;
+    }
+    case "enableAutoMerge": {
+      const id = await lookupPullRequestId(transport, { ...split, number });
+      await runMutation(
+        transport,
+        enableAutoMergeMutation,
+        {
+          id,
+          mergeMethod: mergeMethodEnums[edit.method],
+          expectedHeadOid: edit.expectedHeadSha,
+        },
+        "auto-merge",
+      );
+      return null;
+    }
+    case "disableAutoMerge": {
+      const id = await lookupPullRequestId(transport, { ...split, number });
+      await runMutation(
+        transport,
+        disableAutoMergeMutation,
+        { id },
+        "disabling auto-merge",
+      );
       return null;
     }
     case "startReview": {

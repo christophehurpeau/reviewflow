@@ -3,6 +3,86 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.7.0](https://github.com/christophehurpeau/reviewflow/compare/v7.6.0...v7.7.0) (2026-12-01)
+
+### Features
+
+* say why a blocked merge is refused and offer auto-merge
+* **ui:** full-row review verdicts, a neutral editor and a danger dialog on requested changes
+* **ui:** warn at the top of the review tab what blocks the merge
+
+## [7.6.0](https://github.com/christophehurpeau/reviewflow/compare/v7.5.0...v7.6.0) (2026-11-30)
+
+### Features
+
+* **reviewflow:** approve pull requests of configured repositories when one of the configured labels is added
+
+### Bug Fixes
+
+* **sdk:** do not count ssh connection masters as processes inside a worktree
+
+## [7.5.0](https://github.com/christophehurpeau/reviewflow/compare/v7.4.0...v7.5.0) (2026-11-26)
+
+### Features
+
+* **ui:** read the diff through a walkthrough or step by step from its entry points
+
+### Bug Fixes
+
+* **ui:** say how to reach the reading steps while the walkthrough is shown
+
+## [7.4.0](https://github.com/christophehurpeau/reviewflow/compare/v7.3.0...v7.4.0) (2026-11-23)
+
+### Features
+
+* **ui:** virtualize the diff viewers
+
+### Bug Fixes
+
+* **ui:** keep the review diff in place when its range changes
+
+## [7.3.0](https://github.com/christophehurpeau/reviewflow/compare/v7.2.0...v7.3.0) (2026-11-23)
+
+### Features
+
+* **sdk:** raise the diff file budget to 1000 files
+
+## [7.2.0](https://github.com/christophehurpeau/reviewflow/compare/v7.1.0...v7.2.0) (2026-11-23)
+
+### Features
+
+* **sdk:** move DiffFileOrder from the ui to the sdk
+
+## [7.1.0](https://github.com/christophehurpeau/reviewflow/compare/v7.0.0...v7.1.0) (2026-11-20)
+
+### Features
+
+* **ui:** align table columns and space a document in MarkdownText
+* **ui:** color the code blocks MarkdownText renders
+* **ui:** set markdown text in text-base and space headings in plain rendering
+
+## [7.0.0](https://github.com/christophehurpeau/reviewflow/compare/v6.34.1...v7.0.0) (2026-11-20)
+
+### ⚠ BREAKING CHANGES
+
+* **sdk:** WorktreeRemovalStatus.processesInside is a ProcessInside[]
+  (pid, command, startedAt, launchedBy) instead of a count, and
+  countProcessesInside is renamed listProcessesInside.
+
+### Features
+
+* **sdk:** name the processes running inside a worktree
+* **sdk:** read the pull request title in the branch query
+* **ui:** mark passages and act on the selection in rendered content
+* **ui:** mark passages and act on the selection in the editors
+
+### Bug Fixes
+
+* **deps:** update dependency tailwindcss to v4.3.5 ([#1276](https://github.com/christophehurpeau/reviewflow/issues/1276))
+* **deps:** update glob to 13.0.7 ([#1277](https://github.com/christophehurpeau/reviewflow/issues/1277))
+* **ui:** give the editor's bold its weight
+* **ui:** set the editor's passages over the text they come with
+
 ## [6.34.1](https://github.com/christophehurpeau/reviewflow/compare/v6.34.0...v6.34.1) (2026-11-15)
 
 ### Bug Fixes

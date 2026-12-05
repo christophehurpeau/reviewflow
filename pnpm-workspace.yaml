@@ -20,6 +20,8 @@ minimumReleaseAgeExclude:
   - extended-json
   - liwi-*
   - react-liwi
+  - nativewind@5.0.0-rc.2
+  - react-native-css@4.0.0-rc.1
 nodeLinker: hoisted
 overrides:
   rollup: npm:@rollup/wasm-node@4.68.3

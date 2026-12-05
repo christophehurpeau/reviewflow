@@ -3,6 +3,7 @@ import type {
   DiffReadingOrderResponse,
   DiffRefusal,
   DiffStep,
+  DiffWalkthroughResponse,
   DiffWhitespace,
   EditPullRequestResponse,
   PullRequestCandidatesResponse,
@@ -81,6 +82,9 @@ export interface PullRequestReadingOrderState extends PullRequestReadState<DiffR
   /** set instead of `value` when the source refused to read, as for the diff */
   refused: PullRequestDiffRefusal | null;
 }
+
+export type PullRequestWalkthroughState =
+  PullRequestReadState<DiffWalkthroughResponse>;
 
 export interface PullRequestImpactsState extends PullRequestReadState<DiffImpactsResponse> {
   /** set instead of `value` when the source refused to read, as for the diff */
@@ -186,6 +190,38 @@ export interface PullRequestDataSource {
   ) => PullRequestImpactsState;
 
   /**
+   * The walkthrough written on the range, and whether one was asked for and
+   * is being written. `null` reads nothing. Optional: without it the diff
+   * offers no walkthrough.
+   */
+  useWalkthrough?: (
+    ref: PullRequestRef,
+    range: { head: string; base: string } | null,
+  ) => PullRequestWalkthroughState;
+
+  /**
+   * Asks for a walkthrough of the range, written by whatever the app has to
+   * write one (an agent); resolves once asked, not once written, which
+   * `useWalkthrough` then says. Optional: without it no walkthrough is asked
+   * for from the screen.
+   */
+  requestWalkthrough?: (
+    ref: PullRequestRef,
+    range: { head: string; base: string },
+  ) => Promise<void>;
+
+  /**
+   * Asks for the `older` walkthrough to be brought to the range, by what wrote
+   * it when the app can (the same agent, which knows the pull request
+   * already); resolves once asked. Optional: without it an outdated
+   * walkthrough is only written again from scratch.
+   */
+  updateWalkthrough?: (
+    ref: PullRequestRef,
+    range: { head: string; base: string },
+  ) => Promise<void>;
+
+  /**
    * One file at a commit, so the diff can unfold the lines the patch left out.
    * A promise rather than a hook: it is asked from a press, long after
    * render. Rejects with a message when the file cannot be read.
@@ -234,6 +270,25 @@ export const usePullRequestDataSource = (): PullRequestDataSource => {
   }
   return source;
 };
+
+/** For a component a host may render from props alone, outside any provider. */
+export const useOptionalPullRequestDataSource =
+  (): PullRequestDataSource | null => use(DataSourceContext);
+
+const useNoReviewflowPr = (
+  _ref: PullRequestRef,
+): PullRequestReadState<ReviewflowPrResponse> | null => null;
+
+/**
+ * reviewflow's copy of the pull request; null for a data source without
+ * reviewflow, and outside any provider.
+ */
+export const useReviewflowPrRead = (
+  ref: PullRequestRef,
+): PullRequestReadState<ReviewflowPrResponse> | null =>
+  (useOptionalPullRequestDataSource()?.useReviewflowPr ?? useNoReviewflowPr)(
+    ref,
+  );
 
 /** The shas a diff and a review are pinned to. */
 export interface PullRequestShas {

@@ -22,6 +22,7 @@ export const diffThemes = [
   "material",
   "night-owl",
   "min",
+  "springbok",
 ] as const;
 
 export type DiffTheme = (typeof diffThemes)[number];
@@ -35,7 +36,7 @@ interface DiffThemeFamily {
   label: string;
   /**
    * shiki theme names, the pierre ones resolved by `@pierre/diffs` itself, the
-   * reviewflow ones registered by `@reviewflow/ui`
+   * reviewflow and springbok ones registered by `@reviewflow/ui`
    */
   themes: { light: string; dark: string };
 }
@@ -103,6 +104,10 @@ const families: Record<DiffTheme, DiffThemeFamily> = {
     themes: { light: "night-owl-light", dark: "night-owl" },
   },
   min: { label: "Min", themes: { light: "min-light", dark: "min-dark" } },
+  springbok: {
+    label: "Springbok",
+    themes: { light: "springbok-light", dark: "springbok-dark" },
+  },
 };
 
 export const diffThemeNames = (
