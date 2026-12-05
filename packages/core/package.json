@@ -48,7 +48,7 @@
     "gemoji": "8.1.0",
     "liwi-mongo": "15.2.0",
     "liwi-store": "15.1.0",
-    "mingo": "7.2.7",
+    "mingo": "7.2.8",
     "nightingale": "18.2.0",
     "nightingale-logger": "18.2.0",
     "nightingale-sentry": "18.2.0"
