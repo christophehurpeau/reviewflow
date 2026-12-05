@@ -3,6 +3,7 @@ import type { AppContext } from "../../context/AppContext.ts";
 import { getChecksAndStatusesForPullRequest } from "../../utils/github/pullRequest/checksAndStatuses.ts";
 import { calcAndUpdateChecksAndStatuses } from "./actions/calcAndUpdateChecksAndStatuses.ts";
 import { editOpenedPR } from "./actions/editOpenedPR.ts";
+import { syncAutoApproval } from "./actions/syncAutoApproval.ts";
 import { tryToAutomerge } from "./actions/tryToAutomerge.ts";
 import { updateStatusCheckFromStepsState } from "./actions/updateStatusCheckFromStepsState.ts";
 import { calcStepsState } from "./actions/utils/steps/calcStepsState.ts";
@@ -94,6 +95,15 @@ export default function synchronize(app: Probot, appContext: AppContext): void {
             previousSha,
           ),
       ]);
+
+      const botReview = await syncAutoApproval({
+        pullRequest: updatedPr,
+        context,
+        repoContext,
+      });
+
+      // the reviews tryToAutomerge reads still hold the approval just withdrawn
+      if (botReview === "REQUEST_CHANGES") return;
 
       await tryToAutomerge({
         pullRequest: updatedPr,

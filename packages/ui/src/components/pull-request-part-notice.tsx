@@ -46,7 +46,11 @@ export function PullRequestPartPending({
   if (error !== null) return <WarningMessage>{error}</WarningMessage>;
   return (
     <View className="flex-row items-center gap-xs py-sm">
-      <IndeterminateCircularProgress loading size="xs" />
+      <IndeterminateCircularProgress
+        loading
+        expectedDurationMs={1000}
+        size="xs"
+      />
       <Text className="text-sm text-muted">{`Reading ${what} from GitHub…`}</Text>
     </View>
   );

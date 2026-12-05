@@ -1,4 +1,5 @@
 import type {
+  PullRequestAutoMerge,
   PullRequestCandidatesResponse,
   PullRequestCheck,
   PullRequestChecksResponse,
@@ -131,6 +132,9 @@ export const pullRequestDetailQuery = pullRequestQuery({
       viewerCanUpdate
       viewerCanUpdateBranch
       viewerCanApplySuggestion
+      viewerCanEnableAutoMerge
+      viewerCanDisableAutoMerge
+      autoMergeRequest { enabledAt enabledBy { login } mergeMethod }
       mergeCommitHeadline: viewerMergeHeadlineText(mergeType: MERGE)
       mergeCommitBody: viewerMergeBodyText(mergeType: MERGE)
       squashCommitHeadline: viewerMergeHeadlineText(mergeType: SQUASH)
@@ -150,7 +154,7 @@ export const pullRequestDetailQuery = pullRequestQuery({
           }
         }
       }
-      latestReviews(first: 50) { nodes { author { login } state submittedAt } }
+      latestOpinionatedReviews(first: 50) { nodes { author { login } state submittedAt } }
       commits { totalCount }`,
 });
 
@@ -464,6 +468,13 @@ export interface GhPullRequestDetail extends GhReactable {
   viewerCanUpdate: boolean;
   viewerCanUpdateBranch: boolean;
   viewerCanApplySuggestion: boolean;
+  viewerCanEnableAutoMerge: boolean;
+  viewerCanDisableAutoMerge: boolean;
+  autoMergeRequest: {
+    enabledAt: string | null;
+    enabledBy: { login: string } | null;
+    mergeMethod: string;
+  } | null;
   mergeCommitHeadline: string;
   mergeCommitBody: string;
   squashCommitHeadline: string;
@@ -474,7 +485,7 @@ export interface GhPullRequestDetail extends GhReactable {
   reviewRequests: {
     nodes: ({ requestedReviewer: GhRequestedReviewer | null } | null)[] | null;
   } | null;
-  latestReviews: {
+  latestOpinionatedReviews: {
     nodes:
       | ({
           author: { login: string } | null;
@@ -1003,6 +1014,17 @@ const toMergeMethods = (
     : allowed;
 };
 
+const toAutoMerge = ({
+  autoMergeRequest,
+}: GhPullRequestDetail): PullRequestAutoMerge | null =>
+  autoMergeRequest === null
+    ? null
+    : {
+        method: mergeMethodNames.get(autoMergeRequest.mergeMethod) ?? "merge",
+        enabledBy: autoMergeRequest.enabledBy?.login ?? null,
+        enabledAt: autoMergeRequest.enabledAt,
+      };
+
 const toCommit = ({ commit }: { commit: GhCommit }): PullRequestCommit => ({
   oid: commit.oid,
   parentOid: present(commit.parents.nodes)[0]?.oid ?? null,
@@ -1063,15 +1085,20 @@ const toDetail = (
   viewerCanUpdate: pullRequest.viewerCanUpdate,
   viewerCanUpdateBranch: pullRequest.viewerCanUpdateBranch,
   viewerCanApplySuggestion: pullRequest.viewerCanApplySuggestion,
+  autoMerge: toAutoMerge(pullRequest),
+  viewerCanEnableAutoMerge: pullRequest.viewerCanEnableAutoMerge,
+  viewerCanDisableAutoMerge: pullRequest.viewerCanDisableAutoMerge,
   reviewDecision: toReviewDecision(pullRequest.reviewDecision),
   labels: present(pullRequest.labels?.nodes).map(toLabel),
   assignees: present(pullRequest.assignees?.nodes).map(toPerson),
   requestedReviewers: toRequestedReviewers(pullRequest),
-  reviews: present(pullRequest.latestReviews?.nodes).map((review) => ({
-    author: review.author?.login ?? "ghost",
-    state: reviewStates.get(review.state) ?? "commented",
-    submittedAt: review.submittedAt,
-  })),
+  reviews: present(pullRequest.latestOpinionatedReviews?.nodes).map(
+    (review) => ({
+      author: review.author?.login ?? "ghost",
+      state: reviewStates.get(review.state) ?? "commented",
+      submittedAt: review.submittedAt,
+    }),
+  ),
   commitsTotal: pullRequest.commits.totalCount,
 });
 

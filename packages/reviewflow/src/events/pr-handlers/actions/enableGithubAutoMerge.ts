@@ -49,6 +49,15 @@ function isAutoMergeNotAllowedGraphQLError(err: unknown): boolean {
   );
 }
 
+// the mergeable_state read before the mutation can lag behind github's: a status published just
+// before (reviewflow's own, on approval) leaves it "blocked" while github already sees the pull
+// request as mergeable and refuses to enable auto merge on it.
+function isPullRequestInCleanStatusGraphQLError(err: unknown): boolean {
+  return getGraphQLErrorMessages(err).some((message) =>
+    message.includes("is in clean status"),
+  );
+}
+
 const autoMergeNotAllowedCommentMarker =
   "<!-- reviewflow-auto-merge-not-allowed -->";
 
@@ -251,7 +260,9 @@ export const mergeOrEnableGithubAutoMerge = async <
 
   let triedToMerge = false;
 
-  if (isMergeableNow) {
+  const mergeMergeablePullRequest = async (): Promise<
+    MergeOrEnableGithubAutoMergeResult | undefined
+  > => {
     // github refuses to enable auto merge when the pull request can already be merged,
     // so when reviewflow steps are not all passed there is nothing to do but wait
     if (skipCheckMergeableState) {
@@ -290,7 +301,13 @@ export const mergeOrEnableGithubAutoMerge = async <
         },
         "Could not automerge",
       );
+      return undefined;
     }
+  };
+
+  if (isMergeableNow) {
+    const mergeResult = await mergeMergeablePullRequest();
+    if (mergeResult) return mergeResult;
   }
 
   try {
@@ -323,6 +340,11 @@ The pull request must be in a state where requirements have not yet been satisfi
         wasMerged: false,
         didFailedToEnableAutoMerge: true,
       };
+    }
+
+    if (!triedToMerge && isPullRequestInCleanStatusGraphQLError(error)) {
+      const mergeResult = await mergeMergeablePullRequest();
+      if (mergeResult) return mergeResult;
     }
 
     // nothing reviewflow can do until the repository admin turns the setting on: refresh the

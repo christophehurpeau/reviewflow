@@ -3,6 +3,40 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.7.0](https://github.com/christophehurpeau/reviewflow/compare/v7.6.0...v7.7.0) (2026-12-01)
+
+### Features
+
+* say why a blocked merge is refused and offer auto-merge
+
+Version bump for dependency: @reviewflow/sdk
+
+
+## [7.6.0](https://github.com/christophehurpeau/reviewflow/compare/v7.5.0...v7.6.0) (2026-11-30)
+
+Version bump for dependency: @reviewflow/sdk
+
+
+## [7.5.0](https://github.com/christophehurpeau/reviewflow/compare/v7.4.0...v7.5.0) (2026-11-26)
+
+Version bump for dependency: @reviewflow/sdk
+
+
+## [7.3.0](https://github.com/christophehurpeau/reviewflow/compare/v7.2.0...v7.3.0) (2026-11-23)
+
+Version bump for dependency: @reviewflow/sdk
+
+
+## [7.2.0](https://github.com/christophehurpeau/reviewflow/compare/v7.1.0...v7.2.0) (2026-11-23)
+
+Version bump for dependency: @reviewflow/sdk
+
+
+## [7.0.0](https://github.com/christophehurpeau/reviewflow/compare/v6.34.1...v7.0.0) (2026-11-20)
+
+Version bump for dependency: @reviewflow/sdk
+
+
 ## [6.34.1](https://github.com/christophehurpeau/reviewflow/compare/v6.34.0...v6.34.1) (2026-11-15)
 
 Version bump for dependency: @reviewflow/sdk

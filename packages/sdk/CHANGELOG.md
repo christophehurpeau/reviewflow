@@ -3,6 +3,49 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.7.0](https://github.com/christophehurpeau/reviewflow/compare/v7.6.0...v7.7.0) (2026-12-01)
+
+### Features
+
+* say why a blocked merge is refused and offer auto-merge
+
+## [7.6.0](https://github.com/christophehurpeau/reviewflow/compare/v7.5.0...v7.6.0) (2026-11-30)
+
+### Bug Fixes
+
+* **sdk:** do not count ssh connection masters as processes inside a worktree
+
+## [7.5.0](https://github.com/christophehurpeau/reviewflow/compare/v7.4.0...v7.5.0) (2026-11-26)
+
+### Features
+
+* **ui:** read the diff through a walkthrough or step by step from its entry points
+
+## [7.3.0](https://github.com/christophehurpeau/reviewflow/compare/v7.2.0...v7.3.0) (2026-11-23)
+
+### Features
+
+* **sdk:** raise the diff file budget to 1000 files
+
+## [7.2.0](https://github.com/christophehurpeau/reviewflow/compare/v7.1.0...v7.2.0) (2026-11-23)
+
+### Features
+
+* **sdk:** move DiffFileOrder from the ui to the sdk
+
+## [7.0.0](https://github.com/christophehurpeau/reviewflow/compare/v6.34.1...v7.0.0) (2026-11-20)
+
+### ⚠ BREAKING CHANGES
+
+* **sdk:** WorktreeRemovalStatus.processesInside is a ProcessInside[]
+  (pid, command, startedAt, launchedBy) instead of a count, and
+  countProcessesInside is renamed listProcessesInside.
+
+### Features
+
+* **sdk:** name the processes running inside a worktree
+* **sdk:** read the pull request title in the branch query
+
 ## [6.34.1](https://github.com/christophehurpeau/reviewflow/compare/v6.34.0...v6.34.1) (2026-11-15)
 
 ### Bug Fixes

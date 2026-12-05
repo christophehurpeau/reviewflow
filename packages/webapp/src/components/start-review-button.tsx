@@ -12,6 +12,7 @@ export function StartReviewButton({
 }: StartReviewButtonProps): ReactNode {
   return (
     <ActionButton
+      expectedDurationMs={1000}
       text="Start review"
       size="sm"
       errorToMessage={errorToMessage}

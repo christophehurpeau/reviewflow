@@ -31,7 +31,14 @@ function ChangeLine({ accent, sign, text }: ChangeLineProps): ReactNode {
 export function SuggestedChange({ value }: { value: string }): ReactNode {
   const original = use(SuggestionOriginalContext);
   if (original === null) {
-    return <CopyableCodeBlock size="sm" title="suggestion" text={value} />;
+    return (
+      <CopyableCodeBlock
+        variant="flat"
+        size="sm"
+        title="suggestion"
+        text={value}
+      />
+    );
   }
   const suggested = value === "" ? [] : value.split("\n");
   return (

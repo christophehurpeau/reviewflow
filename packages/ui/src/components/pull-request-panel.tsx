@@ -108,6 +108,7 @@ function TitleEditor({
         onPress={onDone}
       />
       <ActionButton
+        expectedDurationMs={1000}
         text="Save"
         accent="brand"
         variant="tonal"
@@ -435,6 +436,7 @@ function Assignees({
 
   return (
     <FormEditableSection<AssigneesValues>
+      submitExpectedDurationMs={1000}
       title="Assignees"
       editAriaLabel="Edit the pull request's assignees"
       cancelLabel="Cancel"
@@ -508,6 +510,7 @@ function Labels({ detail, candidates, onEdited }: CandidatesProps): ReactNode {
 
   return (
     <FormEditableSection<LabelsValues>
+      submitExpectedDurationMs={1000}
       title="Labels"
       editAriaLabel="Edit the pull request's labels"
       cancelLabel="Cancel"

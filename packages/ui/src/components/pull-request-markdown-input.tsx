@@ -1,4 +1,4 @@
-import { Box, Tab, Tabs, Text, View } from "alouette";
+import { AccentScope, Box, Tab, Tabs, Text, View } from "alouette";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { MarkdownEditor } from "../editor/markdown-editor.tsx";
@@ -47,7 +47,8 @@ function EditorSlot(props: MarkdownEditorProps): ReactNode {
 /**
  * A body GitHub renders as markdown, written as GitHub's own box is: the
  * source in the editor slot, and a preview rendered the way the timeline
- * shows it once sent.
+ * shows it once sent. Neutral whatever accent surrounds it: a field, not an
+ * action.
  */
 export function PullRequestMarkdownInput({
   value,
@@ -58,34 +59,36 @@ export function PullRequestMarkdownInput({
   const [mode, setMode] = useState<Mode>("write");
 
   return (
-    <View className="gap-xs">
-      <Tabs
-        aria-label={`${ariaLabel}, write or preview`}
-        value={mode}
-        onValueChange={(next) => {
-          setMode(next === "preview" ? "preview" : "write");
-        }}
-      >
-        <Tab value="write" label="Write" />
-        <Tab value="preview" label="Preview" />
-      </Tabs>
-      {mode === "write" ? (
-        <EditorSlot
-          // oxlint-disable-next-line jsx-a11y/no-autofocus -- forwarded to the editor, see above
-          autoFocus={autoFocus}
-          aria-label={ariaLabel}
-          value={value}
-          onChange={onChange}
-        />
-      ) : (
-        <Box className="surface lowered min-h-[96px] p-m">
-          {value.trim() === "" ? (
-            <Text className="text-sm text-muted">Nothing to preview.</Text>
-          ) : (
-            <MarkdownText github text={value} />
-          )}
-        </Box>
-      )}
-    </View>
+    <AccentScope accent="neutral">
+      <View className="gap-xs">
+        <Tabs
+          aria-label={`${ariaLabel}, write or preview`}
+          value={mode}
+          onValueChange={(next) => {
+            setMode(next === "preview" ? "preview" : "write");
+          }}
+        >
+          <Tab value="write" label="Write" />
+          <Tab value="preview" label="Preview" />
+        </Tabs>
+        {mode === "write" ? (
+          <EditorSlot
+            // oxlint-disable-next-line jsx-a11y/no-autofocus -- forwarded to the editor, see above
+            autoFocus={autoFocus}
+            aria-label={ariaLabel}
+            value={value}
+            onChange={onChange}
+          />
+        ) : (
+          <Box className="surface lowered min-h-[96px] p-m">
+            {value.trim() === "" ? (
+              <Text className="text-sm text-muted">Nothing to preview.</Text>
+            ) : (
+              <MarkdownText github text={value} />
+            )}
+          </Box>
+        )}
+      </View>
+    </AccentScope>
   );
 }

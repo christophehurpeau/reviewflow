@@ -5,8 +5,10 @@ import type { AppContext } from "../../context/AppContext.ts";
 import type { PostSlackMessageResult } from "../../context/slack/TeamSlack.ts";
 import * as slackUtils from "../../slack/utils.ts";
 import { ExcludesNullish } from "../../utils/Excludes.ts";
+import { checkIfIsThisBot } from "../../utils/github/isBotUser.ts";
 import { getReviewsState } from "../../utils/github/pullRequest/reviews.ts";
 import { createSlackMessageWithSecondaryBlock } from "../../utils/slack/createSlackMessageWithSecondaryBlock.ts";
+import { syncAutoApproval } from "./actions/syncAutoApproval.ts";
 import { updateAfterReviewChange } from "./actions/updateAfterReviewChange.ts";
 import { updateSlackHomeForPr } from "./actions/utils/updateSlackHome.ts";
 import { createPullRequestHandler } from "./utils/createPullRequestHandler.ts";
@@ -104,6 +106,14 @@ export default function reviewSubmitted(
               reviewsState,
             ),
           ]);
+
+          if (!checkIfIsThisBot(reviewer!)) {
+            await syncAutoApproval({
+              pullRequest: updatedPr,
+              context,
+              repoContext,
+            });
+          }
         }
 
         const createTeamsRegex = () => {

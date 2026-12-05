@@ -55,8 +55,9 @@ const submitBlocker = (
 /**
  * "Review changes", ending the Review tab's sticky toolbar: the verdict, a
  * summary and the inline comments the diff collected, sent as one review.
- * Brand while comments are pending, so an unsent review is not forgotten. Never
- * offered to the author, whom GitHub lets comment but not review. A review
+ * Brand while comments are pending, so an unsent review is not forgotten; the
+ * dialog turns danger while requesting changes. Never offered to the author,
+ * whom GitHub lets comment but not review. A review
  * pinned to a head since replaced only comments: a verdict is given on the
  * code as it stands, which the server checks too.
  */
@@ -76,6 +77,7 @@ export function PullRequestReviewButton({
     shas !== null && latest !== null && shas.head !== latest.head;
   const event = headMoved ? "comment" : chosen;
   const blocker = submitBlocker(event, body, comments.length);
+  const verdictAccent = event === "requestChanges" ? "danger" : "brand";
 
   return (
     <>
@@ -96,7 +98,7 @@ export function PullRequestReviewButton({
         visible={open}
         title="Review changes"
         size="lg"
-        accent="brand"
+        accent={verdictAccent}
         footer={
           <>
             <Button
@@ -108,8 +110,9 @@ export function PullRequestReviewButton({
               }}
             />
             <ActionButton
+              expectedDurationMs={1000}
               text="Submit review"
-              accent="brand"
+              accent={verdictAccent}
               variant="tonal"
               disabledReason={blocker}
               errorMessageVariant="flat"
@@ -142,9 +145,9 @@ export function PullRequestReviewButton({
             value={body}
             onChange={summary.setText}
           />
-          {/* TODO: rows stretch to the full width once alouette allows it: https://github.com/christophehurpeau/alouette/issues/397 */}
           <RadioGroup
             aria-label="Verdict"
+            className="self-stretch"
             value={event}
             onValueChange={(next) => {
               if (isReviewEvent(next)) setChosen(next);

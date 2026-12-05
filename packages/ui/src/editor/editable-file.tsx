@@ -272,6 +272,7 @@ export function EditableFile({
         />
       ) : null}
       <ActionButton
+        expectedDurationMs={100}
         text="Save"
         accent="brand"
         disabled={!savable}

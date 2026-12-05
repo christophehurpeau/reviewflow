@@ -413,4 +413,87 @@ describe("tryToAutomerge", (): void => {
     );
     expect(result).toEqual({ wasMerged: false, isRescheduled: true });
   });
+
+  test("merges right away when github refuses auto merge because the stale blocked state is already clean", async (): Promise<void> => {
+    graphql.mockRejectedValueOnce(
+      createGraphQLError(
+        "enablePullRequestAutoMerge",
+        "Pull request Pull request is in clean status",
+      ),
+    );
+
+    const result = await tryToAutomerge({
+      pullRequest: {
+        ...createPullRequest([autoMergeLabel]),
+        mergeable_state: "blocked",
+      },
+      context: createContext(),
+      repoContext: createRepoContext(),
+      reviewflowPrContext,
+      stepsState: createStepsState(true),
+    });
+
+    expect(merge).toHaveBeenCalledTimes(1);
+    expect(reschedule).not.toHaveBeenCalled();
+    expect(result).toEqual({ wasMerged: true });
+  });
+
+  test("waits instead of merging when github reports clean status but a step is not passed", async (): Promise<void> => {
+    graphql.mockRejectedValueOnce(
+      createGraphQLError(
+        "enablePullRequestAutoMerge",
+        "Pull request Pull request is in clean status",
+      ),
+    );
+
+    const result = await tryToAutomerge({
+      pullRequest: {
+        ...createPullRequest([autoMergeLabel]),
+        mergeable_state: "blocked",
+      },
+      context: createContext(),
+      repoContext: createRepoContext(),
+      reviewflowPrContext,
+      stepsState: createStepsState(false),
+    });
+
+    expect(merge).not.toHaveBeenCalled();
+    expect(reschedule).toHaveBeenCalledWith(
+      expect.anything(),
+      { number: 30 },
+      "short",
+      undefined,
+    );
+    expect(result).toEqual({ wasMerged: false, isRescheduled: true });
+  });
+
+  test("reschedules when the merge fails after github reports clean status", async (): Promise<void> => {
+    graphql.mockRejectedValueOnce(
+      createGraphQLError(
+        "enablePullRequestAutoMerge",
+        "Pull request Pull request is in clean status",
+      ),
+    );
+    merge.mockRejectedValueOnce(new Error("Pull Request is not mergeable"));
+
+    const result = await tryToAutomerge({
+      pullRequest: {
+        ...createPullRequest([autoMergeLabel]),
+        mergeable_state: "blocked",
+      },
+      context: createContext(),
+      repoContext: createRepoContext(),
+      reviewflowPrContext,
+      stepsState: createStepsState(true),
+    });
+
+    expect(merge).toHaveBeenCalledTimes(1);
+    expect(reschedule).toHaveBeenCalledWith(
+      expect.anything(),
+      { number: 30 },
+      "long+timeout",
+      undefined,
+    );
+    expect(result).toEqual({ wasMerged: false, isRescheduled: true });
+  });
 });

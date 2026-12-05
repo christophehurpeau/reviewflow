@@ -47,29 +47,31 @@ export function groupReviewsState(
 ): ReviewersGroupedByState {
   const reviews: ReviewersGroupedByState = createEmptyReviews();
 
-  reviewsState.reviewersWithState.forEach(({ state, review, ...reviewer }) => {
-    if (state === "REVIEW_REQUESTED") {
-      const requestedAt =
-        requestedNow?.reviewerId === reviewer.id
-          ? requestedNow.at
-          : previous?.reviewRequested?.find(({ id }) => id === reviewer.id)
-              ?.requestedAt;
-      reviews.reviewRequested.push(
-        requestedAt ? { ...reviewer, requestedAt } : reviewer,
-      );
-    } else {
-      reviews[getKeyFromState(state)].push(reviewer);
-    }
-    // a request replaces the state a reviewer had reached, so the fact that
-    // they reviewed is recorded apart from the group they end up in
-    if (review) {
-      reviews.reviewed!.push({
-        id: reviewer.id,
-        login: reviewer.login,
-        ...review,
-      });
-    }
-  });
+  reviewsState.reviewersWithState.forEach(
+    ({ state, review, authorAssociation, ...reviewer }) => {
+      if (state === "REVIEW_REQUESTED") {
+        const requestedAt =
+          requestedNow?.reviewerId === reviewer.id
+            ? requestedNow.at
+            : previous?.reviewRequested?.find(({ id }) => id === reviewer.id)
+                ?.requestedAt;
+        reviews.reviewRequested.push(
+          requestedAt ? { ...reviewer, requestedAt } : reviewer,
+        );
+      } else {
+        reviews[getKeyFromState(state)].push(reviewer);
+      }
+      // a request replaces the state a reviewer had reached, so the fact that
+      // they reviewed is recorded apart from the group they end up in
+      if (review) {
+        reviews.reviewed!.push({
+          id: reviewer.id,
+          login: reviewer.login,
+          ...review,
+        });
+      }
+    },
+  );
 
   reviews.teamReviewRequested = reviewsState.requestedTeam;
 

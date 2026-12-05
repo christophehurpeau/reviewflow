@@ -1,6 +1,6 @@
 {
   "name": "@reviewflow/webapp-server",
-  "version": "6.34.0",
+  "version": "7.7.0",
   "private": true,
   "description": "serves the reviewflow webapp, its oauth flows and its resources websocket",
   "homepage": "https://github.com/christophehurpeau/reviewflow",
@@ -52,7 +52,7 @@
     "simple-oauth2": "5.1.0"
   },
   "devDependencies": {
-    "@pob/rollup-esbuild": "11.4.0",
+    "@pob/rollup-esbuild": "11.6.0",
     "@types/cookie": "0.6.0",
     "@types/cookie-parser": "1.4.10",
     "@types/express": "5.0.6",

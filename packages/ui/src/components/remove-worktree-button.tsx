@@ -1,14 +1,20 @@
 import type {
   LocalOnlyIgnored,
+  ProcessInside,
   WorktreeRemovalResult,
   WorktreeRemovalStatus,
 } from "@reviewflow/sdk";
-import { pluralOf, worktreeRemovalRefusals } from "@reviewflow/sdk";
+import {
+  formatRelativeDate,
+  pluralOf,
+  worktreeRemovalRefusals,
+} from "@reviewflow/sdk";
 import {
   Button,
   Checkbox,
   Code,
   ConfirmationMessage,
+  IndeterminateCircularProgress,
   Text,
   View,
   WarningAlertDialog,
@@ -20,6 +26,49 @@ import { useRef, useState } from "react";
 import { errorToMessage } from "../services/errorToMessage.ts";
 
 const visibleIgnored = 10;
+const visibleProcesses = 10;
+
+interface ProcessEntryProps {
+  process: ProcessInside;
+}
+
+function ProcessEntry({ process }: ProcessEntryProps): ReactNode {
+  const details = [
+    process.launchedBy === null ? null : `from ${process.launchedBy}`,
+    `pid ${String(process.pid)}`,
+    process.startedAt === null
+      ? null
+      : `started ${formatRelativeDate(process.startedAt)}`,
+  ].filter((detail) => detail !== null);
+  return (
+    <View className="flex-row flex-wrap items-center gap-xs">
+      <Code>{process.command}</Code>
+      <Text className="text-sm text-muted">{details.join(", ")}</Text>
+    </View>
+  );
+}
+
+export interface ProcessesInsideProps {
+  processes: ProcessInside[] | null;
+}
+
+/** Names what the processes refusal counts, so the reader knows which window or tab to close. */
+export function ProcessesInside({
+  processes,
+}: ProcessesInsideProps): ReactNode {
+  if (processes === null || processes.length === 0) return null;
+  const hidden = processes.length - visibleProcesses;
+  return (
+    <View className="gap-xxs">
+      {processes.slice(0, visibleProcesses).map((process) => (
+        <ProcessEntry key={process.pid} process={process} />
+      ))}
+      {hidden > 0 ? (
+        <Text className="text-sm text-muted">{`and ${String(hidden)} more`}</Text>
+      ) : null}
+    </View>
+  );
+}
 
 interface IgnoredEntryProps {
   entry: LocalOnlyIgnored;
@@ -89,7 +138,7 @@ export interface WorktreeRemovalMessagesProps {
   check: WorktreeRemovalCheck;
 }
 
-/** Every refusal, or the all-clear; the notice; then the ignored files the removal takes. */
+/** Every refusal, or the all-clear; the processes inside; the notice; then the ignored files the removal takes. */
 export function WorktreeRemovalMessages({
   check,
 }: WorktreeRemovalMessagesProps): ReactNode {
@@ -107,6 +156,7 @@ export function WorktreeRemovalMessages({
           request, and nothing runs inside.
         </ConfirmationMessage>
       ) : null}
+      <ProcessesInside processes={check.status.processesInside} />
       {check.notice === null ? null : (
         <Text className="text-sm text-muted">{check.notice}</Text>
       )}
@@ -121,6 +171,28 @@ interface CheckState {
 }
 
 const unread: CheckState = { check: null, error: null };
+
+/** a `git status` and a process scan: answered in about a second */
+const expectedCheckDurationMs = 1000;
+
+function CheckInProgress(): ReactNode {
+  return (
+    <View
+      className="flex-row items-center gap-xs"
+      role="status"
+      aria-label="Checking the worktree"
+    >
+      <IndeterminateCircularProgress
+        loading
+        expectedDurationMs={expectedCheckDurationMs}
+        size="xs"
+      />
+      <Text className="flex-1 text-sm text-muted">
+        Checking for uncommitted files, unpushed commits and processes inside…
+      </Text>
+    </View>
+  );
+}
 
 const branchDetails =
   "Only the local branch: git refuses while it is unmerged, and the remote is never touched.";
@@ -220,13 +292,13 @@ export function RemoveWorktreeButton({
     pickedDeleteBranch ?? (branch !== null && check?.branchSpent === true);
   const offersCloseProcesses =
     closeProcessesOption !== undefined &&
-    (check?.status.processesInside ?? 0) > 0;
+    (check?.status.processesInside?.length ?? 0) > 0;
   const closeProcesses = offersCloseProcesses && pickedCloseProcesses;
   // the host ends them before its server reads the status again, so only the other refusals count here
   const removable =
     check !== null &&
     worktreeRemovalRefusals(
-      closeProcesses ? { ...check.status, processesInside: 0 } : check.status,
+      closeProcesses ? { ...check.status, processesInside: [] } : check.status,
     ).length === 0;
 
   const open = (): void => {
@@ -264,13 +336,7 @@ export function RemoveWorktreeButton({
         </WarningMessage>
       );
     }
-    if (check === null) {
-      return (
-        <Text className="text-sm text-muted">
-          Checking for uncommitted files, unpushed commits and processes inside…
-        </Text>
-      );
-    }
+    if (check === null) return <CheckInProgress />;
     return <WorktreeRemovalMessages check={check} />;
   })();
 
@@ -287,6 +353,7 @@ export function RemoveWorktreeButton({
         onPress={open}
       />
       <WarningAlertDialog
+        expectedDurationMs={1000}
         visible={confirming}
         title={title}
         confirmText={confirmText}
