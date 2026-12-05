@@ -239,8 +239,8 @@ importers:
         specifier: 15.1.0
         version: 15.1.0
       mingo:
-        specifier: 7.2.7
-        version: 7.2.7
+        specifier: 7.2.8
+        version: 7.2.8
       nightingale:
         specifier: 18.2.0
         version: 18.2.0
@@ -6539,8 +6539,8 @@ packages:
     resolution: {integrity: sha512-I9jwMn07Sy/IwOj3zVkVik2JTvgpaykDZEigL6Rx6N9LbMywwUSMtxET+7lVoDLLd3O3IXwJwvuuns8UB/HeAg==}
     engines: {node: '>=4'}
 
-  mingo@7.2.7:
-    resolution: {integrity: sha512-4IRY2mkJlAv/RmnLrXJyP01T6JW9tmD8NmOC7ANgTUW6B1AU8enDySHWREdMvY2yBv0xuQ1hzA1d4fEHYgDoXw==}
+  mingo@7.2.8:
+    resolution: {integrity: sha512-b17UoITSl4aT6/6EYHFwX4V3ljbWaEwb2hg7cWFQSZn2oW/V/eJCzmZUKbWZsSEMoxKfa/r/Q5x7nZE9L59iQA==}
 
   minimatch@10.2.6:
     resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
@@ -13729,7 +13729,7 @@ snapshots:
     dependencies:
       liwi-store: 15.1.0
       liwi-subscribe-store: 15.1.0
-      mingo: 7.2.7
+      mingo: 7.2.8
       mongodb: 7.7.0
       nightingale-logger: 18.2.0
     transitivePeerDependencies:
@@ -14409,7 +14409,7 @@ snapshots:
 
   min-indent@1.0.1: {}
 
-  mingo@7.2.7: {}
+  mingo@7.2.8: {}
 
   minimatch@10.2.6:
     dependencies:
@@ -15157,7 +15157,7 @@ snapshots:
     dependencies:
       liwi-resources-client: 15.2.0
       liwi-store: 15.1.0
-      mingo: 7.2.7
+      mingo: 7.2.8
       nightingale-logger: 18.2.0
       react: 19.3.0
 
