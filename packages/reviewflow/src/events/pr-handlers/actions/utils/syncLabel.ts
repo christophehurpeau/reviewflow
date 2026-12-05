@@ -152,17 +152,15 @@ export async function syncLabels<EventName extends EmitterWebhookEventName>(
 
   let updatedLabels: LabelResponse[] = pullRequest.labels;
 
-  if (labelsToRemove.length > 0) {
-    for (const label of labelsToRemove) {
-      try {
-        updatedLabels = await removeLabel(context, pullRequest, label);
-      } catch (error) {
-        // can happen on old prs without all labels reviewflow expects
-        if ((error as any).status === 404) {
-          // do nothing, continue
-        } else {
-          throw error;
-        }
+  for (const label of labelsToRemove) {
+    try {
+      updatedLabels = await removeLabel(context, pullRequest, label);
+    } catch (error) {
+      // can happen on old prs without all labels reviewflow expects
+      if ((error as any).status === 404) {
+        // do nothing, continue
+      } else {
+        throw error;
       }
     }
   }
