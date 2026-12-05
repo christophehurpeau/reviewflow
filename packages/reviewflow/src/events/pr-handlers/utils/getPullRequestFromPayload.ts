@@ -20,9 +20,8 @@ export type PullRequestFromProbotEvent<
         issue: ProbotEvent<EventsWithIssue>["payload"]["issue"];
       }
     ? PullRequestFromEventWithIssue
-    :
-        | ProbotEvent<EventsWithPullRequest>["payload"]["pull_request"]
-        | PullRequestFromEventWithIssue;
+    : | ProbotEvent<EventsWithPullRequest>["payload"]["pull_request"]
+      | PullRequestFromEventWithIssue;
 
 /** deprecated */
 export const getPullRequestFromPayload = <
