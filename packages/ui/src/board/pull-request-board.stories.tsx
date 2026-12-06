@@ -191,7 +191,10 @@ const liveEvents = {
   move: "Live event: #455 gets changes requested",
   add: "Live event: a review is requested on #521",
   remove: "Live event: #482 is merged",
+  readError: "Background read fails",
 };
+
+const readErrorMessage = "reviewflow answered 502: bad gateway";
 
 interface LiveBoardProps {
   onOpenPullRequest: PullRequestBoardProps["onOpenPullRequest"];
@@ -220,6 +223,12 @@ function LiveBoard({ onOpenPullRequest }: LiveBoardProps): ReactNode {
             <LiveEventButton
               label={liveEvents.remove}
               onPress={pushOnPress(fixtures.withPrRemoved)}
+            />
+            <LiveEventButton
+              label={liveEvents.readError}
+              onPress={() => {
+                live.pushError(readErrorMessage);
+              }}
             />
           </View>
           <PullRequestBoard onOpenPullRequest={onOpenPullRequest} />
@@ -368,6 +377,34 @@ export const PressHeldRowStory: StoryObj<typeof PullRequestBoard> = {
         });
       },
     );
+  },
+};
+
+export const ReadErrorHeldStory: StoryObj<typeof PullRequestBoard> = {
+  name: "PullRequestBoard Read error held under the pointer",
+  render: () => <LiveBoard onOpenPullRequest={fn()} />,
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+    await waitFor(async () => {
+      await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
+    });
+
+    await step("a read failing in the background is held back", async () => {
+      await userEvent.hover(rowOf(canvas, "490"));
+      pushLiveEvent(canvas, liveEvents.readError);
+      await expectNotice(canvas, "1 update");
+      await expect(canvas.queryByText(readErrorMessage)).toBeNull();
+    });
+
+    await step("pressing the notice shows it above the rows", async () => {
+      // This run drops alouette's classes, so the notice takes layout space
+      // here and its arrival shifted the rows: presses are swallowed until
+      // they have settled.
+      await wait(listHoldTimingsMs.settle + 100);
+      await userEvent.click(canvas.getByRole("button", { name: "1 update" }));
+      await expect(await canvas.findByText(readErrorMessage)).toBeVisible();
+      await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
+    });
   },
 };
 

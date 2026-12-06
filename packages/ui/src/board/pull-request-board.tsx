@@ -10,14 +10,7 @@ import {
   matchesBoardFilters,
 } from "@reviewflow/sdk";
 import type { Accent, SVGIconElement } from "alouette";
-import {
-  EmptyState,
-  IconButton,
-  ListHoldScope,
-  Text,
-  View,
-  WarningMessage,
-} from "alouette";
+import { EmptyState, IconButton, ListHoldScope, Text, View } from "alouette";
 import { ArrowsClockwiseRegularIcon } from "alouette-icons/phosphor-icons/ArrowsClockwise";
 import { ConfettiRegularIcon } from "alouette-icons/phosphor-icons/Confetti";
 import { FunnelRegularIcon } from "alouette-icons/phosphor-icons/Funnel";
@@ -29,7 +22,11 @@ import { errorToMessage } from "../services/errorToMessage.ts";
 import { formatDataAge } from "../services/formatDataAge.ts";
 import { BoardFiltersBar } from "./board-filters.tsx";
 import { useBoardDataSource } from "./dataSource.ts";
-import { BoardClosedView, BoardOpenView } from "./held-board-views.tsx";
+import {
+  BoardClosedView,
+  BoardOpenView,
+  BoardReadError,
+} from "./held-board-views.tsx";
 import type { BoardSection } from "./heldBoard.ts";
 import { extraSectionGroupKey } from "./heldBoard.ts";
 import type { BoardRowInfo } from "./pull-request-row.tsx";
@@ -316,10 +313,18 @@ export function PullRequestBoard({
           onChange={filtering.onChange}
         />
       )}
-      {notConfigured || readError === null ? null : (
-        <WarningMessage>{errorToMessage(readError)}</WarningMessage>
-      )}
-      {body === null ? null : <ListHoldScope>{body}</ListHoldScope>}
+      <ListHoldScope>
+        <View className="gap-l">
+          <BoardReadError
+            message={
+              notConfigured || readError === null
+                ? null
+                : errorToMessage(readError)
+            }
+          />
+          {body}
+        </View>
+      </ListHoldScope>
     </View>
   );
 }

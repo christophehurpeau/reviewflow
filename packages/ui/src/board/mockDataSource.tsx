@@ -55,13 +55,19 @@ export interface LiveMockBoard {
   source: BoardDataSource;
   /** What a live event does: the board changes with no gesture from the user. */
   push: (update: MockBoardUpdate) => void;
+  /** What a read failing in the background does: the board keeps its last answer. */
+  pushError: (error: string | null) => void;
 }
 
 /** A board data source whose board is replaced on demand, the way a live source replaces it on an event. */
 export const createLiveMockBoard = (
   options: MockBoardOptions = {},
 ): LiveMockBoard => {
-  let value = options.board?.value ?? fixtures.boardResponse;
+  let state: BoardReadState<ReviewflowBoardResponse> = {
+    value: options.board?.value ?? fixtures.boardResponse,
+    reading: false,
+    error: null,
+  };
   const listeners = new Set<() => void>();
   const subscribe = (listener: () => void): (() => void) => {
     listeners.add(listener);
@@ -69,22 +75,27 @@ export const createLiveMockBoard = (
       listeners.delete(listener);
     };
   };
-  const getValue = (): ReviewflowBoardResponse => value;
+  const getState = (): BoardReadState<ReviewflowBoardResponse> => state;
+  const setState = (next: BoardReadState<ReviewflowBoardResponse>): void => {
+    state = next;
+    listeners.forEach((listener) => {
+      listener();
+    });
+  };
 
   return {
     source: {
       ...createMockBoardSource(options),
-      useBoard: () => ({
-        value: useSyncExternalStore(subscribe, getValue, getValue),
-        reading: false,
-        error: null,
-      }),
+      useBoard: () => useSyncExternalStore(subscribe, getState, getState),
     },
     push: (update) => {
-      value = update(value);
-      listeners.forEach((listener) => {
-        listener();
+      setState({
+        ...state,
+        value: state.value === null ? null : update(state.value),
       });
+    },
+    pushError: (error) => {
+      setState({ ...state, error });
     },
   };
 };

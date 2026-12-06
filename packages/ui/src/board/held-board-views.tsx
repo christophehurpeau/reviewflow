@@ -1,5 +1,11 @@
 import type { PullRequestRef, ReviewflowBoardPr } from "@reviewflow/sdk";
-import { Text, View, useHeldList } from "alouette";
+import {
+  HeldListItem,
+  Text,
+  View,
+  WarningMessage,
+  useHeldList,
+} from "alouette";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { formatDay } from "../services/groupByDay.ts";
@@ -30,6 +36,31 @@ function useLastSeenHeadings(
   const headings = mergeBoardSectionHeadings(lastSeen, incoming);
   if (!areSameBoardSectionHeadings(lastSeen, headings)) setLastSeen(headings);
   return headings;
+}
+
+const readErrorKey = (): string => "read-error";
+
+export interface BoardReadErrorProps {
+  message: string | null;
+}
+
+/**
+ * The read error as a row of the held board. Standing above the buckets, it
+ * pushes every row down when it arrives: held like them, it waits while a row
+ * is about to be pressed, and its arrival is a move the scope guards presses
+ * against. Must render inside the board's `ListHoldScope`.
+ */
+export function BoardReadError({ message }: BoardReadErrorProps): ReactNode {
+  const entries = useHeldList({
+    items: message === null ? [] : [message],
+    keyOf: readErrorKey,
+  });
+
+  return entries.map((entry) => (
+    <HeldListItem key={entry.key} entry={entry}>
+      <WarningMessage>{entry.item}</WarningMessage>
+    </HeldListItem>
+  ));
 }
 
 interface HeldBoardViewProps {
