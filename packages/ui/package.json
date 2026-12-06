@@ -96,7 +96,7 @@
     "@storybook/react-native": "10.7.3",
     "@types/react": "19.3.3",
     "@typescript/native": "npm:typescript@7.0.2",
-    "alouette": "26.0.2",
+    "alouette": "26.1.0",
     "colorjs.io": "0.7.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -108,7 +108,7 @@
     "typescript": "npm:@typescript/typescript6@6.0.2"
   },
   "peerDependencies": {
-    "alouette": "^26.0.2",
+    "alouette": "^26.1.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "react-native": "*",
