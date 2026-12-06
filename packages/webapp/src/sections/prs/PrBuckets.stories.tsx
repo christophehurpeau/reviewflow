@@ -151,7 +151,7 @@ const meta = {
   component: PrBuckets,
   parameters: {
     componentSubtitle:
-      "The open pull requests under their two groups, held still while a row is about to be pressed",
+      "The open pull requests under their two groups, held still under the pointer",
   },
 } satisfies Meta<typeof PrBuckets>;
 

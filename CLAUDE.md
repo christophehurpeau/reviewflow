@@ -97,9 +97,9 @@ the other reads as a double elevation.
 
 A list fed by a subscription (a `react-liwi` resource read with
 `subscribe: true`, the board's data source) whose rows can be pressed never
-moves under a press: it renders the entries of `useHeldList` inside a
-`ListHoldScope`, each row in a `HeldListItem`. Use the `alouette-live-lists`
-skill.
+moves under the pointer, so that a press lands on the row aimed at: it renders
+the entries of `useHeldList` inside a `ListHoldScope`, each row in a
+`HeldListItem`. Use the `alouette-live-lists` skill.
 
 The webapp ships its own palette instead of alouette's default: GitHub-Primer
 hues (green `brand` and `success`, Primer blue, red, amber, cool grays) declared

@@ -101,10 +101,11 @@ function BoardLoading(): ReactNode {
  * Reads through the {@link BoardDataSource} of its provider and renders no
  * frame: the app's screen owns the page column and the scrolling.
  *
- * The rows are held still while the user is about to press one (alouette's
- * `ListHoldScope`): what the data source sends meanwhile is announced by a
- * notice and applied after. Inside an app's own `ListHoldScope`, the board
- * joins it.
+ * The rows are held still while the pointer is over them, while keyboard
+ * focus or a touch is inside them, and while a menu opened from them is open
+ * (alouette's `ListHoldScope`), so a press lands on the row aimed at: what the
+ * data source sends meanwhile is announced by a notice and applied after.
+ * Inside an app's own `ListHoldScope`, the board joins it.
  */
 export function PullRequestBoard({
   onOpenPullRequest,
