@@ -157,6 +157,7 @@ interface FilterSearchProps {
 function FilterSearch({ value, onChange }: FilterSearchProps): ReactNode {
   const [text, setText] = useState(value ?? "");
   const [committed, setCommitted] = useState(value);
+  const [seenValue, setSeenValue] = useState(value);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const cancelCommit = (): void => {
@@ -164,10 +165,16 @@ function FilterSearch({ value, onChange }: FilterSearchProps): ReactNode {
   };
   useEffect(() => cancelCommit, []);
 
-  // the filters can change from outside: "Clear filters", a link
-  if (value !== committed) {
-    setCommitted(value);
-    setText(value ?? "");
+  // The filters can change from outside: "Clear filters", a link. Compared
+  // when `value` changes, not on every render: an app that keeps the filters
+  // in its url hands a commit back some renders later, and the value it still
+  // holds meanwhile is not a change.
+  if (value !== seenValue) {
+    setSeenValue(value);
+    if (value !== committed) {
+      setCommitted(value);
+      setText(value ?? "");
+    }
   }
 
   return (

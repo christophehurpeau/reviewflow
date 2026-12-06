@@ -8,7 +8,8 @@ export interface DayGroup<Item> {
 
 export const unknownDay = "Unknown date";
 
-const formatDay = (date: IsoDateTime | null): string =>
+/** The heading `groupByDay` files a date under, in the viewer's locale and time zone. */
+export const formatDay = (date: IsoDateTime | null): string =>
   date === null
     ? unknownDay
     : new Date(date).toLocaleDateString([], {

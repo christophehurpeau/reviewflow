@@ -1,45 +1,25 @@
-import type {
-  PrFilters,
-  PrSummary,
-  QueryMyPrsParams,
-  ReviewRequestVerb,
-} from "@reviewflow/modules";
-import { groupByDay, matchesPrFilters } from "@reviewflow/modules";
-import { PressableListItem, Text, View } from "alouette";
+import type { PrSummary, ReviewRequestVerb } from "@reviewflow/modules";
+import { HeldListItem, PressableListItem, Text, View } from "alouette";
 import type { Accent, SVGIconElement } from "alouette";
 import type { ReactNode } from "react";
-import type { ResourceResult } from "react-liwi";
 import { ListSection } from "#/components/list-section.tsx";
 import { PrRow } from "#/components/pr-row.tsx";
 import { ResourceView } from "#/components/resource-view.tsx";
 import { SkeletonList } from "#/components/skeleton.tsx";
-
-export type PrBucketResource = ResourceResult<PrSummary[], QueryMyPrsParams>;
-
-/**
- * A bucket is only worth a section while it can still show something: rows, a
- * skeleton or an error. An empty bucket leaves the page instead of stating it
- * is empty.
- */
-export const hasBucketContent = (
-  prs: PrBucketResource,
-  pending: boolean,
-  filters: PrFilters = {},
-): boolean => {
-  if (pending || !prs.fetched) return true;
-  return (
-    prs.error !== undefined ||
-    prs.data.some((pr) => matchesPrFilters(pr, filters))
-  );
-};
+import type { PrBucketEntry, PrBucketResource } from "./prBucketRows.ts";
+import { isBucketSectionShown } from "./prBucketRows.ts";
 
 interface PrBucketSectionProps {
   title: string;
   icon: SVGIconElement;
   accent?: Accent;
+  /** the bucket's read: its skeleton, its error and its total */
   prs: PrBucketResource;
   pending?: boolean;
-  filters?: PrFilters;
+  /** the bucket's rows as `useHeldList` holds them, filters applied */
+  entries: readonly PrBucketEntry[];
+  /** how many rows the bucket lists upstream under the filters, which the held entries can differ from */
+  listed: number;
   /** off where the section title already states it */
   showDraft?: boolean;
   /** off where the section is about something other than the checks */
@@ -54,9 +34,25 @@ interface PrBucketSectionProps {
   onSelectPr: (pr: PrSummary) => void;
   /** the section's own control on each row, if it has one */
   renderAction?: (pr: PrSummary) => ReactNode;
-  /** splits the rows under a heading per day of this date, in their order */
-  dayOf?: (pr: PrSummary) => Date | undefined;
+  /** the entries' placement is their day: splits the rows under a heading per day, in their order */
+  splitByDay?: boolean;
 }
+
+interface DayEntries {
+  day: string;
+  entries: PrBucketEntry[];
+}
+
+const groupByPlacement = (entries: readonly PrBucketEntry[]): DayEntries[] => {
+  const days = new Map<string, PrBucketEntry[]>();
+  for (const entry of entries) {
+    const day = entry.placement ?? "";
+    const ofDay = days.get(day);
+    if (ofDay === undefined) days.set(day, [entry]);
+    else ofDay.push(entry);
+  }
+  return [...days].map(([day, ofDay]) => ({ day, entries: ofDay }));
+};
 
 interface TruncatedCountProps {
   prs: PrBucketResource;
@@ -82,7 +78,8 @@ export function PrBucketSection({
   accent,
   prs,
   pending = false,
-  filters = {},
+  entries,
+  listed,
   showDraft,
   showPassedChecks,
   showReRequests,
@@ -90,31 +87,35 @@ export function PrBucketSection({
   currentUserLogin,
   onSelectPr,
   renderAction,
-  dayOf,
+  splitByDay = false,
 }: PrBucketSectionProps): ReactNode {
-  if (!hasBucketContent(prs, pending, filters)) return null;
+  if (!isBucketSectionShown(prs, pending, entries)) return null;
 
-  const renderRow = (pr: PrSummary): ReactNode => (
-    <PressableListItem
-      key={pr._id}
-      // a button row would nest the action's button inside it
-      role="listitem"
-      aria-label={`Open ${pr.orgLogin}/${pr.repoName}#${pr.number} ${pr.title}`}
-      actions={renderAction?.(pr)}
-      onPress={() => {
-        onSelectPr(pr);
-      }}
-    >
-      <PrRow
-        pr={pr}
-        showDraft={showDraft}
-        showPassedChecks={showPassedChecks}
-        showReRequests={showReRequests}
-        reviewRequestVerb={reviewRequestVerb}
-        currentUserLogin={currentUserLogin}
-      />
-    </PressableListItem>
-  );
+  const renderRow = (entry: PrBucketEntry): ReactNode => {
+    const { pr } = entry.item;
+    return (
+      <HeldListItem key={entry.key} entry={entry}>
+        <PressableListItem
+          // a button row would nest the action's button inside it
+          role="listitem"
+          aria-label={`Open ${pr.orgLogin}/${pr.repoName}#${pr.number} ${pr.title}`}
+          actions={renderAction?.(pr)}
+          onPress={() => {
+            onSelectPr(pr);
+          }}
+        >
+          <PrRow
+            pr={pr}
+            showDraft={showDraft}
+            showPassedChecks={showPassedChecks}
+            showReRequests={showReRequests}
+            reviewRequestVerb={reviewRequestVerb}
+            currentUserLogin={currentUserLogin}
+          />
+        </PressableListItem>
+      </HeldListItem>
+    );
+  };
 
   return (
     <ListSection title={title} icon={icon} accent={accent}>
@@ -123,33 +124,29 @@ export function PrBucketSection({
         pending={pending}
         loading={<SkeletonList rows={2} />}
       >
-        {(prList) => {
-          const shownPrs = prList.filter((pr) => matchesPrFilters(pr, filters));
-
-          return (
-            <View>
-              {dayOf === undefined ? (
-                <View role="list" className="gap-xs">
-                  {shownPrs.map(renderRow)}
-                </View>
-              ) : (
-                <View className="gap-m">
-                  {groupByDay(shownPrs, dayOf).map(({ day, items }) => (
-                    <View key={day} className="gap-xs">
-                      <Text className="text-xs font-body-bold text-muted">
-                        {day}
-                      </Text>
-                      <View role="list" className="gap-xs">
-                        {items.map(renderRow)}
-                      </View>
+        {() => (
+          <View>
+            {splitByDay ? (
+              <View className="gap-m">
+                {groupByPlacement(entries).map(({ day, entries: ofDay }) => (
+                  <View key={day} className="gap-xs">
+                    <Text className="text-xs font-body-bold text-muted">
+                      {day}
+                    </Text>
+                    <View role="list" className="gap-xs">
+                      {ofDay.map(renderRow)}
                     </View>
-                  ))}
-                </View>
-              )}
-              <TruncatedCount prs={prs} shown={shownPrs.length} />
-            </View>
-          );
-        }}
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <View role="list" className="gap-xs">
+                {entries.map(renderRow)}
+              </View>
+            )}
+            <TruncatedCount prs={prs} shown={listed} />
+          </View>
+        )}
       </ResourceView>
     </ListSection>
   );

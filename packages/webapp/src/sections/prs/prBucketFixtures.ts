@@ -1,0 +1,105 @@
+import type { MyPrsList, PrFilters, PrSummary } from "@reviewflow/modules";
+import { ResourcesServerError } from "liwi-resources-client";
+import type {
+  PrBucketEntry,
+  PrBucketResource,
+  PrBucketRow,
+} from "./prBucketRows.ts";
+import { prBucketRowKey, selectPrBucketRows } from "./prBucketRows.ts";
+
+export const buildPr = (
+  number: number,
+  title: string,
+  creatorLogin = "frank",
+): PrSummary => ({
+  _id: `pr-${number}`,
+  orgLogin: "elax",
+  repoName: "reviewflow",
+  number,
+  title,
+  url: `https://github.com/elax/reviewflow/pull/${number}`,
+  headRef: `feat/${number}`,
+  isDraft: false,
+  checks: { conclusion: "passed", runningCount: 0, failedNames: [] },
+  lintFailed: false,
+  statusLinks: [],
+  labels: [],
+  reviewState: "requested",
+  approvedBy: [],
+  changesRequestedBy: [],
+  requestedReviewers: [],
+  requestedTeams: [],
+  reRequestedReviewers: [],
+  assignees: [],
+  creator: { id: 9, login: creatorLogin },
+  changes: { changedFiles: 5, additions: 120, deletions: 8 },
+  unresolvedThreads: null,
+  openedAt: new Date("2026-01-05T15:04:00Z"),
+});
+
+type WithoutQuery<Resource> = Resource extends unknown
+  ? Omit<Resource, "query" | "queryInfo">
+  : never;
+
+/** the resource the screen hands down, less the two fields only a websocket builds */
+const fakeResource = (
+  resource: WithoutQuery<PrBucketResource>,
+): PrBucketResource => resource as PrBucketResource;
+
+export const loaded = (
+  data: PrSummary[],
+  total = data.length,
+): PrBucketResource =>
+  fakeResource({
+    initialLoading: false,
+    initialError: false,
+    fetched: true,
+    fetching: false,
+    data,
+    meta: { total },
+    error: undefined,
+  });
+
+export const loading = fakeResource({
+  initialLoading: true,
+  initialError: false,
+  fetched: false,
+  fetching: true,
+  data: undefined,
+  meta: undefined,
+  error: undefined,
+});
+
+export const failed = fakeResource({
+  initialLoading: false,
+  initialError: true,
+  fetched: false,
+  fetching: false,
+  data: undefined,
+  meta: undefined,
+  error: new ResourcesServerError("UNEXPECTED_ERROR", "Could not load"),
+});
+
+interface EntriesOfParams {
+  bucket: MyPrsList;
+  prs: PrBucketResource;
+  filters?: PrFilters;
+  status?: PrBucketEntry["status"];
+  /** the bucket without it */
+  placementOf?: (row: PrBucketRow) => string;
+}
+
+/** A bucket's rows as `useHeldList` hands them over, all in one status. */
+export const entriesOf = ({
+  bucket,
+  prs,
+  filters = {},
+  status = "live",
+  placementOf,
+}: EntriesOfParams): PrBucketEntry[] =>
+  selectPrBucketRows({ bucket, prs, pending: false, filters }).map((row) => ({
+    key: prBucketRowKey(row),
+    item: row,
+    placement: placementOf?.(row) ?? bucket,
+    status,
+  }));

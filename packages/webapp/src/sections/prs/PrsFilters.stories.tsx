@@ -1,5 +1,8 @@
+import type { PrFilters } from "@reviewflow/modules";
 import type { Meta, StoryObj } from "@storybook/react-native";
-import { fn } from "storybook/test";
+import type { ReactNode } from "react";
+import { useState } from "react";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { PrsFilters } from "#/sections/prs/PrsFilters.tsx";
 import { Story } from "#storybook/Story.tsx";
 
@@ -69,4 +72,70 @@ export const VariantsStory: StoryObj<typeof PrsFilters> = {
       </Story.Section>
     </Story>
   ),
+};
+
+const filtersAppliedAfterMs = 100;
+
+/** Hands a change back some time after it was made, as the route does through its url. */
+function FiltersInUrl(): ReactNode {
+  const [filters, setFilters] = useState<PrFilters>({});
+
+  return (
+    <PrsFilters
+      accounts={accounts}
+      selectedAccountLogin={undefined}
+      state="open"
+      filters={filters}
+      options={options}
+      onSelectAccountLogin={fn()}
+      onStateChange={fn()}
+      onFiltersChange={(next) => {
+        setTimeout(setFilters, filtersAppliedAfterMs, next);
+      }}
+    />
+  );
+}
+
+const wait = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+export const FiltersInUrlStory: StoryObj<typeof PrsFilters> = {
+  name: "PrsFilters Handed back late, as from the url",
+  render: () => (
+    <Story>
+      <FiltersInUrl />
+    </Story>
+  ),
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+    const search = await canvas.findByLabelText<HTMLInputElement>(
+      "Search pull requests",
+    );
+
+    await step(
+      "the text typed stays while its filter is on its way",
+      async () => {
+        await userEvent.type(search, "retry");
+        const shown = new Set<string>();
+        const until = Date.now() + 300 + filtersAppliedAfterMs * 3;
+        while (Date.now() < until) {
+          shown.add(search.value);
+          await wait(10);
+        }
+        await expect([...shown]).toEqual(["retry"]);
+        await expect(search).toHaveFocus();
+      },
+    );
+
+    await step("a change from outside still replaces the text", async () => {
+      await userEvent.click(
+        await canvas.findByRole("button", { name: "Clear" }),
+      );
+      await waitFor(async () => {
+        await expect(search).toHaveValue("");
+      });
+    });
+  },
 };

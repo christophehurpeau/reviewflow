@@ -1,13 +1,24 @@
 import type { BoardFilters } from "@reviewflow/sdk";
 import { defaultBoardFilters } from "@reviewflow/sdk";
 import type { Meta, StoryObj } from "@storybook/react-native";
-import { Button, ScreenScrollView, Text, View } from "alouette";
+import {
+  Button,
+  ScreenScrollView,
+  Text,
+  View,
+  listHoldTimingsMs,
+} from "alouette";
 import type { JSX, ReactNode } from "react";
 import { useState } from "react";
-import { fn } from "storybook/test";
+import { Pressable } from "react-native";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { BoardDataSourceProvider } from "./dataSource.ts";
 import * as fixtures from "./fixtures.ts";
-import type { MockBoardOptions } from "./mockDataSource.tsx";
-import { MockBoardSourceProvider } from "./mockDataSource.tsx";
+import type { MockBoardOptions, MockBoardUpdate } from "./mockDataSource.tsx";
+import {
+  MockBoardSourceProvider,
+  createLiveMockBoard,
+} from "./mockDataSource.tsx";
 import type { PullRequestBoardProps } from "./pull-request-board.tsx";
 import { PullRequestBoard } from "./pull-request-board.tsx";
 
@@ -73,16 +84,25 @@ export const EmptyStory: StoryObj<typeof PullRequestBoard> = {
   render: () => render({ board: { value: fixtures.emptyBoardResponse } }),
 };
 
+interface FilteredBoardProps {
+  initial: Partial<BoardFilters>;
+  /** Hands a change back this long after it was made, as an app that keeps the filters in its url does. */
+  appliedAfterMs?: number;
+}
+
 function FilteredBoard({
   initial,
-}: {
-  initial: Partial<BoardFilters>;
-}): ReactNode {
+  appliedAfterMs,
+}: FilteredBoardProps): ReactNode {
   const [value, setValue] = useState<BoardFilters>({
     ...defaultBoardFilters,
     ...initial,
   });
-  return render({}, { filtering: { value, onChange: setValue } });
+  const onChange = (filters: BoardFilters): void => {
+    if (appliedAfterMs === undefined) setValue(filters);
+    else setTimeout(setValue, appliedAfterMs, filters);
+  };
+  return render({}, { filtering: { value, onChange } });
 }
 
 export const FiltersStory: StoryObj<typeof PullRequestBoard> = {
@@ -144,4 +164,289 @@ export const ExtraSectionsOnlyStory: StoryObj<typeof PullRequestBoard> = {
       { board: { value: { board: null, viewer: "grace" } } },
       { extraSections: fixtures.extraSections },
     ),
+};
+
+interface LiveEventButtonProps {
+  label: string;
+  onPress: () => void;
+}
+
+/**
+ * Stands in for a live event of the data source. Not an alouette `Button`: a
+ * press on one is a gesture, which applies the very board it is meant to feed.
+ */
+function LiveEventButton({ label, onPress }: LiveEventButtonProps): ReactNode {
+  return (
+    <Pressable
+      role="button"
+      className="rounded-xs bg-lowered px-xs py-xxs"
+      onPress={onPress}
+    >
+      <Text className="text-xs">{label}</Text>
+    </Pressable>
+  );
+}
+
+const liveEvents = {
+  move: "Live event: #455 gets changes requested",
+  add: "Live event: a review is requested on #521",
+  remove: "Live event: #482 is merged",
+  readError: "Background read fails",
+};
+
+const readErrorMessage = "reviewflow answered 502: bad gateway";
+
+interface LiveBoardProps {
+  onOpenPullRequest: PullRequestBoardProps["onOpenPullRequest"];
+}
+
+function LiveBoard({ onOpenPullRequest }: LiveBoardProps): ReactNode {
+  // oxlint-disable-next-line react/hook-use-state -- one source per story, never replaced
+  const [live] = useState(createLiveMockBoard);
+  const pushOnPress = (update: MockBoardUpdate) => (): void => {
+    live.push(update);
+  };
+
+  return (
+    <BoardDataSourceProvider value={live.source}>
+      <ScreenScrollView className="bg-screen">
+        <View className="page-container gap-l py-l">
+          <View className="flex-row flex-wrap gap-xs">
+            <LiveEventButton
+              label={liveEvents.move}
+              onPress={pushOnPress(fixtures.withPrMovedBucket)}
+            />
+            <LiveEventButton
+              label={liveEvents.add}
+              onPress={pushOnPress(fixtures.withPrAdded)}
+            />
+            <LiveEventButton
+              label={liveEvents.remove}
+              onPress={pushOnPress(fixtures.withPrRemoved)}
+            />
+            <LiveEventButton
+              label={liveEvents.readError}
+              onPress={() => {
+                live.pushError(readErrorMessage);
+              }}
+            />
+          </View>
+          <PullRequestBoard onOpenPullRequest={onOpenPullRequest} />
+        </View>
+      </ScreenScrollView>
+    </BoardDataSourceProvider>
+  );
+}
+
+type Canvas = ReturnType<typeof within>;
+
+const rowLabel = /^Open christophehurpeau\/storefront#(\d+) /;
+
+const rowsOf = (canvas: Canvas): HTMLElement[] =>
+  canvas.getAllByLabelText(rowLabel);
+
+const rowNumbers = (canvas: Canvas): string[] =>
+  rowsOf(canvas).map(
+    (row) => rowLabel.exec(row.getAttribute("aria-label") ?? "")?.[1] ?? "",
+  );
+
+const rowOf = (canvas: Canvas, number: string): HTMLElement => {
+  const row = rowsOf(canvas).find((candidate) =>
+    candidate.getAttribute("aria-label")?.includes(`#${number} `),
+  );
+  if (row === undefined) throw new Error(`No row for #${number}`);
+  return row;
+};
+
+const wait = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+/** A live event is the data source's, never a gesture: no pointer, no press. */
+const pushLiveEvent = (canvas: Canvas, label: string): void => {
+  canvas.getByRole("button", { name: label }).click();
+};
+
+/** Waits out the notice's fade-in. */
+const expectNotice = async (canvas: Canvas, label: string): Promise<void> => {
+  const notice = await canvas.findByRole("button", { name: label });
+  await waitFor(async () => {
+    await expect(notice).toBeVisible();
+  });
+};
+
+const shownAtFirst = ["482", "490", "455", "471", "500", "503"];
+
+export const LiveUpdatesStory: StoryObj<typeof PullRequestBoard> = {
+  name: "PullRequestBoard Live updates held under the pointer",
+  render: () => <LiveBoard onOpenPullRequest={fn()} />,
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+    await waitFor(async () => {
+      await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
+    });
+
+    await step("hovering the board holds it", async () => {
+      await userEvent.hover(rowOf(canvas, "471"));
+    });
+
+    await step(
+      "a pull request changing bucket is announced and moves no row",
+      async () => {
+        pushLiveEvent(canvas, liveEvents.move);
+        // one row leaves "Ready to merge", another arrives in "Changes requested"
+        await expectNotice(canvas, "2 updates");
+        await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
+        await expect(rowOf(canvas, "455").closest("[inert]")).not.toBeNull();
+        await expect(canvas.getByText("Ready to merge")).toBeVisible();
+      },
+    );
+
+    await step("an added and a removed pull request too", async () => {
+      pushLiveEvent(canvas, liveEvents.add);
+      pushLiveEvent(canvas, liveEvents.remove);
+      await expectNotice(canvas, "4 updates");
+      await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
+    });
+
+    await step("pressing the notice applies them", async () => {
+      // This run drops alouette's classes, so the notice takes layout space
+      // here and its arrival shifted the rows: presses are swallowed until
+      // they have settled.
+      await wait(listHoldTimingsMs.settle + 100);
+      await userEvent.click(canvas.getByRole("button", { name: "4 updates" }));
+      await waitFor(async () => {
+        await expect(rowNumbers(canvas)).toEqual([
+          "521",
+          "490",
+          "455",
+          "471",
+          "500",
+          "503",
+        ]);
+      });
+      await expect(rowOf(canvas, "455").closest("[inert]")).toBeNull();
+      await expect(canvas.queryByText("Ready to merge")).toBeNull();
+      await waitFor(async () => {
+        await expect(
+          canvas.queryByRole("button", { name: "4 updates" }),
+        ).toBeNull();
+      });
+    });
+  },
+};
+
+const openPullRequest = fn();
+
+export const PressHeldRowStory: StoryObj<typeof PullRequestBoard> = {
+  name: "PullRequestBoard Press on a row while a change is held",
+  render: () => <LiveBoard onOpenPullRequest={openPullRequest} />,
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+    openPullRequest.mockClear();
+    await waitFor(async () => {
+      await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
+    });
+
+    await step("a row arriving above is held back", async () => {
+      await userEvent.hover(rowOf(canvas, "490"));
+      pushLiveEvent(canvas, liveEvents.add);
+      await expectNotice(canvas, "1 update");
+      await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
+    });
+
+    await step("the press opens the row aimed at", async () => {
+      // This run drops alouette's classes, so the notice takes layout space
+      // here and its arrival shifted the rows: presses are swallowed until
+      // they have settled.
+      await wait(listHoldTimingsMs.settle + 100);
+      await userEvent.click(rowOf(canvas, "490"));
+      await expect(openPullRequest).toHaveBeenCalledTimes(1);
+      await expect(openPullRequest).toHaveBeenCalledWith({
+        ownerRepo: "christophehurpeau/storefront",
+        number: 490,
+      });
+    });
+
+    await step(
+      "the press being a gesture, the change then applies",
+      async () => {
+        await waitFor(async () => {
+          await expect(rowNumbers(canvas)).toEqual(["521", ...shownAtFirst]);
+        });
+      },
+    );
+  },
+};
+
+export const ReadErrorHeldStory: StoryObj<typeof PullRequestBoard> = {
+  name: "PullRequestBoard Read error held under the pointer",
+  render: () => <LiveBoard onOpenPullRequest={fn()} />,
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+    await waitFor(async () => {
+      await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
+    });
+
+    await step("a read failing in the background is held back", async () => {
+      await userEvent.hover(rowOf(canvas, "490"));
+      pushLiveEvent(canvas, liveEvents.readError);
+      await expectNotice(canvas, "1 update");
+      await expect(canvas.queryByText(readErrorMessage)).toBeNull();
+    });
+
+    await step("pressing the notice shows it above the rows", async () => {
+      // This run drops alouette's classes, so the notice takes layout space
+      // here and its arrival shifted the rows: presses are swallowed until
+      // they have settled.
+      await wait(listHoldTimingsMs.settle + 100);
+      await userEvent.click(canvas.getByRole("button", { name: "1 update" }));
+      await expect(await canvas.findByText(readErrorMessage)).toBeVisible();
+      await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
+    });
+  },
+};
+
+const filtersAppliedAfterMs = 100;
+
+export const FiltersInUrlStory: StoryObj<typeof PullRequestBoard> = {
+  name: "PullRequestBoard Filters handed back late, as from a url",
+  render: () => (
+    <FilteredBoard initial={{}} appliedAfterMs={filtersAppliedAfterMs} />
+  ),
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+    const search = await canvas.findByLabelText<HTMLInputElement>(
+      "Search pull requests",
+    );
+
+    await step(
+      "the text typed stays while its filter is on its way",
+      async () => {
+        await userEvent.type(search, "legacy");
+        const shown = new Set<string>();
+        const until = Date.now() + 300 + filtersAppliedAfterMs * 3;
+        while (Date.now() < until) {
+          shown.add(search.value);
+          await wait(10);
+        }
+        await expect([...shown]).toEqual(["legacy"]);
+        await expect(search).toHaveFocus();
+        await waitFor(async () => {
+          await expect(rowNumbers(canvas)).toEqual(["490"]);
+        });
+      },
+    );
+
+    await step("a change from outside still replaces the text", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Clear" }));
+      await waitFor(async () => {
+        await expect(search).toHaveValue("");
+      });
+      await waitFor(async () => {
+        await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
+      });
+    });
+  },
 };

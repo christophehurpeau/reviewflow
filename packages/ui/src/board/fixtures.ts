@@ -143,6 +143,71 @@ export const boardResponse: ReviewflowBoardResponse = {
   viewer: "grace",
 };
 
+type BucketPrsUpdate = (prs: ReviewflowBoardPr[]) => ReviewflowBoardPr[];
+
+const withBucketPrs = (
+  response: ReviewflowBoardResponse,
+  bucketKey: string,
+  update: BucketPrsUpdate,
+): ReviewflowBoardResponse =>
+  response.board === null
+    ? response
+    : {
+        ...response,
+        board: {
+          ...response.board,
+          groups: response.board.groups.map((group) => ({
+            ...group,
+            buckets: group.buckets.map((bucket) => {
+              if (bucket.key !== bucketKey) return bucket;
+              const prs = update(bucket.prs);
+              return {
+                ...bucket,
+                prs,
+                total: bucket.total + prs.length - bucket.prs.length,
+              };
+            }),
+          })),
+        },
+      };
+
+const reviewedPr = pr(455, "Fix the rounding of discounts", {
+  author: "grace",
+  reviewState: "changesRequested",
+  changesRequestedBy: ["ada"],
+  requestedReviewers: [],
+});
+
+/** #455 gets changes requested: it leaves "Ready to merge" for the top of "Changes requested". */
+export const withPrMovedBucket = (
+  response: ReviewflowBoardResponse,
+): ReviewflowBoardResponse =>
+  withBucketPrs(
+    withBucketPrs(response, "ready-to-merge", (prs) =>
+      prs.filter(({ id }) => id !== reviewedPr.id),
+    ),
+    "changes-requested",
+    (prs) => [reviewedPr, ...prs],
+  );
+
+const requestedPr = pr(521, "Rate limit the search endpoint", {
+  author: "linus",
+});
+
+/** A review is requested on #521: it enters "Requested reviews" at the top. */
+export const withPrAdded = (
+  response: ReviewflowBoardResponse,
+): ReviewflowBoardResponse =>
+  withBucketPrs(response, "requested-reviews", (prs) => [requestedPr, ...prs]);
+
+/** #482 is merged: it leaves "Requested reviews". */
+export const withPrRemoved = (
+  response: ReviewflowBoardResponse,
+): ReviewflowBoardResponse =>
+  withBucketPrs(response, "requested-reviews", (prs) =>
+    prs.filter(({ number }) => number !== 482),
+  );
+
 export const emptyBoardResponse: ReviewflowBoardResponse = {
   board: { fetchedAt, groups: [] },
   viewer: "grace",

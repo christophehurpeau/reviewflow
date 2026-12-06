@@ -5,10 +5,8 @@ export type {
   PullRequestBoardFiltering,
   PullRequestBoardProps,
 } from "./pull-request-board.tsx";
-export {
-  PullRequestBoard,
-  extraSectionGroupKey,
-} from "./pull-request-board.tsx";
+export { PullRequestBoard } from "./pull-request-board.tsx";
+export { extraSectionGroupKey } from "./heldBoard.ts";
 export type { BoardRowInfo, PullRequestRowProps } from "./pull-request-row.tsx";
 export { PullRequestRow } from "./pull-request-row.tsx";
 export type { FilterMenuProps } from "./board-filters.tsx";

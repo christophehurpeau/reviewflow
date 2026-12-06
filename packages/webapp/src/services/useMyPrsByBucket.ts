@@ -1,6 +1,6 @@
 import type { PrBucket } from "@reviewflow/modules";
 import { useResource } from "react-liwi";
-import type { PrBucketResource } from "#/sections/prs/PrBucketSection.tsx";
+import type { PrBucketResource } from "#/sections/prs/prBucketRows.ts";
 import { useReviewflowServices } from "./ReviewflowServicesProvider.tsx";
 
 interface UseMyPrsByBucketOptions {

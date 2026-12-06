@@ -1,0 +1,248 @@
+import type { PrBucket, PrSummary } from "@reviewflow/modules";
+import type { Meta, StoryObj } from "@storybook/react-native";
+import {
+  ListHoldScope,
+  ScreenScrollView,
+  Text,
+  View,
+  listHoldTimingsMs,
+} from "alouette";
+import type { ReactNode } from "react";
+import { useState } from "react";
+import { Pressable } from "react-native";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { PrBuckets } from "./PrBuckets.tsx";
+import { buildPr, loaded, loading } from "./prBucketFixtures.ts";
+import type { PrBucketResource } from "./prBucketRows.ts";
+
+type Feed = Record<PrBucket, PrSummary[]>;
+
+const renameRepository = buildPr(420, "Rename a repository", "chris");
+const secondWebhookQueue = buildPr(430, "Try a second webhook queue");
+
+const initialFeed: Feed = {
+  "re-requested-reviews": [],
+  "requested-reviews": [
+    buildPr(412, "Fix flaky worker retry loop"),
+    buildPr(415, "Scope the slack home sweep to its own org"),
+  ],
+  "ready-to-merge": [],
+  "changes-requested": [],
+  "opened-missing-review-request": [],
+  drafts: [buildPr(425, "Rotate the personal tokens", "chris")],
+  "waiting-for-review": [renameRepository],
+};
+
+const loadedBuckets = (feed: Feed): Record<PrBucket, PrBucketResource> => ({
+  "re-requested-reviews": loaded(feed["re-requested-reviews"]),
+  "requested-reviews": loaded(feed["requested-reviews"]),
+  "ready-to-merge": loaded(feed["ready-to-merge"]),
+  "changes-requested": loaded(feed["changes-requested"]),
+  "opened-missing-review-request": loaded(
+    feed["opened-missing-review-request"],
+  ),
+  drafts: loaded(feed.drafts),
+  "waiting-for-review": loaded(feed["waiting-for-review"]),
+});
+
+const loadingBuckets: Record<PrBucket, PrBucketResource> = {
+  "re-requested-reviews": loading,
+  "requested-reviews": loading,
+  "ready-to-merge": loading,
+  "changes-requested": loading,
+  "opened-missing-review-request": loading,
+  drafts: loading,
+  "waiting-for-review": loading,
+};
+
+interface BucketsFrameProps {
+  prsByBucket: Record<PrBucket, PrBucketResource>;
+  /** above the buckets and outside their scope, as the screen's filters are */
+  children?: ReactNode;
+}
+
+function BucketsFrame({ prsByBucket, children }: BucketsFrameProps): ReactNode {
+  return (
+    <ScreenScrollView
+      className="bg-screen"
+      contentContainerClassName="gap-l p-l"
+    >
+      {children}
+      <ListHoldScope>
+        <PrBuckets
+          prsByBucket={prsByBucket}
+          pending={false}
+          filters={{}}
+          currentUserLogin="chris"
+          onSelectPr={fn()}
+          onStartReview={fn(() => Promise.resolve())}
+        />
+      </ListHoldScope>
+    </ScreenScrollView>
+  );
+}
+
+interface FeedButtonProps {
+  label: string;
+  onPress: () => void;
+}
+
+/**
+ * Stands in for the server. Not an alouette `Button`: a press on one is a
+ * gesture, which applies the very list it is meant to feed.
+ */
+function FeedButton({ label, onPress }: FeedButtonProps): ReactNode {
+  return (
+    <Pressable
+      role="button"
+      className="rounded-xs bg-lowered px-xs py-xxs"
+      onPress={onPress}
+    >
+      <Text className="text-xs">{label}</Text>
+    </Pressable>
+  );
+}
+
+function LiveBuckets(): ReactNode {
+  const [feed, setFeed] = useState(initialFeed);
+
+  return (
+    <BucketsFrame prsByBucket={loadedBuckets(feed)}>
+      <View className="flex-row flex-wrap gap-xs">
+        <FeedButton
+          label="Approve #420"
+          onPress={() => {
+            setFeed((current) => ({
+              ...current,
+              "waiting-for-review": [],
+              "ready-to-merge": [renameRepository],
+            }));
+          }}
+        />
+        <FeedButton
+          label="Request a review on #430"
+          onPress={() => {
+            setFeed((current) => ({
+              ...current,
+              "requested-reviews": [
+                secondWebhookQueue,
+                ...current["requested-reviews"],
+              ],
+            }));
+          }}
+        />
+        <FeedButton
+          label="Close #415"
+          onPress={() => {
+            setFeed((current) => ({
+              ...current,
+              "requested-reviews": current["requested-reviews"].filter(
+                (pr) => pr.number !== 415,
+              ),
+            }));
+          }}
+        />
+      </View>
+    </BucketsFrame>
+  );
+}
+
+const meta = {
+  component: PrBuckets,
+  parameters: {
+    componentSubtitle:
+      "The open pull requests under their two groups, held still under the pointer",
+  },
+} satisfies Meta<typeof PrBuckets>;
+
+export default meta;
+
+export const PreviewStory: StoryObj<typeof PrBuckets> = {
+  name: "PrBuckets Preview",
+  render: () => <BucketsFrame prsByBucket={loadedBuckets(initialFeed)} />,
+};
+
+export const LoadingStory: StoryObj<typeof PrBuckets> = {
+  name: "PrBuckets Loading",
+  render: () => <BucketsFrame prsByBucket={loadingBuckets} />,
+};
+
+type Canvas = ReturnType<typeof within>;
+
+/** A feed change is the server's, never a gesture: no pointer, no press. */
+const pushFromServer = (canvas: Canvas, label: string): void => {
+  canvas.getByRole("button", { name: label }).click();
+};
+
+/** Waits out the notice's fade-in. */
+const expectNotice = async (canvas: Canvas, label: string): Promise<void> => {
+  const notice = await canvas.findByRole("button", { name: label });
+  await waitFor(async () => {
+    await expect(notice).toBeVisible();
+  });
+};
+
+const rowName = (number: number): RegExp =>
+  new RegExp(`^Open elax/reviewflow#${number} `);
+
+export const HeldStory: StoryObj<typeof PrBuckets> = {
+  name: "PrBuckets Held",
+  render: () => <LiveBuckets />,
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+
+    await step("hovering a row holds the buckets", async () => {
+      await userEvent.hover(
+        await canvas.findByRole("listitem", { name: rowName(412) }),
+      );
+    });
+
+    await step("a pull request changing bucket stays in place", async () => {
+      pushFromServer(canvas, "Approve #420");
+      await expectNotice(canvas, "2 updates");
+      await expect(canvas.queryByText("Ready to merge")).toBeNull();
+      await expect(
+        canvas.getByRole("listitem", { name: rowName(420) }).closest("[inert]"),
+      ).not.toBeNull();
+    });
+
+    await step("a new pull request is not shown", async () => {
+      pushFromServer(canvas, "Request a review on #430");
+      await expectNotice(canvas, "3 updates");
+      await expect(
+        canvas.queryByRole("listitem", { name: rowName(430) }),
+      ).toBeNull();
+    });
+
+    await step("a closed pull request leaves a ghost", async () => {
+      pushFromServer(canvas, "Close #415");
+      await expectNotice(canvas, "4 updates");
+      await expect(
+        canvas.getByRole("listitem", { name: rowName(415) }).closest("[inert]"),
+      ).not.toBeNull();
+    });
+
+    await step("pressing the notice applies", async () => {
+      // The vitest run renders alouette's views without their classes, so the
+      // notice takes room there and pushes the rows: presses are swallowed
+      // until they settle.
+      await new Promise((resolve) => {
+        setTimeout(resolve, listHoldTimingsMs.settle);
+      });
+      await userEvent.click(canvas.getByRole("button", { name: "4 updates" }));
+      await expect(await canvas.findByText("Ready to merge")).toBeVisible();
+      await expect(
+        await canvas.findByRole("listitem", { name: rowName(430) }),
+      ).toBeVisible();
+      await waitFor(async () => {
+        await expect(
+          canvas.queryByRole("listitem", { name: rowName(415) }),
+        ).toBeNull();
+        await expect(canvas.queryByText("Waiting for review")).toBeNull();
+        await expect(
+          canvas.getAllByRole("listitem", { name: rowName(420) }),
+        ).toHaveLength(1);
+      });
+    });
+  },
+};

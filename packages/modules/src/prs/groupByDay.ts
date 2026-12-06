@@ -6,7 +6,8 @@ export interface DayGroup<Item> {
 
 export const unknownDay = "Unknown date";
 
-const formatDay = (date: Date | undefined): string =>
+/** The heading `groupByDay` files a date under. */
+export const formatDay = (date: Date | undefined): string =>
   date === undefined
     ? unknownDay
     : date.toLocaleDateString("en-US", {
