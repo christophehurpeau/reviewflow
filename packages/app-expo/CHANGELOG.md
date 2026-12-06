@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.8.0](https://github.com/christophehurpeau/reviewflow/compare/v7.7.0...v7.8.0) (2026-12-06)
+
+### Features
+
+* **deps:** update dependency @tanstack/react-query to v5.108.4 ([#1305](https://github.com/christophehurpeau/reviewflow/issues/1305))
+* **deps:** update dependency alouette to v26.1.0 ([#1306](https://github.com/christophehurpeau/reviewflow/issues/1306))
+* hold live pull request lists still under the pointer ([#1315](https://github.com/christophehurpeau/reviewflow/issues/1315))
+
+### Bug Fixes
+
+* **app-expo:** give the started reviews query a queryFn
+
+Version bump for dependency: @reviewflow/sdk
+Version bump for dependency: @reviewflow/ui
+
+
 ## [7.7.0](https://github.com/christophehurpeau/reviewflow/compare/v7.6.0...v7.7.0) (2026-12-01)
 
 Version bump for dependency: @reviewflow/sdk

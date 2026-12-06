@@ -3,6 +3,25 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.8.0](https://github.com/christophehurpeau/reviewflow/compare/v7.7.0...v7.8.0) (2026-12-06)
+
+### Features
+
+* **deps:** update dependency conventional-changelog-conventionalcommits to v10 ([#1186](https://github.com/christophehurpeau/reviewflow/issues/1186))
+* **deps:** update octokit monorepo ([#1293](https://github.com/christophehurpeau/reviewflow/issues/1293))
+* request a human review once an automatic approval no longer holds
+
+### Bug Fixes
+
+* **automerge:** merge right away when github reports the pull request is already clean
+* **deps:** update dependency probot to v14.3.7 ([#1248](https://github.com/christophehurpeau/reviewflow/issues/1248))
+* only re-approve on an approval from someone who can write to the repository
+* refresh stored reviews when the wait for a human review is dismissed
+
+Version bump for dependency: @reviewflow/core
+Version bump for dependency: @reviewflow/modules
+
+
 ## [7.6.0](https://github.com/christophehurpeau/reviewflow/compare/v7.5.0...v7.6.0) (2026-11-30)
 
 ### Features

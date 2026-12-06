@@ -3,6 +3,28 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.8.0](https://github.com/christophehurpeau/reviewflow/compare/v7.7.0...v7.8.0) (2026-12-06)
+
+### Features
+
+* add springbok diff theme
+* **deps:** update codemirror ([#1292](https://github.com/christophehurpeau/reviewflow/issues/1292))
+* **deps:** update dependency @lezer/markdown to v1.8.3 ([#1302](https://github.com/christophehurpeau/reviewflow/issues/1302))
+* **deps:** update dependency @pierre/diffs to v1.7.2 ([#1298](https://github.com/christophehurpeau/reviewflow/issues/1298))
+* **deps:** update dependency alouette to v26.1.0 ([#1306](https://github.com/christophehurpeau/reviewflow/issues/1306))
+* hold live pull request lists still under the pointer ([#1315](https://github.com/christophehurpeau/reviewflow/issues/1315))
+* **ui:** let MarkdownText render another dialect's HTML tags
+* **ui:** show a loader while the worktree removal check runs
+
+### Bug Fixes
+
+* **deps:** update dependency @lezer/common to v1.5.7 ([#1294](https://github.com/christophehurpeau/reviewflow/issues/1294))
+* **deps:** update dependency @tanstack/markdown to v0.0.16 ([#1261](https://github.com/christophehurpeau/reviewflow/issues/1261))
+* list hold follow-ups once stories render styled ([#1318](https://github.com/christophehurpeau/reviewflow/issues/1318))
+
+Version bump for dependency: @reviewflow/sdk
+
+
 ## [7.7.0](https://github.com/christophehurpeau/reviewflow/compare/v7.6.0...v7.7.0) (2026-12-01)
 
 ### Features

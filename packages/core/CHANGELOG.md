@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.8.0](https://github.com/christophehurpeau/reviewflow/compare/v7.7.0...v7.8.0) (2026-12-06)
+
+### Features
+
+* **deps:** update dependency @sentry/node to v11.22.0 ([#1303](https://github.com/christophehurpeau/reviewflow/issues/1303))
+* request a human review once an automatic approval no longer holds
+
+### Bug Fixes
+
+* **deps:** update dependency mingo to v7.2.8 ([#1300](https://github.com/christophehurpeau/reviewflow/issues/1300))
+
+Version bump for dependency: @reviewflow/modules
+
+
 ## [7.6.0](https://github.com/christophehurpeau/reviewflow/compare/v7.5.0...v7.6.0) (2026-11-30)
 
 ### Features

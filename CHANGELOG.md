@@ -3,6 +3,39 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.8.0](https://github.com/christophehurpeau/reviewflow/compare/v7.7.0...v7.8.0) (2026-12-06)
+
+### Features
+
+* add springbok diff theme
+* **deps:** update codemirror ([#1292](https://github.com/christophehurpeau/reviewflow/issues/1292))
+* **deps:** update dependency @lezer/markdown to v1.8.3 ([#1302](https://github.com/christophehurpeau/reviewflow/issues/1302))
+* **deps:** update dependency @pierre/diffs to v1.7.2 ([#1298](https://github.com/christophehurpeau/reviewflow/issues/1298))
+* **deps:** update dependency @sentry/node to v11.22.0 ([#1303](https://github.com/christophehurpeau/reviewflow/issues/1303))
+* **deps:** update dependency @tanstack/react-query to v5.108.4 ([#1305](https://github.com/christophehurpeau/reviewflow/issues/1305))
+* **deps:** update dependency alouette to v26.1.0 ([#1306](https://github.com/christophehurpeau/reviewflow/issues/1306))
+* **deps:** update dependency conventional-changelog-conventionalcommits to v10 ([#1186](https://github.com/christophehurpeau/reviewflow/issues/1186))
+* **deps:** update octokit monorepo ([#1293](https://github.com/christophehurpeau/reviewflow/issues/1293))
+* hold live pull request lists still under the pointer ([#1315](https://github.com/christophehurpeau/reviewflow/issues/1315))
+* request a human review once an automatic approval no longer holds
+* **ui:** let MarkdownText render another dialect's HTML tags
+* **ui:** show a loader while the worktree removal check runs
+
+### Bug Fixes
+
+* **app-expo:** give the started reviews query a queryFn
+* **automerge:** merge right away when github reports the pull request is already clean
+* **deps:** update dependency @lezer/common to v1.5.7 ([#1294](https://github.com/christophehurpeau/reviewflow/issues/1294))
+* **deps:** update dependency @tanstack/markdown to v0.0.16 ([#1261](https://github.com/christophehurpeau/reviewflow/issues/1261))
+* **deps:** update dependency mingo to v7.2.8 ([#1300](https://github.com/christophehurpeau/reviewflow/issues/1300))
+* **deps:** update dependency probot to v14.3.7 ([#1248](https://github.com/christophehurpeau/reviewflow/issues/1248))
+* list hold follow-ups once stories render styled ([#1318](https://github.com/christophehurpeau/reviewflow/issues/1318))
+* only re-approve on an approval from someone who can write to the repository
+* refresh stored reviews when the wait for a human review is dismissed
+* **sdk:** show each reviewer's latest approval or change request, not a later comment
+* update minimatch 11 to 11.0.10 ([#1299](https://github.com/christophehurpeau/reviewflow/issues/1299))
+* update ws 7 to 7.5.14 ([#1291](https://github.com/christophehurpeau/reviewflow/issues/1291))
+
 ## [7.7.0](https://github.com/christophehurpeau/reviewflow/compare/v7.6.0...v7.7.0) (2026-12-01)
 
 ### Features
