@@ -2,7 +2,16 @@ import type {
   QueryAccountRepositoriesParams,
   RepositorySummary,
 } from "@reviewflow/modules";
-import { InfoMessage, PressableListItem, Text, View } from "alouette";
+import type { HeldEntry } from "alouette";
+import {
+  HeldListItem,
+  InfoMessage,
+  ListHoldScope,
+  PressableListItem,
+  Text,
+  View,
+  useHeldList,
+} from "alouette";
 import type { ReactNode } from "react";
 import type { ResourceResult } from "react-liwi";
 import { ListSection } from "#/components/list-section.tsx";
@@ -10,28 +19,70 @@ import { ResourceView } from "#/components/resource-view.tsx";
 import { Screen } from "#/components/screen.tsx";
 
 interface RepositoryListProps {
-  repositories: RepositorySummary[];
+  entries: readonly HeldEntry<RepositorySummary>[];
   onSelectRepository: (repository: RepositorySummary) => void;
 }
 
 function RepositoryList({
-  repositories,
+  entries,
   onSelectRepository,
 }: RepositoryListProps): ReactNode {
   return (
     <View className="gap-xs">
-      {repositories.map((repository) => (
-        <PressableListItem
-          key={repository._id}
-          onPress={() => {
-            onSelectRepository(repository);
-          }}
-        >
-          <Text className="font-body-bold">
-            {`${repository.emoji ? `${repository.emoji} ` : ""}${repository.name}`}
-          </Text>
-        </PressableListItem>
+      {entries.map((entry) => (
+        <HeldListItem key={entry.key} entry={entry}>
+          <PressableListItem
+            onPress={() => {
+              onSelectRepository(entry.item);
+            }}
+          >
+            <Text className="font-body-bold">
+              {`${entry.item.emoji ? `${entry.item.emoji} ` : ""}${entry.item.name}`}
+            </Text>
+          </PressableListItem>
+        </HeldListItem>
       ))}
+    </View>
+  );
+}
+
+const activePlacement = "active";
+const archivedPlacement = "archived";
+
+interface RepositoryListsProps {
+  repositories: RepositorySummary[];
+  onSelectRepository: (repository: RepositorySummary) => void;
+}
+
+/** Both lists held as one: archiving a repository moves its row from one to the other. */
+function RepositoryLists({
+  repositories,
+  onSelectRepository,
+}: RepositoryListsProps): ReactNode {
+  const entries = useHeldList({
+    items: repositories,
+    keyOf: (repository) => String(repository._id),
+    placementOf: (repository) =>
+      repository.archived ? archivedPlacement : activePlacement,
+  });
+  const archivedEntries = entries.filter(
+    (entry) => entry.placement === archivedPlacement,
+  );
+
+  return (
+    <View className="gap-l">
+      <RepositoryList
+        entries={entries.filter((entry) => entry.placement === activePlacement)}
+        onSelectRepository={onSelectRepository}
+      />
+      {archivedEntries.length > 0 && (
+        <ListSection title="Archived">
+          <RepositoryList
+            entries={archivedEntries}
+            onSelectRepository={onSelectRepository}
+          />
+        </ListSection>
+      )}
     </View>
   );
 }
@@ -61,28 +112,13 @@ export function RepositoriesScreen({
             );
           }
 
-          const activeRepositories = repositoryList.filter(
-            (repository) => !repository.archived,
-          );
-          const archivedRepositories = repositoryList.filter(
-            (repository) => repository.archived,
-          );
-
           return (
-            <View className="gap-l">
-              <RepositoryList
-                repositories={activeRepositories}
+            <ListHoldScope>
+              <RepositoryLists
+                repositories={repositoryList}
                 onSelectRepository={onSelectRepository}
               />
-              {archivedRepositories.length > 0 && (
-                <ListSection title="Archived">
-                  <RepositoryList
-                    repositories={archivedRepositories}
-                    onSelectRepository={onSelectRepository}
-                  />
-                </ListSection>
-              )}
-            </View>
+            </ListHoldScope>
           );
         }}
       </ResourceView>

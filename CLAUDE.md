@@ -95,6 +95,16 @@ the other reads as a double elevation.
   stands on the code's background inside the file's raised card, so it carries
   its own `bg-highlight` + `shadow-s`.
 
+A list fed by a subscription (a `react-liwi` resource read with
+`subscribe: true`, the board's data source) can move under the pointer and send
+a press to another row. Whether to hold it still (the entries of `useHeldList`
+inside a `ListHoldScope`, each row in a `HeldListItem`: use the
+`alouette-live-lists` skill) is judged on how often its rows change while it is
+on screen and on what a press on the wrong row costs. The pull request lists are
+held; a list whose rows cannot be pressed is not. A `ListHoldScope` covers every
+live list of its column, since a list above pushes the rows below, and what can
+appear above the rows without a gesture (a read error) is held with them.
+
 The webapp ships its own palette instead of alouette's default: GitHub-Primer
 hues (green `brand` and `success`, Primer blue, red, amber, cool grays) declared
 in [packages/webapp/build-theme.ts](packages/webapp/build-theme.ts). It generates

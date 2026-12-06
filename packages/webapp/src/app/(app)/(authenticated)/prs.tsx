@@ -13,6 +13,17 @@ import { buildPrAccounts } from "#/sections/prs/prAccounts.ts";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
 import { useMyPrsByBucket } from "#/services/useMyPrsByBucket.ts";
 
+/** `setParams` merges into the url: a filter no longer set has to be unset. */
+const noPrFilterParams = {
+  repo: undefined,
+  author: undefined,
+  draft: undefined,
+  checks: undefined,
+  search: undefined,
+  review: undefined,
+  label: undefined,
+};
+
 const openPr = (url: string): void => {
   globalThis.open(url, "_blank", "noopener");
 };
@@ -106,10 +117,12 @@ export default function PrsPage(): ReactNode {
         });
       }}
       onFiltersChange={(nextFilters) => {
-        showPrs({
-          login: selectedAccount?.login,
-          state,
-          filters: nextFilters,
+        // Not `replace`, which mounts the screen anew: the search field would
+        // lose its focus at each change it commits. The filters only narrow
+        // the rows already read, so no query depends on them.
+        router.setParams({
+          ...noPrFilterParams,
+          ...toPrFilterParams(state, nextFilters),
         });
       }}
       onSelectPr={(pr) => {

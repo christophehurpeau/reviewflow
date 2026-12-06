@@ -1,8 +1,61 @@
 import type { OrgTeamSummary } from "@reviewflow/modules";
-import { ErrorMessage, Paragraph, Switch, Text, View } from "alouette";
+import {
+  ErrorMessage,
+  HeldListItem,
+  ListHoldScope,
+  Paragraph,
+  Switch,
+  Text,
+  View,
+  useHeldList,
+} from "alouette";
 import type { ReactNode } from "react";
 import { useOperation } from "react-liwi";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
+
+interface TeamSilenceRowsProps {
+  teams: OrgTeamSummary[];
+  silentTeamIds: number[];
+  onSetSilenced: (teamId: number, silenced: boolean) => void;
+}
+
+function TeamSilenceRows({
+  teams,
+  silentTeamIds,
+  onSetSilenced,
+}: TeamSilenceRowsProps): ReactNode {
+  const entries = useHeldList({
+    items: teams,
+    keyOf: (team) => String(team.id),
+  });
+
+  return (
+    <View className="gap-xs">
+      {entries.map((entry) => {
+        const team = entry.item;
+        const labelId = `team-${team.id}`;
+        return (
+          <HeldListItem
+            key={entry.key}
+            entry={entry}
+            className="flex-row items-center gap-m"
+          >
+            <Switch
+              checked={!silentTeamIds.includes(team.id)}
+              aria-labelledby={labelId}
+              onValueChange={(value) => {
+                onSetSilenced(team.id, !value);
+              }}
+            />
+            <Text nativeID={labelId} className="flex-1 font-body">
+              {team.name}
+            </Text>
+          </HeldListItem>
+        );
+      })}
+    </View>
+  );
+}
 
 interface TeamSilenceListProps {
   orgId: number;
@@ -28,27 +81,15 @@ export function TeamSilenceList({
       <Paragraph className="font-body text-sm text-muted">
         Untick to disable notifications for teams you belong to.
       </Paragraph>
-      {teams.map((team) => {
-        const labelId = `team-${team.id}`;
-        return (
-          <View key={team.id} className="flex-row items-center gap-m">
-            <Switch
-              checked={!silentTeamIds.includes(team.id)}
-              aria-labelledby={labelId}
-              onValueChange={(value) => {
-                setTeamSilenced({
-                  orgId,
-                  teamId: team.id,
-                  silenced: !value,
-                }).catch(console.error);
-              }}
-            />
-            <Text nativeID={labelId} className="flex-1 font-body">
-              {team.name}
-            </Text>
-          </View>
-        );
-      })}
+      <ListHoldScope>
+        <TeamSilenceRows
+          teams={teams}
+          silentTeamIds={silentTeamIds}
+          onSetSilenced={(teamId, silenced) => {
+            setTeamSilenced({ orgId, teamId, silenced }).catch(console.error);
+          }}
+        />
+      </ListHoldScope>
     </View>
   );
 }
