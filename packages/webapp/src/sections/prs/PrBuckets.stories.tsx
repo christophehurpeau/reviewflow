@@ -1,12 +1,6 @@
 import type { PrBucket, PrSummary } from "@reviewflow/modules";
 import type { Meta, StoryObj } from "@storybook/react-native";
-import {
-  ListHoldScope,
-  ScreenScrollView,
-  Text,
-  View,
-  listHoldTimingsMs,
-} from "alouette";
+import { ListHoldScope, ScreenScrollView, Text, View } from "alouette";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Pressable } from "react-native";
@@ -185,6 +179,11 @@ const expectNotice = async (canvas: Canvas, label: string): Promise<void> => {
 const rowName = (number: number): RegExp =>
   new RegExp(`^Open elax/reviewflow#${number} `);
 
+const rowTops = (canvas: Canvas): number[] =>
+  canvas
+    .getAllByRole("listitem", { name: /^Open elax\/reviewflow#/ })
+    .map((row: HTMLElement) => Math.round(row.getBoundingClientRect().top));
+
 export const HeldStory: StoryObj<typeof PrBuckets> = {
   name: "PrBuckets Held",
   render: () => <LiveBuckets />,
@@ -196,6 +195,7 @@ export const HeldStory: StoryObj<typeof PrBuckets> = {
         await canvas.findByRole("listitem", { name: rowName(412) }),
       );
     });
+    const topsAtFirst = rowTops(canvas);
 
     await step("a pull request changing bucket stays in place", async () => {
       pushFromServer(canvas, "Approve #420");
@@ -220,15 +220,10 @@ export const HeldStory: StoryObj<typeof PrBuckets> = {
       await expect(
         canvas.getByRole("listitem", { name: rowName(415) }).closest("[inert]"),
       ).not.toBeNull();
+      await expect(rowTops(canvas)).toEqual(topsAtFirst);
     });
 
     await step("pressing the notice applies", async () => {
-      // The vitest run renders alouette's views without their classes, so the
-      // notice takes room there and pushes the rows: presses are swallowed
-      // until they settle.
-      await new Promise((resolve) => {
-        setTimeout(resolve, listHoldTimingsMs.settle);
-      });
       await userEvent.click(canvas.getByRole("button", { name: "4 updates" }));
       await expect(await canvas.findByText("Ready to merge")).toBeVisible();
       await expect(
