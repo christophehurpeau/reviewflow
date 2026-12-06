@@ -8,7 +8,10 @@ import type { PrBucketContext } from "./prBucketCriteria.ts";
 import { buildPrBucketQuery } from "./prBucketCriteria.ts";
 import { toPrSummary } from "./prs/toPrSummary.ts";
 import type { TestMongoStores } from "./tests/testMongoStores.ts";
-import { createTestMongoStores } from "./tests/testMongoStores.ts";
+import {
+  createTestMongoStores,
+  isMemoryMongo,
+} from "./tests/testMongoStores.ts";
 
 /*
  * What the webapp server does with the store relay under normal conditions:
@@ -64,7 +67,8 @@ const encodeLikeTheWebsocket = (value: unknown): void => {
   JSON.stringify(value);
 };
 
-describe("store relay load on the webapp server", () => {
+// the in-memory client runs queries on this event loop, which this measures
+describe.skipIf(isMemoryMongo)("store relay load on the webapp server", () => {
   let stores: TestMongoStores;
   const subscriptions: QuerySubscription[] = [];
   /** per subscription, when it last received a whole result */

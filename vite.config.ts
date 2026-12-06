@@ -16,9 +16,14 @@ for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], {
 // projects do not inherit the root test options, each one repeats what it needs
 const testTimeout = 30_000;
 // globalSetup paths resolve from each project root
-const mongoGlobalSetup = fileURLToPath(
-  new URL("./scripts/vitestMongoGlobalSetup.ts", import.meta.url),
-);
+const mongoGlobalSetup =
+  process.env.REVIEWFLOW_TEST_MONGO === "memory"
+    ? []
+    : [
+        fileURLToPath(
+          new URL("./scripts/vitestMongoGlobalSetup.ts", import.meta.url),
+        ),
+      ];
 // the workspace libraries' package exports point at their rollup build: tests
 // load the sources instead, so they never run against a stale build
 const resolve = {
@@ -64,7 +69,7 @@ export default defineConfig({
           root: "packages/core",
           testTimeout,
           // real mongod, see src/tests/testMongoStores.ts
-          globalSetup: [mongoGlobalSetup],
+          globalSetup: mongoGlobalSetup,
           include: ["src/**/*.test.ts?(x)"],
           exclude: ["src/**/*.load.test.ts"],
         },
@@ -75,7 +80,7 @@ export default defineConfig({
           name: "core-load",
           root: "packages/core",
           testTimeout,
-          globalSetup: [mongoGlobalSetup],
+          globalSetup: mongoGlobalSetup,
           include: ["src/**/*.load.test.ts"],
           // they measure event loop delays: run once every other project is
           // done, so the cpu is not shared with the rest of the suite
@@ -138,7 +143,7 @@ export default defineConfig({
           // slack blocks format dates with toLocaleDateString
           env: { TZ: "UTC" },
           // real mongod, see packages/core/src/tests/testMongoStores.ts
-          globalSetup: [mongoGlobalSetup],
+          globalSetup: mongoGlobalSetup,
           // builds a probot instance and mocks github with nock
           setupFiles: ["src/tests/setup.ts"],
           include: ["src/**/__tests__/**/*.ts?(x)", "src/**/*.test.ts?(x)"],

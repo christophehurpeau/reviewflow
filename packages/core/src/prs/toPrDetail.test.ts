@@ -5,7 +5,10 @@ import type { ReviewflowPr } from "../mongo.ts";
 import type { PrBucketContext } from "../prBucketCriteria.ts";
 import { buildPrBucketQuery } from "../prBucketCriteria.ts";
 import type { TestMongoStores } from "../tests/testMongoStores.ts";
-import { createTestMongoStores } from "../tests/testMongoStores.ts";
+import {
+  createTestMongoStores,
+  isMemoryMongo,
+} from "../tests/testMongoStores.ts";
 import { createToPrDetail } from "./toPrDetail.ts";
 
 const viewerId = 42;
@@ -368,7 +371,8 @@ describe("checks", () => {
  * evaluation agrees with mongo running the same criteria, over documents
  * reaching every bucket.
  */
-describe("myBuckets agrees with mongo", () => {
+// compares with mongo's own query semantics, not with the in-memory client's
+describe.skipIf(isMemoryMongo)("myBuckets agrees with mongo", () => {
   let stores: TestMongoStores;
 
   const documents: ReviewflowPr[] = [

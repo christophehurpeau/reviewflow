@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { inject } from "vitest";
-import type { MongoConnection } from "liwi-mongo";
+import { MongoConnection } from "liwi-mongo";
+import { createMemoryMongoClient } from "liwi-mongo/memory";
 import init from "../mongo.ts";
 import type { MongoStores } from "../mongo.ts";
 
@@ -22,22 +23,33 @@ export interface TestMongoStores extends MongoStores {
   dispose: () => Promise<void>;
 }
 
+/** `REVIEWFLOW_TEST_MONGO=memory`: liwi-mongo's in-memory client instead of a real mongod. */
+export const isMemoryMongo = process.env.REVIEWFLOW_TEST_MONGO === "memory";
+
+function createConnection(database: string): MongoConnection {
+  if (isMemoryMongo) {
+    return new MongoConnection({
+      client: createMemoryMongoClient({ database }).client,
+    });
+  }
+
+  const url = new URL(inject("mongoUri"));
+  return new MongoConnection({
+    host: url.hostname,
+    port: url.port,
+    database,
+  });
+}
+
 /**
  * Real stores over the mongod started by `scripts/vitestMongoGlobalSetup.ts`,
- * on a database of their own. Call `dispose` in `afterAll`.
+ * on a database of their own, or over liwi-mongo's in-memory client when
+ * `isMemoryMongo`. Call `dispose` in `afterAll`.
  */
 export async function createTestMongoStores(): Promise<TestMongoStores> {
-  const url = new URL(inject("mongoUri"));
   const database = `test_${randomUUID().replaceAll("-", "")}`;
 
-  // `init` reads its connection settings from the environment
-  process.env.MONGO_HOST = url.hostname;
-  process.env.MONGO_PORT = url.port;
-  process.env.MONGO_DB = database;
-  delete process.env.MONGO_USER;
-  delete process.env.MONGO_PASSWORD;
-
-  const stores = init();
+  const stores = init(createConnection(database));
   await stores.ready;
   const client = await stores.connection.getConnection();
   const db = client.db(database);

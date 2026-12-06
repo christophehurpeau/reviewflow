@@ -321,19 +321,23 @@ function isNamespaceNotFound(error: unknown): boolean {
   );
 }
 
-export default function init(): InitializedMongoStores {
+function createConnectionFromEnv(): MongoConnection {
   if (!process.env.MONGO_DB) {
     throw new Error("MONGO_DB is missing in process.env");
   }
 
-  const connection = new MongoConnection({
+  return new MongoConnection({
     host: process.env.MONGO_HOST || "localhost",
     port: process.env.MONGO_PORT || "27017",
     database: process.env.MONGO_DB,
     user: process.env.MONGO_USER,
     password: process.env.MONGO_USER ? process.env.MONGO_PASSWORD : undefined,
   });
+}
 
+export default function init(
+  connection: MongoConnection = createConnectionFromEnv(),
+): InitializedMongoStores {
   // const prEvents = new MongoStore<PrEventsModel>(connection, 'prEvents');
   // prEvents.collection.then((coll) => {
   //   coll.createIndex({ owner: 1, repo: 1, ???: 1 });
@@ -383,10 +387,11 @@ export default function init(): InitializedMongoStores {
   const slackSentMessagesReady = slackSentMessages.collection.then(
     async (coll) => {
       const legacyIndexName = "account.id_1_account.type_1_type_1_typeId_1";
-      // `indexExists` rejects when the collection does not exist yet (fresh
+      // `indexes` rejects when the collection does not exist yet (fresh
       // database), and there is no legacy index to drop then
       const hasLegacyIndex = await coll
-        .indexExists(legacyIndexName)
+        .indexes()
+        .then((indexes) => indexes.some(({ name }) => name === legacyIndexName))
         .catch((error: unknown) => {
           if (isNamespaceNotFound(error)) return false;
           throw error;
