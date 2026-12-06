@@ -9,33 +9,37 @@ import type {
 import {
   buildPrFilterOptions,
   hasActivePrFilters,
-  prBucketGroupTitles,
+  prBucketsInOrder,
 } from "@reviewflow/modules";
-import { EmptyState, ExternalLinkButton, InfoMessage, View } from "alouette";
-import { BarricadeRegularIcon } from "alouette-icons/phosphor-icons/Barricade";
-import { CheckCircleRegularIcon } from "alouette-icons/phosphor-icons/CheckCircle";
-import { ClockRegularIcon } from "alouette-icons/phosphor-icons/Clock";
-import { EyeRegularIcon } from "alouette-icons/phosphor-icons/Eye";
-import { EyeglassesRegularIcon } from "alouette-icons/phosphor-icons/Eyeglasses";
+import {
+  EmptyState,
+  ExternalLinkButton,
+  InfoMessage,
+  ListHoldScope,
+  View,
+  useHeldList,
+} from "alouette";
 import { FunnelRegularIcon } from "alouette-icons/phosphor-icons/Funnel";
 import { GitMergeRegularIcon } from "alouette-icons/phosphor-icons/GitMerge";
 import { TrayRegularIcon } from "alouette-icons/phosphor-icons/Tray";
-import { WarningRegularIcon } from "alouette-icons/phosphor-icons/Warning";
-import { XCircleRegularIcon } from "alouette-icons/phosphor-icons/XCircle";
 import type { ReactNode } from "react";
 import type { ResourceResult } from "react-liwi";
-import { Columns } from "#/components/columns.tsx";
 import { ResourceView } from "#/components/resource-view.tsx";
 import { Screen } from "#/components/screen.tsx";
-import { StartReviewButton } from "#/components/start-review-button.tsx";
 import { reviewflowName } from "#/reviewflowName.ts";
 import { getScreenLiveUpdatesPausedBy } from "#/services/getScreenLiveUpdatesPausedBy.ts";
-import type { PrBucketResource } from "./PrBucketSection.tsx";
-import { PrBucketSection, hasBucketContent } from "./PrBucketSection.tsx";
-import { PrGroupSection } from "./PrGroupSection.tsx";
+import { PrBucketSection } from "./PrBucketSection.tsx";
+import { PrBuckets } from "./PrBuckets.tsx";
 import { PrsEmptyState } from "./PrsEmptyState.tsx";
 import { PrsFilters } from "./PrsFilters.tsx";
 import { buildPrAccounts } from "./prAccounts.ts";
+import type { PrBucketResource } from "./prBucketRows.ts";
+import {
+  closedDayOfRow,
+  hasBucketContent,
+  prBucketRowKey,
+  selectPrBucketRows,
+} from "./prBucketRows.ts";
 
 const installUrl = `https://github.com/apps/${reviewflowName}/installations/new`;
 
@@ -73,27 +77,44 @@ interface PrsClosedListProps {
   onSelectPr: (pr: PrSummary) => void;
 }
 
-function PrsClosedList({
+function PrsClosedRows({
   closedPrs,
   pending,
   filters,
   currentUserLogin,
   onSelectPr,
 }: PrsClosedListProps): ReactNode {
+  const entries = useHeldList({
+    items: selectPrBucketRows({
+      bucket: "closed",
+      prs: closedPrs,
+      pending,
+      filters,
+    }),
+    keyOf: prBucketRowKey,
+    placementOf: closedDayOfRow,
+  });
+
+  return (
+    <PrBucketSection
+      splitByDay
+      title="Closed pull requests"
+      icon={<GitMergeRegularIcon />}
+      prs={closedPrs}
+      pending={pending}
+      entries={entries}
+      showPassedChecks={false}
+      currentUserLogin={currentUserLogin}
+      onSelectPr={onSelectPr}
+    />
+  );
+}
+
+function PrsClosedList(props: PrsClosedListProps): ReactNode {
+  const { closedPrs, pending, filters } = props;
   if (hasBucketContent(closedPrs, pending, filters)) {
-    return (
-      <PrBucketSection
-        title="Closed pull requests"
-        icon={<GitMergeRegularIcon />}
-        prs={closedPrs}
-        pending={pending}
-        filters={filters}
-        showPassedChecks={false}
-        currentUserLogin={currentUserLogin}
-        dayOf={(pr) => pr.closedAt}
-        onSelectPr={onSelectPr}
-      />
-    );
+    // remounted once read: see PrBuckets' `key`
+    return <PrsClosedRows key={String(closedPrs.fetched)} {...props} />;
   }
   if (hasActivePrFilters(filters)) return <PrsNoMatch />;
 
@@ -120,24 +141,12 @@ export function PrsScreen({
   onSelectPr,
   onStartReview,
 }: PrsScreenProps): ReactNode {
-  const reReviewsRequested = prsByBucket["re-requested-reviews"];
-  const requestedReviews = prsByBucket["requested-reviews"];
-  const readyToMerge = prsByBucket["ready-to-merge"];
-  const changesRequested = prsByBucket["changes-requested"];
-  const waitingForReview = prsByBucket["waiting-for-review"];
-  const missingReviewRequest = prsByBucket["opened-missing-review-request"];
-  const drafts = prsByBucket.drafts;
-
-  const hasPrsRequestingAttention =
-    hasBucketContent(reReviewsRequested, pending, filters) ||
-    hasBucketContent(requestedReviews, pending, filters) ||
-    hasBucketContent(readyToMerge, pending, filters) ||
-    hasBucketContent(changesRequested, pending, filters);
-  const hasPrsInProgress =
-    hasBucketContent(waitingForReview, pending, filters) ||
-    hasBucketContent(missingReviewRequest, pending, filters) ||
-    hasBucketContent(drafts, pending, filters);
-  const hasOpenPrs = hasPrsRequestingAttention || hasPrsInProgress;
+  const hasOpenPrs = prBucketsInOrder.some((bucket) =>
+    hasBucketContent(prsByBucket[bucket], pending, filters),
+  );
+  const readBuckets = prBucketsInOrder
+    .map((bucket) => (prsByBucket[bucket].fetched ? "1" : "0"))
+    .join("");
   const openEmptyState = hasActivePrFilters(filters) ? (
     <PrsNoMatch />
   ) : (
@@ -195,116 +204,31 @@ export function PrsScreen({
                     onFiltersChange={onFiltersChange}
                   />
 
-                  {state === "closed" ? (
-                    <PrsClosedList
-                      closedPrs={closedPrs}
-                      pending={pending}
-                      filters={filters}
-                      currentUserLogin={user?.login}
-                      onSelectPr={onSelectPr}
-                    />
-                  ) : null}
+                  <ListHoldScope>
+                    {state === "closed" ? (
+                      <PrsClosedList
+                        closedPrs={closedPrs}
+                        pending={pending}
+                        filters={filters}
+                        currentUserLogin={user?.login}
+                        onSelectPr={onSelectPr}
+                      />
+                    ) : null}
 
-                  {state === "open" && !hasOpenPrs ? openEmptyState : null}
+                    {state === "open" && !hasOpenPrs ? openEmptyState : null}
 
-                  {state === "open" && hasOpenPrs ? (
-                    <Columns>
-                      {hasPrsRequestingAttention ? (
-                        <PrGroupSection
-                          title={prBucketGroupTitles["requesting-attention"]}
-                        >
-                          <PrBucketSection
-                            title="Re-Requested reviews"
-                            icon={<EyeglassesRegularIcon />}
-                            accent="brand"
-                            prs={reReviewsRequested}
-                            pending={pending}
-                            filters={filters}
-                            showReRequests={false}
-                            reviewRequestVerb="requested"
-                            currentUserLogin={user?.login}
-                            onSelectPr={onSelectPr}
-                          />
-                          <PrBucketSection
-                            title="Requested reviews"
-                            icon={<EyeRegularIcon />}
-                            accent="brand"
-                            prs={requestedReviews}
-                            pending={pending}
-                            filters={filters}
-                            reviewRequestVerb="requested"
-                            currentUserLogin={user?.login}
-                            renderAction={(pr) => (
-                              <StartReviewButton
-                                onStartReview={() => onStartReview(pr)}
-                              />
-                            )}
-                            onSelectPr={onSelectPr}
-                          />
-                          <PrBucketSection
-                            title="Ready to merge"
-                            icon={<CheckCircleRegularIcon />}
-                            accent="success"
-                            prs={readyToMerge}
-                            pending={pending}
-                            filters={filters}
-                            reviewRequestVerb="requested"
-                            currentUserLogin={user?.login}
-                            onSelectPr={onSelectPr}
-                          />
-                          <PrBucketSection
-                            title="Changes requested"
-                            icon={<XCircleRegularIcon />}
-                            accent="danger"
-                            prs={changesRequested}
-                            pending={pending}
-                            filters={filters}
-                            showPassedChecks={false}
-                            reviewRequestVerb="requested"
-                            currentUserLogin={user?.login}
-                            onSelectPr={onSelectPr}
-                          />
-                        </PrGroupSection>
-                      ) : null}
-
-                      {hasPrsInProgress ? (
-                        <PrGroupSection
-                          title={prBucketGroupTitles["in-progress"]}
-                        >
-                          <PrBucketSection
-                            title="Missing request for review"
-                            icon={<WarningRegularIcon />}
-                            accent="warning"
-                            prs={missingReviewRequest}
-                            pending={pending}
-                            filters={filters}
-                            currentUserLogin={user?.login}
-                            onSelectPr={onSelectPr}
-                          />
-                          <PrBucketSection
-                            title="Drafts"
-                            icon={<BarricadeRegularIcon />}
-                            prs={drafts}
-                            pending={pending}
-                            filters={filters}
-                            showDraft={false}
-                            showPassedChecks={false}
-                            currentUserLogin={user?.login}
-                            onSelectPr={onSelectPr}
-                          />
-                          <PrBucketSection
-                            title="Waiting for review"
-                            icon={<ClockRegularIcon />}
-                            prs={waitingForReview}
-                            pending={pending}
-                            filters={filters}
-                            currentUserLogin={user?.login}
-                            onSelectPr={onSelectPr}
-                          />
-                        </PrGroupSection>
-                      ) : null}
-                    </Columns>
-                  ) : null}
+                    {state === "open" && hasOpenPrs ? (
+                      <PrBuckets
+                        key={readBuckets}
+                        prsByBucket={prsByBucket}
+                        pending={pending}
+                        filters={filters}
+                        currentUserLogin={user?.login}
+                        onSelectPr={onSelectPr}
+                        onStartReview={onStartReview}
+                      />
+                    ) : null}
+                  </ListHoldScope>
                 </View>
               );
             }}

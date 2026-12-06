@@ -7,8 +7,10 @@ import {
   ExternalLinkText,
   FormField,
   FormValidationError,
+  HeldListItem,
   IconButton,
   InputText,
+  ListHoldScope,
   Menu,
   MenuItem,
   Modal,
@@ -17,13 +19,14 @@ import {
   Text,
   View,
   WarningAlertDialog,
+  useHeldList,
 } from "alouette";
 import { ArrowsClockwiseRegularIcon } from "alouette-icons/phosphor-icons/ArrowsClockwise";
 import { DotsThreeRegularIcon } from "alouette-icons/phosphor-icons/DotsThree";
 import { PlusRegularIcon } from "alouette-icons/phosphor-icons/Plus";
 import { TrashRegularIcon } from "alouette-icons/phosphor-icons/Trash";
 import type { ReactNode } from "react";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { NotEnabledMessage } from "#/components/not-enabled-message.tsx";
 import { errorToMessage } from "#/errorToMessage.ts";
 import { RevealedTokenModal } from "./RevealedTokenModal.tsx";
@@ -163,6 +166,39 @@ function PersonalTokenRow({
   );
 }
 
+interface PersonalTokenRowsProps {
+  tokens: PersonalTokenSummary[];
+  onRegenerate: (token: PersonalTokenSummary) => void;
+  onRevoke: (token: PersonalTokenSummary) => void;
+}
+
+function PersonalTokenRows({
+  tokens,
+  onRegenerate,
+  onRevoke,
+}: PersonalTokenRowsProps): ReactNode {
+  const entries = useHeldList({ items: tokens, keyOf: (token) => token._id });
+
+  return (
+    <View className="gap-m">
+      {entries.map((entry, index) => (
+        <HeldListItem key={entry.key} entry={entry} className="gap-m">
+          {index > 0 && <Separator />}
+          <PersonalTokenRow
+            token={entry.item}
+            onRegenerate={() => {
+              onRegenerate(entry.item);
+            }}
+            onRevoke={() => {
+              onRevoke(entry.item);
+            }}
+          />
+        </HeldListItem>
+      ))}
+    </View>
+  );
+}
+
 interface PendingAction {
   type: "regenerate" | "revoke";
   token: PersonalTokenSummary;
@@ -220,22 +256,17 @@ export function PersonalTokensList({
       {tokens.length === 0 ? (
         <Text>No token yet.</Text>
       ) : (
-        <View className="gap-m">
-          {tokens.map((token, index) => (
-            <Fragment key={token._id}>
-              {index > 0 && <Separator />}
-              <PersonalTokenRow
-                token={token}
-                onRegenerate={() => {
-                  setPendingAction({ type: "regenerate", token });
-                }}
-                onRevoke={() => {
-                  setPendingAction({ type: "revoke", token });
-                }}
-              />
-            </Fragment>
-          ))}
-        </View>
+        <ListHoldScope>
+          <PersonalTokenRows
+            tokens={tokens}
+            onRegenerate={(token) => {
+              setPendingAction({ type: "regenerate", token });
+            }}
+            onRevoke={(token) => {
+              setPendingAction({ type: "revoke", token });
+            }}
+          />
+        </ListHoldScope>
       )}
 
       <CreateTokenModal

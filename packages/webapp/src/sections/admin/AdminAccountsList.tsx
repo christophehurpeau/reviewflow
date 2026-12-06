@@ -3,13 +3,15 @@ import {
   Avatar,
   Badge,
   ErrorMessage,
+  HeldListItem,
   Separator,
   Switch,
   Text,
   View,
+  useHeldList,
 } from "alouette";
 import type { ReactNode } from "react";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { SettingsSection } from "#/components/settings-section.tsx";
 import { errorToMessage } from "#/errorToMessage.ts";
 
@@ -74,25 +76,32 @@ interface AdminAccountsListProps {
   ) => Promise<void>;
 }
 
+/** Holds its rows inside a `ListHoldScope`, which the screen puts around both of its lists. */
 export function AdminAccountsList({
   title,
   accounts,
   onSetEnabled,
 }: AdminAccountsListProps): ReactNode {
+  const entries = useHeldList({
+    items: accounts,
+    keyOf: (account) => String(account._id),
+  });
+
   return (
     <SettingsSection title={title}>
       {accounts.length === 0 ? (
         <Text className="text-sm text-muted">Nothing installed yet.</Text>
-      ) : null}
-      {accounts.map((account, index) => (
-        <Fragment key={account._id}>
-          {index > 0 ? <Separator /> : null}
-          <AdminAccountRow
-            account={account}
-            onSetEnabled={(enabled) => onSetEnabled(account, enabled)}
-          />
-        </Fragment>
-      ))}
+      ) : (
+        entries.map((entry, index) => (
+          <HeldListItem key={entry.key} entry={entry} className="gap-sm">
+            {index > 0 ? <Separator /> : null}
+            <AdminAccountRow
+              account={entry.item}
+              onSetEnabled={(enabled) => onSetEnabled(entry.item, enabled)}
+            />
+          </HeldListItem>
+        ))
+      )}
     </SettingsSection>
   );
 }
