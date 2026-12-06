@@ -25,7 +25,11 @@ export interface BoardReadState<T> {
  * a cache themselves. Hooks follow the rules of hooks.
  */
 export interface BoardDataSource {
-  /** The board; the source keeps it current (live events) and re-renders on change. */
+  /**
+   * The board; the source keeps it current (live events) and re-renders on
+   * change. A pull request keeps its object until it changes: the board tells
+   * that its rows changed by their identity.
+   */
   useBoard: () => BoardReadState<ReviewflowBoardResponse>;
   /** Whether a reviewflow token is configured. `value` is null until known. */
   useReviewflowStatus: () => BoardReadState<ReviewflowConnectionStatus>;

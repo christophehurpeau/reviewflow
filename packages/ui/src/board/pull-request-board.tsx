@@ -10,7 +10,14 @@ import {
   matchesBoardFilters,
 } from "@reviewflow/sdk";
 import type { Accent, SVGIconElement } from "alouette";
-import { EmptyState, IconButton, Text, View, WarningMessage } from "alouette";
+import {
+  EmptyState,
+  IconButton,
+  ListHoldScope,
+  Text,
+  View,
+  WarningMessage,
+} from "alouette";
 import { ArrowsClockwiseRegularIcon } from "alouette-icons/phosphor-icons/ArrowsClockwise";
 import { ConfettiRegularIcon } from "alouette-icons/phosphor-icons/Confetti";
 import { FunnelRegularIcon } from "alouette-icons/phosphor-icons/Funnel";
@@ -21,8 +28,10 @@ import { useState } from "react";
 import { errorToMessage } from "../services/errorToMessage.ts";
 import { formatDataAge } from "../services/formatDataAge.ts";
 import { BoardFiltersBar } from "./board-filters.tsx";
-import { BoardBucketSection } from "./bucket-section.tsx";
 import { useBoardDataSource } from "./dataSource.ts";
+import { BoardClosedView, BoardOpenView } from "./held-board-views.tsx";
+import type { BoardSection } from "./heldBoard.ts";
+import { extraSectionGroupKey } from "./heldBoard.ts";
 import type { BoardRowInfo } from "./pull-request-row.tsx";
 
 /**
@@ -34,18 +43,17 @@ export interface PullRequestBoardExtraSection {
   /** Stable across renders; it is the `bucketKey` {@link BoardRowInfo} reports for the section's rows. */
   key: string;
   title: string;
+  /**
+   * Keep a row's object for as long as its pull request is unchanged: the
+   * board tells that its rows changed by their identity, and applies rows
+   * built anew on every render on every render.
+   */
   rows: ReviewflowBoardPr[];
   /** The title's glyph; a generic pull request glyph without it. */
   icon?: SVGIconElement;
   /** The title's accent; none without it. */
   accent?: Accent;
 }
-
-/** The `groupKey` {@link BoardRowInfo} reports for the rows of an extra section. */
-export const extraSectionGroupKey = "extra";
-
-/** The `groupKey` {@link BoardRowInfo} reports for the rows of the closed view. */
-export const closedSectionGroupKey = "closed";
 
 /** The filters are the app's to keep, in its url for instance. */
 export interface PullRequestBoardFiltering {
@@ -92,6 +100,11 @@ function BoardLoading(): ReactNode {
  * in two buckets shown in both — under their groups, side by side from `lg`.
  * Reads through the {@link BoardDataSource} of its provider and renders no
  * frame: the app's screen owns the page column and the scrolling.
+ *
+ * The rows are held still while the user is about to press one (alouette's
+ * `ListHoldScope`): what the data source sends meanwhile is announced by a
+ * notice and applied after. Inside an app's own `ListHoldScope`, the board
+ * joins it.
  */
 export function PullRequestBoard({
   onOpenPullRequest,
@@ -157,29 +170,43 @@ export function PullRequestBoard({
     </EmptyState>
   );
 
-  const extrasBody =
-    extras.length === 0 ? null : (
-      <View className="gap-l">
-        {extras.map((section) => (
-          <BoardBucketSection
-            key={section.key}
-            bucket={{
-              key: section.key,
-              title: section.title,
-              total: section.rows.length,
-              prs: section.rows,
-            }}
-            groupKey={extraSectionGroupKey}
-            icon={section.icon}
-            accent={section.accent}
-            viewer={board.value?.viewer ?? null}
-            renderRowExtra={renderRowExtra}
-            onOpenPullRequest={onOpenPullRequest}
-          />
-        ))}
-      </View>
+  const viewer = board.value?.viewer ?? null;
+  const extraBoardSections: BoardSection[] = extras.map((section) => ({
+    groupKey: extraSectionGroupKey,
+    groupTitle: "",
+    bucketKey: section.key,
+    title: section.title,
+    total: section.rows.length,
+    prs: section.rows,
+    icon: section.icon,
+    accent: section.accent,
+  }));
+  const bucketBoardSections: BoardSection[] = groups.flatMap((group) =>
+    group.buckets.map((bucket) => ({
+      groupKey: group.key,
+      groupTitle: group.title,
+      bucketKey: bucket.key,
+      title: bucket.title,
+      total: bucket.total,
+      prs: bucket.prs,
+    })),
+  );
+  const renderOpenView = (sections: BoardSection[]): ReactNode =>
+    sections.length === 0 ? null : (
+      <BoardOpenView
+        // The first board read takes the place of a skeleton: mounted anew, the
+        // view shows it at once instead of announcing each row as an arrival
+        // among the extra sections already on screen.
+        key={data === null ? "extra-sections" : "board"}
+        sections={sections}
+        viewer={viewer}
+        renderRowExtra={renderRowExtra}
+        onOpenPullRequest={onOpenPullRequest}
+      />
     );
 
+  // Which state shows is decided from what the data source sends, never from
+  // the held rows: ghosts over "Nothing to review" would contradict it.
   const body = ((): ReactNode => {
     if (notConfigured) {
       return (
@@ -191,7 +218,7 @@ export function PullRequestBoard({
             </EmptyState>
             {renderConnect?.()}
           </View>
-          {extrasBody}
+          {renderOpenView(extraBoardSections)}
         </View>
       );
     }
@@ -214,22 +241,19 @@ export function PullRequestBoard({
         );
       }
       return (
-        <BoardBucketSection
-          bucket={{
-            key: closedSectionGroupKey,
-            title: "Closed pull requests",
-            total: closed.value.total,
-            prs: closedRows,
-          }}
-          groupKey={closedSectionGroupKey}
+        <BoardClosedView
+          prs={closedRows}
+          total={closed.value.total}
           viewer={closed.value.viewer}
-          dayOf={(pr) => pr.closedAt}
           renderRowExtra={renderRowExtra}
           onOpenPullRequest={onOpenPullRequest}
         />
       );
     }
-    if (extrasBody !== null && groups.length === 0) return extrasBody;
+    const openSections = [...bucketBoardSections, ...extraBoardSections];
+    if (extras.length > 0 && groups.length === 0) {
+      return renderOpenView(openSections);
+    }
     if (board.value === null) {
       if (board.error !== null) return null;
       return <BoardLoading />;
@@ -250,41 +274,7 @@ export function PullRequestBoard({
         </EmptyState>
       );
     }
-    const buckets = (
-      <View className="gap-xl lg:flex-row lg:items-start">
-        {groups.map((group) => (
-          <View key={group.key} className="gap-m lg:min-w-0 lg:flex-1">
-            <Text
-              role="heading"
-              aria-level={2}
-              className="font-heading-extrabold text-xl"
-            >
-              {group.title}
-            </Text>
-            <View className="gap-l">
-              {group.buckets.map((bucket) => (
-                <BoardBucketSection
-                  key={bucket.key}
-                  bucket={bucket}
-                  groupKey={group.key}
-                  viewer={board.value?.viewer ?? null}
-                  renderRowExtra={renderRowExtra}
-                  onOpenPullRequest={onOpenPullRequest}
-                />
-              ))}
-            </View>
-          </View>
-        ))}
-      </View>
-    );
-    return extrasBody === null ? (
-      buckets
-    ) : (
-      <View className="gap-xl">
-        {buckets}
-        {extrasBody}
-      </View>
-    );
+    return renderOpenView(openSections);
   })();
 
   return (
@@ -328,7 +318,7 @@ export function PullRequestBoard({
       {notConfigured || readError === null ? null : (
         <WarningMessage>{errorToMessage(readError)}</WarningMessage>
       )}
-      {body}
+      {body === null ? null : <ListHoldScope>{body}</ListHoldScope>}
     </View>
   );
 }

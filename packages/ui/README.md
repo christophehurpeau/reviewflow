@@ -88,7 +88,11 @@ Every hook answers with a `PullRequestReadState` (`value`, `cached`,
 source is usually `fetchPullRequestPart` and `readPullRequestDiff` from the sdk
 behind your own cache and server. The board takes a `BoardDataSource`
 (`useBoard`, `useReviewflowStatus`, `useClosedPullRequests`, `startReview`, `useStartedReviews`, `refresh`) through
-`BoardDataSourceProvider`. `PullRequestSlotsProvider` (or the `slots` prop)
+`BoardDataSourceProvider`. Its rows are held still while the user is about
+to press one (alouette's `ListHoldScope`), what the source sends meanwhile being
+announced by a notice; the board tells that a row changed by its identity, so
+a pull request keeps its object from one answer of `useBoard` to the next until
+it changes. `PullRequestSlotsProvider` (or the `slots` prop)
 replaces the markdown editor or adds an action to the "no checkout" notice.
 
 ## A pull request in a side column

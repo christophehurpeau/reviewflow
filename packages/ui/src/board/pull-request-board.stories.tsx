@@ -1,13 +1,24 @@
 import type { BoardFilters } from "@reviewflow/sdk";
 import { defaultBoardFilters } from "@reviewflow/sdk";
 import type { Meta, StoryObj } from "@storybook/react-native";
-import { Button, ScreenScrollView, Text, View } from "alouette";
+import {
+  Button,
+  ScreenScrollView,
+  Text,
+  View,
+  listHoldTimingsMs,
+} from "alouette";
 import type { JSX, ReactNode } from "react";
 import { useState } from "react";
-import { fn } from "storybook/test";
+import { Pressable } from "react-native";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { BoardDataSourceProvider } from "./dataSource.ts";
 import * as fixtures from "./fixtures.ts";
-import type { MockBoardOptions } from "./mockDataSource.tsx";
-import { MockBoardSourceProvider } from "./mockDataSource.tsx";
+import type { MockBoardOptions, MockBoardUpdate } from "./mockDataSource.tsx";
+import {
+  MockBoardSourceProvider,
+  createLiveMockBoard,
+} from "./mockDataSource.tsx";
 import type { PullRequestBoardProps } from "./pull-request-board.tsx";
 import { PullRequestBoard } from "./pull-request-board.tsx";
 
@@ -144,4 +155,161 @@ export const ExtraSectionsOnlyStory: StoryObj<typeof PullRequestBoard> = {
       { board: { value: { board: null, viewer: "grace" } } },
       { extraSections: fixtures.extraSections },
     ),
+};
+
+interface LiveEventButtonProps {
+  label: string;
+  onPress: () => void;
+}
+
+/**
+ * Stands in for a live event of the data source. Not an alouette `Button`: a
+ * press on one is a gesture, which applies the very board it is meant to feed.
+ */
+function LiveEventButton({ label, onPress }: LiveEventButtonProps): ReactNode {
+  return (
+    <Pressable
+      role="button"
+      className="rounded-xs bg-lowered px-xs py-xxs"
+      onPress={onPress}
+    >
+      <Text className="text-xs">{label}</Text>
+    </Pressable>
+  );
+}
+
+const liveEvents = {
+  move: "Live event: #455 gets changes requested",
+  add: "Live event: a review is requested on #521",
+  remove: "Live event: #482 is merged",
+};
+
+function LiveBoard(): ReactNode {
+  // oxlint-disable-next-line react/hook-use-state -- one source per story, never replaced
+  const [live] = useState(createLiveMockBoard);
+  const pushOnPress = (update: MockBoardUpdate) => (): void => {
+    live.push(update);
+  };
+
+  return (
+    <BoardDataSourceProvider value={live.source}>
+      <ScreenScrollView className="bg-screen">
+        <View className="page-container gap-l py-l">
+          <View className="flex-row flex-wrap gap-xs">
+            <LiveEventButton
+              label={liveEvents.move}
+              onPress={pushOnPress(fixtures.withPrMovedBucket)}
+            />
+            <LiveEventButton
+              label={liveEvents.add}
+              onPress={pushOnPress(fixtures.withPrAdded)}
+            />
+            <LiveEventButton
+              label={liveEvents.remove}
+              onPress={pushOnPress(fixtures.withPrRemoved)}
+            />
+          </View>
+          <PullRequestBoard onOpenPullRequest={fn()} />
+        </View>
+      </ScreenScrollView>
+    </BoardDataSourceProvider>
+  );
+}
+
+type Canvas = ReturnType<typeof within>;
+
+const rowLabel = /^Open christophehurpeau\/storefront#(\d+) /;
+
+const rowsOf = (canvas: Canvas): HTMLElement[] =>
+  canvas.getAllByLabelText(rowLabel);
+
+const rowNumbers = (canvas: Canvas): string[] =>
+  rowsOf(canvas).map(
+    (row) => rowLabel.exec(row.getAttribute("aria-label") ?? "")?.[1] ?? "",
+  );
+
+const rowOf = (canvas: Canvas, number: string): HTMLElement => {
+  const row = rowsOf(canvas).find((candidate) =>
+    candidate.getAttribute("aria-label")?.includes(`#${number} `),
+  );
+  if (row === undefined) throw new Error(`No row for #${number}`);
+  return row;
+};
+
+const wait = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+/** A live event is the data source's, never a gesture: no pointer, no press. */
+const pushLiveEvent = (canvas: Canvas, label: string): void => {
+  canvas.getByRole("button", { name: label }).click();
+};
+
+/** Waits out the notice's fade-in. */
+const expectNotice = async (canvas: Canvas, label: string): Promise<void> => {
+  const notice = await canvas.findByRole("button", { name: label });
+  await waitFor(async () => {
+    await expect(notice).toBeVisible();
+  });
+};
+
+export const LiveUpdatesStory: StoryObj<typeof PullRequestBoard> = {
+  name: "PullRequestBoard Live updates held under the pointer",
+  render: () => <LiveBoard />,
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+    const shownAtFirst = ["482", "490", "455", "471", "500", "503"];
+    await waitFor(async () => {
+      await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
+    });
+
+    await step("hovering the board holds it", async () => {
+      await userEvent.hover(rowOf(canvas, "471"));
+    });
+
+    await step(
+      "a pull request changing bucket is announced and moves no row",
+      async () => {
+        pushLiveEvent(canvas, liveEvents.move);
+        // one row leaves "Ready to merge", another arrives in "Changes requested"
+        await expectNotice(canvas, "2 updates");
+        await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
+        await expect(rowOf(canvas, "455").closest("[inert]")).not.toBeNull();
+        await expect(canvas.getByText("Ready to merge")).toBeVisible();
+      },
+    );
+
+    await step("an added and a removed pull request too", async () => {
+      pushLiveEvent(canvas, liveEvents.add);
+      pushLiveEvent(canvas, liveEvents.remove);
+      await expectNotice(canvas, "4 updates");
+      await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
+    });
+
+    await step("pressing the notice applies them", async () => {
+      // This run drops alouette's classes, so the notice takes layout space
+      // here and its arrival shifted the rows: presses are swallowed until
+      // they have settled.
+      await wait(listHoldTimingsMs.settle + 100);
+      await userEvent.click(canvas.getByRole("button", { name: "4 updates" }));
+      await waitFor(async () => {
+        await expect(rowNumbers(canvas)).toEqual([
+          "521",
+          "490",
+          "455",
+          "471",
+          "500",
+          "503",
+        ]);
+      });
+      await expect(rowOf(canvas, "455").closest("[inert]")).toBeNull();
+      await expect(canvas.queryByText("Ready to merge")).toBeNull();
+      await waitFor(async () => {
+        await expect(
+          canvas.queryByRole("button", { name: "4 updates" }),
+        ).toBeNull();
+      });
+    });
+  },
 };
