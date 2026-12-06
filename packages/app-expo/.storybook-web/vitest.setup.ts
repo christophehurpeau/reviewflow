@@ -1,4 +1,5 @@
-// `@storybook/addon-vitest` applies the preview annotations itself; the only
-// thing missing in the browser is the stylesheet, which vite compiles here with
-// the app's own postcss/tailwind config so a story renders with the app classes
+// `@storybook/addon-vitest` applies the preview annotations itself; the
+// stylesheet is loaded here, compiled by vite with the app's own
+// postcss/tailwind config. The classes reach the DOM through the
+// react-native-css primitives `main.ts` resolves `react-native` to.
 import "#/global.css";

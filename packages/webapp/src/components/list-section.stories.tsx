@@ -4,7 +4,7 @@ import { EyeRegularIcon } from "alouette-icons/phosphor-icons/Eye";
 import { GitPullRequestRegularIcon } from "alouette-icons/phosphor-icons/GitPullRequest";
 import { WarningRegularIcon } from "alouette-icons/phosphor-icons/Warning";
 import type { ReactNode } from "react";
-import { fn } from "storybook/test";
+import { expect, fn, within } from "storybook/test";
 import { ListSection } from "#/components/list-section.tsx";
 import { Story } from "#storybook/Story.tsx";
 
@@ -39,6 +39,14 @@ export const PreviewStory: StoryObj<typeof ListSection> = {
 
 export const VariantsStory: StoryObj<typeof ListSection> = {
   name: "ListSection Variants",
+  // the radius only exists once className reaches the DOM and the app
+  // stylesheet is loaded: guards against stories rendering unstyled
+  play: async ({ canvasElement }) => {
+    const row = within(canvasElement).getByRole("button", {
+      name: "reviewflow",
+    });
+    await expect(getComputedStyle(row).borderRadius).not.toBe("0px");
+  },
   render: () => (
     <Story>
       <Story.Section title="no icon">

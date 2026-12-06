@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-native";
-import { fn } from "storybook/test";
+import { expect, fn, within } from "storybook/test";
 import { Story } from "../stories/Story.tsx";
 import { WhitespaceButton } from "./branch-diff/whitespace-button.tsx";
 
@@ -19,6 +19,14 @@ export const PreviewStory: StoryObj<typeof WhitespaceButton> = {
 
 export const VariantsStory: StoryObj<typeof WhitespaceButton> = {
   name: "WhitespaceButton Variants",
+  // the radius only exists once className reaches the DOM and the app
+  // stylesheet is loaded: guards against stories rendering unstyled
+  play: async ({ canvasElement }) => {
+    const button = within(canvasElement).getByRole("button", {
+      name: "Show whitespace changes",
+    });
+    await expect(getComputedStyle(button).borderRadius).not.toBe("0px");
+  },
   render: () => (
     <Story>
       <Story.Section title="whitespace shown">
