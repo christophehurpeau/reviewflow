@@ -1,0 +1,26 @@
+{
+  "$schema": "../../node_modules/@pob/root/pob.schema.json",
+  "project": {
+    "type": "app",
+    "packageManager": "pnpm",
+    "ci": true
+  },
+  "app": {
+    "type": "node-library"
+  },
+  "build": {
+    "bundler": "rollup-esbuild",
+    "entries": ["index"],
+    "envs": [
+      {
+        "target": "node",
+        "version": "24",
+        "omitVersionInFileName": true
+      },
+      {
+        "target": "browser"
+      }
+    ],
+    "typescript": true
+  }
+}

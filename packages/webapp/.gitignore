@@ -4,6 +4,8 @@
 /ios/
 /dist/
 /dist-native/
+/web-build/
+/.expo-shared/
 *.jks
 *.p8
 *.p12
@@ -13,3 +15,4 @@
 *.icon/
 /.env*
 !/.env.example
+/storybook-static/
