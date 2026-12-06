@@ -64,7 +64,10 @@ export const createLiveMockBoard = (
   options: MockBoardOptions = {},
 ): LiveMockBoard => {
   let state: BoardReadState<ReviewflowBoardResponse> = {
-    value: options.board?.value ?? fixtures.boardResponse,
+    value:
+      options.board?.value === undefined
+        ? fixtures.boardResponse
+        : options.board.value,
     reading: false,
     error: null,
   };
