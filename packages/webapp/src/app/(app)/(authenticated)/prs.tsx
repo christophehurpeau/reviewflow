@@ -22,7 +22,7 @@ const noPrFilterParams = {
   search: undefined,
   review: undefined,
   label: undefined,
-};
+} satisfies Record<keyof PrFilters, undefined>;
 
 const openPr = (url: string): void => {
   globalThis.open(url, "_blank", "noopener");

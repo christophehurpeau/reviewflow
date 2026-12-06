@@ -1,13 +1,7 @@
 import type { BoardFilters } from "@reviewflow/sdk";
 import { defaultBoardFilters } from "@reviewflow/sdk";
 import type { Meta, StoryObj } from "@storybook/react-native";
-import {
-  Button,
-  ScreenScrollView,
-  Text,
-  View,
-  listHoldTimingsMs,
-} from "alouette";
+import { Button, ScreenScrollView, Text, View } from "alouette";
 import type { JSX, ReactNode } from "react";
 import { useState } from "react";
 import { Pressable } from "react-native";
@@ -198,11 +192,13 @@ const readErrorMessage = "reviewflow answered 502: bad gateway";
 
 interface LiveBoardProps {
   onOpenPullRequest: PullRequestBoardProps["onOpenPullRequest"];
+  /** The board at first; the fixture board without it. */
+  board?: MockBoardOptions["board"];
 }
 
-function LiveBoard({ onOpenPullRequest }: LiveBoardProps): ReactNode {
+function LiveBoard({ onOpenPullRequest, board }: LiveBoardProps): ReactNode {
   // oxlint-disable-next-line react/hook-use-state -- one source per story, never replaced
-  const [live] = useState(createLiveMockBoard);
+  const [live] = useState(() => createLiveMockBoard({ board }));
   const pushOnPress = (update: MockBoardUpdate) => (): void => {
     live.push(update);
   };
@@ -250,6 +246,9 @@ const rowNumbers = (canvas: Canvas): string[] =>
     (row) => rowLabel.exec(row.getAttribute("aria-label") ?? "")?.[1] ?? "",
   );
 
+const rowTops = (canvas: Canvas): number[] =>
+  rowsOf(canvas).map((row) => Math.round(row.getBoundingClientRect().top));
+
 const rowOf = (canvas: Canvas, number: string): HTMLElement => {
   const row = rowsOf(canvas).find((candidate) =>
     candidate.getAttribute("aria-label")?.includes(`#${number} `),
@@ -290,6 +289,7 @@ export const LiveUpdatesStory: StoryObj<typeof PullRequestBoard> = {
     await step("hovering the board holds it", async () => {
       await userEvent.hover(rowOf(canvas, "471"));
     });
+    const topsAtFirst = rowTops(canvas);
 
     await step(
       "a pull request changing bucket is announced and moves no row",
@@ -298,6 +298,7 @@ export const LiveUpdatesStory: StoryObj<typeof PullRequestBoard> = {
         // one row leaves "Ready to merge", another arrives in "Changes requested"
         await expectNotice(canvas, "2 updates");
         await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
+        await expect(rowTops(canvas)).toEqual(topsAtFirst);
         await expect(rowOf(canvas, "455").closest("[inert]")).not.toBeNull();
         await expect(canvas.getByText("Ready to merge")).toBeVisible();
       },
@@ -308,13 +309,10 @@ export const LiveUpdatesStory: StoryObj<typeof PullRequestBoard> = {
       pushLiveEvent(canvas, liveEvents.remove);
       await expectNotice(canvas, "4 updates");
       await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
+      await expect(rowTops(canvas)).toEqual(topsAtFirst);
     });
 
     await step("pressing the notice applies them", async () => {
-      // This run drops alouette's classes, so the notice takes layout space
-      // here and its arrival shifted the rows: presses are swallowed until
-      // they have settled.
-      await wait(listHoldTimingsMs.settle + 100);
       await userEvent.click(canvas.getByRole("button", { name: "4 updates" }));
       await waitFor(async () => {
         await expect(rowNumbers(canvas)).toEqual([
@@ -357,10 +355,6 @@ export const PressHeldRowStory: StoryObj<typeof PullRequestBoard> = {
     });
 
     await step("the press opens the row aimed at", async () => {
-      // This run drops alouette's classes, so the notice takes layout space
-      // here and its arrival shifted the rows: presses are swallowed until
-      // they have settled.
-      await wait(listHoldTimingsMs.settle + 100);
       await userEvent.click(rowOf(canvas, "490"));
       await expect(openPullRequest).toHaveBeenCalledTimes(1);
       await expect(openPullRequest).toHaveBeenCalledWith({
@@ -391,20 +385,33 @@ export const ReadErrorHeldStory: StoryObj<typeof PullRequestBoard> = {
 
     await step("a read failing in the background is held back", async () => {
       await userEvent.hover(rowOf(canvas, "490"));
+      const tops = rowTops(canvas);
       pushLiveEvent(canvas, liveEvents.readError);
       await expectNotice(canvas, "1 update");
       await expect(canvas.queryByText(readErrorMessage)).toBeNull();
+      await expect(rowTops(canvas)).toEqual(tops);
     });
 
     await step("pressing the notice shows it above the rows", async () => {
-      // This run drops alouette's classes, so the notice takes layout space
-      // here and its arrival shifted the rows: presses are swallowed until
-      // they have settled.
-      await wait(listHoldTimingsMs.settle + 100);
       await userEvent.click(canvas.getByRole("button", { name: "1 update" }));
       await expect(await canvas.findByText(readErrorMessage)).toBeVisible();
       await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
     });
+  },
+};
+
+export const FirstReadErrorStory: StoryObj<typeof PullRequestBoard> = {
+  name: "PullRequestBoard First read failing under the pointer",
+  render: () => <LiveBoard board={{ value: null }} onOpenPullRequest={fn()} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.hover(
+      await canvas.findByRole("status", { name: "Loading pull requests" }),
+    );
+    pushLiveEvent(canvas, liveEvents.readError);
+    // no row to keep still: the error does not wait behind a notice
+    await expect(await canvas.findByText(readErrorMessage)).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "1 update" })).toBeNull();
   },
 };
 

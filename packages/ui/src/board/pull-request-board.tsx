@@ -10,7 +10,14 @@ import {
   matchesBoardFilters,
 } from "@reviewflow/sdk";
 import type { Accent, SVGIconElement } from "alouette";
-import { EmptyState, IconButton, ListHoldScope, Text, View } from "alouette";
+import {
+  EmptyState,
+  IconButton,
+  ListHoldScope,
+  Text,
+  View,
+  WarningMessage,
+} from "alouette";
 import { ArrowsClockwiseRegularIcon } from "alouette-icons/phosphor-icons/ArrowsClockwise";
 import { ConfettiRegularIcon } from "alouette-icons/phosphor-icons/Confetti";
 import { FunnelRegularIcon } from "alouette-icons/phosphor-icons/Funnel";
@@ -275,6 +282,15 @@ export function PullRequestBoard({
     return renderOpenView(openSections);
   })();
 
+  const readErrorMessage =
+    notConfigured || readError === null ? null : errorToMessage(readError);
+  const readErrorBanner = ((): ReactNode => {
+    // held with the rows it would push down; with none, shown at once
+    if (body !== null) return <BoardReadError message={readErrorMessage} />;
+    if (readErrorMessage === null) return null;
+    return <WarningMessage>{readErrorMessage}</WarningMessage>;
+  })();
+
   return (
     <View className="gap-l">
       <View className="flex-row flex-wrap items-center gap-m">
@@ -315,13 +331,7 @@ export function PullRequestBoard({
       )}
       <ListHoldScope>
         <View className="gap-l">
-          <BoardReadError
-            message={
-              notConfigured || readError === null
-                ? null
-                : errorToMessage(readError)
-            }
-          />
+          {readErrorBanner}
           {body}
         </View>
       </ListHoldScope>
