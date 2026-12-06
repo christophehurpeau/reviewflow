@@ -1,5 +1,9 @@
 import type { PullRequestRef } from "@reviewflow/sdk";
-import { parseBoardFilters, toBoardFilterParams } from "@reviewflow/sdk";
+import {
+  defaultBoardFilters,
+  parseBoardFilters,
+  toBoardFilterParams,
+} from "@reviewflow/sdk";
 import { BoardDataSourceProvider, PullRequestBoard } from "@reviewflow/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -21,6 +25,11 @@ import {
   readRecentPullRequests,
   rememberPullRequest,
 } from "#/services/recentPullRequests.ts";
+
+/** `setParams` merges into the url: a filter no longer set has to be unset. */
+const noBoardFilterParams: Record<string, undefined> = Object.fromEntries(
+  Object.keys(defaultBoardFilters).map((name) => [name, undefined]),
+);
 
 function ConnectReviewflow(): ReactNode {
   return (
@@ -98,9 +107,11 @@ export default function HomePage(): ReactNode {
             filtering={{
               value: parseBoardFilters(params),
               onChange: (filters) => {
-                router.replace({
-                  pathname: "/",
-                  params: toBoardFilterParams(filters),
+                // not `replace`: it mounts the screen anew, which takes the
+                // focus out of the search field at each change it commits
+                router.setParams({
+                  ...noBoardFilterParams,
+                  ...toBoardFilterParams(filters),
                 });
               },
             }}
