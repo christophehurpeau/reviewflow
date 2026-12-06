@@ -105,6 +105,19 @@ export { diffFontFamily } from "./components/branch-diff/diff-font.ts";
 export { linkInRow } from "./components/link-in-row.ts";
 export { scrollParentOf } from "./components/scroll-parent.ts";
 export { MarkdownText } from "./components/markdown-text.tsx";
+export type {
+  MarkdownElementContext,
+  MarkdownElementRenderer,
+  MarkdownExtensions,
+  MarkdownTextProps,
+} from "./components/markdown-text.tsx";
+export type {
+  GhBlockNode,
+  GhElement,
+  GhInlineNode,
+  GhListItem,
+} from "./markdown-github/pair-html.ts";
+export { textOf as markdownTextOf } from "./markdown-github/flatten.ts";
 export { DiffSettingsProvider } from "./components/branch-diff/use-diff-settings.tsx";
 export type { DiffFileOrder } from "@reviewflow/sdk";
 export { isDiffFileOrder } from "@reviewflow/sdk";

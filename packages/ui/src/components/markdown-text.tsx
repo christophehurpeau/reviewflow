@@ -17,6 +17,7 @@ import { CaretDownRegularIcon } from "alouette-icons/phosphor-icons/CaretDown";
 import { CaretRightRegularIcon } from "alouette-icons/phosphor-icons/CaretRight";
 import { CheckFatFillIcon } from "alouette-icons/phosphor-icons/CheckFat";
 import {
+  Fragment,
   type ReactNode,
   createContext,
   memo,
@@ -321,6 +322,69 @@ const TaskToggleContext = createContext<TaskToggleValue>({
   busy: false,
 });
 
+export interface MarkdownElementContext {
+  /**
+   * The element sits in a run of text: what is returned must be `Text` (nested
+   * `Text` is how react-native styles part of a sentence), never a `View`.
+   */
+  inline: boolean;
+  /** Renders nodes as blocks, the way the element's siblings are. */
+  renderBlocks: (nodes: GhBlockNode[]) => ReactNode;
+  /** Renders nodes inside a run of text. */
+  renderInlines: (nodes: GhBlockNode[]) => ReactNode;
+}
+
+/**
+ * Called for every HTML element before the GitHub rendering of it: `undefined`
+ * keeps that rendering, anything else (null included) replaces it. A remapped
+ * node handed back to `renderBlocks` — a custom toggle as a `details` element,
+ * say — gets GitHub's rendering of what it was mapped to.
+ */
+export type MarkdownElementRenderer = (
+  node: GhElement,
+  context: MarkdownElementContext,
+) => ReactNode | undefined;
+
+/**
+ * A dialect of HTML in markdown on top of GitHub's: its own tags, rendered by
+ * the caller. Compared by identity, like any memoized prop: declare it once,
+ * at module level.
+ */
+export interface MarkdownExtensions {
+  /** Custom tags that sit in a run of text, such as a mention. */
+  inlineTags?: ReadonlySet<string>;
+  /** `<tag />` closes itself, as in XML, which GitHub's HTML does not do. */
+  selfClosingTags?: boolean;
+  renderElement?: MarkdownElementRenderer;
+}
+
+/**
+ * The renderers travel with the extensions because blocks and inlines render
+ * each other: neither can name the other where it is defined.
+ */
+interface ExtensionsValue
+  extends Omit<MarkdownElementContext, "inline">, MarkdownExtensions {}
+
+const MarkdownExtensionsContext = createContext<ExtensionsValue | null>(null);
+
+const renderExtension = (
+  value: ExtensionsValue | null,
+  node: GhElement,
+  key: string,
+  inline: boolean,
+): ReactNode | undefined => {
+  if (value?.renderElement === undefined) return undefined;
+  const { renderBlocks, renderInlines } = value;
+  const rendered = value.renderElement(node, {
+    inline,
+    renderBlocks,
+    renderInlines,
+  });
+  return rendered === undefined ? undefined : (
+    <Fragment key={key}>{rendered}</Fragment>
+  );
+};
+
 const externalLinkBehavior = {
   native: "webBrowser",
   web: "targetBlank",
@@ -439,9 +503,13 @@ const textTagClass = (tag: string): string | undefined => {
 };
 
 function GithubInlines({ nodes }: { nodes: GhBlockNode[] }): ReactNode {
+  const extensions = use(MarkdownExtensionsContext);
+
   const renderElement = (node: GhElement, key: string): ReactNode => {
     const { tag, attrs, children } = node;
 
+    const extended = renderExtension(extensions, node, key, true);
+    if (extended !== undefined) return extended;
     if (droppedTags.has(tag)) return null;
     if (tag === "br") return <Text key={key}>{"\n"}</Text>;
     if (tag === "img") {
@@ -766,6 +834,7 @@ function GithubCode({
 }
 
 function GithubBlocks({ nodes }: { nodes: GhBlockNode[] }): ReactNode {
+  const extensions = use(MarkdownExtensionsContext);
   const rendered: ReactNode[] = [];
   let run: GhBlockNode[] = [];
 
@@ -820,6 +889,8 @@ function GithubBlocks({ nodes }: { nodes: GhBlockNode[] }): ReactNode {
     const { tag, attrs, children } = node;
     const depth = headingDepth(tag);
 
+    const extended = renderExtension(extensions, node, key, false);
+    if (extended !== undefined) return extended;
     if (droppedTags.has(tag)) return null;
     if (tag === "details") {
       const summary = children.find(
@@ -898,7 +969,7 @@ function GithubBlocks({ nodes }: { nodes: GhBlockNode[] }): ReactNode {
   nodes.forEach((node, index) => {
     const key = `${node.type}-${String(index)}`;
 
-    if (isInlineNode(node)) {
+    if (isInlineNode(node, extensions?.inlineTags)) {
       run.push(node);
       return;
     }
@@ -970,20 +1041,36 @@ function GithubBlocks({ nodes }: { nodes: GhBlockNode[] }): ReactNode {
 const errorText = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+const noExtensions: MarkdownExtensions = {};
+
+const elementRenderers: Omit<MarkdownElementContext, "inline"> = {
+  renderBlocks: (nodes) => <GithubBlocks nodes={nodes} />,
+  renderInlines: (nodes) => <GithubInlines nodes={nodes} />,
+};
+
 function GithubMarkdown({
   text,
+  extensions = noExtensions,
   onTaskToggle,
-}: Pick<MarkdownTextProps, "onTaskToggle" | "text">): ReactNode {
+}: Pick<MarkdownTextProps, "extensions" | "onTaskToggle" | "text">): ReactNode {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const paired = useMemo(() => {
     try {
-      return pairGithubHtml(parseMarkdown(text, { allowHtml: true }).children);
+      return pairGithubHtml(parseMarkdown(text, { allowHtml: true }).children, {
+        inlineTags: extensions.inlineTags,
+        selfClosingTags: extensions.selfClosingTags,
+      });
     } catch {
       return null;
     }
-  }, [text]);
+  }, [text, extensions.inlineTags, extensions.selfClosingTags]);
+
+  const extensionsValue = useMemo(
+    (): ExtensionsValue => ({ ...extensions, ...elementRenderers }),
+    [extensions],
+  );
 
   if (paired === null) {
     return <Text className="select-auto text-base">{text}</Text>;
@@ -1015,14 +1102,16 @@ function GithubMarkdown({
   return (
     // oxlint-disable-next-line react/jsx-no-constructed-context-values -- built after the early return above, so no hook can hold it; its consumers are one message's task boxes
     <TaskToggleContext value={{ toggle: editable ? toggle : null, busy }}>
-      <Box className="gap-xs">
-        <GithubBlocks nodes={paired.children} />
-        {error === null ? null : (
-          <ErrorMessage size="sm" variant="flat">
-            {error}
-          </ErrorMessage>
-        )}
-      </Box>
+      <MarkdownExtensionsContext value={extensionsValue}>
+        <Box className="gap-xs">
+          <GithubBlocks nodes={paired.children} />
+          {error === null ? null : (
+            <ErrorMessage size="sm" variant="flat">
+              {error}
+            </ErrorMessage>
+          )}
+        </Box>
+      </MarkdownExtensionsContext>
     </TaskToggleContext>
   );
 }
@@ -1043,6 +1132,8 @@ export interface MarkdownTextProps {
    * Off for an agent's transcript, which is not GitHub's markdown.
    */
   github?: boolean;
+  /** Tags of another dialect, on top of the `github` rendering; ignored without it. */
+  extensions?: MarkdownExtensions;
   /**
    * Makes task-list checkboxes pressable: called with the whole source, the
    * pressed box flipped, for the caller to save. Absent, they are read-only.
@@ -1077,10 +1168,17 @@ function PlainMarkdown({ text }: Pick<MarkdownTextProps, "text">): ReactNode {
 function MarkdownTextBase({
   text,
   github = false,
+  extensions,
   onTaskToggle,
 }: MarkdownTextProps): ReactNode {
   if (github) {
-    return <GithubMarkdown text={text} onTaskToggle={onTaskToggle} />;
+    return (
+      <GithubMarkdown
+        text={text}
+        extensions={extensions}
+        onTaskToggle={onTaskToggle}
+      />
+    );
   }
   return <PlainMarkdown text={text} />;
 }

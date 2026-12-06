@@ -109,10 +109,24 @@ describe("pairGithubHtml", () => {
 
   it("tells inline nodes from blocks", () => {
     const { children } = pair("<div>y</div>");
-    expect(children.map(isInlineNode)).toEqual([false]);
+    expect(children.map((node) => isInlineNode(node))).toEqual([false]);
     const sub = pair("a <sub>x</sub>").children[0];
     if (sub?.type !== "paragraph") throw new Error("not a paragraph");
-    expect(sub.children.map(isInlineNode)).toEqual([true, true]);
+    expect(sub.children.map((node) => isInlineNode(node))).toEqual([
+      true,
+      true,
+    ]);
+  });
+
+  it("takes a dialect's own inline tags as inline", () => {
+    const mention: GhBlockNode = {
+      type: "element",
+      tag: "mention",
+      attrs: {},
+      children: [],
+    };
+    expect(isInlineNode(mention)).toBe(false);
+    expect(isInlineNode(mention, new Set(["mention"]))).toBe(true);
   });
 
   it("decodes entities in markdown text but not in code", () => {
@@ -147,5 +161,38 @@ describe("pairGithubHtml", () => {
   it("still pairs a tag that follows a leading comment", () => {
     const { children } = pair("<!-- c --><details>\n\nbody\n\n</details>");
     expect(children).toMatchObject([{ type: "element", tag: "details" }]);
+  });
+
+  describe("with selfClosingTags", () => {
+    const pairXml = (source: string) =>
+      pairGithubHtml(parseMarkdown(source, { allowHtml: true }).children, {
+        selfClosingTags: true,
+        inlineTags: new Set(["mention"]),
+      });
+
+    it("closes a custom tag written <tag />", () => {
+      const paragraph = first(
+        pairXml('see <mention url="u" /> after').children,
+      );
+      if (paragraph.type !== "paragraph") throw new Error("not a paragraph");
+      expect(paragraph.children).toMatchObject([
+        { type: "text", value: "see " },
+        { type: "element", tag: "mention", attrs: { url: "u" }, children: [] },
+        { type: "text", value: " after" },
+      ]);
+    });
+
+    it("leaves the next block outside an empty one", () => {
+      expect(pairXml("<p />\n\nafter").children).toMatchObject([
+        { type: "element", tag: "p", children: [] },
+        { type: "paragraph" },
+      ]);
+    });
+
+    it("is off by default, as a browser leaves <div/> open", () => {
+      expect(pair("<div />\n\nafter").children).toMatchObject([
+        { type: "element", tag: "div", children: [{ type: "paragraph" }] },
+      ]);
+    });
   });
 });

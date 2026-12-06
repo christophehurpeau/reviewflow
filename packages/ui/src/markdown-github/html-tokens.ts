@@ -18,28 +18,40 @@ export type HtmlToken =
  * only `</details>` has none: `openTags`, the caller's currently open tags
  * outermost first, are replayed into the parser first so it can match them.
  */
+export interface TokenizeHtmlOptions {
+  /**
+   * `<tag />` closes itself, as in XML. Off for GitHub, which follows the
+   * browser: there a non-void `<div/>` stays open.
+   */
+  selfClosingTags?: boolean;
+}
+
 export const tokenizeHtml = (
   value: string,
   openTags: string[] = [],
+  { selfClosingTags = false }: TokenizeHtmlOptions = {},
 ): HtmlToken[] => {
   const tokens: HtmlToken[] = [];
   let ended = false;
   let replaying = true;
 
-  const parser = new Parser({
-    onopentag(tag, attrs) {
-      if (!ended && !replaying) tokens.push({ kind: "open", tag, attrs });
+  const parser = new Parser(
+    {
+      onopentag(tag, attrs) {
+        if (!ended && !replaying) tokens.push({ kind: "open", tag, attrs });
+      },
+      onclosetag(tag) {
+        if (!ended && !replaying) tokens.push({ kind: "close", tag });
+      },
+      ontext(text) {
+        if (replaying) return;
+        const last = tokens.at(-1);
+        if (last?.kind === "text") last.value += text;
+        else tokens.push({ kind: "text", value: text });
+      },
     },
-    onclosetag(tag) {
-      if (!ended && !replaying) tokens.push({ kind: "close", tag });
-    },
-    ontext(text) {
-      if (replaying) return;
-      const last = tokens.at(-1);
-      if (last?.kind === "text") last.value += text;
-      else tokens.push({ kind: "text", value: text });
-    },
-  });
+    { recognizeSelfClosing: selfClosingTags },
+  );
 
   openTags.forEach((tag) => {
     parser.write(`<${tag}>`);

@@ -129,10 +129,25 @@ const inlineTypes = new Set<string>([
   "link",
 ]);
 
-/** Whether a node belongs in a run of text rather than stacked as a block. */
-export const isInlineNode = (node: GhBlockNode): boolean =>
+/**
+ * Whether a node belongs in a run of text rather than stacked as a block.
+ * `extraInlineTags` are a dialect's own inline tags, such as a mention.
+ */
+export const isInlineNode = (
+  node: GhBlockNode,
+  extraInlineTags?: ReadonlySet<string>,
+): boolean =>
   inlineTypes.has(node.type) ||
-  (node.type === "element" && inlineTags.has(node.tag));
+  (node.type === "element" &&
+    (inlineTags.has(node.tag) || extraInlineTags?.has(node.tag) === true));
+
+/** What a dialect of HTML in markdown adds to the one GitHub allows. */
+export interface PairHtmlOptions {
+  /** Custom tags that sit in a run of text rather than stand as a block. */
+  inlineTags?: ReadonlySet<string>;
+  /** `<tag />` closes itself, as in XML; see `tokenizeHtml`. */
+  selfClosingTags?: boolean;
+}
 
 interface Frame {
   tag: string;
@@ -148,7 +163,7 @@ const trimEdges = (children: GhBlockNode[]): void => {
 };
 
 /** A stack of open tags over one run of siblings. */
-const createBuilder = (blockContext: boolean) => {
+const createBuilder = (blockContext: boolean, options: PairHtmlOptions) => {
   const root: Frame = { tag: "", attrs: {}, children: [] };
   const stack: Frame[] = [root];
   const top = (): Frame => stack.at(-1) ?? root;
@@ -171,7 +186,8 @@ const createBuilder = (blockContext: boolean) => {
     if (value === "") return;
     if (!inPre && value.trim() === "") {
       const last = top().children.at(-1);
-      const afterInline = last !== undefined && isInlineNode(last);
+      const afterInline =
+        last !== undefined && isInlineNode(last, options.inlineTags);
       if (blockContext && !afterInline) return;
     }
     top().children.push({ type: "text", value });
@@ -185,6 +201,7 @@ const createBuilder = (blockContext: boolean) => {
       tokenizeHtml(
         value,
         stack.slice(1).map((frame) => frame.tag),
+        { selfClosingTags: options.selfClosingTags },
       ).forEach((token: HtmlToken) => {
         if (token.kind === "text") {
           addText(token.value);
@@ -208,10 +225,14 @@ const createBuilder = (blockContext: boolean) => {
 interface PairContext {
   taskCount: number;
   tasks: TaskSignature[];
+  options: PairHtmlOptions;
 }
 
-const pairInlines = (nodes: InlineNode[]): GhInlineNode[] => {
-  const builder = createBuilder(false);
+const pairInlines = (
+  nodes: InlineNode[],
+  options: PairHtmlOptions,
+): GhInlineNode[] => {
+  const builder = createBuilder(false, options);
 
   nodes.forEach((node) => {
     switch (node.type) {
@@ -223,7 +244,7 @@ const pairInlines = (nodes: InlineNode[]): GhInlineNode[] => {
       case "strike":
         builder.append({
           type: node.type,
-          children: pairInlines(node.children),
+          children: pairInlines(node.children, options),
         });
         break;
       case "link":
@@ -231,7 +252,7 @@ const pairInlines = (nodes: InlineNode[]): GhInlineNode[] => {
           type: "link",
           href: node.href,
           title: node.title,
-          children: pairInlines(node.children),
+          children: pairInlines(node.children, options),
         });
         break;
       case "text":
@@ -253,9 +274,12 @@ const pairInlines = (nodes: InlineNode[]): GhInlineNode[] => {
   return builder.finish() as GhInlineNode[];
 };
 
-const pairCell = (cell: TableCellNode): GhTableCell => ({
+const pairCell = (
+  cell: TableCellNode,
+  options: PairHtmlOptions,
+): GhTableCell => ({
   type: "tableCell",
-  children: pairInlines(cell.children),
+  children: pairInlines(cell.children, options),
 });
 
 const withoutLeadingComments = (nodes: BlockNode[]): BlockNode[] =>
@@ -273,7 +297,8 @@ const pairBlocks = (
   nodes: BlockNode[],
   context: PairContext,
 ): GhBlockNode[] => {
-  const builder = createBuilder(true);
+  const { options } = context;
+  const builder = createBuilder(true, options);
 
   withoutLeadingComments(nodes).forEach((node) => {
     switch (node.type) {
@@ -283,14 +308,14 @@ const pairBlocks = (
       case "paragraph":
         builder.append({
           type: "paragraph",
-          children: pairInlines(node.children),
+          children: pairInlines(node.children, options),
         });
         break;
       case "heading":
         builder.append({
           type: "heading",
           depth: node.depth,
-          children: pairInlines(node.children),
+          children: pairInlines(node.children, options),
         });
         break;
       case "code":
@@ -335,8 +360,10 @@ const pairBlocks = (
       case "table":
         builder.append({
           type: "table",
-          header: node.header.map(pairCell),
-          rows: node.rows.map((row) => row.map(pairCell)),
+          header: node.header.map((cell) => pairCell(cell, options)),
+          rows: node.rows.map((row) =>
+            row.map((cell) => pairCell(cell, options)),
+          ),
         });
         break;
       case "footnotes":
@@ -349,8 +376,11 @@ const pairBlocks = (
   return builder.finish();
 };
 
-export const pairGithubHtml = (nodes: BlockNode[]): PairedDocument => {
-  const context: PairContext = { taskCount: 0, tasks: [] };
+export const pairGithubHtml = (
+  nodes: BlockNode[],
+  options: PairHtmlOptions = {},
+): PairedDocument => {
+  const context: PairContext = { taskCount: 0, tasks: [], options };
   const children = pairBlocks(nodes, context);
   return { children, taskCount: context.taskCount, tasks: context.tasks };
 };
