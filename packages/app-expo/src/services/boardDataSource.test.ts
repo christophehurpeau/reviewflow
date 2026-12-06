@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createElement } from "react";
+import type { ReactNode } from "react";
+import { renderToString } from "react-dom/server";
 import { postJson } from "./api.ts";
 import { createBoardDataSource } from "./boardDataSource.tsx";
 import { startedReviewsQueryKey } from "./reviewflowApi.ts";
@@ -45,5 +48,36 @@ describe("startReview", () => {
     ).rejects.toThrow("refused");
 
     expect(client.getQueryData(startedReviewsQueryKey)).toBeUndefined();
+  });
+});
+
+describe("useStartedReviews", () => {
+  const renderStartedReviews = (client: QueryClient): string => {
+    const { useStartedReviews } = createBoardDataSource(client);
+    function StartedReviews(): ReactNode {
+      return JSON.stringify(useStartedReviews());
+    }
+    return renderToString(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(StartedReviews),
+      ),
+    );
+  };
+
+  it("reads the started reviews without react-query reporting an error", () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const client = new QueryClient();
+
+    expect(renderStartedReviews(client)).toBe("[]");
+
+    client.setQueryData(startedReviewsQueryKey, [ref]);
+
+    expect(renderStartedReviews(client)).toContain("christophehurpeau/api");
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });

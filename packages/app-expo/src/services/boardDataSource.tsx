@@ -1,7 +1,7 @@
 import type { PullRequestRef } from "@reviewflow/sdk";
 import type { BoardDataSource, BoardReadState } from "@reviewflow/ui";
 import { errorToMessage } from "@reviewflow/ui";
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import { postJson } from "./api.ts";
 import {
@@ -58,12 +58,12 @@ const noStartedReviews: PullRequestRef[] = [];
  * requested reviews once started, so an entry never has to be forgotten.
  */
 const useStartedReviews: BoardDataSource["useStartedReviews"] = () =>
-  useQuery({
+  useQuery<PullRequestRef[]>({
     queryKey: startedReviewsQueryKey,
-    initialData: noStartedReviews,
-    enabled: false,
+    // only `startReview` writes it: nothing to fetch, and react-query logs an error on a query without queryFn
+    queryFn: skipToken,
     gcTime: Number.POSITIVE_INFINITY,
-  }).data;
+  }).data ?? noStartedReviews;
 
 /**
  * The board over the app server. The live events (see `liveEvents.ts`) write
