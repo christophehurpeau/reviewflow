@@ -84,16 +84,25 @@ export const EmptyStory: StoryObj<typeof PullRequestBoard> = {
   render: () => render({ board: { value: fixtures.emptyBoardResponse } }),
 };
 
+interface FilteredBoardProps {
+  initial: Partial<BoardFilters>;
+  /** Hands a change back this long after it was made, as an app that keeps the filters in its url does. */
+  appliedAfterMs?: number;
+}
+
 function FilteredBoard({
   initial,
-}: {
-  initial: Partial<BoardFilters>;
-}): ReactNode {
+  appliedAfterMs,
+}: FilteredBoardProps): ReactNode {
   const [value, setValue] = useState<BoardFilters>({
     ...defaultBoardFilters,
     ...initial,
   });
-  return render({}, { filtering: { value, onChange: setValue } });
+  const onChange = (filters: BoardFilters): void => {
+    if (appliedAfterMs === undefined) setValue(filters);
+    else setTimeout(setValue, appliedAfterMs, filters);
+  };
+  return render({}, { filtering: { value, onChange } });
 }
 
 export const FiltersStory: StoryObj<typeof PullRequestBoard> = {
@@ -359,5 +368,48 @@ export const PressHeldRowStory: StoryObj<typeof PullRequestBoard> = {
         });
       },
     );
+  },
+};
+
+const filtersAppliedAfterMs = 100;
+
+export const FiltersInUrlStory: StoryObj<typeof PullRequestBoard> = {
+  name: "PullRequestBoard Filters handed back late, as from a url",
+  render: () => (
+    <FilteredBoard initial={{}} appliedAfterMs={filtersAppliedAfterMs} />
+  ),
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+    const search = await canvas.findByLabelText<HTMLInputElement>(
+      "Search pull requests",
+    );
+
+    await step(
+      "the text typed stays while its filter is on its way",
+      async () => {
+        await userEvent.type(search, "legacy");
+        const shown = new Set<string>();
+        const until = Date.now() + 300 + filtersAppliedAfterMs * 3;
+        while (Date.now() < until) {
+          shown.add(search.value);
+          await wait(10);
+        }
+        await expect([...shown]).toEqual(["legacy"]);
+        await expect(search).toHaveFocus();
+        await waitFor(async () => {
+          await expect(rowNumbers(canvas)).toEqual(["490"]);
+        });
+      },
+    );
+
+    await step("a change from outside still replaces the text", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Clear" }));
+      await waitFor(async () => {
+        await expect(search).toHaveValue("");
+      });
+      await waitFor(async () => {
+        await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
+      });
+    });
   },
 };
