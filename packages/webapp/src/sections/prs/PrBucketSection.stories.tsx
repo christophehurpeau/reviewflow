@@ -1,7 +1,7 @@
 import type { PrSummary } from "@reviewflow/modules";
 import type { Meta, StoryObj } from "@storybook/react-native";
 import { EyeRegularIcon } from "alouette-icons/phosphor-icons/Eye";
-import { fn } from "storybook/test";
+import { expect, fn, within } from "storybook/test";
 import { StartReviewButton } from "#/components/start-review-button.tsx";
 import { PrBucketSection } from "#/sections/prs/PrBucketSection.tsx";
 import { Story } from "#storybook/Story.tsx";
@@ -53,6 +53,7 @@ const meta = {
       icon={<EyeRegularIcon />}
       prs={loaded(prs)}
       entries={entriesOf({ bucket, prs: loaded(prs) })}
+      listed={prs.length}
       onSelectPr={fn()}
     />
   ),
@@ -66,6 +67,13 @@ export const PreviewStory: StoryObj<typeof PrBucketSection> = {
 
 export const VariantsStory: StoryObj<typeof PrBucketSection> = {
   name: "PrBucketSection Variants",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("Showing 2 of 137")).toBeVisible();
+    await expect(canvas.getByText("Showing 2 of 3")).toBeVisible();
+    // only the capped buckets: a row held back is not a row the query cut
+    await expect(canvas.getAllByText(/^Showing /)).toHaveLength(3);
+  },
   render: () => (
     <Story>
       <Story.Section title="every row shown">
@@ -74,6 +82,7 @@ export const VariantsStory: StoryObj<typeof PrBucketSection> = {
           icon={<EyeRegularIcon />}
           prs={loaded(prs)}
           entries={entriesOf({ bucket, prs: loaded(prs) })}
+          listed={prs.length}
           onSelectPr={fn()}
         />
       </Story.Section>
@@ -83,6 +92,7 @@ export const VariantsStory: StoryObj<typeof PrBucketSection> = {
           icon={<EyeRegularIcon />}
           prs={loaded(prs, 137)}
           entries={entriesOf({ bucket, prs: loaded(prs) })}
+          listed={prs.length}
           onSelectPr={fn()}
         />
       </Story.Section>
@@ -92,6 +102,7 @@ export const VariantsStory: StoryObj<typeof PrBucketSection> = {
           icon={<EyeRegularIcon />}
           prs={loaded(prs, 3)}
           entries={entriesOf({ bucket, prs: loaded(prs) })}
+          listed={prs.length}
           onSelectPr={fn()}
         />
       </Story.Section>
@@ -102,6 +113,7 @@ export const VariantsStory: StoryObj<typeof PrBucketSection> = {
           accent="danger"
           prs={loaded(prs)}
           entries={entriesOf({ bucket, prs: loaded(prs) })}
+          listed={prs.length}
           onSelectPr={fn()}
         />
       </Story.Section>
@@ -115,6 +127,7 @@ export const VariantsStory: StoryObj<typeof PrBucketSection> = {
             prs: loaded(withLinus),
             filters: { author: "linus" },
           })}
+          listed={1}
           onSelectPr={fn()}
         />
       </Story.Section>
@@ -128,6 +141,7 @@ export const VariantsStory: StoryObj<typeof PrBucketSection> = {
             prs: loaded(prs),
             filters: { checks: "failed" },
           })}
+          listed={0}
           onSelectPr={fn()}
         />
       </Story.Section>
@@ -137,6 +151,7 @@ export const VariantsStory: StoryObj<typeof PrBucketSection> = {
           icon={<EyeRegularIcon />}
           prs={loaded(prs)}
           entries={entriesOf({ bucket, prs: loaded(prs) })}
+          listed={prs.length}
           renderAction={() => <StartReviewButton onStartReview={fn()} />}
           onSelectPr={fn()}
         />
@@ -152,6 +167,7 @@ export const VariantsStory: StoryObj<typeof PrBucketSection> = {
             prs: loaded(closedPrs),
             placementOf: closedDayOfRow,
           })}
+          listed={closedPrs.length}
           showPassedChecks={false}
           onSelectPr={fn()}
         />
@@ -162,6 +178,17 @@ export const VariantsStory: StoryObj<typeof PrBucketSection> = {
           icon={<EyeRegularIcon />}
           prs={loaded([])}
           entries={entriesOf({ bucket, prs: loaded(prs), status: "gone" })}
+          listed={0}
+          onSelectPr={fn()}
+        />
+      </Story.Section>
+      <Story.Section title="held, a row added upstream since: not a capped bucket">
+        <PrBucketSection
+          title="Requested reviews"
+          icon={<EyeRegularIcon />}
+          prs={loaded(withLinus)}
+          entries={entriesOf({ bucket, prs: loaded(prs) })}
+          listed={withLinus.length}
           onSelectPr={fn()}
         />
       </Story.Section>
@@ -171,6 +198,7 @@ export const VariantsStory: StoryObj<typeof PrBucketSection> = {
           icon={<EyeRegularIcon />}
           prs={loaded(prs)}
           entries={entriesOf({ bucket, prs: loaded(prs), status: "added" })}
+          listed={prs.length}
           onSelectPr={fn()}
         />
       </Story.Section>
@@ -180,6 +208,7 @@ export const VariantsStory: StoryObj<typeof PrBucketSection> = {
           icon={<EyeRegularIcon />}
           prs={loading}
           entries={[]}
+          listed={0}
           onSelectPr={fn()}
         />
       </Story.Section>
@@ -190,6 +219,7 @@ export const VariantsStory: StoryObj<typeof PrBucketSection> = {
           icon={<EyeRegularIcon />}
           prs={loading}
           entries={[]}
+          listed={0}
           onSelectPr={fn()}
         />
       </Story.Section>
@@ -199,6 +229,7 @@ export const VariantsStory: StoryObj<typeof PrBucketSection> = {
           icon={<EyeRegularIcon />}
           prs={failed}
           entries={[]}
+          listed={0}
           onSelectPr={fn()}
         />
       </Story.Section>
@@ -208,6 +239,7 @@ export const VariantsStory: StoryObj<typeof PrBucketSection> = {
           icon={<EyeRegularIcon />}
           prs={loaded([])}
           entries={[]}
+          listed={0}
           onSelectPr={fn()}
         />
       </Story.Section>

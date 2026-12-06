@@ -89,7 +89,7 @@ export function AdminAccountsList({
 
   return (
     <SettingsSection title={title}>
-      {accounts.length === 0 ? (
+      {entries.length === 0 ? (
         <Text className="text-sm text-muted">Nothing installed yet.</Text>
       ) : (
         entries.map((entry, index) => (

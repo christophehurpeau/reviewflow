@@ -84,13 +84,14 @@ function PrsClosedRows({
   currentUserLogin,
   onSelectPr,
 }: PrsClosedListProps): ReactNode {
+  const rows = selectPrBucketRows({
+    bucket: "closed",
+    prs: closedPrs,
+    pending,
+    filters,
+  });
   const entries = useHeldList({
-    items: selectPrBucketRows({
-      bucket: "closed",
-      prs: closedPrs,
-      pending,
-      filters,
-    }),
+    items: rows,
     keyOf: prBucketRowKey,
     placementOf: closedDayOfRow,
   });
@@ -103,6 +104,7 @@ function PrsClosedRows({
       prs={closedPrs}
       pending={pending}
       entries={entries}
+      listed={rows.length}
       showPassedChecks={false}
       currentUserLogin={currentUserLogin}
       onSelectPr={onSelectPr}

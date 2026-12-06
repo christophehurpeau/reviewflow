@@ -18,6 +18,8 @@ interface PrBucketSectionProps {
   pending?: boolean;
   /** the bucket's rows as `useHeldList` holds them, filters applied */
   entries: readonly PrBucketEntry[];
+  /** how many rows the bucket lists upstream under the filters, which the held entries can differ from */
+  listed: number;
   /** off where the section title already states it */
   showDraft?: boolean;
   /** off where the section is about something other than the checks */
@@ -52,9 +54,6 @@ const groupByPlacement = (entries: readonly PrBucketEntry[]): DayEntries[] => {
   return [...days].map(([day, ofDay]) => ({ day, entries: ofDay }));
 };
 
-const isListedUpstream = ({ status }: PrBucketEntry): boolean =>
-  status === "live" || status === "added";
-
 interface TruncatedCountProps {
   prs: PrBucketResource;
   shown: number;
@@ -80,6 +79,7 @@ export function PrBucketSection({
   prs,
   pending = false,
   entries,
+  listed,
   showDraft,
   showPassedChecks,
   showReRequests,
@@ -144,10 +144,7 @@ export function PrBucketSection({
                 {entries.map(renderRow)}
               </View>
             )}
-            <TruncatedCount
-              prs={prs}
-              shown={entries.filter(isListedUpstream).length}
-            />
+            <TruncatedCount prs={prs} shown={listed} />
           </View>
         )}
       </ResourceView>

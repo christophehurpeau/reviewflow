@@ -54,15 +54,10 @@ export function PrBuckets({
   onSelectPr,
   onStartReview,
 }: PrBucketsProps): ReactNode {
+  const rowsOf = (bucket: PrBucket): PrBucketRow[] =>
+    selectPrBucketRows({ bucket, prs: prsByBucket[bucket], pending, filters });
   const entries = useHeldList({
-    items: prBucketsInOrder.flatMap((bucket) =>
-      selectPrBucketRows({
-        bucket,
-        prs: prsByBucket[bucket],
-        pending,
-        filters,
-      }),
-    ),
+    items: prBucketsInOrder.flatMap(rowsOf),
     keyOf: prBucketRowKey,
     placementOf: bucketOfRow,
   });
@@ -93,6 +88,7 @@ export function PrBuckets({
             prs={prsByBucket["re-requested-reviews"]}
             pending={pending}
             entries={entriesOf("re-requested-reviews")}
+            listed={rowsOf("re-requested-reviews").length}
             showReRequests={false}
             reviewRequestVerb="requested"
             currentUserLogin={currentUserLogin}
@@ -105,6 +101,7 @@ export function PrBuckets({
             prs={prsByBucket["requested-reviews"]}
             pending={pending}
             entries={entriesOf("requested-reviews")}
+            listed={rowsOf("requested-reviews").length}
             reviewRequestVerb="requested"
             currentUserLogin={currentUserLogin}
             renderAction={(pr) => (
@@ -119,6 +116,7 @@ export function PrBuckets({
             prs={prsByBucket["ready-to-merge"]}
             pending={pending}
             entries={entriesOf("ready-to-merge")}
+            listed={rowsOf("ready-to-merge").length}
             reviewRequestVerb="requested"
             currentUserLogin={currentUserLogin}
             onSelectPr={onSelectPr}
@@ -130,6 +128,7 @@ export function PrBuckets({
             prs={prsByBucket["changes-requested"]}
             pending={pending}
             entries={entriesOf("changes-requested")}
+            listed={rowsOf("changes-requested").length}
             showPassedChecks={false}
             reviewRequestVerb="requested"
             currentUserLogin={currentUserLogin}
@@ -147,6 +146,7 @@ export function PrBuckets({
             prs={prsByBucket["opened-missing-review-request"]}
             pending={pending}
             entries={entriesOf("opened-missing-review-request")}
+            listed={rowsOf("opened-missing-review-request").length}
             currentUserLogin={currentUserLogin}
             onSelectPr={onSelectPr}
           />
@@ -156,6 +156,7 @@ export function PrBuckets({
             prs={prsByBucket.drafts}
             pending={pending}
             entries={entriesOf("drafts")}
+            listed={rowsOf("drafts").length}
             showDraft={false}
             showPassedChecks={false}
             currentUserLogin={currentUserLogin}
@@ -167,6 +168,7 @@ export function PrBuckets({
             prs={prsByBucket["waiting-for-review"]}
             pending={pending}
             entries={entriesOf("waiting-for-review")}
+            listed={rowsOf("waiting-for-review").length}
             currentUserLogin={currentUserLogin}
             onSelectPr={onSelectPr}
           />
