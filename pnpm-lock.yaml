@@ -224,8 +224,8 @@ importers:
         specifier: workspace:*
         version: link:../modules
       '@sentry/node':
-        specifier: 11.8.0
-        version: 11.8.0(@babel/core@7.29.16(supports-color@8.1.1))
+        specifier: 11.22.0
+        version: 11.22.0
       emoji-regex:
         specifier: 11.0.0
         version: 11.0.0
@@ -249,7 +249,7 @@ importers:
         version: 18.2.0
       nightingale-sentry:
         specifier: 18.2.0
-        version: 18.2.0(@sentry/core@11.8.0)
+        version: 18.2.0(@sentry/core@11.22.0)
     devDependencies:
       '@octokit/rest':
         specifier: 22.0.1
@@ -3435,45 +3435,42 @@ packages:
     engines: {node: '>=18.0.0', npm: '>=8.0.0'}
     hasBin: true
 
-  '@sentry/bundler-plugins@11.8.0':
-    resolution: {integrity: sha512-rQrbL2lYPyiiO6ngdpbbfPKyEzVVQsz1FG+aE8jUiUYs72gvmDmZmRyl9VDCGLrHZfIEwaQMT1t6WQH5nopu5A==}
+  '@sentry/bundler-plugins@11.22.0':
+    resolution: {integrity: sha512-r9S8uZpjscs+rBZYWjlbVbKkrN/mUV/8SFKYHX2A+nyv1foLmBrjFrMhMh+Ode+rQGKqrYoVlfESKmXV0K3dvQ==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
     peerDependencies:
-      '@babel/core': ^7.18.5
       rollup: '>=3.2.0'
       webpack: '>=5.1.0'
     peerDependenciesMeta:
-      '@babel/core':
-        optional: true
       rollup:
         optional: true
       webpack:
         optional: true
 
-  '@sentry/conventions@0.27.0':
-    resolution: {integrity: sha512-Mrqd/o7n/z7qWSYfQQA7x4fFTA0IqOG6JNsbBpnC97khPwZk7n6DPtOO7YgaYplSl8R8QLRbBz9Xv2lVhToSAg==}
+  '@sentry/conventions@0.37.0':
+    resolution: {integrity: sha512-5bJK79u1g3ATUn9pbv7v5DrBSBjc30Ae9NkjSj6YhR6PlZO80gHyppXnl7O6hsujwuRHhb9hVWIUA1dlkD1YFQ==}
     engines: {node: '>=14'}
 
-  '@sentry/core@11.8.0':
-    resolution: {integrity: sha512-4MVTthk6C/1oQFjbVIfygHyNkx2YGbwNLml0kJji0vjJXy6ZNls9zdIp0FTBTi4e3189IcSc5OXD4qcJdmEeKA==}
+  '@sentry/core@11.22.0':
+    resolution: {integrity: sha512-geC4ZSe/hcSTZ1VhxOVjzny/zDOyHWBy55pr1RqYTufVdw5RNxtyA4SJoRV0ADZmTU+StF9gvkC9v1wXagL1ow==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
 
-  '@sentry/node@11.8.0':
-    resolution: {integrity: sha512-8vFPfCRYoUYmsno+OYdvtf5akIUUvd7FvcuIGcfrge8S/bSLFRKq58YtFmX25JFcrMNZ2oQD8r0jkgZfm/2iuA==}
+  '@sentry/node@11.22.0':
+    resolution: {integrity: sha512-TXincG4vSzuzDh4w0W8zGGHyDIQYih0zImJKQf5hvB84GVvTIgzajvxJThy2l+EKybnwT55EEiaj+tZ8kjnMYQ==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
 
-  '@sentry/opentelemetry@11.8.0':
-    resolution: {integrity: sha512-wKuG2SbHHiGDT/fgT4X5n2usO4AjVkYfAj41002mZ18JZU3mNLeCq+qw/nnDIYbcsfIMOUm/eMh3ShKCE+DpXQ==}
+  '@sentry/opentelemetry@11.22.0':
+    resolution: {integrity: sha512-zXwQf8+xQ6Y9dXh3N80Z9rhu1khIC4A2qGBXTReTqt2LuJZZobNTvXsT8FLe5ca68Oxbo9AqP7YR/KklkDLTPw==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
     peerDependencies:
       '@opentelemetry/api': ^1.9.0
 
-  '@sentry/server-runtime-injection@11.8.0':
-    resolution: {integrity: sha512-4uB4E8+9ni5NcJ463aYK/+n1hTMw/vSt4s+AkQ84CKigRDwv2FNNnD1AWpipWNj/xEQ6eQbUitGl7wg7/Ri8Pg==}
+  '@sentry/server-runtime-injection@11.22.0':
+    resolution: {integrity: sha512-ZSbpfSiigeR86mkCcWXsIs+P3Kf8Nz7x+0Y06Dk9g4VkjhIHxgtqR1ldgBvOfqlespOjU6HPGsFBBnp63g1itg==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
 
-  '@sentry/server-utils@11.8.0':
-    resolution: {integrity: sha512-2MRFz1rXxnuDGafl6o/itwKHZeZn5hUZYeXNbQK012uO/a2pXhEc8Zh3FeO5L4tjGrIWHx419saAFnKwbVC2IQ==}
+  '@sentry/server-utils@11.22.0':
+    resolution: {integrity: sha512-c7GodLu4sViUxwo8Afr1CowMusKFTNjop1ktSvPhendJ5WTDwPDjc8AmwiwcP7ZJzlgHpT6KOE6yS0gkgkMsrg==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
 
   '@shikijs/core@4.6.0':
@@ -7454,8 +7451,8 @@ packages:
     resolution: {integrity: sha512-1gnZf7DFcoIcajTjTwjwuDjzuz4PPcY2StKPlsGAQ1+YH20IRVrBaXSWmdjowTJ6u8Rc01PoYOGHXfP1mYcZNQ==}
     engines: {node: '>= 18'}
 
-  sentry@0.45.0:
-    resolution: {integrity: sha512-kgmEbLlC22lL7uneeUm9Sjz65rp5cvwYOMTxXbZCmBum4sbVre/lLT3zTV3kwXHJ9/BM8ZS0/GhZe9Cl1t6WyA==}
+  sentry@0.50.0:
+    resolution: {integrity: sha512-2BCdoK4xO3mN4c0QTXaMtJBJ9rjL5v1VawaV7Wd605hVWVrpZTipLbjGHEFavS8IliI0W68TGi8CuScbHALPjA==}
     engines: {node: '>=20.0'}
     hasBin: true
 
@@ -10896,54 +10893,50 @@ snapshots:
       '@napi-rs/lzma-linux-x64-gnu': 1.5.3
       fsevents: 2.3.3
 
-  '@sentry/bundler-plugins@11.8.0(@babel/core@7.29.16(supports-color@8.1.1))':
+  '@sentry/bundler-plugins@11.22.0':
     dependencies:
-      '@sentry/core': 11.8.0
+      '@sentry/core': 11.22.0
       dotenv: 17.4.2
-      glob: 13.0.7
+      glob: 14.0.6
       magic-string: 1.4.5
       oxc-parser: 0.152.0
-      sentry: 0.45.0
-      supports-color: 8.1.1
-    optionalDependencies:
-      '@babel/core': 7.29.16(supports-color@8.1.1)
+      sentry: 0.50.0
 
-  '@sentry/conventions@0.27.0': {}
+  '@sentry/conventions@0.37.0': {}
 
-  '@sentry/core@11.8.0':
+  '@sentry/core@11.22.0':
     dependencies:
-      '@sentry/conventions': 0.27.0
+      '@sentry/conventions': 0.37.0
 
-  '@sentry/node@11.8.0(@babel/core@7.29.16(supports-color@8.1.1))':
+  '@sentry/node@11.22.0':
     dependencies:
       '@opentelemetry/api': 1.9.1
-      '@sentry/bundler-plugins': 11.8.0(@babel/core@7.29.16(supports-color@8.1.1))
-      '@sentry/conventions': 0.27.0
-      '@sentry/core': 11.8.0
-      '@sentry/opentelemetry': 11.8.0(@opentelemetry/api@1.9.1)
-      '@sentry/server-runtime-injection': 11.8.0
-      '@sentry/server-utils': 11.8.0
+      '@sentry/bundler-plugins': 11.22.0
+      '@sentry/conventions': 0.37.0
+      '@sentry/core': 11.22.0
+      '@sentry/opentelemetry': 11.22.0(@opentelemetry/api@1.9.1)
+      '@sentry/server-runtime-injection': 11.22.0
+      '@sentry/server-utils': 11.22.0
     transitivePeerDependencies:
-      - '@babel/core'
       - rollup
       - webpack
 
-  '@sentry/opentelemetry@11.8.0(@opentelemetry/api@1.9.1)':
+  '@sentry/opentelemetry@11.22.0(@opentelemetry/api@1.9.1)':
     dependencies:
       '@opentelemetry/api': 1.9.1
-      '@sentry/conventions': 0.27.0
-      '@sentry/core': 11.8.0
+      '@sentry/conventions': 0.37.0
+      '@sentry/core': 11.22.0
 
-  '@sentry/server-runtime-injection@11.8.0':
+  '@sentry/server-runtime-injection@11.22.0':
     dependencies:
-      '@sentry/core': 11.8.0
-      '@sentry/server-utils': 11.8.0
+      '@sentry/core': 11.22.0
+      '@sentry/server-utils': 11.22.0
 
-  '@sentry/server-utils@11.8.0':
+  '@sentry/server-utils@11.22.0':
     dependencies:
       '@opentelemetry/api': 1.9.1
-      '@sentry/conventions': 0.27.0
-      '@sentry/core': 11.8.0
+      '@sentry/conventions': 0.37.0
+      '@sentry/core': 11.22.0
 
   '@shikijs/core@4.6.0':
     dependencies:
@@ -14539,9 +14532,9 @@ snapshots:
       nightingale-levels: 18.2.0
       nightingale-types: 18.2.0
 
-  nightingale-sentry@18.2.0(@sentry/core@11.8.0):
+  nightingale-sentry@18.2.0(@sentry/core@11.22.0):
     dependencies:
-      '@sentry/core': 11.8.0
+      '@sentry/core': 11.22.0
       nightingale-levels: 18.2.0
       nightingale-types: 18.2.0
 
@@ -15551,7 +15544,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  sentry@0.45.0: {}
+  sentry@0.50.0: {}
 
   serialize-error@2.1.0: {}
 
