@@ -4,6 +4,8 @@
 /ios/
 /dist/
 /dist-native/
+/web-build/
+/.expo-shared/
 *.jks
 *.p8
 *.p12
@@ -11,3 +13,4 @@
 *.mobileprovision
 *.orig.*
 *.icon/
+/storybook-static/

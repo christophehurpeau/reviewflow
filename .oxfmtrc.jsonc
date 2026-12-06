@@ -11,6 +11,8 @@
     "/packages/*/ios/",
     "/packages/*/dist/",
     "/packages/*/dist-native/",
+    "/packages/*/web-build/",
+    "/packages/*/.expo-shared/",
     "*.jks",
     "*.p8",
     "*.p12",
