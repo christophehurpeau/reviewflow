@@ -184,7 +184,11 @@ const liveEvents = {
   remove: "Live event: #482 is merged",
 };
 
-function LiveBoard(): ReactNode {
+interface LiveBoardProps {
+  onOpenPullRequest: PullRequestBoardProps["onOpenPullRequest"];
+}
+
+function LiveBoard({ onOpenPullRequest }: LiveBoardProps): ReactNode {
   // oxlint-disable-next-line react/hook-use-state -- one source per story, never replaced
   const [live] = useState(createLiveMockBoard);
   const pushOnPress = (update: MockBoardUpdate) => (): void => {
@@ -209,7 +213,7 @@ function LiveBoard(): ReactNode {
               onPress={pushOnPress(fixtures.withPrRemoved)}
             />
           </View>
-          <PullRequestBoard onOpenPullRequest={fn()} />
+          <PullRequestBoard onOpenPullRequest={onOpenPullRequest} />
         </View>
       </ScreenScrollView>
     </BoardDataSourceProvider>
@@ -254,12 +258,13 @@ const expectNotice = async (canvas: Canvas, label: string): Promise<void> => {
   });
 };
 
+const shownAtFirst = ["482", "490", "455", "471", "500", "503"];
+
 export const LiveUpdatesStory: StoryObj<typeof PullRequestBoard> = {
   name: "PullRequestBoard Live updates held under the pointer",
-  render: () => <LiveBoard />,
+  render: () => <LiveBoard onOpenPullRequest={fn()} />,
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement);
-    const shownAtFirst = ["482", "490", "455", "471", "500", "503"];
     await waitFor(async () => {
       await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
     });
@@ -311,5 +316,48 @@ export const LiveUpdatesStory: StoryObj<typeof PullRequestBoard> = {
         ).toBeNull();
       });
     });
+  },
+};
+
+const openPullRequest = fn();
+
+export const PressHeldRowStory: StoryObj<typeof PullRequestBoard> = {
+  name: "PullRequestBoard Press on a row while a change is held",
+  render: () => <LiveBoard onOpenPullRequest={openPullRequest} />,
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+    openPullRequest.mockClear();
+    await waitFor(async () => {
+      await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
+    });
+
+    await step("a row arriving above is held back", async () => {
+      await userEvent.hover(rowOf(canvas, "490"));
+      pushLiveEvent(canvas, liveEvents.add);
+      await expectNotice(canvas, "1 update");
+      await expect(rowNumbers(canvas)).toEqual(shownAtFirst);
+    });
+
+    await step("the press opens the row aimed at", async () => {
+      // This run drops alouette's classes, so the notice takes layout space
+      // here and its arrival shifted the rows: presses are swallowed until
+      // they have settled.
+      await wait(listHoldTimingsMs.settle + 100);
+      await userEvent.click(rowOf(canvas, "490"));
+      await expect(openPullRequest).toHaveBeenCalledTimes(1);
+      await expect(openPullRequest).toHaveBeenCalledWith({
+        ownerRepo: "christophehurpeau/storefront",
+        number: 490,
+      });
+    });
+
+    await step(
+      "the press being a gesture, the change then applies",
+      async () => {
+        await waitFor(async () => {
+          await expect(rowNumbers(canvas)).toEqual(["521", ...shownAtFirst]);
+        });
+      },
+    );
   },
 };
