@@ -3,6 +3,7 @@ import type { HeldEntry } from "alouette";
 import * as fixtures from "./fixtures.ts";
 import type { BoardSection, BoardSectionHeading } from "./heldBoard.ts";
 import {
+  areSameBoardSectionHeadings,
   boardRowKey,
   boardRowOf,
   boardRowPlacement,
@@ -11,6 +12,7 @@ import {
   buildHeldBoardGroups,
   groupEntriesByPlacement,
   isSameBoardSectionHeading,
+  mergeBoardSectionHeadings,
 } from "./heldBoard.ts";
 import type { BoardRowInfo } from "./pull-request-row.tsx";
 
@@ -144,7 +146,7 @@ describe("buildHeldBoardGroups", () => {
   const ready = boardRowOf(second, "attention", "ready-to-merge");
   const draft = boardRowOf(second, "in-progress", "drafts");
 
-  it("rebuilds groups and buckets in the order their rows appear", () => {
+  it("rebuilds groups and buckets in the order of the headings", () => {
     const entries = [entryOf(requested), entryOf(draft), entryOf(ready)];
     const headings = new Map([
       ["attention/requested-reviews", heading()],
@@ -189,6 +191,30 @@ describe("buildHeldBoardGroups", () => {
     ]);
   });
 
+  it("keeps an emptied bucket in its place while its row fades out", () => {
+    // what an apply leaves: the row that left stands before the next row that
+    // stays, here after the row that arrived in the following bucket
+    const changesRequested = boardRowOf(
+      first,
+      "attention",
+      "changes-requested",
+    );
+    const entries = [
+      entryOf(changesRequested, "added"),
+      entryOf(ready, "leaving"),
+    ];
+    const headings = new Map([
+      ["attention/ready-to-merge", heading({ title: "Ready to merge" })],
+      ["attention/changes-requested", heading({ title: "Changes requested" })],
+    ]);
+
+    expect(
+      buildHeldBoardGroups(entries, headings).flatMap((group) =>
+        group.sections.map((section) => section.bucketKey),
+      ),
+    ).toEqual(["ready-to-merge", "changes-requested"]);
+  });
+
   it("keeps a bucket that only holds ghosts under the heading given for it", () => {
     const lastSeen = heading({ total: 1, loaded: 1 });
 
@@ -210,5 +236,102 @@ describe("buildHeldBoardGroups", () => {
         },
       ],
     );
+  });
+});
+
+describe("mergeBoardSectionHeadings", () => {
+  const a = heading({ title: "A" });
+  const b = heading({ title: "B" });
+  const c = heading({ title: "C" });
+
+  it("keeps a bucket no longer sent after the bucket it followed", () => {
+    const lastSeen = new Map([
+      ["a", a],
+      ["b", b],
+      ["c", c],
+    ]);
+    const incoming = new Map([
+      ["a", a],
+      ["c", c],
+    ]);
+
+    expect([...mergeBoardSectionHeadings(lastSeen, incoming)]).toEqual([
+      ["a", a],
+      ["b", b],
+      ["c", c],
+    ]);
+  });
+
+  it("keeps the first bucket first once it is no longer sent", () => {
+    const lastSeen = new Map([
+      ["a", a],
+      ["b", b],
+    ]);
+
+    expect([
+      ...mergeBoardSectionHeadings(lastSeen, new Map([["b", b]])).keys(),
+    ]).toEqual(["a", "b"]);
+  });
+
+  it("takes the incoming order and headings over the last seen ones", () => {
+    const lastSeen = new Map([
+      ["a", a],
+      ["b", b],
+    ]);
+    const renamed = heading({ title: "B, renamed" });
+    const incoming = new Map([
+      ["c", c],
+      ["b", renamed],
+      ["a", a],
+    ]);
+
+    expect([...mergeBoardSectionHeadings(lastSeen, incoming)]).toEqual([
+      ["c", c],
+      ["b", renamed],
+      ["a", a],
+    ]);
+  });
+});
+
+describe("areSameBoardSectionHeadings", () => {
+  const a = heading({ title: "A" });
+  const b = heading({ title: "B" });
+
+  it("compares the headings and their order", () => {
+    const headings = new Map([
+      ["a", a],
+      ["b", b],
+    ]);
+
+    expect(
+      areSameBoardSectionHeadings(
+        headings,
+        new Map([
+          ["a", { ...a }],
+          ["b", { ...b }],
+        ]),
+      ),
+    ).toBe(true);
+    expect(
+      areSameBoardSectionHeadings(
+        headings,
+        new Map([
+          ["b", b],
+          ["a", a],
+        ]),
+      ),
+    ).toBe(false);
+    expect(areSameBoardSectionHeadings(headings, new Map([["a", a]]))).toBe(
+      false,
+    );
+    expect(
+      areSameBoardSectionHeadings(
+        headings,
+        new Map([
+          ["a", a],
+          ["b", heading({ title: "B", total: 9 })],
+        ]),
+      ),
+    ).toBe(false);
   });
 });

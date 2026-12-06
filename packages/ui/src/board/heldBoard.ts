@@ -97,6 +97,53 @@ export const isSameBoardSectionHeading = (
   a.loaded === b.loaded &&
   a.accent === b.accent;
 
+export type BoardSectionHeadings = ReadonlyMap<string, BoardSectionHeading>;
+
+/**
+ * The incoming headings in their order, with the last one seen of each bucket
+ * the data source no longer sends kept right after the bucket it followed: a
+ * bucket emptied while the board is held keeps its heading, and its place,
+ * over its ghosts.
+ */
+export const mergeBoardSectionHeadings = (
+  lastSeen: BoardSectionHeadings,
+  incoming: BoardSectionHeadings,
+): Map<string, BoardSectionHeading> => {
+  const placements = [...incoming.keys()];
+  const lastSeenPlacements = [...lastSeen.keys()];
+  lastSeenPlacements.forEach((placement, index) => {
+    if (incoming.has(placement)) return;
+    const previous = lastSeenPlacements[index - 1];
+    const position =
+      previous === undefined ? 0 : placements.indexOf(previous) + 1;
+    placements.splice(position, 0, placement);
+  });
+  const headings = new Map<string, BoardSectionHeading>();
+  for (const placement of placements) {
+    const heading = incoming.get(placement) ?? lastSeen.get(placement);
+    if (heading !== undefined) headings.set(placement, heading);
+  }
+  return headings;
+};
+
+export const areSameBoardSectionHeadings = (
+  a: BoardSectionHeadings,
+  b: BoardSectionHeadings,
+): boolean => {
+  const placements = [...b.keys()];
+  return (
+    a.size === b.size &&
+    [...a].every(([placement, heading], index) => {
+      const other = b.get(placement);
+      return (
+        placements[index] === placement &&
+        other !== undefined &&
+        isSameBoardSectionHeading(heading, other)
+      );
+    })
+  );
+};
+
 type NonEmptyArray<T> = [T, ...T[]];
 
 export interface PlacementEntries<T> {
@@ -135,18 +182,24 @@ export interface HeldBoardGroup {
 }
 
 /**
- * The groups and buckets the held rows are shown under, each in the order its
- * first row appears: while the board is held, that is the layout of its last
- * apply, a bucket emptied since included for as long as it shows a ghost.
+ * The groups and buckets the held rows are shown under, in the order of
+ * `headings`, a bucket emptied upstream included for as long as it shows a
+ * row. Not in the order its first row appears: a row fading out after an apply
+ * stands before the next row that stays, which can belong to a later bucket.
  */
 export const buildHeldBoardGroups = (
   entries: readonly HeldEntry<BoardRowInfo>[],
-  headings: ReadonlyMap<string, BoardSectionHeading>,
+  headings: BoardSectionHeadings,
 ): HeldBoardGroup[] => {
+  const ranks = new Map(
+    [...headings.keys()].map((placement, rank) => [placement, rank]),
+  );
+  const rankOf = ({ placement }: PlacementEntries<BoardRowInfo>): number =>
+    ranks.get(placement) ?? ranks.size;
   const groups = new Map<string, HeldBoardGroup>();
   for (const { placement, entries: ofSection } of groupEntriesByPlacement(
     entries,
-  )) {
+  ).toSorted((a, b) => rankOf(a) - rankOf(b))) {
     // the row's key carries its placement, so its item never names another one
     const { groupKey, bucketKey } = ofSection[0].item;
     const heading = headings.get(placement) ?? {

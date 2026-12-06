@@ -6,10 +6,11 @@ import { formatDay } from "../services/groupByDay.ts";
 import { BoardBucketSection } from "./bucket-section.tsx";
 import type {
   BoardSection,
-  BoardSectionHeading,
+  BoardSectionHeadings,
   HeldBoardSection,
 } from "./heldBoard.ts";
 import {
+  areSameBoardSectionHeadings,
   boardRowKey,
   boardRowOf,
   boardRowPlacement,
@@ -18,25 +19,16 @@ import {
   buildHeldBoardGroups,
   closedSectionGroupKey,
   extraSectionGroupKey,
-  isSameBoardSectionHeading,
+  mergeBoardSectionHeadings,
 } from "./heldBoard.ts";
 import type { BoardRowInfo } from "./pull-request-row.tsx";
 
-/**
- * The incoming headings over the last one seen of each bucket the data source
- * no longer sends, so a bucket emptied while the board is held keeps its
- * heading over its ghosts.
- */
 function useLastSeenHeadings(
-  incoming: ReadonlyMap<string, BoardSectionHeading>,
-): ReadonlyMap<string, BoardSectionHeading> {
+  incoming: BoardSectionHeadings,
+): BoardSectionHeadings {
   const [lastSeen, setLastSeen] = useState(incoming);
-  const changed = [...incoming].some(([placement, heading]) => {
-    const seen = lastSeen.get(placement);
-    return seen === undefined || !isSameBoardSectionHeading(seen, heading);
-  });
-  const headings = new Map([...lastSeen, ...incoming]);
-  if (changed) setLastSeen(headings);
+  const headings = mergeBoardSectionHeadings(lastSeen, incoming);
+  if (!areSameBoardSectionHeadings(lastSeen, headings)) setLastSeen(headings);
   return headings;
 }
 
