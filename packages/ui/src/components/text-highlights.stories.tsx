@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-native";
-import { Button, Text, View } from "alouette";
+import { Box, Button, Text, View } from "alouette";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import type { EditorHighlight } from "../editor/highlights.ts";
 import { Story } from "../stories/Story.tsx";
 import { MarkdownText } from "./markdown-text.tsx";
+import type { PlacedHighlight } from "./text-highlights.tsx";
 import { TextHighlights } from "./text-highlights.tsx";
 
 const plan = [
@@ -43,6 +44,48 @@ function Annotated(): ReactNode {
         <MarkdownText text={plan} />
       </TextHighlights>
       <Text className="text-muted text-sm">{`active: ${active ?? "none"}`}</Text>
+    </View>
+  );
+}
+
+/**
+ * Each passage gets a note under its block, and the extents reported for a
+ * caller laying notes out beside the content are listed below it.
+ */
+function InlineNotes(): ReactNode {
+  const [highlights, setHighlights] = useState<EditorHighlight[]>([
+    { id: "1", from: 6, to: 11 },
+  ]);
+  const [placed, setPlaced] = useState<readonly PlacedHighlight[]>([]);
+  return (
+    <View className="gap-xs">
+      <TextHighlights
+        highlights={highlights}
+        inlineAnnotations={highlights.map(({ id }) => ({
+          highlightId: id,
+          node: (
+            <Box accent="warning" className="surface surface-xs">
+              <Text className="text-sm">{`note ${id}`}</Text>
+            </Box>
+          ),
+        }))}
+        renderSelectionAction={(selection) => (
+          <Button
+            size="sm"
+            text="Comment"
+            onPress={() => {
+              const id = String(highlights.length + 1);
+              setHighlights([...highlights, { id, ...selection }]);
+            }}
+          />
+        )}
+        onHighlightsPlaced={setPlaced}
+      >
+        <MarkdownText text={plan} />
+      </TextHighlights>
+      <Text className="text-muted text-sm">
+        {placed.map(({ id, top }) => `${id}@${String(top)}`).join(" ")}
+      </Text>
     </View>
   );
 }
@@ -98,5 +141,36 @@ export const AnnotatedStory: StoryObj<typeof TextHighlights> = {
       target: first,
     });
     await expect(await canvas.findByText("active: 1")).toBeVisible();
+  },
+};
+
+export const InlineNotesStory: StoryObj<typeof TextHighlights> = {
+  name: "TextHighlights Inline notes",
+  render: () => (
+    <Story>
+      <InlineNotes />
+    </Story>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("note 1")).toBeVisible();
+    await canvas.findByText(/^1@\d+$/);
+
+    // the note's text sits between the two passages: it must not shift offsets
+    const step = await canvas.findByText(/Check its content/);
+    const range = document.createRange();
+    range.selectNodeContents(step);
+    const selection = document.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+
+    await userEvent.click(await canvas.findByText("Comment"));
+    await expect(await canvas.findByText("note 2")).toBeVisible();
+    await waitFor(() => {
+      expect(marked("reviewflow-text-highlight")).toEqual([
+        "Add a",
+        "Check its content with ",
+      ]);
+    });
   },
 };

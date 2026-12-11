@@ -23,7 +23,8 @@ import "./text-highlights.css";
  * the content's nodes, and a wrapping `<mark>` would be undone at its next
  * render. A browser without it shows no marks; the selection still works.
  *
- * **Web only**; `text-highlights.native.tsx` renders the content alone.
+ * **Web only**; `text-highlights.native.tsx` renders the content alone, so a
+ * caller showing notes through `inlineAnnotations` shows them elsewhere there.
  */
 export interface TextHighlightsProps {
   children: ReactNode;
@@ -32,6 +33,33 @@ export interface TextHighlightsProps {
   onHighlightPress?: (id: string) => void;
   onSelectionChange?: (selection: EditorTextSelection | null) => void;
   renderSelectionAction?: (selection: EditorTextSelection) => ReactNode;
+  /**
+   * Called with each drawn passage's extent when the passages or the
+   * content's size change, and only when an extent moved: what a caller lays
+   * notes out beside the content by.
+   */
+  onHighlightsPlaced?: (placed: readonly PlacedHighlight[]) => void;
+  /**
+   * Notes drawn inside the content, under the block holding the end of their
+   * passage (a paragraph, a heading, a list item, a table cell), in this
+   * order when several share a block. The block's bottom margin grows by
+   * their height, so the content below moves down rather than being covered;
+   * their text is not part of the offsets. A note whose passage is not in
+   * `highlights` is not shown.
+   */
+  inlineAnnotations?: readonly InlineAnnotation[];
+}
+
+/** px from the top of the content */
+export interface PlacedHighlight {
+  id: string;
+  top: number;
+  bottom: number;
+}
+
+export interface InlineAnnotation {
+  highlightId: string;
+  node: ReactNode;
 }
 
 const markName = "reviewflow-text-highlight";
@@ -53,11 +81,13 @@ const publishMarks = (): void => {
   );
 };
 
-/** the action bubble is inside the container, but not part of its text */
+/** the action bubble and the notes are inside the container, but not part of its text */
+const notContentSelector =
+  "[data-text-highlights-action], [data-text-highlights-annotation]";
+
 const isContent = (node: Node, content: HTMLElement): boolean =>
   content.contains(node) &&
-  (node.parentElement?.closest("[data-text-highlights-action]") ?? null) ===
-    null;
+  (node.parentElement?.closest(notContentSelector) ?? null) === null;
 
 const textNodesOf = (content: HTMLElement): Text[] => {
   const walker = content.ownerDocument.createTreeWalker(
@@ -174,6 +204,37 @@ const place = (
   };
 };
 
+/** px between a block and its first note, between two notes, and after the last */
+const annotationGap = 8;
+
+/**
+ * The closest ancestor laid out as a block: react-native-web renders a
+ * paragraph, a heading, a list item or a cell as a `div`, and nested text as
+ * inline `span`s.
+ */
+const blockOf = (content: HTMLElement, node: Node): HTMLElement => {
+  let element = node instanceof HTMLElement ? node : node.parentElement;
+  while (element !== null && element !== content) {
+    if (!getComputedStyle(element).display.startsWith("inline")) {
+      return element;
+    }
+    element = element.parentElement;
+  }
+  return content;
+};
+
+/** a block whose bottom margin holds notes, and what to restore it to */
+interface ReservedBlock {
+  inlineMargin: string;
+  baseMargin: number;
+}
+
+const sameTops = (
+  a: ReadonlyMap<string, number>,
+  b: ReadonlyMap<string, number>,
+): boolean =>
+  a.size === b.size && [...a].every(([id, top]) => b.get(id) === top);
+
 export function TextHighlights({
   children,
   highlights,
@@ -181,10 +242,24 @@ export function TextHighlights({
   onHighlightPress,
   onSelectionChange,
   renderSelectionAction,
+  onHighlightsPlaced,
+  inlineAnnotations,
 }: TextHighlightsProps): ReactNode {
   const instance = useId();
   const contentRef = useRef<HTMLDivElement>(null);
   const [placed, setPlaced] = useState<PlacedSelection | null>(null);
+  const annotationElements = useRef(new Map<string, HTMLDivElement>());
+  const reservedBlocks = useRef(new Map<HTMLElement, ReservedBlock>());
+  const [annotationTops, setAnnotationTops] = useState<
+    ReadonlyMap<string, number>
+  >(() => new Map());
+  const lastPlacedKey = useRef<string | null>(null);
+  const emitPlaced = useEffectEvent((value: readonly PlacedHighlight[]) => {
+    const key = JSON.stringify(value);
+    if (key === lastPlacedKey.current) return;
+    lastPlacedKey.current = key;
+    onHighlightsPlaced?.(value);
+  });
   const emitSelection = useEffectEvent(
     (selection: EditorTextSelection | null) => onSelectionChange?.(selection),
   );
@@ -195,52 +270,143 @@ export function TextHighlights({
   const readHighlights = useEffectEvent(() => ({
     highlights: highlights ?? [],
     activeId: activeHighlightId,
+    annotationIds: (inlineAnnotations ?? []).map(
+      ({ highlightId }) => highlightId,
+    ),
   }));
   const emitPress = useEffectEvent((id: string) => onHighlightPress?.(id));
 
   // by content: a caller building the array on each render must not rebuild
   // the ranges on each render
   const highlightsKey = JSON.stringify(highlights ?? []);
+  const annotationsKey = JSON.stringify(
+    (inlineAnnotations ?? []).map(({ highlightId }) => highlightId),
+  );
 
   // the ranges, rebuilt when the passages change and when the content's DOM
   // does: React may replace the text nodes a range points into
   useEffect(() => {
     const content = contentRef.current;
     if (content === null) return undefined;
+    const reserved = reservedBlocks.current;
+
+    // margins are all written before any position is read: one reflow
+    const layout = (ranges: ReadonlyMap<string, Range>): void => {
+      const { annotationIds } = readHighlights();
+      const notesByBlock = new Map<HTMLElement, string[]>();
+      for (const id of annotationIds) {
+        const range = ranges.get(id);
+        if (range === undefined) continue;
+        const block = blockOf(content, range.endContainer);
+        notesByBlock.set(block, [...(notesByBlock.get(block) ?? []), id]);
+      }
+      const heightOf = (id: string): number =>
+        annotationElements.current.get(id)?.offsetHeight ?? 0;
+
+      for (const [block, { inlineMargin }] of reserved) {
+        if (notesByBlock.has(block)) continue;
+        block.style.marginBottom = inlineMargin;
+        reserved.delete(block);
+      }
+      for (const [block, ids] of notesByBlock) {
+        let entry = reserved.get(block);
+        if (entry === undefined) {
+          entry = {
+            inlineMargin: block.style.marginBottom,
+            baseMargin:
+              Number.parseFloat(getComputedStyle(block).marginBottom) || 0,
+          };
+          reserved.set(block, entry);
+        }
+        const notesHeight = ids.reduce(
+          (sum, id) => sum + annotationGap + heightOf(id),
+          annotationGap,
+        );
+        block.style.marginBottom = `${String(entry.baseMargin + notesHeight)}px`;
+      }
+
+      const box = content.getBoundingClientRect();
+      const tops = new Map<string, number>();
+      for (const [block, ids] of notesByBlock) {
+        let top =
+          Math.round(block.getBoundingClientRect().bottom - box.top) +
+          annotationGap;
+        for (const id of ids) {
+          tops.set(id, top);
+          top += heightOf(id) + annotationGap;
+        }
+      }
+      setAnnotationTops((current) =>
+        sameTops(current, tops) ? current : tops,
+      );
+      emitPlaced(
+        [...ranges].map(([id, range]) => {
+          const rect = range.getBoundingClientRect();
+          return {
+            id,
+            top: Math.round(rect.top - box.top),
+            bottom: Math.round(rect.bottom - box.top),
+          };
+        }),
+      );
+    };
+
     const build = (): void => {
       const value = readHighlights();
       const marks: Range[] = [];
       const active: Range[] = [];
+      const ranges = new Map<string, Range>();
       for (const { id, from, to } of value.highlights) {
         if (from >= to) continue;
         const range = rangeOf(content, from, to);
         if (range === null) continue;
+        ranges.set(id, range);
         (id === value.activeId ? active : marks).push(range);
       }
       rangesByInstance.set(instance, { marks, active });
       publishMarks();
+      layout(ranges);
     };
     build();
     let frame: number | null = null;
-    const observer = new MutationObserver(() => {
+    const scheduleBuild = (): void => {
       if (frame !== null) return;
       frame = requestAnimationFrame(() => {
         frame = null;
         build();
       });
-    });
+    };
+    const observer = new MutationObserver(scheduleBuild);
     observer.observe(content, {
       childList: true,
       subtree: true,
       characterData: true,
     });
+    // a note growing, or the content rewrapping, moves what is under it
+    const resize = new ResizeObserver(scheduleBuild);
+    resize.observe(content);
+    for (const element of annotationElements.current.values()) {
+      resize.observe(element);
+    }
     return () => {
       observer.disconnect();
+      resize.disconnect();
       if (frame !== null) cancelAnimationFrame(frame);
       rangesByInstance.delete(instance);
       publishMarks();
     };
-  }, [instance, highlightsKey, activeHighlightId]);
+  }, [instance, highlightsKey, activeHighlightId, annotationsKey]);
+
+  // restored only at unmount: between two layouts they would make the content jump
+  useEffect(() => {
+    const reserved = reservedBlocks.current;
+    return () => {
+      for (const [block, { inlineMargin }] of reserved) {
+        block.style.marginBottom = inlineMargin;
+      }
+      reserved.clear();
+    };
+  }, []);
 
   // the active passage is brought into view when it changes, not at mount
   const shownActive = useRef(activeHighlightId);
@@ -327,6 +493,26 @@ export function TextHighlights({
     <EditorInkScope>
       <div ref={contentRef} className="text-highlights">
         {children}
+        {inlineAnnotations?.map(({ highlightId, node }) => {
+          const top = annotationTops.get(highlightId);
+          return (
+            <div
+              key={highlightId}
+              ref={(element) => {
+                if (element === null) {
+                  annotationElements.current.delete(highlightId);
+                } else {
+                  annotationElements.current.set(highlightId, element);
+                }
+              }}
+              data-text-highlights-annotation
+              className="text-highlights-annotation"
+              style={top === undefined ? { visibility: "hidden" } : { top }}
+            >
+              {node}
+            </div>
+          );
+        })}
         {placed === null || renderSelectionAction === undefined ? null : (
           <div
             data-text-highlights-action
