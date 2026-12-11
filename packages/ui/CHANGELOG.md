@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.9.0](https://github.com/christophehurpeau/reviewflow/compare/v7.8.0...v7.9.0) (2026-12-11)
+
+### Features
+
+* **sdk:** read the expected commit message and enable auto-merge with it
+* **ui:** enable auto-merge in the viewer's name with reviewflow's commit message
+* **ui:** place notes under or beside TextHighlights passages
+
+### Bug Fixes
+
+* **ui:** always enable auto-merge in the viewer's name from the app
+* **ui:** say a bot pull request waits for its approval before reviewflow merges
+
+Version bump for dependency: @reviewflow/sdk
+
+
 ## [7.8.0](https://github.com/christophehurpeau/reviewflow/compare/v7.7.0...v7.8.0) (2026-12-06)
 
 ### Features

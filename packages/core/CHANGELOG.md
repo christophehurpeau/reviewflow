@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.9.0](https://github.com/christophehurpeau/reviewflow/compare/v7.8.0...v7.9.0) (2026-12-11)
+
+### Features
+
+* **deps:** update dependency @sentry/node to v11.23.0 ([#1320](https://github.com/christophehurpeau/reviewflow/issues/1320))
+* **deps:** update liwi to v15.3.0 ([#1308](https://github.com/christophehurpeau/reviewflow/issues/1308))
+* **reviewflow:** approve on label only commits of configured teams
+* **reviewflow:** follow the merge-by setting of who requests the automerge
+* **webapp:** add the merge-by user setting
+* **webapp:** enable auto-merge in my name from my own pull request rows
+
+Version bump for dependency: @reviewflow/modules
+
+
 ## [7.8.0](https://github.com/christophehurpeau/reviewflow/compare/v7.7.0...v7.8.0) (2026-12-06)
 
 ### Features
