@@ -112,6 +112,9 @@ variable. Create a `.env` next to it first, from the `@example` values for
 development: `pnpm exec varlock load` in the package lists what is missing or
 invalid. Copy `packages/webapp/.env.example` to `.env`. `MONGO_*`,
 `REVIEWFLOW_NAME` and `INTERNAL_API_SECRET` must match between the two servers.
+`pnpm dev` resolves each server's env once through `varlock run`: the server
+restarted by rollup on each rebuild reuses it instead of decrypting its
+`varlock()` secrets again, which would ask for Touch ID on every reload.
 
 Both servers report errors to Sentry when `SENTRY_DSN` is set (nothing is sent
 otherwise); `SENTRY_ENVIRONMENT` optionally tags the environment. One Sentry

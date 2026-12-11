@@ -58,7 +58,7 @@
     {
       "label": "reviewflow > start",
       "type": "shell",
-      "command": "pnpm start",
+      "command": "pnpm exec varlock run -- pnpm start",
       "options": {
         "cwd": "${workspaceFolder}/packages/reviewflow"
       },
@@ -76,7 +76,7 @@
     {
       "label": "webapp-server > start",
       "type": "shell",
-      "command": "pnpm start",
+      "command": "pnpm exec varlock run -- pnpm start",
       "options": {
         "cwd": "${workspaceFolder}/packages/webapp-server"
       },
