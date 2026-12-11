@@ -1,7 +1,9 @@
+import type { PullRequestMergeCommitMessage } from "../api/pullRequest.ts";
 import type { PrState } from "../types/entities.ts";
 import type {
   ReviewflowAccount,
   ReviewflowChecksConclusion,
+  ReviewflowMergeBy,
   ReviewflowMergeable,
   ReviewflowPrChanges,
   ReviewflowReviewState,
@@ -92,6 +94,18 @@ export interface ReviewflowPrDetail {
    * the account turns automerge off, and from a reviewflow that predates it
    */
   automergeLabel: string | null;
+  /**
+   * the squash commit message reviewflow expects of an auto-merge enabled in
+   * the viewer's name; answered by `pr` alone, null elsewhere, until reviewflow
+   * wrote it, and from a reviewflow that predates it
+   */
+  autoMergeCommitMessage: PullRequestMergeCommitMessage | null;
+  /**
+   * the viewer's own setting, not the pull request's; answered by `pr` alone,
+   * null elsewhere, when the viewer has not chosen, and from a reviewflow that
+   * predates it
+   */
+  mergeBy: ReviewflowMergeBy | null;
   mergeable: ReviewflowMergeable;
   closedAt: string | null;
   /** the last conversation comment created, edited or deleted */
@@ -207,6 +221,7 @@ const reviewStates = new Set<string>([
   "requested",
 ]);
 const mergeables = new Set<string>(["conflicting", "mergeable", "unknown"]);
+const mergeBys = new Set<string>(["reviewflow", "self"]);
 
 const checksConclusions: Record<string, ReviewflowChecksConclusion> = {
   failed: "failed",
@@ -303,6 +318,16 @@ const readChanges = (value: unknown): ReviewflowPrChanges | null =>
       }
     : null;
 
+const readCommitMessage = (
+  value: unknown,
+): PullRequestMergeCommitMessage | null =>
+  isRecord(value) &&
+  typeof value.title === "string" &&
+  value.title.trim() !== "" &&
+  typeof value.body === "string"
+    ? { title: value.title, body: value.body }
+    : null;
+
 /** A state reviewflow adds later reads as unknown, never as one this client knows. */
 export const readPrDetail = (value: unknown): ReviewflowPrDetail => {
   if (
@@ -372,6 +397,8 @@ export const readPrDetail = (value: unknown): ReviewflowPrDetail => {
       typeof value.automergeLabel === "string" && value.automergeLabel !== ""
         ? value.automergeLabel
         : null,
+    autoMergeCommitMessage: readCommitMessage(value.autoMergeCommitMessage),
+    mergeBy: enumOrNull<ReviewflowMergeBy>(value.mergeBy, mergeBys),
     mergeable:
       enumOrNull<ReviewflowMergeable>(value.mergeable, mergeables) ?? "unknown",
     closedAt: stringOrNull(flowDates.closedAt),

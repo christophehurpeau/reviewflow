@@ -170,11 +170,14 @@ export default function apiRouter(
 
     const notFound = new ApiError("notFound", "Pull request not found");
     if (resolved.status !== "ok" || prNumber === null) throw notFound;
-    const pr = await mongoStores.prs.findOne({
-      "account.id": resolved.account.id,
-      "repo.id": resolved.repository._id,
-      "pr.number": prNumber,
-    });
+    const [pr, viewer] = await Promise.all([
+      mongoStores.prs.findOne({
+        "account.id": resolved.account.id,
+        "repo.id": resolved.repository._id,
+        "pr.number": prNumber,
+      }),
+      mongoStores.users.findByKey(auth.user.id),
+    ]);
     if (!pr) throw notFound;
 
     const detail = createToPrDetail({
@@ -190,6 +193,8 @@ export default function apiRouter(
         detail.baseRef,
       ),
       automergeLabel: automergeLabel(resolved.account.login),
+      autoMergeCommitMessage: pr.autoMergeCommitMessage ?? null,
+      mergeBy: viewer?.mergeBy ?? null,
     });
   });
 

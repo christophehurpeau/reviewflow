@@ -244,11 +244,18 @@ export const parsePullRequestEdit = (
       if (!isSha(edit.expectedHeadSha)) {
         return "auto-merge needs the head sha the screen read";
       }
-      return {
+      const enable = {
         kind: "enableAutoMerge",
         method: edit.method as PullRequestMergeMethod,
         expectedHeadSha: edit.expectedHeadSha,
-      };
+      } as const;
+      if (edit.commitMessage === undefined) return enable;
+      if (enable.method === "rebase") {
+        return "a rebase writes no commit message";
+      }
+      const commitMessage = parseMergeCommitMessage(edit.commitMessage);
+      if (typeof commitMessage === "string") return commitMessage;
+      return { ...enable, commitMessage };
     }
     case "disableAutoMerge": {
       return { kind: "disableAutoMerge" };
@@ -350,8 +357,8 @@ const convertToDraftMutation = `mutation ConvertToDraft($id: ID!) {
   convertPullRequestToDraft(input: { pullRequestId: $id }) { pullRequest { isDraft } }
 }`;
 
-const enableAutoMergeMutation = `mutation EnableAutoMerge($id: ID!, $mergeMethod: PullRequestMergeMethod!, $expectedHeadOid: GitObjectID!) {
-  enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: $mergeMethod, expectedHeadOid: $expectedHeadOid }) { clientMutationId }
+const enableAutoMergeMutation = `mutation EnableAutoMerge($id: ID!, $mergeMethod: PullRequestMergeMethod!, $expectedHeadOid: GitObjectID!, $commitHeadline: String, $commitBody: String) {
+  enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: $mergeMethod, expectedHeadOid: $expectedHeadOid, commitHeadline: $commitHeadline, commitBody: $commitBody }) { clientMutationId }
 }`;
 
 const disableAutoMergeMutation = `mutation DisableAutoMerge($id: ID!) {
@@ -731,6 +738,12 @@ export const editPullRequest = async (
           id,
           mergeMethod: mergeMethodEnums[edit.method],
           expectedHeadOid: edit.expectedHeadSha,
+          ...(edit.commitMessage === undefined
+            ? {}
+            : {
+                commitHeadline: edit.commitMessage.title,
+                commitBody: edit.commitMessage.body,
+              }),
         },
         "auto-merge",
       );

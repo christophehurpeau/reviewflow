@@ -104,6 +104,28 @@ describe("parsePullRequestEdit, the review edits", () => {
     });
   });
 
+  it("takes a commit message for an auto-merge, never with a rebase", () => {
+    const enable = (method: string, commitMessage: unknown) =>
+      parsePullRequestEdit({
+        kind: "enableAutoMerge",
+        method,
+        expectedHeadSha: sha,
+        commitMessage,
+      });
+    expect(enable("squash", { title: "feat: add it (#12)", body: "" })).toEqual(
+      {
+        kind: "enableAutoMerge",
+        method: "squash",
+        expectedHeadSha: sha,
+        commitMessage: { title: "feat: add it (#12)", body: "" },
+      },
+    );
+    expect(enable("rebase", { title: "Add it", body: "" })).toMatch(/rebase/);
+    expect(enable("squash", { title: " ", body: "" })).toMatch(/title/);
+    expect(enable("squash", { title: "Add it" })).toMatch(/body/);
+    expect(enable("squash", "Add it")).toMatch(/object/);
+  });
+
   it("takes a commit message for a merge commit or a squash, never a rebase", () => {
     const merge = (method: string, commitMessage: unknown) =>
       parsePullRequestEdit({
@@ -415,6 +437,36 @@ describe("editPullRequest", () => {
       id: "PR_node",
       mergeMethod: "SQUASH",
       expectedHeadOid: sha,
+    });
+  });
+
+  it("enables auto-merge with the commit message it is given", async () => {
+    ghGraphql
+      .mockResolvedValueOnce({
+        data: { repository: { pullRequest: { id: "PR_node" } } },
+        errors: [],
+      })
+      .mockResolvedValueOnce({ data: {}, errors: [] });
+
+    await editPullRequest(transport, {
+      ...ref,
+      edit: {
+        kind: "enableAutoMerge",
+        method: "squash",
+        expectedHeadSha: sha,
+        commitMessage: { title: "feat: add it (#12)", body: "Closes #3" },
+      },
+    });
+
+    expect(ghGraphql.mock.calls[1]?.[0]).toContain(
+      "commitHeadline: $commitHeadline, commitBody: $commitBody",
+    );
+    expect(ghGraphql.mock.calls[1]?.[1]).toEqual({
+      id: "PR_node",
+      mergeMethod: "SQUASH",
+      expectedHeadOid: sha,
+      commitHeadline: "feat: add it (#12)",
+      commitBody: "Closes #3",
     });
   });
 

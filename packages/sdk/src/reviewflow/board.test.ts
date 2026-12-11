@@ -50,6 +50,8 @@ const detail = (
   unresolvedThreads: 0,
   conversationResolutionRequired: null,
   automergeLabel: null,
+  autoMergeCommitMessage: null,
+  mergeBy: null,
   mergeable: "mergeable",
   closedAt: null,
   commentActivityAt: null,

@@ -111,6 +111,8 @@ describe("readPrDetail", () => {
       unresolvedThreads: null,
       conversationResolutionRequired: null,
       automergeLabel: null,
+      autoMergeCommitMessage: null,
+      mergeBy: null,
       mergeable: "mergeable",
       closedAt: null,
       commentActivityAt: null,
@@ -216,6 +218,31 @@ describe("readPrDetail", () => {
       openedAt: "2026-10-15T09:00:00.000Z",
       approvedAt: "2026-10-16T09:00:00.000Z",
     });
+  });
+
+  it("reads the commit message reviewflow expects and the viewer's merge-by setting", () => {
+    expect(
+      readPrDetail(
+        prDetail({
+          autoMergeCommitMessage: { title: "feat: ship (#1)", body: "" },
+          mergeBy: "self",
+        }),
+      ),
+    ).toMatchObject({
+      autoMergeCommitMessage: { title: "feat: ship (#1)", body: "" },
+      mergeBy: "self",
+    });
+    expect(
+      readPrDetail(
+        prDetail({
+          autoMergeCommitMessage: { title: " ", body: "" },
+          mergeBy: "someone",
+        }),
+      ),
+    ).toMatchObject({ autoMergeCommitMessage: null, mergeBy: null });
+    expect(
+      readPrDetail(prDetail({ autoMergeCommitMessage: { title: "feat: x" } })),
+    ).toMatchObject({ autoMergeCommitMessage: null });
   });
 
   it("reads a conclusion it does not know as unknown", () => {

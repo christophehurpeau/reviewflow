@@ -4,6 +4,7 @@ import type {
   PersonalToken,
   ReviewflowPr,
 } from "@reviewflow/core";
+import type { MergeBy } from "@reviewflow/modules";
 import express from "express";
 import { hashPersonalToken } from "../auth/personalTokens.ts";
 import { callApp } from "../tests/callRouter.ts";
@@ -48,8 +49,16 @@ const pr = {
   updated: new Date("2026-10-02T10:00:00Z"),
 } as unknown as ReviewflowPr;
 
+interface CreateAppOptions {
+  storedPr?: ReviewflowPr;
+  mergeBy?: MergeBy;
+}
+
 /** member of org 1 (allows tokens) and org 2 (does not); repo 20 is elax/api */
-const createApp = (tokenId: string) => {
+const createApp = (
+  tokenId: string,
+  { storedPr = pr, mergeBy }: CreateAppOptions = {},
+) => {
   const repositoriesFindOne = vi.fn((criteria: Record<string, unknown>) => {
     const { "account.id": accountId, fullName } = criteria as {
       "account.id": number;
@@ -78,7 +87,7 @@ const createApp = (tokenId: string) => {
       criteria["account.id"] === 1 &&
         criteria["repo.id"] === 20 &&
         criteria["pr.number"] === 412
-        ? pr
+        ? storedPr
         : null,
     ),
   );
@@ -97,7 +106,7 @@ const createApp = (tokenId: string) => {
     },
     users: {
       findByKey: () =>
-        Promise.resolve({ _id: 42, paidFeatures: { enabled: true } }),
+        Promise.resolve({ _id: 42, paidFeatures: { enabled: true }, mergeBy }),
     },
     orgs: {
       findAll: () =>
@@ -147,11 +156,36 @@ describe("GET /api/pr/v1/:owner/:repo/:number", () => {
       updatedAt: "2026-10-02T10:00:00.000Z",
       conversationResolutionRequired: true,
       automergeLabel: null,
+      autoMergeCommitMessage: null,
+      mergeBy: null,
     });
     expect(prsFindOne).toHaveBeenCalledWith({
       "account.id": 1,
       "repo.id": 20,
       "pr.number": 412,
+    });
+  });
+
+  it("returns the commit message reviewflow expects and the reader's merge-by setting", async () => {
+    const { app } = createApp("t-pr-merge-by", {
+      storedPr: {
+        ...pr,
+        autoMergeCommitMessage: {
+          title: "feat: add the read api (#412)",
+          body: "Closes #400",
+        },
+      },
+      mergeBy: "self",
+    });
+
+    const response = await getPr(app, "elax/api/412");
+
+    expect(JSON.parse(response.body)).toMatchObject({
+      autoMergeCommitMessage: {
+        title: "feat: add the read api (#412)",
+        body: "Closes #400",
+      },
+      mergeBy: "self",
     });
   });
 

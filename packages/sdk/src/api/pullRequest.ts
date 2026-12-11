@@ -596,6 +596,8 @@ export type PullRequestEdit =
       method: PullRequestMergeMethod;
       /** refused by GitHub when the head moved since the screen read it */
       expectedHeadSha: string;
+      /** absent: GitHub writes its own; never with a rebase */
+      commitMessage?: PullRequestMergeCommitMessage;
     }
   | { kind: "disableAutoMerge" }
   | { kind: "labels"; add: string[]; remove: string[] }

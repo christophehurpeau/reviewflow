@@ -6,6 +6,12 @@ export type ReviewflowReviewState =
 
 export type ReviewflowMergeable = "conflicting" | "mergeable" | "unknown";
 
+/**
+ * Who merges a pull request whose automerge the user requested: reviewflow in
+ * its own name, or only the user.
+ */
+export type ReviewflowMergeBy = "reviewflow" | "self";
+
 /** `unknown` is a pull request with no check at all */
 export type ReviewflowChecksConclusion =
   | "failed"
