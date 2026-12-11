@@ -39,7 +39,6 @@
     "@slack/web-api": "8.0.0",
     "cookie": "0.7.2",
     "cookie-parser": "1.4.7",
-    "dotenv": "17.4.2",
     "express": "5.3.0",
     "jsonwebtoken": "9.0.3",
     "liwi-mongo": "15.3.0",
@@ -49,7 +48,8 @@
     "liwi-resources-websocket-server": "15.3.0",
     "liwi-store": "15.1.0",
     "nightingale-logger": "18.2.0",
-    "simple-oauth2": "5.1.0"
+    "simple-oauth2": "5.1.0",
+    "varlock": "1.25.0"
   },
   "devDependencies": {
     "@pob/rollup-esbuild": "12.0.0",

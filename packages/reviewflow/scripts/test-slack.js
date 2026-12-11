@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "varlock/auto-load";
 import { WebClient } from "@slack/web-api";
 import { slackifyMarkdown } from "slackify-markdown";
 

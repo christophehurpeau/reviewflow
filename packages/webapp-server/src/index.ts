@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "varlock/auto-load";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {

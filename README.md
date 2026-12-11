@@ -106,9 +106,12 @@ pnpm dev                          # core watch, webhook server :3001, webapp ser
 pnpm --filter @reviewflow/webapp run start    # http://localhost:8081
 ```
 
-Copy `packages/reviewflow/.env.example`, `packages/webapp-server/.env.example`
-and `packages/webapp/.env.example` to `.env` first. `MONGO_*`, `REVIEWFLOW_NAME`
-and `INTERNAL_API_SECRET` must match between the two servers.
+The two servers load their configuration with [varlock](https://varlock.dev),
+validated against the `.env.schema` of their package, which documents each
+variable. Create a `.env` next to it first, from the `@example` values for
+development: `pnpm exec varlock load` in the package lists what is missing or
+invalid. Copy `packages/webapp/.env.example` to `.env`. `MONGO_*`,
+`REVIEWFLOW_NAME` and `INTERNAL_API_SECRET` must match between the two servers.
 
 Both servers report errors to Sentry when `SENTRY_DSN` is set (nothing is sent
 otherwise); `SENTRY_ENVIRONMENT` optionally tags the environment. One Sentry
