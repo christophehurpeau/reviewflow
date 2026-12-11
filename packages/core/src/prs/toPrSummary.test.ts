@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReviewflowPr } from "@reviewflow/core";
+import { automergeLabel } from "../accountConfigs/automergeLabel.ts";
 import { toPrSummary } from "./toPrSummary.ts";
 
 const buildPr = (overrides: Partial<ReviewflowPr> = {}): ReviewflowPr =>
@@ -399,5 +400,48 @@ describe("toPrSummary unresolvedThreads", () => {
       toPrSummary(buildPr({ unresolvedThreads: [thread, thread] }))
         .unresolvedThreads,
     ).toBe(2);
+  });
+});
+
+describe("toPrSummary canEnableAutoMerge", () => {
+  const label = automergeLabel("christophehurpeau") ?? "";
+  const ready: Partial<ReviewflowPr> = {
+    account: { id: 1, login: "christophehurpeau", type: "User" },
+    autoMergeCommitMessage: { title: "feat: something (#42)", body: "" },
+  };
+
+  it("is true once reviewflow wrote the commit message and no automerge is on", () => {
+    expect(label).not.toBe("");
+    expect(toPrSummary(buildPr(ready)).canEnableAutoMerge).toBe(true);
+  });
+
+  it("is false while the automerge label says one is requested or set", () => {
+    expect(
+      toPrSummary(buildPr({ ...ready, labels: [{ id: 7, name: label }] }))
+        .canEnableAutoMerge,
+    ).toBe(false);
+  });
+
+  it("is false without the commit message, on a draft or a closed pull request", () => {
+    for (const overrides of [
+      { autoMergeCommitMessage: undefined },
+      { isDraft: true },
+      { isClosed: true },
+    ]) {
+      expect(
+        toPrSummary(buildPr({ ...ready, ...overrides })).canEnableAutoMerge,
+      ).toBe(false);
+    }
+  });
+
+  it("is false for an account whose config has no automerge label", () => {
+    expect(
+      toPrSummary(
+        buildPr({
+          ...ready,
+          account: { id: 1, login: "org", type: "Organization" },
+        }),
+      ).canEnableAutoMerge,
+    ).toBe(false);
   });
 });

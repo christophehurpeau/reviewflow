@@ -1,4 +1,5 @@
-import { accountConfigs, defaultConfig } from "@reviewflow/core";
+import defaultConfig from "./defaultConfig.ts";
+import { accountConfigs } from "./index.ts";
 
 /**
  * The label that asks the bot to merge a pull request of `accountLogin`: added,

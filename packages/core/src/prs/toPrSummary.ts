@@ -4,6 +4,7 @@ import type {
   PrSummary,
   PrUserSummary,
 } from "@reviewflow/modules";
+import { automergeLabel } from "../accountConfigs/automergeLabel.ts";
 import { accountConfigs } from "../accountConfigs/index.ts";
 import { buildPullRequestUrl } from "../buildPullRequestUrl.ts";
 import type { FailedOrWaitingChecksAndStatuses } from "../checksAndStatuses/getFailedOrWaitingChecksAndStatuses.ts";
@@ -121,6 +122,22 @@ const selectRequestedReviewers = (
       reviewedBefore,
   );
 
+/**
+ * The automerge label is on the pull request from a request (label, checkbox)
+ * to its end, and the bot mirrors it on a GitHub auto-merge set by anyone.
+ * Without that label in the account's config, reviewflow cannot tell.
+ */
+const canEnableAutoMerge = (pr: ReviewflowPr): boolean => {
+  const label = automergeLabel(pr.account.login);
+  return (
+    !pr.isClosed &&
+    !pr.isDraft &&
+    pr.autoMergeCommitMessage !== undefined &&
+    label !== null &&
+    !(pr.labels ?? []).some(({ name }) => name === label)
+  );
+};
+
 export const toPrSummary = (pr: ReviewflowPr): PrSummary => ({
   _id: pr._id,
   orgLogin: pr.account.login,
@@ -160,4 +177,5 @@ export const toPrSummary = (pr: ReviewflowPr): PrSummary => ({
   approvedAt: pr.flowDates?.approvedAt,
   closedAt: pr.isClosed ? pr.flowDates?.closedAt : undefined,
   isMerged: pr.isMerged,
+  canEnableAutoMerge: canEnableAutoMerge(pr),
 });

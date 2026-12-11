@@ -27,6 +27,7 @@ const createPrSummary = (overrides: Partial<PrSummary> = {}): PrSummary => ({
   requestedTeams: [],
   assignees: [],
   unresolvedThreads: null,
+  canEnableAutoMerge: false,
   ...overrides,
 });
 

@@ -34,6 +34,7 @@ export const buildPr = (
   creator: { id: 9, login: creatorLogin },
   changes: { changedFiles: 5, additions: 120, deletions: 8 },
   unresolvedThreads: null,
+  canEnableAutoMerge: false,
   openedAt: new Date("2026-01-05T15:04:00Z"),
 });
 

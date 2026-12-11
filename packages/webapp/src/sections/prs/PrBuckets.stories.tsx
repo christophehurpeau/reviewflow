@@ -11,7 +11,10 @@ import type { PrBucketResource } from "./prBucketRows.ts";
 
 type Feed = Record<PrBucket, PrSummary[]>;
 
-const renameRepository = buildPr(420, "Rename a repository", "chris");
+const renameRepository = {
+  ...buildPr(420, "Rename a repository", "chris"),
+  canEnableAutoMerge: true,
+};
 const secondWebhookQueue = buildPr(430, "Try a second webhook queue");
 
 const initialFeed: Feed = {
@@ -70,6 +73,7 @@ function BucketsFrame({ prsByBucket, children }: BucketsFrameProps): ReactNode {
           currentUserLogin="chris"
           onSelectPr={fn()}
           onStartReview={fn(() => Promise.resolve())}
+          onEnableAutoMerge={fn(() => Promise.resolve())}
         />
       </ListHoldScope>
     </ScreenScrollView>

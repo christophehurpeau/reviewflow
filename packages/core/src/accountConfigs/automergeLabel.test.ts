@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { accountConfigs } from "@reviewflow/core";
 import { automergeLabel } from "./automergeLabel.ts";
+import { accountConfigs } from "./index.ts";
 
 describe("automergeLabel", () => {
   it("is the account config's automerge label", () => {

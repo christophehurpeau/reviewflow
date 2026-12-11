@@ -89,4 +89,10 @@ export interface PrSummary {
   closedAt?: Date;
   /** absent on a pull request closed before reviewflow recorded merges */
   isMerged?: boolean;
+  /**
+   * An open, non-draft pull request whose squash commit message reviewflow
+   * wrote, with no automerge requested nor GitHub auto-merge set: one can be
+   * enabled in a user's name. GitHub decides whether that user may.
+   */
+  canEnableAutoMerge: boolean;
 }

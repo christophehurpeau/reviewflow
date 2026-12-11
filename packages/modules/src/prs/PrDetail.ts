@@ -61,7 +61,12 @@ export interface PrDetailChecks extends PrChecksSummary {
  */
 export interface PrDetail extends Omit<
   PrSummary,
-  "approvedAt" | "checks" | "closedAt" | "isMerged" | "openedAt"
+  | "approvedAt"
+  | "canEnableAutoMerge"
+  | "checks"
+  | "closedAt"
+  | "isMerged"
+  | "openedAt"
 > {
   accountId: number;
   repoId: number;

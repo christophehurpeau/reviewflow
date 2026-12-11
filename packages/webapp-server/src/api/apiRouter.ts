@@ -1,4 +1,5 @@
 import {
+  automergeLabel,
   createHealthChecker,
   createToPrDetail,
   healthHttpStatus,
@@ -19,7 +20,6 @@ import {
 } from "./apiErrors.ts";
 import type { ApiAuth } from "./authenticatePersonalToken.ts";
 import { authenticatePersonalToken } from "./authenticatePersonalToken.ts";
-import { automergeLabel } from "./automergeLabel.ts";
 import {
   parseBucket,
   parsePage,

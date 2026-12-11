@@ -10,6 +10,7 @@ import { WarningRegularIcon } from "alouette-icons/phosphor-icons/Warning";
 import { XCircleRegularIcon } from "alouette-icons/phosphor-icons/XCircle";
 import type { ReactNode } from "react";
 import { Columns } from "#/components/columns.tsx";
+import { EnableAutoMergeButton } from "#/components/enable-auto-merge-button.tsx";
 import { StartReviewButton } from "#/components/start-review-button.tsx";
 import { PrBucketSection } from "./PrBucketSection.tsx";
 import { PrGroupSection } from "./PrGroupSection.tsx";
@@ -35,6 +36,8 @@ interface PrBucketsProps {
   onSelectPr: (pr: PrSummary) => void;
   /** must reject on failure: the row's button renders the message itself */
   onStartReview: (pr: PrSummary) => Promise<void>;
+  /** must reject on failure: the row's button renders the message itself */
+  onEnableAutoMerge: (pr: PrSummary) => Promise<void>;
 }
 
 /**
@@ -53,6 +56,7 @@ export function PrBuckets({
   currentUserLogin,
   onSelectPr,
   onStartReview,
+  onEnableAutoMerge,
 }: PrBucketsProps): ReactNode {
   const rowsOf = (bucket: PrBucket): PrBucketRow[] =>
     selectPrBucketRows({ bucket, prs: prsByBucket[bucket], pending, filters });
@@ -61,6 +65,14 @@ export function PrBuckets({
     keyOf: prBucketRowKey,
     placementOf: bucketOfRow,
   });
+
+  /** on the author's own rows only: an assignee's auto-merge would merge in their name */
+  const renderEnableAutoMerge = (pr: PrSummary): ReactNode =>
+    pr.canEnableAutoMerge &&
+    currentUserLogin !== undefined &&
+    pr.creator?.login === currentUserLogin ? (
+      <EnableAutoMergeButton onEnableAutoMerge={() => onEnableAutoMerge(pr)} />
+    ) : null;
 
   const entriesOf = (bucket: PrBucket): PrBucketEntry[] =>
     entries.filter((entry) => entry.placement === bucket);
@@ -119,6 +131,7 @@ export function PrBuckets({
             listed={rowsOf("ready-to-merge").length}
             reviewRequestVerb="requested"
             currentUserLogin={currentUserLogin}
+            renderAction={renderEnableAutoMerge}
             onSelectPr={onSelectPr}
           />
           <PrBucketSection
@@ -170,6 +183,7 @@ export function PrBuckets({
             entries={entriesOf("waiting-for-review")}
             listed={rowsOf("waiting-for-review").length}
             currentUserLogin={currentUserLogin}
+            renderAction={renderEnableAutoMerge}
             onSelectPr={onSelectPr}
           />
         </PrGroupSection>

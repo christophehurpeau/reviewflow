@@ -135,6 +135,7 @@ export const createToPrDetail = (
       approvedAt,
       closedAt,
       isMerged,
+      canEnableAutoMerge,
       ...summary
     } = toPrSummary(pr);
 

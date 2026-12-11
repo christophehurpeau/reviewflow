@@ -135,6 +135,9 @@ export default function PrsPage(): ReactNode {
         openPr(pr.url);
         await prsService.operations.startReview({ prId: pr._id });
       }}
+      onEnableAutoMerge={async (pr) => {
+        await prsService.operations.enableAutoMerge({ prId: pr._id });
+      }}
     />
   );
 }

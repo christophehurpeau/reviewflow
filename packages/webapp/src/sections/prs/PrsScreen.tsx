@@ -59,6 +59,8 @@ interface PrsScreenProps {
   onSelectPr: (pr: PrSummary) => void;
   /** must reject on failure: the row's button renders the message itself */
   onStartReview: (pr: PrSummary) => Promise<void>;
+  /** must reject on failure: the row's button renders the message itself */
+  onEnableAutoMerge: (pr: PrSummary) => Promise<void>;
 }
 
 function PrsNoMatch(): ReactNode {
@@ -142,6 +144,7 @@ export function PrsScreen({
   onFiltersChange,
   onSelectPr,
   onStartReview,
+  onEnableAutoMerge,
 }: PrsScreenProps): ReactNode {
   const hasOpenPrs = prBucketsInOrder.some((bucket) =>
     hasBucketContent(prsByBucket[bucket], pending, filters),
@@ -228,6 +231,7 @@ export function PrsScreen({
                         currentUserLogin={user?.login}
                         onSelectPr={onSelectPr}
                         onStartReview={onStartReview}
+                        onEnableAutoMerge={onEnableAutoMerge}
                       />
                     ) : null}
                   </ListHoldScope>
