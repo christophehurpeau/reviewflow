@@ -477,8 +477,8 @@ importers:
         specifier: 1.7.2
         version: 1.7.2(@shikijs/themes@4.6.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@pierre/trees':
-        specifier: 1.0.0
-        version: 1.0.0(@pierre/theme@2.1.0)(@shikijs/themes@4.6.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.6.1)
+        specifier: 1.1.1
+        version: 1.1.1(@pierre/theme@2.1.0)(@shikijs/themes@4.6.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.6.1)
       '@reviewflow/sdk':
         specifier: workspace:*
         version: link:../sdk
@@ -2944,8 +2944,8 @@ packages:
       shiki:
         optional: true
 
-  '@pierre/trees@1.0.0':
-    resolution: {integrity: sha512-skHNPs4LK1nScFrSvMwN4LnZyHfFf1M7I9ivWePecFqWSYYJYdgKUFCaxPBL0MPY/Z8c3q0yhl8bkkzdDfotug==}
+  '@pierre/trees@1.1.1':
+    resolution: {integrity: sha512-IDNkpvpWnuHOXMLXn+8d0LrrDGU7ipYP55kA9ESnmyo87TG5qR8NAbXE300eh+R89EXQn486bz4SsQ/yiGBCGA==}
     peerDependencies:
       react: ^18.3.1 || ^19.0.0
       react-dom: ^18.3.1 || ^19.0.0
@@ -10414,7 +10414,7 @@ snapshots:
       react-dom: 19.3.0(react@19.3.0)
       shiki: 4.6.1
 
-  '@pierre/trees@1.0.0(@pierre/theme@2.1.0)(@shikijs/themes@4.6.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.6.1)':
+  '@pierre/trees@1.1.1(@pierre/theme@2.1.0)(@shikijs/themes@4.6.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.6.1)':
     dependencies:
       '@pierre/theming': 1.0.2(@pierre/theme@2.1.0)(@shikijs/themes@4.6.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.6.1)
       preact: 11.0.0-beta.0
