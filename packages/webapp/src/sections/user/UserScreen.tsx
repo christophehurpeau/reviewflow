@@ -8,12 +8,12 @@ import {
 } from "alouette";
 import type { ReactNode } from "react";
 import type { ResourceResult } from "react-liwi";
+import { MergeBySection } from "#/components/merge-by-section.tsx";
 import { ResourceView } from "#/components/resource-view.tsx";
 import { Screen } from "#/components/screen.tsx";
 import { SkeletonBlock } from "#/components/skeleton.tsx";
 import { errorToMessage } from "#/errorToMessage.ts";
 import { reviewflowName } from "#/reviewflowName.ts";
-import { MergeBySection } from "./MergeBySection.tsx";
 
 const userInstallUrl = `https://github.com/settings/apps/${reviewflowName}/installations/new`;
 
@@ -81,6 +81,13 @@ export function UserScreen({
             />
             {user ? (
               <MergeBySection
+                title="Merges"
+                intro="Who merges a pull request when you ask for it to be merged automatically, in every organization where you have not chosen otherwise in its settings."
+                audience="me"
+                notChosen={{
+                  label: "Not chosen",
+                  description: `Each organization's default applies, set by its owners. Without one, ${reviewflowName} merges for you.`,
+                }}
                 mergeBy={user.mergeBy}
                 onSetMergeBy={onSetMergeBy}
               />

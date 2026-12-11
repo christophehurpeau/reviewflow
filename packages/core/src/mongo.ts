@@ -67,8 +67,9 @@ interface BaseAccount extends MongoBaseModel<number> {
 export interface User extends BaseAccount {
   type: string;
   /**
-   * Global, not per org: it follows the person requesting the automerge.
-   * Absent = not chosen, reviewflow merges as with `reviewflow`.
+   * The user's choice in every org where they have not chosen otherwise
+   * (`OrgMember.mergeBy`), and on personal repositories. Absent = not chosen:
+   * see `resolveMergeBy`.
    */
   mergeBy?: MergeBy;
 }
@@ -78,6 +79,9 @@ export interface OrgConfig {
   /** set by a github owner of the org; absent = not allowed */
   allowPersonalTokens?: boolean;
   allowPersonalTokensChangedBy?: { id: number; login: string; at: Date };
+  /** set by a github owner of the org, for members who chose nothing */
+  mergeBy?: MergeBy;
+  mergeByChangedBy?: { id: number; login: string; at: Date };
 }
 
 export interface Org extends BaseAccount {
@@ -143,6 +147,8 @@ export interface OrgMember extends MongoBaseModel {
   user: AccountEmbedWithoutType;
   slack?: OrgMemberSlack;
   teams: OrgTeamEmbed[];
+  /** the member's choice in this org, over their `User.mergeBy` */
+  mergeBy?: MergeBy;
 }
 
 export interface SlackTeam extends MongoBaseModel {

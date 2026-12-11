@@ -31,12 +31,15 @@ const createOrgsServiceClient = createResourceClientService<OrgsService>(
       queryOrgSettings: null,
       queryMyDmSettings: null,
       queryOrgPersonalTokensPolicy: null,
+      queryOrgMergeByPolicy: null,
     },
     operations: {
       setDmSetting: null,
       setTeamSilenced: null,
       forceSync: null,
       setAllowPersonalTokens: null,
+      setMyOrgMergeBy: null,
+      setOrgMergeBy: null,
     },
   },
 );

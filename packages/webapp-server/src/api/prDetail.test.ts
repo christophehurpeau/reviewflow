@@ -52,12 +52,14 @@ const pr = {
 interface CreateAppOptions {
   storedPr?: ReviewflowPr;
   mergeBy?: MergeBy;
+  memberMergeBy?: MergeBy;
+  orgMergeBy?: MergeBy;
 }
 
 /** member of org 1 (allows tokens) and org 2 (does not); repo 20 is elax/api */
 const createApp = (
   tokenId: string,
-  { storedPr = pr, mergeBy }: CreateAppOptions = {},
+  { storedPr = pr, mergeBy, memberMergeBy, orgMergeBy }: CreateAppOptions = {},
 ) => {
   const repositoriesFindOne = vi.fn((criteria: Record<string, unknown>) => {
     const { "account.id": accountId, fullName } = criteria as {
@@ -103,6 +105,12 @@ const createApp = (
           { org: { id: 1, login: "elax" }, teams: [] },
           { org: { id: 2, login: "reviewflow" }, teams: [] },
         ]),
+      findOne: () =>
+        Promise.resolve({
+          org: { id: 1, login: "elax" },
+          teams: [],
+          mergeBy: memberMergeBy,
+        }),
     },
     users: {
       findByKey: () =>
@@ -119,6 +127,12 @@ const createApp = (
           },
           { _id: 2, login: "reviewflow", config: {} },
         ]),
+      findByKey: () =>
+        Promise.resolve({
+          _id: 1,
+          login: "elax",
+          config: { mergeBy: orgMergeBy },
+        }),
     },
     repositories: { findOne: repositoriesFindOne },
     prs: { findOne: prsFindOne },
@@ -186,6 +200,27 @@ describe("GET /api/pr/v1/:owner/:repo/:number", () => {
         body: "Closes #400",
       },
       mergeBy: "self",
+    });
+  });
+
+  it("answers the setting that applies to the reader in the org", async () => {
+    const withOrgDefault = createApp("t-pr-org-merge-by", {
+      orgMergeBy: "self",
+    });
+    const withMemberChoice = createApp("t-pr-member-merge-by", {
+      mergeBy: "self",
+      memberMergeBy: "reviewflow",
+      orgMergeBy: "self",
+    });
+
+    const [orgDefault, memberChoice] = await Promise.all([
+      getPr(withOrgDefault.app, "elax/api/412"),
+      getPr(withMemberChoice.app, "elax/api/412"),
+    ]);
+
+    expect(JSON.parse(orgDefault.body)).toMatchObject({ mergeBy: "self" });
+    expect(JSON.parse(memberChoice.body)).toMatchObject({
+      mergeBy: "reviewflow",
     });
   });
 

@@ -8,6 +8,7 @@ import {
 import type { MongoStores, Org, OrgMember } from "@reviewflow/core";
 import { paidFeaturesContactEmail } from "@reviewflow/modules";
 import type {
+  OrgMergeByPolicy,
   OrgPersonalTokensPolicy,
   OrgSettings,
   OrgSlackStatus,
@@ -23,6 +24,7 @@ import { setDmSetting, setTeamSilenced } from "../dm/updateUserDmSettings.ts";
 import { orgAllowsPersonalTokens } from "../orgAllowsPersonalTokens.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import type { MembershipScopes } from "./membershipScopes.ts";
+import { requireMergeByOrNull } from "./mergeBy.ts";
 import {
   isOrgOwner,
   requireAuthenticatedUser,
@@ -135,6 +137,32 @@ export const createOrgsService = (
       });
     },
 
+    queryOrgMergeByPolicy: async ({ orgId }, loggedInUser) => {
+      const { user } = await requireOrgMember(mongoStores, orgId, loggedInUser);
+      const viewerIsOwner = await isOrgOwner(orgId, user);
+
+      return createScopedQuery({
+        user,
+        scopes,
+        initialScope: true,
+        resolveScope: () =>
+          toScopeOrUndefined(async () => {
+            await requireOrgMember(mongoStores, orgId, user);
+            return true;
+          }),
+        createQuery: (isMember) =>
+          mongoStores.orgs.createQuerySingleItem({
+            criteria: isMember ? { _id: orgId } : matchNothing,
+            transformer: (org): OrgMergeByPolicy => ({
+              _id: org._id,
+              // `syncOrg` upserts orgs without a config
+              mergeBy: (org.config as Org["config"] | undefined)?.mergeBy,
+              viewerIsOwner,
+            }),
+          }),
+      });
+    },
+
     queryOrgSettings: async ({ orgLogin }, loggedInUser) => {
       const user = requireAuthenticatedUser(loggedInUser);
       const org = await mongoStores.orgs.findOne({ login: orgLogin });
@@ -165,6 +193,7 @@ export const createOrgsService = (
           defaultDmSettings: accountConfig?.defaultDmSettings
             ? { ...defaultDmSettings, ...accountConfig.defaultDmSettings }
             : defaultDmSettings,
+          mergeBy: orgMember.mergeBy,
         }),
       });
     },
@@ -253,6 +282,43 @@ export const createOrgsService = (
           },
         },
       });
+    },
+
+    setMyOrgMergeBy: async ({ orgId, mergeBy }, loggedInUser) => {
+      requireMergeByOrNull(mergeBy);
+      const { orgMember } = await requireOrgMember(
+        mongoStores,
+        orgId,
+        loggedInUser,
+      );
+
+      await mongoStores.orgMembers.partialUpdateByKey(
+        orgMember._id,
+        mergeBy === null
+          ? { $unset: { mergeBy: true } }
+          : { $set: { mergeBy } },
+      );
+    },
+
+    setOrgMergeBy: async ({ orgId, mergeBy }, loggedInUser) => {
+      requireMergeByOrNull(mergeBy);
+      const { user } = await requireOrgOwner(mongoStores, orgId, loggedInUser);
+      const changedBy = { id: user.id, login: user.login, at: new Date() };
+
+      await mongoStores.orgs.partialUpdateByKey(
+        orgId,
+        mergeBy === null
+          ? {
+              $unset: { "config.mergeBy": true },
+              $set: { "config.mergeByChangedBy": changedBy },
+            }
+          : {
+              $set: {
+                "config.mergeBy": mergeBy,
+                "config.mergeByChangedBy": changedBy,
+              },
+            },
+      );
     },
   },
 });

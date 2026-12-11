@@ -33,9 +33,9 @@ const refusalMarkers: Record<MergeBySelfRefusal, string> = {
 const settingName = '"Always merged by me"';
 
 const refusalReasons: Record<MergeBySelfRefusal, string> = {
-  requested: `your merge setting is ${settingName}, so reviewflow does not merge this pull request in its name: the automerge label was removed.`,
-  "auto-merge-not-conforming": `auto-merge was disabled: its commit message is not the one reviewflow expects, and your merge setting is ${settingName}, so reviewflow cannot enable it again in its name.`,
-  approved: `your merge setting is ${settingName}, so reviewflow does not merge this pull request you approved in its name.`,
+  requested: `the merge setting that applies to you here is ${settingName}, so reviewflow does not merge this pull request in its name: the automerge label was removed.`,
+  "auto-merge-not-conforming": `auto-merge was disabled: its commit message is not the one reviewflow expects, and the merge setting that applies to you here is ${settingName}, so reviewflow cannot enable it again in its name.`,
+  approved: `the merge setting that applies to you here is ${settingName}, so reviewflow does not merge this pull request you approved in its name.`,
 };
 
 const nextSteps: Record<MergeBySelfRefusal, string> = {

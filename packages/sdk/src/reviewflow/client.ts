@@ -101,9 +101,10 @@ export interface ReviewflowPrDetail {
    */
   autoMergeCommitMessage: PullRequestMergeCommitMessage | null;
   /**
-   * the viewer's own setting, not the pull request's; answered by `pr` alone,
-   * null elsewhere, when the viewer has not chosen, and from a reviewflow that
-   * predates it
+   * the setting that applies to the viewer on the pull request's account
+   * (their choice in the org, else their own, else the org's default);
+   * answered by `pr` alone, null elsewhere, when none is set, and from a
+   * reviewflow that predates it
    */
   mergeBy: ReviewflowMergeBy | null;
   mergeable: ReviewflowMergeable;

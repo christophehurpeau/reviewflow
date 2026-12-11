@@ -73,6 +73,7 @@ export const initializeProbotApp = async ({
     },
     orgMembers: {
       findAll: () => Promise.resolve([]),
+      findOne: () => Promise.resolve(undefined),
       ...orgMembers,
     },
     users: {

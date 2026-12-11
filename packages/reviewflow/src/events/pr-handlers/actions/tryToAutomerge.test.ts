@@ -515,6 +515,11 @@ const findUserByKey = vi.fn((id: number) =>
     mergeBys.has(id) ? { _id: id, mergeBy: mergeBys.get(id) } : undefined,
   ),
 );
+let orgDefaultMergeBy: MergeBy | undefined;
+const findOrgByKey = vi.fn((id: number) =>
+  Promise.resolve({ _id: id, config: { mergeBy: orgDefaultMergeBy } }),
+);
+const findOrgMember = vi.fn(() => Promise.resolve(undefined));
 const removeLabel = vi.fn(() => Promise.resolve({ data: [] }));
 const updateComment = vi.fn(() =>
   Promise.resolve({ data: { updated_at: "2026-12-11T10:00:00Z" } }),
@@ -538,6 +543,8 @@ const createMergeByRepoContext = (): RepoContext => {
   });
   Object.assign(repoContext.appContext.mongoStores, {
     users: { findByKey: findUserByKey },
+    orgs: { findByKey: findOrgByKey },
+    orgMembers: { findOne: findOrgMember },
     prs: { partialUpdateOne, partialUpdateMany },
   });
   return repoContext;
@@ -638,6 +645,7 @@ describe("tryToAutomerge with the merge by setting", (): void => {
   beforeEach(() => {
     vi.clearAllMocks();
     mergeBys.clear();
+    orgDefaultMergeBy = undefined;
   });
 
   describe("automerge requested from the label or the checkbox", (): void => {
@@ -667,6 +675,29 @@ describe("tryToAutomerge with the merge by setting", (): void => {
         expect(result).toEqual({ wasMerged: true });
       },
     );
+
+    test("follows the org default when the requester chose nothing", async (): Promise<void> => {
+      orgDefaultMergeBy = "self";
+
+      const result = await tryToAutomerge({
+        pullRequest: createPullRequest([autoMergeLabel]),
+        context: createMergeByContext(),
+        repoContext: createMergeByRepoContext(),
+        reviewflowPrContext: createMergeByReviewflowPrContext({
+          autoMergeRequestedBy: requester,
+        }),
+        stepsState: createStepsState(true),
+        user: requesterAsUser,
+      });
+
+      expect(findOrgMember).toHaveBeenCalledWith({
+        "org.id": 64_312_233,
+        "user.id": requesterId,
+      });
+      expect(merge).not.toHaveBeenCalled();
+      expectRequestRemoved();
+      expect(result).toEqual({ wasMerged: false, wasRefused: true });
+    });
 
     test("refuses, removes the request and comments once when the requester merges themselves", async (): Promise<void> => {
       mergeBys.set(requesterId, "self");

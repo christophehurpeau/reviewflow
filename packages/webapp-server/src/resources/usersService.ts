@@ -1,15 +1,13 @@
 import { isPaidEnabled } from "@reviewflow/core";
-import type { MergeBy, UserSummary, UsersService } from "@reviewflow/modules";
+import type { UserSummary, UsersService } from "@reviewflow/modules";
 import { ResourcesServerError } from "liwi-resources-server";
 import type { ServiceResource } from "liwi-resources-server";
 import type { ResourcesContext } from "../ResourcesContext.ts";
 import { callBotApi } from "../botApi.ts";
 import { isAdminUser, readAdminUserIds } from "./adminAuth.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
+import { requireMergeByOrNull } from "./mergeBy.ts";
 import { requireAuthenticatedUser } from "./requireAuth.ts";
-
-const isMergeBy = (value: unknown): value is MergeBy =>
-  value === "reviewflow" || value === "self";
 
 export const createUsersService = (
   { mongoStores }: ResourcesContext,
@@ -55,9 +53,7 @@ export const createUsersService = (
 
     setMergeBy: async ({ mergeBy }, loggedInUser) => {
       const user = requireAuthenticatedUser(loggedInUser);
-      if (mergeBy !== null && !isMergeBy(mergeBy)) {
-        throw new ResourcesServerError("BAD_REQUEST", "Unknown merge setting");
-      }
+      requireMergeByOrNull(mergeBy);
 
       const updated = await mongoStores.users.partialUpdateByKey(
         user.id,

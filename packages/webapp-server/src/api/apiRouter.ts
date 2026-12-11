@@ -3,6 +3,7 @@ import {
   createHealthChecker,
   createToPrDetail,
   healthHttpStatus,
+  resolveMergeBy,
 } from "@reviewflow/core";
 import type { RequestHandler, Response } from "express";
 import express, { Router } from "express";
@@ -170,13 +171,16 @@ export default function apiRouter(
 
     const notFound = new ApiError("notFound", "Pull request not found");
     if (resolved.status !== "ok" || prNumber === null) throw notFound;
-    const [pr, viewer] = await Promise.all([
+    const [pr, mergeBy] = await Promise.all([
       mongoStores.prs.findOne({
         "account.id": resolved.account.id,
         "repo.id": resolved.repository._id,
         "pr.number": prNumber,
       }),
-      mongoStores.users.findByKey(auth.user.id),
+      resolveMergeBy(mongoStores, {
+        account: resolved.account,
+        userId: auth.user.id,
+      }),
     ]);
     if (!pr) throw notFound;
 
@@ -194,7 +198,7 @@ export default function apiRouter(
       ),
       automergeLabel: automergeLabel(resolved.account.login),
       autoMergeCommitMessage: pr.autoMergeCommitMessage ?? null,
-      mergeBy: viewer?.mergeBy ?? null,
+      mergeBy: mergeBy ?? null,
     });
   });
 

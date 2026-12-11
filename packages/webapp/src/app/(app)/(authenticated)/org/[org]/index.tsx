@@ -18,6 +18,11 @@ export default function OrgSettingsPage(): ReactNode {
     { params: { orgId: org._id }, subscribe: true },
     [org._id],
   );
+  const mergeByPolicy = useResource(
+    orgsService.queries.queryOrgMergeByPolicy,
+    { params: { orgId: org._id }, subscribe: true },
+    [org._id],
+  );
   const personalTokensPolicy = useResource(
     orgsService.queries.queryOrgPersonalTokensPolicy,
     { params: { orgId: org._id }, subscribe: true },
@@ -30,12 +35,19 @@ export default function OrgSettingsPage(): ReactNode {
       settings={settings}
       dmSettings={dmSettings}
       personalTokensPolicy={personalTokensPolicy}
+      mergeByPolicy={mergeByPolicy}
       onForceSync={() => orgsService.operations.forceSync({ orgId: org._id })}
       onSetAllowPersonalTokens={(allow) =>
         orgsService.operations.setAllowPersonalTokens({
           orgId: org._id,
           allow,
         })
+      }
+      onSetMyMergeBy={(mergeBy) =>
+        orgsService.operations.setMyOrgMergeBy({ orgId: org._id, mergeBy })
+      }
+      onSetOrgMergeBy={(mergeBy) =>
+        orgsService.operations.setOrgMergeBy({ orgId: org._id, mergeBy })
       }
     />
   );

@@ -1,6 +1,8 @@
 import type { ServiceQuery } from "liwi-resources-client";
 import type { MessageCategory } from "../dm/MessageCategory.ts";
+import type { MergeBy } from "../users/UsersService.ts";
 import type {
+  OrgMergeByPolicy,
   OrgPersonalTokensPolicy,
   OrgSettings,
   OrgSummary,
@@ -40,6 +42,16 @@ export interface SetAllowPersonalTokensParams {
   allow: boolean;
 }
 
+export interface QueryOrgMergeByPolicyParams {
+  orgId: number;
+}
+
+export interface SetOrgMergeByParams {
+  orgId: number;
+  /** `null` = back to not chosen */
+  mergeBy: MergeBy | null;
+}
+
 export interface OrgsService {
   queries: {
     queryMyOrgs: ServiceQuery<OrgSummary[], Record<string, never>>;
@@ -55,6 +67,10 @@ export interface OrgsService {
       OrgPersonalTokensPolicy | undefined,
       QueryOrgPersonalTokensPolicyParams
     >;
+    queryOrgMergeByPolicy: ServiceQuery<
+      OrgMergeByPolicy | undefined,
+      QueryOrgMergeByPolicyParams
+    >;
   };
   operations: {
     setDmSetting: (params: SetDmSettingParams) => Promise<void>;
@@ -64,5 +80,9 @@ export interface OrgsService {
     setAllowPersonalTokens: (
       params: SetAllowPersonalTokensParams,
     ) => Promise<void>;
+    /** the authenticated member's own choice in the org */
+    setMyOrgMergeBy: (params: SetOrgMergeByParams) => Promise<void>;
+    /** github owners of the org only: the default of members who chose nothing */
+    setOrgMergeBy: (params: SetOrgMergeByParams) => Promise<void>;
   };
 }

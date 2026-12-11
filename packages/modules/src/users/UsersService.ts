@@ -12,7 +12,7 @@ export interface UserSummary {
   login: string;
   installed: boolean;
   paidEnabled: boolean;
-  /** absent = not chosen */
+  /** in every org where the user chose nothing else; absent = not chosen */
   mergeBy?: MergeBy;
 }
 

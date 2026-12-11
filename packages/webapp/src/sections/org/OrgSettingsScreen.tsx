@@ -1,7 +1,10 @@
 import type {
+  MergeBy,
+  OrgMergeByPolicy,
   OrgPersonalTokensPolicy,
   OrgSettings,
   QueryMyDmSettingsParams,
+  QueryOrgMergeByPolicyParams,
   QueryOrgPersonalTokensPolicyParams,
   QueryOrgSettingsParams,
   UserDmSettingsSummary,
@@ -18,6 +21,7 @@ import { SkeletonBlock, SkeletonSections } from "#/components/skeleton.tsx";
 import { SlackConnectionCard } from "#/components/slack-connection-card.tsx";
 import { TeamSilenceList } from "#/components/team-silence-list.tsx";
 import { errorToMessage } from "#/errorToMessage.ts";
+import { OrgMergeBySections } from "./OrgMergeBySections.tsx";
 import { PersonalTokensPolicySection } from "./PersonalTokensPolicySection.tsx";
 
 const configRepoUrl =
@@ -31,6 +35,11 @@ type DmSettingsResource = ResourceResult<
 type PersonalTokensPolicyResource = ResourceResult<
   OrgPersonalTokensPolicy | undefined,
   QueryOrgPersonalTokensPolicyParams
+>;
+
+type MergeByPolicyResource = ResourceResult<
+  OrgMergeByPolicy | undefined,
+  QueryOrgMergeByPolicyParams
 >;
 
 interface DmSettingsSectionsProps {
@@ -82,16 +91,22 @@ interface OrgSettingsContentProps {
   orgSettings: OrgSettings;
   dmSettings: DmSettingsResource;
   personalTokensPolicy: PersonalTokensPolicyResource;
+  mergeByPolicy: MergeByPolicyResource;
   onForceSync: () => Promise<void>;
   onSetAllowPersonalTokens: (allow: boolean) => Promise<void>;
+  onSetMyMergeBy: (mergeBy: MergeBy | null) => Promise<void>;
+  onSetOrgMergeBy: (mergeBy: MergeBy | null) => Promise<void>;
 }
 
 function OrgSettingsContent({
   orgSettings,
   dmSettings,
   personalTokensPolicy,
+  mergeByPolicy,
   onForceSync,
   onSetAllowPersonalTokens,
+  onSetMyMergeBy,
+  onSetOrgMergeBy,
 }: OrgSettingsContentProps): ReactNode {
   return (
     <View className="gap-l">
@@ -151,6 +166,20 @@ function OrgSettingsContent({
         </ResourceView>
       </Columns>
 
+      <ResourceView resource={mergeByPolicy} loading={<SkeletonBlock />}>
+        {(policy) =>
+          policy ? (
+            <OrgMergeBySections
+              orgLogin={orgSettings.login}
+              myMergeBy={orgSettings.mergeBy}
+              policy={policy}
+              onSetMyMergeBy={onSetMyMergeBy}
+              onSetOrgMergeBy={onSetOrgMergeBy}
+            />
+          ) : null
+        }
+      </ResourceView>
+
       <DmSettingsSections orgSettings={orgSettings} dmSettings={dmSettings} />
     </View>
   );
@@ -161,8 +190,11 @@ interface OrgSettingsScreenProps {
   settings: ResourceResult<OrgSettings | undefined, QueryOrgSettingsParams>;
   dmSettings: DmSettingsResource;
   personalTokensPolicy: PersonalTokensPolicyResource;
+  mergeByPolicy: MergeByPolicyResource;
   onForceSync: () => Promise<void>;
   onSetAllowPersonalTokens: (allow: boolean) => Promise<void>;
+  onSetMyMergeBy: (mergeBy: MergeBy | null) => Promise<void>;
+  onSetOrgMergeBy: (mergeBy: MergeBy | null) => Promise<void>;
 }
 
 export function OrgSettingsScreen({
@@ -170,8 +202,11 @@ export function OrgSettingsScreen({
   settings,
   dmSettings,
   personalTokensPolicy,
+  mergeByPolicy,
   onForceSync,
   onSetAllowPersonalTokens,
+  onSetMyMergeBy,
+  onSetOrgMergeBy,
 }: OrgSettingsScreenProps): ReactNode {
   return (
     <Screen title="">
@@ -185,8 +220,11 @@ export function OrgSettingsScreen({
               orgSettings={orgSettings}
               dmSettings={dmSettings}
               personalTokensPolicy={personalTokensPolicy}
+              mergeByPolicy={mergeByPolicy}
               onForceSync={onForceSync}
               onSetAllowPersonalTokens={onSetAllowPersonalTokens}
+              onSetMyMergeBy={onSetMyMergeBy}
+              onSetOrgMergeBy={onSetOrgMergeBy}
             />
           ) : (
             <InfoMessage>

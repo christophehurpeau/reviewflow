@@ -1,4 +1,5 @@
 import type { MessageCategory } from "../dm/MessageCategory.ts";
+import type { MergeBy } from "../users/UsersService.ts";
 
 export interface OrgSummary {
   _id: number;
@@ -13,6 +14,14 @@ export interface OrgPersonalTokensPolicy {
   _id: number;
   allowPersonalTokens: boolean;
   paidEnabled: boolean;
+  /** read from github when the query opens: display only, writes re-check it */
+  viewerIsOwner: boolean;
+}
+
+export interface OrgMergeByPolicy {
+  _id: number;
+  /** for members who chose nothing; absent = reviewflow merges in its name */
+  mergeBy?: MergeBy;
   /** read from github when the query opens: display only, writes re-check it */
   viewerIsOwner: boolean;
 }
@@ -51,6 +60,8 @@ export interface OrgSettings {
   configTeamNames: string[];
   githubTeams: OrgTeamSummary[];
   defaultDmSettings: Record<MessageCategory, boolean>;
+  /** the viewer's choice in this org; absent = not chosen */
+  mergeBy?: MergeBy;
 }
 
 export interface UserDmSettingsSummary {

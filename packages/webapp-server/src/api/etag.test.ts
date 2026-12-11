@@ -68,6 +68,8 @@ const createApp = (
     orgMembers: {
       findAll: () =>
         Promise.resolve([{ org: { id: 1, login: "elax" }, teams: [] }]),
+      findOne: () =>
+        Promise.resolve({ org: { id: 1, login: "elax" }, teams: [] }),
     },
     orgs: {
       findAll: () =>

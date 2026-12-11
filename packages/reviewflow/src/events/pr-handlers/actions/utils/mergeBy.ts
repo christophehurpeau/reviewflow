@@ -1,5 +1,5 @@
 import type { AccountInfo, ReviewflowPr } from "@reviewflow/core";
-import type { MergeBy } from "@reviewflow/modules";
+import { resolveMergeBy } from "@reviewflow/core";
 import type { AppContext } from "../../../../context/AppContext.ts";
 import type { RepoContext } from "../../../../context/repoContext.ts";
 import { checkIfUserIsBot } from "../../../../utils/github/isBotUser.ts";
@@ -21,20 +21,15 @@ export const checkIfIsHuman = (
     type: user.type ?? undefined,
   });
 
-export const getMergeBy = async (
-  appContext: AppContext,
-  userId: number,
-): Promise<MergeBy | undefined> => {
-  const user = await appContext.mongoStores.users.findByKey(userId);
-  return user?.mergeBy;
-};
-
 export const checkIfMergedBySelf = async (
   repoContext: RepoContext,
   user: PossibleBotUser,
 ): Promise<boolean> =>
   checkIfIsHuman(repoContext, user) &&
-  (await getMergeBy(repoContext.appContext, Number(user.id))) === "self";
+  (await resolveMergeBy(repoContext.appContext.mongoStores, {
+    account: repoContext.accountEmbed,
+    userId: Number(user.id),
+  })) === "self";
 
 interface SetAutoMergeRequestedByOptions {
   appContext: AppContext;

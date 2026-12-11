@@ -33,6 +33,7 @@ const buildOrg = (
 interface Stores {
   mongoStores: MongoStores;
   partialUpdateByKey: ReturnType<typeof vi.fn>;
+  partialUpdateOrgMemberByKey: ReturnType<typeof vi.fn>;
   createQuerySingleItem: ReturnType<typeof vi.fn>;
   createQueryCollection: ReturnType<typeof vi.fn>;
 }
@@ -40,6 +41,7 @@ interface Stores {
 /** the user is a member of org 1, and of nothing else */
 const createStores = (isPaidEnabled = true): Stores => {
   const partialUpdateByKey = vi.fn(() => Promise.resolve());
+  const partialUpdateOrgMemberByKey = vi.fn(() => Promise.resolve());
   const createQuerySingleItem = vi.fn(() => "query");
   const createQueryCollection = vi.fn(() => "query");
 
@@ -59,6 +61,7 @@ const createStores = (isPaidEnabled = true): Stores => {
               }
             : null,
         ),
+      partialUpdateByKey: partialUpdateOrgMemberByKey,
     },
     orgs: {
       partialUpdateByKey,
@@ -71,6 +74,7 @@ const createStores = (isPaidEnabled = true): Stores => {
   return {
     mongoStores,
     partialUpdateByKey,
+    partialUpdateOrgMemberByKey,
     createQuerySingleItem,
     createQueryCollection,
   };
@@ -138,6 +142,124 @@ describe("setAllowPersonalTokens", () => {
       code: "FORBIDDEN",
     });
     expect(partialUpdateByKey).not.toHaveBeenCalled();
+  });
+});
+
+describe("setMyOrgMergeBy", () => {
+  const setMyOrgMergeBy = (
+    mongoStores: MongoStores,
+    mergeBy: unknown,
+    orgId = 1,
+  ) =>
+    createOrgsService({ mongoStores }, scopes).operations.setMyOrgMergeBy(
+      { orgId, mergeBy } as Parameters<
+        ReturnType<typeof createOrgsService>["operations"]["setMyOrgMergeBy"]
+      >[0],
+      loggedInUser,
+    );
+
+  it("records the member's choice in the org", async () => {
+    const { mongoStores, partialUpdateOrgMemberByKey } = createStores();
+
+    await setMyOrgMergeBy(mongoStores, "self");
+
+    expect(partialUpdateOrgMemberByKey).toHaveBeenCalledWith("1_42", {
+      $set: { mergeBy: "self" },
+    });
+  });
+
+  it("goes back to not chosen", async () => {
+    const { mongoStores, partialUpdateOrgMemberByKey } = createStores();
+
+    await setMyOrgMergeBy(mongoStores, null);
+
+    expect(partialUpdateOrgMemberByKey).toHaveBeenCalledWith("1_42", {
+      $unset: { mergeBy: true },
+    });
+  });
+
+  it("refuses an unknown setting and a user outside the org", async () => {
+    const { mongoStores, partialUpdateOrgMemberByKey } = createStores();
+
+    await expect(setMyOrgMergeBy(mongoStores, "anyone")).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+    await expect(setMyOrgMergeBy(mongoStores, "self", 2)).rejects.toMatchObject(
+      { code: "FORBIDDEN" },
+    );
+    expect(partialUpdateOrgMemberByKey).not.toHaveBeenCalled();
+  });
+});
+
+describe("setOrgMergeBy", () => {
+  const setOrgMergeBy = (mongoStores: MongoStores, mergeBy: "self" | null) =>
+    createOrgsService({ mongoStores }, scopes).operations.setOrgMergeBy(
+      { orgId: 1, mergeBy },
+      loggedInUser,
+    );
+
+  it("lets an owner set the org default, recording who did it", async () => {
+    vi.mocked(callBotApiForJson).mockResolvedValue({ role: "admin" });
+    const { mongoStores, partialUpdateByKey } = createStores();
+
+    await setOrgMergeBy(mongoStores, "self");
+
+    expect(partialUpdateByKey).toHaveBeenCalledWith(1, {
+      $set: {
+        "config.mergeBy": "self",
+        "config.mergeByChangedBy": {
+          id: 42,
+          login: "christophehurpeau",
+          at: expect.any(Date),
+        },
+      },
+    });
+  });
+
+  it("lets an owner remove the org default", async () => {
+    vi.mocked(callBotApiForJson).mockResolvedValue({ role: "admin" });
+    const { mongoStores, partialUpdateByKey } = createStores();
+
+    await setOrgMergeBy(mongoStores, null);
+
+    expect(partialUpdateByKey).toHaveBeenCalledWith(1, {
+      $unset: { "config.mergeBy": true },
+      $set: { "config.mergeByChangedBy": expect.objectContaining({ id: 42 }) },
+    });
+  });
+
+  it("refuses a member who is not an owner", async () => {
+    vi.mocked(callBotApiForJson).mockResolvedValue({ role: "member" });
+    const { mongoStores, partialUpdateByKey } = createStores();
+
+    await expect(setOrgMergeBy(mongoStores, "self")).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    expect(partialUpdateByKey).not.toHaveBeenCalled();
+  });
+});
+
+describe("queryOrgMergeByPolicy", () => {
+  it("reads an org without config as having no default", async () => {
+    vi.mocked(callBotApiForJson).mockResolvedValue({ role: "member" });
+    const { mongoStores, createQuerySingleItem } = createStores();
+
+    await createOrgsService(
+      { mongoStores },
+      scopes,
+    ).queries.queryOrgMergeByPolicy({ orgId: 1 }, loggedInUser);
+
+    const transformer = transformerOf(createQuerySingleItem);
+    expect(transformer(buildOrg(undefined))).toEqual({
+      _id: 1,
+      mergeBy: undefined,
+      viewerIsOwner: false,
+    });
+    expect(transformer(buildOrg({ mergeBy: "self" }))).toEqual({
+      _id: 1,
+      mergeBy: "self",
+      viewerIsOwner: false,
+    });
   });
 });
 
