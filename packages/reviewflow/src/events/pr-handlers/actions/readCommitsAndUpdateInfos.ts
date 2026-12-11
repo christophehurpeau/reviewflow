@@ -95,6 +95,8 @@ export const readCommitsAndUpdateInfos = async <
       context,
       reviewflowPr: reviewflowPrContext.reviewflowPr,
       update: { title: prTitle, body: prBody },
+      commentBody: newCommentBody,
+      defaultOptions: repoContext.config.prDefaultOptions,
     }),
     syncLabel(
       pullRequest,

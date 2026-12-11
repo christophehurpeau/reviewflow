@@ -3,6 +3,10 @@ import type { AppContext } from "../../context/AppContext.ts";
 import { checkIfIsThisBot } from "../../utils/github/isBotUser.ts";
 import { mergeOrEnableGithubAutoMerge } from "./actions/enableGithubAutoMerge.ts";
 import { updatePrCommentBodyOptions } from "./actions/updatePrCommentBody.ts";
+import {
+  recordAutoMergeRequest,
+  setAutoMergeRequestedBy,
+} from "./actions/utils/mergeBy.ts";
 import { syncLabels } from "./actions/utils/syncLabel.ts";
 import { createPullRequestHandler } from "./utils/createPullRequestHandler.ts";
 
@@ -27,40 +31,47 @@ export default function autoMergeChangedHandler(
     async (pullRequest, context, repoContext, reviewflowPrContext) => {
       const autoMergeLabel = repoContext.labels["merge/automerge"];
 
-      await Promise.all([
-        // oxlint-disable-next-line typescript/await-thenable
-        reviewflowPrContext &&
-          (await updatePrCommentBodyOptions(
-            context,
-            repoContext,
-            reviewflowPrContext,
-            {
-              autoMerge: true,
-            },
-          )),
-        syncLabels(
+      if (reviewflowPrContext) {
+        await recordAutoMergeRequest({
+          repoContext,
+          reviewflowPr: reviewflowPrContext.reviewflowPr,
+          sender: context.payload.sender,
+        });
+        await updatePrCommentBodyOptions(
+          context,
+          repoContext,
+          reviewflowPrContext,
+          {
+            autoMerge: true,
+          },
+        );
+      }
+
+      // the label is mirrored before the merge decision, which can remove it
+      await syncLabels(
+        pullRequest,
+        context,
+        [
+          {
+            shouldHaveLabel: true,
+            label: autoMergeLabel,
+          },
+        ],
+        reviewflowPrContext
+          ? { appContext, reviewflowPr: reviewflowPrContext.reviewflowPr }
+          : undefined,
+      );
+
+      if (reviewflowPrContext) {
+        await mergeOrEnableGithubAutoMerge(
           pullRequest,
           context,
-          [
-            {
-              shouldHaveLabel: true,
-              label: autoMergeLabel,
-            },
-          ],
-          reviewflowPrContext
-            ? { appContext, reviewflowPr: reviewflowPrContext.reviewflowPr }
-            : undefined,
-        ),
-        reviewflowPrContext &&
-          mergeOrEnableGithubAutoMerge(
-            pullRequest,
-            context,
-            repoContext,
-            reviewflowPrContext,
-            context.payload.sender,
-            true,
-          ),
-      ]);
+          repoContext,
+          reviewflowPrContext,
+          context.payload.sender,
+          true,
+        );
+      }
     },
   );
   createPullRequestHandler(
@@ -91,6 +102,12 @@ export default function autoMergeChangedHandler(
               autoMerge: false,
             },
           )),
+        reviewflowPrContext &&
+          setAutoMergeRequestedBy({
+            appContext,
+            reviewflowPr: reviewflowPrContext.reviewflowPr,
+            requestedBy: null,
+          }),
         syncLabels(
           pullRequest,
           context,

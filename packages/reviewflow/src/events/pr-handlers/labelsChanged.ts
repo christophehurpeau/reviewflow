@@ -12,6 +12,10 @@ import { updateStatusCheckFromStepsState } from "./actions/updateStatusCheckFrom
 import { isApproveOnLabel } from "./actions/utils/autoApproveLabel.ts";
 import hasLabelInPR from "./actions/utils/labels/hasLabelInPR.ts";
 import { updateReviewflowPrLabels } from "./actions/utils/labels/reviewflowPrLabels.ts";
+import {
+  recordAutoMergeRequest,
+  setAutoMergeRequestedBy,
+} from "./actions/utils/mergeBy.ts";
 import { calcStepsState } from "./actions/utils/steps/calcStepsState.ts";
 import { removeLabel } from "./actions/utils/syncLabel.ts";
 import type { PullRequestLabels } from "./utils/PullRequestData.ts";
@@ -250,20 +254,31 @@ export default function labelsChanged(
       // not an else if
       if (label.id === autoMergeLabel?.id) {
         if (context.payload.action === "labeled") {
-          const { didFailedToEnableAutoMerge } = await tryToAutomerge({
-            pullRequest: updatedPr,
-            context,
+          await recordAutoMergeRequest({
             repoContext,
-            reviewflowPrContext,
-            stepsState,
+            reviewflowPr: reviewflowPrContext.reviewflowPr,
+            sender: context.payload.sender,
           });
+
+          const { didFailedToEnableAutoMerge, wasRefused } =
+            await tryToAutomerge({
+              pullRequest: updatedPr,
+              context,
+              repoContext,
+              reviewflowPrContext,
+              stepsState,
+            });
 
           // if not successful, remove label
           if (didFailedToEnableAutoMerge) {
             await removeLabel(context, pullRequest, label, persistLabels);
+            await setAutoMergeRequestedBy({
+              ...persistLabels,
+              requestedBy: null,
+            });
           }
+          if (wasRefused) successful = false;
         } else {
-          // oxlint-disable-next-line no-lonely-if
           if (repoContext.settings.allowAutoMerge) {
             successful = await disableGithubAutoMerge(
               pullRequest,
@@ -276,6 +291,12 @@ export default function labelsChanged(
             if (!successful) {
               await addLabels([label.name]);
             }
+          }
+          if (successful) {
+            await setAutoMergeRequestedBy({
+              ...persistLabels,
+              requestedBy: null,
+            });
           }
         }
       }

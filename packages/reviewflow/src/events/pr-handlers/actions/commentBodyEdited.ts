@@ -20,6 +20,10 @@ import { updateStatusCheckFromStepsState } from "./updateStatusCheckFromStepsSta
 import { calcDefaultOptions } from "./utils/body/prOptions.ts";
 import { updateCommentOptions } from "./utils/body/updateBody.ts";
 import { getStateChecksLabelsToSync } from "./utils/labels/getStateChecksLabelsToSync.ts";
+import {
+  recordAutoMergeRequest,
+  setAutoMergeRequestedBy,
+} from "./utils/mergeBy.ts";
 import { calcStepsState } from "./utils/steps/calcStepsState.ts";
 import type { LabelToSync } from "./utils/syncLabel.ts";
 import { removeLabel, syncLabels } from "./utils/syncLabel.ts";
@@ -118,6 +122,11 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
               reviewflowPrContext,
               prLabels,
             );
+            await recordAutoMergeRequest({
+              repoContext,
+              reviewflowPr: reviewflowPrContext.reviewflowPr,
+              sender: context.payload.sender!,
+            });
             await tryToAutomerge({
               pullRequest,
               pullRequestLabels: prLabels,
@@ -142,16 +151,21 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
               reviewflowPrContext,
               prLabels,
             );
-            if (repoContext.settings.allowAutoMerge) {
-              return disableGithubAutoMerge(
+            const isDisabled =
+              !repoContext.settings.allowAutoMerge ||
+              (await disableGithubAutoMerge(
                 pullRequest,
                 context,
                 repoContext,
                 reviewflowPrContext,
-              );
-            } else {
-              return true;
+              ));
+            if (isDisabled) {
+              await setAutoMergeRequestedBy({
+                ...persistLabels,
+                requestedBy: null,
+              });
             }
+            return isDisabled;
           },
         },
 

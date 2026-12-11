@@ -18,9 +18,15 @@ import { createCommentOnce } from "../utils/createCommentOnce.ts";
 import { createPrMinimumDataFromPr } from "../utils/createPrMinimumDataFromPr.ts";
 import type { ReviewflowPrContext } from "../utils/createPullRequestContext.ts";
 import { getFailedChecksAndStatusesForMerge } from "../utils/getFailedChecksAndStatusesForMerge.ts";
-import { createCommitMessage } from "./createCommitMessage.ts";
+import { createCommitMessageFromCommentBody } from "./createCommitMessage.ts";
+import type { MergeBySelfRefusal } from "./refuseAutoMergeRequest.ts";
+import { refuseAutoMergeRequest } from "./refuseAutoMergeRequest.ts";
 import { requestRestrictedApprovalReviewers } from "./requestRestrictedApprovalReviewers.ts";
-import { parseBody } from "./utils/body/parseBody.ts";
+import {
+  checkIfIsHuman,
+  checkIfMergedBySelf,
+  findLastHumanApprover,
+} from "./utils/mergeBy.ts";
 import { checkIsMissingRestrictedApprobation } from "./utils/restrictedApprobation.ts";
 
 function getGraphQLErrorMessages(err: unknown): string[] {
@@ -63,6 +69,8 @@ const autoMergeNotAllowedCommentMarker =
 
 export interface MergeOrEnableGithubAutoMergeResult {
   wasMerged: boolean;
+  /** the person deciding merges themselves: reviewflow did not act in its name */
+  wasRefused?: boolean;
   wasAlreadyMerged?: boolean;
   isRescheduled?: boolean;
   didFailedToEnableAutoMerge?: boolean;
@@ -70,6 +78,89 @@ export interface MergeOrEnableGithubAutoMergeResult {
   hasFailedChecks?: boolean;
   mergedRequest?: AutoMergeRequest;
 }
+
+type GithubAutoMerge = NonNullable<PullRequestWithDecentData["auto_merge"]>;
+
+interface CheckIsAutoMergeConformingOptions {
+  autoMerge: GithubAutoMerge;
+  pullRequest: PullRequestWithDecentData;
+  commitMessage: [string, string];
+}
+
+/**
+ * An auto-merge enabled without a commit title gets github's default one. The
+ * body is compared only when reviewflow has commit notes: otherwise github's
+ * default body (the list of commits) would make every auto-merge enabled from
+ * github non conforming.
+ */
+const checkIsAutoMergeConforming = ({
+  autoMerge,
+  pullRequest,
+  commitMessage: [commitHeadline, commitBody],
+}: CheckIsAutoMergeConformingOptions): boolean => {
+  const commitTitle: string | null = autoMerge.commit_title;
+  const githubDefaultCommitTitle = `${pullRequest.title} (#${pullRequest.number})`;
+  return (
+    autoMerge.merge_method === "squash" &&
+    (commitTitle ?? githubDefaultCommitTitle) === commitHeadline &&
+    (commitBody === "" || autoMerge.commit_message === commitBody)
+  );
+};
+
+interface MergeBySelfDecision {
+  refusal: MergeBySelfRefusal;
+  login: string;
+  shouldKeepRequest: boolean;
+}
+
+interface FindMergeBySelfDecisionOptions {
+  pullRequest: PullRequestWithDecentData;
+  repoContext: RepoContext;
+  reviewflowPrContext: ReviewflowPrContext;
+}
+
+const checkIsPullRequestFromBot = (
+  repoContext: RepoContext,
+  pullRequest: PullRequestWithDecentData,
+): boolean =>
+  !!pullRequest.user && !checkIfIsHuman(repoContext, pullRequest.user);
+
+/**
+ * A pull request labeled before `autoMergeRequestedBy` existed has no
+ * requester: it keeps being merged by reviewflow. On a bot pull request, the
+ * last human approver decides; with reviewflow's approval only, nobody does.
+ */
+const findMergeBySelfDecision = async ({
+  pullRequest,
+  repoContext,
+  reviewflowPrContext,
+}: FindMergeBySelfDecisionOptions): Promise<
+  MergeBySelfDecision | undefined
+> => {
+  const { reviewflowPr } = reviewflowPrContext;
+
+  if (checkIsPullRequestFromBot(repoContext, pullRequest)) {
+    const approver = findLastHumanApprover(repoContext, reviewflowPr);
+    if (!approver || !(await checkIfMergedBySelf(repoContext, approver))) {
+      return undefined;
+    }
+    return {
+      refusal: "approved",
+      login: approver.login,
+      shouldKeepRequest: true,
+    };
+  }
+
+  const requester = reviewflowPr.autoMergeRequestedBy;
+  if (!requester || !(await checkIfMergedBySelf(repoContext, requester))) {
+    return undefined;
+  }
+  return {
+    refusal: "requested",
+    login: requester.login,
+    shouldKeepRequest: false,
+  };
+};
 
 // github computes mergeability lazily: reading it triggers the computation and returns
 // "unknown" until it's done, so a cold read must be retried instead of ending the flow.
@@ -172,20 +263,52 @@ export const mergeOrEnableGithubAutoMerge = async <
     };
   }
 
-  const parsedBody = parseBody(
-    reviewflowPrContext.commentBody,
-    repoContext.config.prDefaultOptions,
-  );
-  const options = parsedBody.options || repoContext.config.prDefaultOptions;
-
-  const [commitHeadline, commitBody] = createCommitMessage({
+  const commitMessage = createCommitMessageFromCommentBody({
     pullRequest,
-    parsedBody,
-    options,
+    commentBody: reviewflowPrContext.commentBody,
+    defaultOptions: repoContext.config.prDefaultOptions,
   });
+  const [commitHeadline, commitBody] = commitMessage;
 
   if (pullRequest.auto_merge) {
-    if (
+    const enabledBy = pullRequest.auto_merge.enabled_by;
+    if (enabledBy && (await checkIfMergedBySelf(repoContext, enabledBy))) {
+      if (
+        !checkIsAutoMergeConforming({
+          autoMerge: pullRequest.auto_merge,
+          pullRequest,
+          commitMessage,
+        })
+      ) {
+        try {
+          await disableGithubAutoMergeMutation(context, {
+            pullRequestId: pullRequest.node_id,
+          });
+        } catch (error) {
+          if (isPullRequestAlreadyMergedGraphQLError(error)) {
+            return {
+              wasMerged: false,
+              wasAlreadyMerged: true,
+            };
+          }
+          throw error;
+        }
+        await refuseAutoMergeRequest({
+          pullRequest,
+          context,
+          repoContext,
+          reviewflowPrContext,
+          refusal: "auto-merge-not-conforming",
+          login: enabledBy.login,
+          commitMessage,
+          shouldKeepRequest: checkIsPullRequestFromBot(
+            repoContext,
+            pullRequest,
+          ),
+        });
+        return { wasMerged: false, wasRefused: true };
+      }
+    } else if (
       pullRequest.auto_merge.commit_title !== commitHeadline ||
       pullRequest.auto_merge.commit_message !== commitBody
     ) {
@@ -211,8 +334,25 @@ export const mergeOrEnableGithubAutoMerge = async <
     }
     return {
       wasMerged: false,
-      mergedRequest: { enabledBy: pullRequest.auto_merge.enabled_by },
+      mergedRequest: { enabledBy },
     };
+  }
+
+  const mergeBySelfDecision = await findMergeBySelfDecision({
+    pullRequest,
+    repoContext,
+    reviewflowPrContext,
+  });
+  if (mergeBySelfDecision) {
+    await refuseAutoMergeRequest({
+      pullRequest,
+      context,
+      repoContext,
+      reviewflowPrContext,
+      ...mergeBySelfDecision,
+      commitMessage,
+    });
+    return { wasMerged: false, wasRefused: true };
   }
 
   if (

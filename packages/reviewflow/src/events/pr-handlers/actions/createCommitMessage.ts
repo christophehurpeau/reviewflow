@@ -1,6 +1,7 @@
 import type { Options } from "@reviewflow/core";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData";
 import type { ParsedBody } from "./utils/body/parseBody";
+import { parseBody } from "./utils/body/parseBody.ts";
 
 interface CreateCommitMessageOptions {
   pullRequest: PullRequestWithDecentData;
@@ -25,4 +26,23 @@ export const createCommitMessage = ({
           .replace(/\n/g, "; ")
       : "",
   ];
+};
+
+interface CreateCommitMessageFromCommentBodyOptions {
+  pullRequest: PullRequestWithDecentData;
+  commentBody: string;
+  defaultOptions: Options;
+}
+
+export const createCommitMessageFromCommentBody = ({
+  pullRequest,
+  commentBody,
+  defaultOptions,
+}: CreateCommitMessageFromCommentBodyOptions): [string, string] => {
+  const parsedBody = parseBody(commentBody, defaultOptions);
+  return createCommitMessage({
+    pullRequest,
+    parsedBody,
+    options: parsedBody.options,
+  });
 };

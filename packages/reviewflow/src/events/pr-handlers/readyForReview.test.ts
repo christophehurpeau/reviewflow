@@ -165,7 +165,13 @@ describe("edited", (): void => {
       },
     });
 
-    expect(partialUpdateOnePr).toHaveBeenCalledTimes(5);
+    expect(partialUpdateOnePr).toHaveBeenCalledWith(expect.any(Object), {
+      $set: {
+        autoMergeCommitMessage: { title: "feat: test draft (#54)", body: "" },
+      },
+    });
+
+    expect(partialUpdateOnePr).toHaveBeenCalledTimes(6);
     expect(scope.pendingMocks()).toEqual([]);
     expect(scope.activeMocks()).toEqual([]);
   });

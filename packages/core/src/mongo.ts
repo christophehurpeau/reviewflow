@@ -254,6 +254,13 @@ export interface ReviewflowPr extends MongoBaseModel {
    * the login is for display.
    */
   autoMergeRequestedBy?: { id: User["_id"]; login: User["login"] };
+  /**
+   * The squash commit message reviewflow expects, for a client enabling
+   * auto-merge in the user's name: it cannot compute it without the pull
+   * request and reviewflow comment bodies. Absent until the bot updates the
+   * pull request.
+   */
+  autoMergeCommitMessage?: { title: string; body: string };
   flowDates?: {
     createdAt: Date;
     openedAt: Date;

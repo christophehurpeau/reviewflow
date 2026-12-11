@@ -471,6 +471,8 @@ export const editOpenedPR = async <
         context,
         reviewflowPr: reviewflowPrContext.reviewflowPr,
         update: { title, body },
+        commentBody: newCommentBody,
+        defaultOptions: repoContext.config.prDefaultOptions,
       }),
       updatePrCommentBodyIfNeeded({
         appContext,

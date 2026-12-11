@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { GraphqlResponseError } from "@octokit/graphql";
+import type { MergeBy } from "@reviewflow/modules";
 import type { LabelResponse } from "../../../context/initRepoLabels.ts";
 import type { RepoContext } from "../../../context/repoContext.ts";
 import type { ProbotEvent } from "../../probot-types.ts";
@@ -495,5 +496,559 @@ describe("tryToAutomerge", (): void => {
       undefined,
     );
     expect(result).toEqual({ wasMerged: false, isRescheduled: true });
+  });
+});
+
+const requesterId = 302_891;
+const approverId = 1_234_567;
+const reviewflowBot = {
+  id: 41_898_282,
+  login: "reviewflow-dev[bot]",
+  type: "Bot",
+};
+const autoMergeOptionMarker = "<!-- reviewflow-autoMerge -->";
+
+const mergeBys = new Map<number, MergeBy | undefined>();
+const findUserByKey = vi.fn((id: number) =>
+  Promise.resolve(
+    mergeBys.has(id) ? { _id: id, mergeBy: mergeBys.get(id) } : undefined,
+  ),
+);
+const removeLabel = vi.fn(() => Promise.resolve({ data: [] }));
+const updateComment = vi.fn(() =>
+  Promise.resolve({ data: { updated_at: "2026-12-11T10:00:00Z" } }),
+);
+const partialUpdateOne = vi.fn(() => Promise.resolve());
+const partialUpdateMany = vi.fn(() => Promise.resolve());
+
+const createMergeByContext = (): ProbotEvent<"check_suite.completed"> => {
+  const context = createContext();
+  Object.assign(context.octokit.rest.issues, { removeLabel, updateComment });
+  Object.assign(context.payload, {
+    repository: { html_url: "https://github.com/reviewflow/reviewflow-test" },
+  });
+  return context;
+};
+
+const createMergeByRepoContext = (): RepoContext => {
+  const repoContext = createRepoContext();
+  Object.assign(repoContext.config, {
+    labels: { list: { "merge/automerge": { name: autoMergeLabel.name } } },
+  });
+  Object.assign(repoContext.appContext.mongoStores, {
+    users: { findByKey: findUserByKey },
+    prs: { partialUpdateOne, partialUpdateMany },
+  });
+  return repoContext;
+};
+
+const createMergeByReviewflowPrContext = ({
+  autoMergeRequestedBy,
+  approved = [],
+  commitNotes,
+}: {
+  autoMergeRequestedBy?: { id: number; login: string };
+  approved?: { id: number; login: string; type: string }[];
+  commitNotes?: string;
+}): ReviewflowPrContext => {
+  const reviewflowPrContext = createReviewflowPrContext();
+  reviewflowPrContext.commentBody = `${
+    commitNotes ? `### Commits Notes:\n\n${commitNotes}\n\n` : ""
+  }### Options:\n- [x] ${autoMergeOptionMarker}automerge\n### Actions:\n`;
+  Object.assign(reviewflowPrContext.reviewflowPr, {
+    account: { id: 64_312_233 },
+    repo: { id: 167_861_157 },
+    pr: { number: 30 },
+    commentId: 99,
+  });
+  reviewflowPrContext.reviewflowPr.reviews.approved = approved;
+  if (autoMergeRequestedBy) {
+    reviewflowPrContext.reviewflowPr.autoMergeRequestedBy =
+      autoMergeRequestedBy;
+  }
+  return reviewflowPrContext;
+};
+
+const createBotPullRequest = (): PullRequestFromRestEndpoint =>
+  ({
+    ...createPullRequest([autoMergeLabel]),
+    user: { id: 29_139_614, login: "renovate[bot]", type: "Bot" },
+  }) as unknown as PullRequestFromRestEndpoint;
+
+const createPullRequestWithAutoMerge = ({
+  enabledBy,
+  commitTitle,
+  commitMessage = "* feat: update README.md",
+}: {
+  enabledBy: { id: number; login: string; type: string };
+  commitTitle: string | null;
+  commitMessage?: string;
+}): PullRequestFromRestEndpoint =>
+  ({
+    ...createPullRequest([autoMergeLabel]),
+    mergeable_state: "blocked",
+    auto_merge: {
+      enabled_by: enabledBy,
+      merge_method: "squash",
+      commit_title: commitTitle,
+      commit_message: commitMessage,
+    },
+  }) as unknown as PullRequestFromRestEndpoint;
+
+const requester = { id: requesterId, login: "christophehurpeau" };
+const requesterAsUser = { ...requester, type: "User" };
+const approver = { id: approverId, login: "approver", type: "User" };
+
+const expectRefusedComment = (marker: string, login: string): void => {
+  expect(createComment).toHaveBeenCalledWith(
+    expect.objectContaining({
+      issue_number: 30,
+      body: expect.stringContaining(marker),
+    }),
+  );
+  expect(createComment).toHaveBeenCalledWith(
+    expect.objectContaining({
+      body: expect.stringContaining(`@${login} `),
+    }),
+  );
+  expect(createComment).toHaveBeenCalledWith(
+    expect.objectContaining({
+      body: expect.stringContaining("```\nfeat: update README.md (#30)\n```"),
+    }),
+  );
+};
+
+const expectRequestRemoved = (): void => {
+  expect(removeLabel).toHaveBeenCalledWith(
+    expect.objectContaining({ issue_number: 30, name: autoMergeLabel.name }),
+  );
+  expect(updateComment).toHaveBeenCalledWith(
+    expect.objectContaining({
+      comment_id: 99,
+      body: expect.stringContaining(`[ ] ${autoMergeOptionMarker}`),
+    }),
+  );
+  expect(partialUpdateOne).toHaveBeenCalledWith(expect.anything(), {
+    $unset: { autoMergeRequestedBy: true },
+  });
+};
+
+describe("tryToAutomerge with the merge by setting", (): void => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mergeBys.clear();
+  });
+
+  describe("automerge requested from the label or the checkbox", (): void => {
+    test.each<[string, MergeBy | undefined]>([
+      ["reviewflow", "reviewflow"],
+      ["not chosen", undefined],
+    ])(
+      "merges in reviewflow's name when the requester's setting is %s",
+      async (_name, mergeBy): Promise<void> => {
+        mergeBys.set(requesterId, mergeBy);
+
+        const result = await tryToAutomerge({
+          pullRequest: createPullRequest([autoMergeLabel]),
+          context: createMergeByContext(),
+          repoContext: createMergeByRepoContext(),
+          reviewflowPrContext: createMergeByReviewflowPrContext({
+            autoMergeRequestedBy: requester,
+          }),
+          stepsState: createStepsState(true),
+          user: requesterAsUser,
+        });
+
+        expect(findUserByKey).toHaveBeenCalledWith(requesterId);
+        expect(merge).toHaveBeenCalledTimes(1);
+        expect(createComment).not.toHaveBeenCalled();
+        expect(removeLabel).not.toHaveBeenCalled();
+        expect(result).toEqual({ wasMerged: true });
+      },
+    );
+
+    test("refuses, removes the request and comments once when the requester merges themselves", async (): Promise<void> => {
+      mergeBys.set(requesterId, "self");
+
+      const result = await tryToAutomerge({
+        pullRequest: createPullRequest([autoMergeLabel]),
+        context: createMergeByContext(),
+        repoContext: createMergeByRepoContext(),
+        reviewflowPrContext: createMergeByReviewflowPrContext({
+          autoMergeRequestedBy: requester,
+        }),
+        stepsState: createStepsState(true),
+        user: requesterAsUser,
+      });
+
+      expect(merge).not.toHaveBeenCalled();
+      expect(graphql).not.toHaveBeenCalled();
+      expect(reschedule).not.toHaveBeenCalled();
+      expectRequestRemoved();
+      expectRefusedComment(
+        "<!-- reviewflow-merge-by-self-requested -->",
+        requester.login,
+      );
+      expect(createComment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: expect.not.stringContaining("Commit body"),
+        }),
+      );
+      expect(result).toEqual({ wasMerged: false, wasRefused: true });
+    });
+
+    test("quotes the expected commit body when reviewflow has commit notes", async (): Promise<void> => {
+      mergeBys.set(requesterId, "self");
+
+      await tryToAutomerge({
+        pullRequest: createPullRequest([autoMergeLabel]),
+        context: createMergeByContext(),
+        repoContext: createMergeByRepoContext(),
+        reviewflowPrContext: createMergeByReviewflowPrContext({
+          autoMergeRequestedBy: requester,
+          commitNotes: "Breaking Changes:\n- drop node 20 (abc123)",
+        }),
+        stepsState: createStepsState(true),
+        user: requesterAsUser,
+      });
+
+      expect(createComment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: expect.stringContaining(
+            "Commit body:\n```\nBREAKING CHANGE: drop node 20 \n```",
+          ),
+        }),
+      );
+    });
+
+    test("does not comment again when the refusal comment is already there", async (): Promise<void> => {
+      mergeBys.set(requesterId, "self");
+      listComments.mockReturnValueOnce([
+        {
+          user: { login: "reviewflow-dev[bot]", type: "Bot" },
+          body: "<!-- reviewflow-merge-by-self-requested -->\n@christophehurpeau",
+        },
+      ]);
+
+      await tryToAutomerge({
+        pullRequest: createPullRequest([autoMergeLabel]),
+        context: createMergeByContext(),
+        repoContext: createMergeByRepoContext(),
+        reviewflowPrContext: createMergeByReviewflowPrContext({
+          autoMergeRequestedBy: requester,
+        }),
+        stepsState: createStepsState(true),
+        user: requesterAsUser,
+      });
+
+      expect(merge).not.toHaveBeenCalled();
+      expect(createComment).not.toHaveBeenCalled();
+    });
+
+    test("merges a pull request labeled before the requester was recorded, whoever sends the event", async (): Promise<void> => {
+      mergeBys.set(approverId, "self");
+
+      const result = await tryToAutomerge({
+        pullRequest: createPullRequest([autoMergeLabel]),
+        context: createMergeByContext(),
+        repoContext: createMergeByRepoContext(),
+        reviewflowPrContext: createMergeByReviewflowPrContext({}),
+        stepsState: createStepsState(true),
+        user: approver,
+      });
+
+      expect(findUserByKey).not.toHaveBeenCalled();
+      expect(merge).toHaveBeenCalledTimes(1);
+      expect(result).toEqual({ wasMerged: true });
+    });
+
+    test("follows the requester's setting, not the one of the approval sender", async (): Promise<void> => {
+      mergeBys.set(requesterId, "self");
+      mergeBys.set(approverId, "reviewflow");
+
+      const result = await tryToAutomerge({
+        pullRequest: createPullRequest([autoMergeLabel]),
+        context: createMergeByContext(),
+        repoContext: createMergeByRepoContext(),
+        reviewflowPrContext: createMergeByReviewflowPrContext({
+          autoMergeRequestedBy: requester,
+          approved: [approver],
+        }),
+        stepsState: createStepsState(true),
+        user: approver,
+      });
+
+      expect(merge).not.toHaveBeenCalled();
+      expect(result).toEqual({ wasMerged: false, wasRefused: true });
+    });
+
+    test("merges when the requester lets reviewflow merge, even if the approval sender merges themselves", async (): Promise<void> => {
+      mergeBys.set(requesterId, "reviewflow");
+      mergeBys.set(approverId, "self");
+
+      const result = await tryToAutomerge({
+        pullRequest: createPullRequest([autoMergeLabel]),
+        context: createMergeByContext(),
+        repoContext: createMergeByRepoContext(),
+        reviewflowPrContext: createMergeByReviewflowPrContext({
+          autoMergeRequestedBy: requester,
+          approved: [approver],
+        }),
+        stepsState: createStepsState(true),
+        user: approver,
+      });
+
+      expect(merge).toHaveBeenCalledTimes(1);
+      expect(result).toEqual({ wasMerged: true });
+    });
+  });
+
+  describe("auto-merge enabled on github by a human", (): void => {
+    test.each<[string, string | null]>([
+      ["the expected commit title", "feat: update README.md (#30)"],
+      ["no commit title, github's default", null],
+    ])(
+      "leaves the auto-merge of someone merging themselves with %s",
+      async (_name, commitTitle): Promise<void> => {
+        mergeBys.set(requesterId, "self");
+
+        const result = await tryToAutomerge({
+          pullRequest: createPullRequestWithAutoMerge({
+            enabledBy: requesterAsUser,
+            commitTitle,
+          }),
+          context: createMergeByContext(),
+          repoContext: createMergeByRepoContext(),
+          reviewflowPrContext: createMergeByReviewflowPrContext({
+            autoMergeRequestedBy: requester,
+          }),
+          stepsState: createStepsState(true),
+        });
+
+        expect(graphql).not.toHaveBeenCalled();
+        expect(merge).not.toHaveBeenCalled();
+        expect(createComment).not.toHaveBeenCalled();
+        expect(removeLabel).not.toHaveBeenCalled();
+        expect(result).toEqual({
+          wasMerged: false,
+          mergedRequest: { enabledBy: requesterAsUser },
+        });
+      },
+    );
+
+    test("disables a non conforming auto-merge of someone merging themselves, without enabling it again", async (): Promise<void> => {
+      mergeBys.set(requesterId, "self");
+
+      const result = await tryToAutomerge({
+        pullRequest: createPullRequestWithAutoMerge({
+          enabledBy: requesterAsUser,
+          commitTitle: "feat: update README (#30)",
+        }),
+        context: createMergeByContext(),
+        repoContext: createMergeByRepoContext(),
+        reviewflowPrContext: createMergeByReviewflowPrContext({
+          autoMergeRequestedBy: requester,
+        }),
+        stepsState: createStepsState(true),
+      });
+
+      expect(graphql).toHaveBeenCalledTimes(1);
+      expect(graphql).toHaveBeenCalledWith(
+        expect.stringContaining("disablePullRequestAutoMerge"),
+        { pullRequestId: "MDExOlB1bGxSZXF1ZXN0MzI0NjA5ODUw" },
+      );
+      expect(merge).not.toHaveBeenCalled();
+      expectRequestRemoved();
+      expectRefusedComment(
+        "<!-- reviewflow-merge-by-self-auto-merge-not-conforming -->",
+        requester.login,
+      );
+      expect(result).toEqual({ wasMerged: false, wasRefused: true });
+    });
+
+    test("compares the commit body when reviewflow has commit notes", async (): Promise<void> => {
+      mergeBys.set(requesterId, "self");
+
+      const result = await tryToAutomerge({
+        pullRequest: createPullRequestWithAutoMerge({
+          enabledBy: requesterAsUser,
+          commitTitle: "feat: update README.md (#30)",
+        }),
+        context: createMergeByContext(),
+        repoContext: createMergeByRepoContext(),
+        reviewflowPrContext: createMergeByReviewflowPrContext({
+          autoMergeRequestedBy: requester,
+          commitNotes: "Breaking Changes:\n- drop node 20 (abc123)",
+        }),
+        stepsState: createStepsState(true),
+      });
+
+      expect(graphql).toHaveBeenCalledTimes(1);
+      expect(result).toEqual({ wasMerged: false, wasRefused: true });
+    });
+
+    test("decides on the setting of who enabled auto-merge, not of the requester", async (): Promise<void> => {
+      mergeBys.set(requesterId, "self");
+      mergeBys.set(approverId, "reviewflow");
+
+      const result = await tryToAutomerge({
+        pullRequest: createPullRequestWithAutoMerge({
+          enabledBy: approver,
+          commitTitle: "feat: update README (#30)",
+        }),
+        context: createMergeByContext(),
+        repoContext: createMergeByRepoContext(),
+        reviewflowPrContext: createMergeByReviewflowPrContext({
+          autoMergeRequestedBy: requester,
+        }),
+        stepsState: createStepsState(true),
+      });
+
+      expect(graphql).toHaveBeenCalledTimes(2);
+      expect(createComment).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        wasMerged: false,
+        mergedRequest: { enabledBy: approver },
+      });
+    });
+
+    test.each<[string, MergeBy | undefined]>([
+      ["reviewflow", "reviewflow"],
+      ["not chosen", undefined],
+    ])(
+      "enables a non conforming auto-merge again in reviewflow's name when the setting is %s",
+      async (_name, mergeBy): Promise<void> => {
+        mergeBys.set(requesterId, mergeBy);
+
+        await tryToAutomerge({
+          pullRequest: createPullRequestWithAutoMerge({
+            enabledBy: requesterAsUser,
+            commitTitle: "feat: update README (#30)",
+          }),
+          context: createMergeByContext(),
+          repoContext: createMergeByRepoContext(),
+          reviewflowPrContext: createMergeByReviewflowPrContext({
+            autoMergeRequestedBy: requester,
+          }),
+          stepsState: createStepsState(true),
+        });
+
+        expect(graphql).toHaveBeenNthCalledWith(
+          1,
+          expect.stringContaining("disablePullRequestAutoMerge"),
+          expect.anything(),
+        );
+        expect(graphql).toHaveBeenNthCalledWith(
+          2,
+          expect.stringContaining("enablePullRequestAutoMerge"),
+          expect.objectContaining({
+            commitHeadline: "feat: update README.md (#30)",
+          }),
+        );
+        expect(createComment).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  describe("pull request opened by a bot", (): void => {
+    test("merges when only reviewflow approved", async (): Promise<void> => {
+      const result = await tryToAutomerge({
+        pullRequest: createBotPullRequest(),
+        context: createMergeByContext(),
+        repoContext: createMergeByRepoContext(),
+        reviewflowPrContext: createMergeByReviewflowPrContext({
+          approved: [reviewflowBot],
+        }),
+        stepsState: createStepsState(true),
+        user: reviewflowBot,
+      });
+
+      expect(findUserByKey).not.toHaveBeenCalled();
+      expect(merge).toHaveBeenCalledTimes(1);
+      expect(result).toEqual({ wasMerged: true });
+    });
+
+    test.each<[string, MergeBy | undefined]>([
+      ["reviewflow", "reviewflow"],
+      ["not chosen", undefined],
+    ])(
+      "merges in reviewflow's name when the human approver's setting is %s",
+      async (_name, mergeBy): Promise<void> => {
+        mergeBys.set(approverId, mergeBy);
+
+        const result = await tryToAutomerge({
+          pullRequest: createBotPullRequest(),
+          context: createMergeByContext(),
+          repoContext: createMergeByRepoContext(),
+          reviewflowPrContext: createMergeByReviewflowPrContext({
+            approved: [reviewflowBot, approver],
+          }),
+          stepsState: createStepsState(true),
+          user: approver,
+        });
+
+        expect(findUserByKey).toHaveBeenCalledWith(approverId);
+        expect(merge).toHaveBeenCalledTimes(1);
+        expect(createComment).not.toHaveBeenCalled();
+        expect(result).toEqual({ wasMerged: true });
+      },
+    );
+
+    test("does not merge and comments to the human approver merging themselves, keeping the label", async (): Promise<void> => {
+      mergeBys.set(approverId, "self");
+
+      const result = await tryToAutomerge({
+        pullRequest: createBotPullRequest(),
+        context: createMergeByContext(),
+        repoContext: createMergeByRepoContext(),
+        reviewflowPrContext: createMergeByReviewflowPrContext({
+          approved: [reviewflowBot, approver],
+        }),
+        stepsState: createStepsState(true),
+        user: approver,
+      });
+
+      expect(merge).not.toHaveBeenCalled();
+      expect(graphql).not.toHaveBeenCalled();
+      expect(removeLabel).not.toHaveBeenCalled();
+      expect(updateComment).not.toHaveBeenCalled();
+      expectRefusedComment(
+        "<!-- reviewflow-merge-by-self-approved -->",
+        approver.login,
+      );
+      expect(result).toEqual({ wasMerged: false, wasRefused: true });
+    });
+
+    test("decides on the last human approval", async (): Promise<void> => {
+      mergeBys.set(approverId, "self");
+      mergeBys.set(requesterId, "reviewflow");
+      const reviewflowPrContext = createMergeByReviewflowPrContext({
+        approved: [approver, requesterAsUser],
+      });
+      reviewflowPrContext.reviewflowPr.reviews.reviewed = [
+        {
+          id: approverId,
+          login: approver.login,
+          endedAt: new Date("2026-12-11T10:00:00Z"),
+        },
+        {
+          id: requesterId,
+          login: requester.login,
+          endedAt: new Date("2026-12-11T09:00:00Z"),
+        },
+      ];
+
+      const result = await tryToAutomerge({
+        pullRequest: createBotPullRequest(),
+        context: createMergeByContext(),
+        repoContext: createMergeByRepoContext(),
+        reviewflowPrContext,
+        stepsState: createStepsState(true),
+        user: requesterAsUser,
+      });
+
+      expect(merge).not.toHaveBeenCalled();
+      expect(result).toEqual({ wasMerged: false, wasRefused: true });
+    });
   });
 });
