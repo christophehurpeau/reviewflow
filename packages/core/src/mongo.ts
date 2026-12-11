@@ -1,4 +1,8 @@
-import type { MessageCategory, PrMergeable } from "@reviewflow/modules";
+import type {
+  MergeBy,
+  MessageCategory,
+  PrMergeable,
+} from "@reviewflow/modules";
 import type { MongoBaseModel } from "liwi-mongo";
 import {
   MongoConnection,
@@ -62,6 +66,11 @@ interface BaseAccount extends MongoBaseModel<number> {
 
 export interface User extends BaseAccount {
   type: string;
+  /**
+   * Global, not per org: it follows the person requesting the automerge.
+   * Absent = not chosen, reviewflow merges as with `reviewflow`.
+   */
+  mergeBy?: MergeBy;
 }
 
 export interface OrgConfig {
@@ -237,6 +246,14 @@ export interface ReviewflowPr extends MongoBaseModel {
   creator?: BasicUser;
   assignees: BasicUser[];
   labels?: LabelEmbed[];
+  /**
+   * Who added the automerge label, checked the box or enabled auto-merge: the
+   * later events retrying the merge are sent by someone else. Absent when no
+   * automerge is requested, and on a pull request labeled before this field
+   * was written: reviewflow then merges in its own name. Only the id decides,
+   * the login is for display.
+   */
+  autoMergeRequestedBy?: { id: User["_id"]; login: User["login"] };
   flowDates?: {
     createdAt: Date;
     openedAt: Date;

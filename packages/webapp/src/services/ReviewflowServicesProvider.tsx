@@ -15,7 +15,11 @@ const createUsersServiceClient = createResourceClientService<UsersService>(
   "users",
   {
     queries: { queryMe: null },
-    operations: { getAuthenticatedUser: null, forceSync: null },
+    operations: {
+      getAuthenticatedUser: null,
+      forceSync: null,
+      setMergeBy: null,
+    },
   },
 );
 

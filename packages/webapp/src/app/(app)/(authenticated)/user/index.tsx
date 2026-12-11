@@ -11,6 +11,9 @@ export default function UserPage(): ReactNode {
     <UserScreen
       me={me}
       onForceSync={() => usersService.operations.forceSync()}
+      onSetMergeBy={(mergeBy) =>
+        usersService.operations.setMergeBy({ mergeBy })
+      }
     />
   );
 }
