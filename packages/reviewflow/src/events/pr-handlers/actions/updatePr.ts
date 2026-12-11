@@ -1,5 +1,5 @@
 import type { EmitterWebhookEventName } from "@octokit/webhooks";
-import type { Options, ReviewflowPr } from "@reviewflow/core";
+import type { CommitCoAuthor, Options, ReviewflowPr } from "@reviewflow/core";
 import { recordPrActivity, toPrActivityTarget } from "@reviewflow/core";
 import type { AppContext } from "../../../context/AppContext.ts";
 import type { ProbotEvent } from "../../probot-types";
@@ -20,6 +20,8 @@ interface UpdatePrIfNeededOptions<Name extends EmitterWebhookEventName> {
   /** the reviewflow comment body the expected commit message is read from */
   commentBody: string;
   defaultOptions: Options;
+  /** from `getSquashCoAuthors` */
+  coAuthors: readonly CommitCoAuthor[];
 }
 
 const cleanNewLines = (text: string | null): string =>
@@ -33,6 +35,8 @@ interface SyncAutoMergeCommitMessageOptions {
   reviewflowPr: ReviewflowPr;
   commentBody: string;
   defaultOptions: Options;
+  /** from `getSquashCoAuthors` */
+  coAuthors: readonly CommitCoAuthor[];
 }
 
 export const syncAutoMergeCommitMessage = async ({
@@ -41,12 +45,13 @@ export const syncAutoMergeCommitMessage = async ({
   reviewflowPr,
   commentBody,
   defaultOptions,
+  coAuthors,
 }: SyncAutoMergeCommitMessageOptions): Promise<void> => {
   const [title, body] = createCommitMessageFromCommentBody({
     pullRequest,
     commentBody,
     defaultOptions,
-    coAuthors: reviewflowPr.commitCoAuthors,
+    coAuthors,
   });
   if (
     reviewflowPr.autoMergeCommitMessage?.title === title &&
@@ -68,6 +73,7 @@ export const updatePrIfNeeded = async <Name extends EmitterWebhookEventName>({
   update,
   commentBody,
   defaultOptions,
+  coAuthors,
 }: UpdatePrIfNeededOptions<Name>): Promise<void> => {
   const hasDiffInTitle = update.title && pullRequest.title !== update.title;
   const hasDiffInBody =
@@ -107,5 +113,6 @@ export const updatePrIfNeeded = async <Name extends EmitterWebhookEventName>({
     reviewflowPr,
     commentBody,
     defaultOptions,
+    coAuthors,
   });
 };

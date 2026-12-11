@@ -40,6 +40,7 @@ import {
   updateCommentBodyInfos,
   updateCommentBodyProgress,
 } from "./utils/body/updateBody.ts";
+import { getSquashCoAuthors } from "./utils/commitCoAuthors.ts";
 import { lintCommitMessage } from "./utils/commitMessages.ts";
 import createStatus, { isSameStatus } from "./utils/createStatus.ts";
 import { cleanTitle } from "./utils/prTitle.ts";
@@ -473,6 +474,11 @@ export const editOpenedPR = async <
         update: { title, body },
         commentBody: newCommentBody,
         defaultOptions: repoContext.config.prDefaultOptions,
+        coAuthors: getSquashCoAuthors({
+          repoContext,
+          pullRequestAuthor: pullRequest.user,
+          reviewflowPr: reviewflowPrContext.reviewflowPr,
+        }),
       }),
       updatePrCommentBodyIfNeeded({
         appContext,

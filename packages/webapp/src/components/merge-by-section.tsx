@@ -29,7 +29,7 @@ function ReviewflowMergesCard({ audience }: MergeByCardProps): ReactNode {
       <RadioCard
         value="reviewflow"
         label={`${reviewflowName} can merge for me`}
-        description={`When you add the automerge label or check the automerge box, ${reviewflowName} merges the pull request, or enables auto-merge, in its own name: GitHub shows ${reviewflowName} as the one who merged, and the commit credits the authors of the pull request's commits.`}
+        description={`When you add the automerge label or check the automerge box, ${reviewflowName} merges the pull request, or enables auto-merge, in its own name: GitHub shows ${reviewflowName} as the one who merged, and the commit credits the authors of the pull request's commits, or you as the approver of a bot pull request.`}
       />
     );
   }
@@ -37,7 +37,7 @@ function ReviewflowMergesCard({ audience }: MergeByCardProps): ReactNode {
     <RadioCard
       value="reviewflow"
       label={`${reviewflowName} merges for members`}
-      description={`When a member who chose nothing adds the automerge label or checks the automerge box, ${reviewflowName} merges the pull request, or enables auto-merge, in its own name, crediting the authors of the pull request's commits.`}
+      description={`When a member who chose nothing adds the automerge label or checks the automerge box, ${reviewflowName} merges the pull request, or enables auto-merge, in its own name, crediting the authors of the pull request's commits, or the approvers of a bot pull request.`}
     />
   );
 }

@@ -13,6 +13,7 @@ import { updateCommentBodyCommitsNotes } from "./utils/body/updateBody.ts";
 import {
   checkIfSameCoAuthors,
   findCommitCoAuthors,
+  getSquashCoAuthors,
 } from "./utils/commitCoAuthors.ts";
 import type { ParsedCommit } from "./utils/commitMessages.ts";
 import { parseCommitMessage } from "./utils/commitMessages.ts";
@@ -132,6 +133,11 @@ export const readCommitsAndUpdateInfos = async <
       update: { title: prTitle, body: prBody },
       commentBody: newCommentBody,
       defaultOptions: repoContext.config.prDefaultOptions,
+      coAuthors: getSquashCoAuthors({
+        repoContext,
+        pullRequestAuthor: pullRequest.user,
+        reviewflowPr: reviewflowPrContext.reviewflowPr,
+      }),
     }),
     syncLabel(
       pullRequest,

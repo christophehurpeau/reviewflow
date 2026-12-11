@@ -22,7 +22,10 @@ import { createCommitMessageFromCommentBody } from "./createCommitMessage.ts";
 import type { MergeBySelfRefusal } from "./refuseAutoMergeRequest.ts";
 import { refuseAutoMergeRequest } from "./refuseAutoMergeRequest.ts";
 import { requestRestrictedApprovalReviewers } from "./requestRestrictedApprovalReviewers.ts";
-import { formatCoAuthorTrailers } from "./utils/commitCoAuthors.ts";
+import {
+  formatCoAuthorTrailers,
+  getSquashCoAuthors,
+} from "./utils/commitCoAuthors.ts";
 import {
   checkIfIsHuman,
   checkIfMergedBySelf,
@@ -269,7 +272,11 @@ export const mergeOrEnableGithubAutoMerge = async <
     };
   }
 
-  const coAuthors = reviewflowPrContext.reviewflowPr.commitCoAuthors;
+  const coAuthors = getSquashCoAuthors({
+    repoContext,
+    pullRequestAuthor: pullRequest.user,
+    reviewflowPr: reviewflowPrContext.reviewflowPr,
+  });
   const commitMessage = createCommitMessageFromCommentBody({
     pullRequest,
     commentBody: reviewflowPrContext.commentBody,

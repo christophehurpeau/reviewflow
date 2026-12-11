@@ -1117,6 +1117,27 @@ describe("tryToAutomerge with the merge by setting", (): void => {
       });
     });
 
+    test("credits the human approver in the squash commit", async (): Promise<void> => {
+      mergeBys.set(approverId, "reviewflow");
+
+      await tryToAutomerge({
+        pullRequest: createBotPullRequest(),
+        context: createMergeByContext(),
+        repoContext: createMergeByRepoContext(),
+        reviewflowPrContext: createMergeByReviewflowPrContext({
+          approved: [reviewflowBot, approver],
+        }),
+        stepsState: createStepsState(true),
+        user: approver,
+      });
+
+      expect(merge).toHaveBeenCalledWith(
+        expect.objectContaining({
+          commit_message: `Co-authored-by: approver <${approverId}+approver@users.noreply.github.com>`,
+        }),
+      );
+    });
+
     test("merges when only reviewflow approved", async (): Promise<void> => {
       const result = await tryToAutomerge({
         pullRequest: createBotPullRequest(),

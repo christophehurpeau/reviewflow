@@ -9,8 +9,10 @@ import { fetchPr } from "../utils/fetchPr.ts";
 import { groupReviewsState } from "../utils/groupReviewsWithState.ts";
 import { tryToAutomerge } from "./tryToAutomerge.ts";
 import { updateCommentBodyProgressFromStepsState } from "./updateCommentBodyProgressFromStepsState.ts";
+import { syncAutoMergeCommitMessage } from "./updatePr.ts";
 import { updateReviewStatus } from "./updateReviewStatus.ts";
 import { updateStatusCheckFromStepsState } from "./updateStatusCheckFromStepsState.ts";
+import { getSquashCoAuthors } from "./utils/commitCoAuthors.ts";
 import { calcStepsState } from "./utils/steps/calcStepsState.ts";
 import { toReviewState } from "./utils/steps/reviewState.ts";
 
@@ -55,6 +57,19 @@ export async function updateAfterReviewChange<
 
   await Promise.all([
     updateReviewflowPrPromise,
+    // on a bot pull request, the approvers are credited in the commit
+    syncAutoMergeCommitMessage({
+      appContext,
+      pullRequest,
+      reviewflowPr: reviewflowPrContext.reviewflowPr,
+      commentBody: reviewflowPrContext.commentBody,
+      defaultOptions: repoContext.config.prDefaultOptions,
+      coAuthors: getSquashCoAuthors({
+        repoContext,
+        pullRequestAuthor: pullRequest.user,
+        reviewflowPr: reviewflowPrContext.reviewflowPr,
+      }),
+    }),
     updateReviewStatus(
       pullRequest,
       context,

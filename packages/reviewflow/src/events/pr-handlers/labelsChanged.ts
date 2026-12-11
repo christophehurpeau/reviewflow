@@ -11,6 +11,7 @@ import { syncAutoMergeCommitMessage } from "./actions/updatePr.ts";
 import { updatePrCommentBodyOptions } from "./actions/updatePrCommentBody.ts";
 import { updateStatusCheckFromStepsState } from "./actions/updateStatusCheckFromStepsState.ts";
 import { isApproveOnLabel } from "./actions/utils/autoApproveLabel.ts";
+import { getSquashCoAuthors } from "./actions/utils/commitCoAuthors.ts";
 import hasLabelInPR from "./actions/utils/labels/hasLabelInPR.ts";
 import { updateReviewflowPrLabels } from "./actions/utils/labels/reviewflowPrLabels.ts";
 import {
@@ -116,6 +117,11 @@ export default function labelsChanged(
           reviewflowPr: reviewflowPrContext.reviewflowPr,
           commentBody: reviewflowPrContext.commentBody,
           defaultOptions: repoContext.config.prDefaultOptions,
+          coAuthors: getSquashCoAuthors({
+            repoContext,
+            pullRequestAuthor: updatedPr.user,
+            reviewflowPr: reviewflowPrContext.reviewflowPr,
+          }),
         });
 
       if (fromRenovate) {

@@ -20,6 +20,7 @@ import { updateReviewStatus } from "./updateReviewStatus.ts";
 import { updateStatusCheckFromStepsState } from "./updateStatusCheckFromStepsState.ts";
 import { calcDefaultOptions } from "./utils/body/prOptions.ts";
 import { updateCommentOptions } from "./utils/body/updateBody.ts";
+import { getSquashCoAuthors } from "./utils/commitCoAuthors.ts";
 import { getStateChecksLabelsToSync } from "./utils/labels/getStateChecksLabelsToSync.ts";
 import {
   recordAutoMergeRequest,
@@ -60,6 +61,11 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
     reviewflowPr: reviewflowPrContext.reviewflowPr,
     commentBody,
     defaultOptions: repoContext.config.prDefaultOptions,
+    coAuthors: getSquashCoAuthors({
+      repoContext,
+      pullRequestAuthor: pullRequest.user,
+      reviewflowPr: reviewflowPrContext.reviewflowPr,
+    }),
   });
 
   if (options) {

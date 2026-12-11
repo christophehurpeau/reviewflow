@@ -1,5 +1,11 @@
-import type { CommitCoAuthor } from "@reviewflow/core";
+import type {
+  AccountInfo,
+  CommitCoAuthor,
+  ReviewflowPr,
+} from "@reviewflow/core";
+import type { RepoContext } from "../../../../context/repoContext.ts";
 import type { RestEndpointMethodTypes } from "../../../../octokit.ts";
+import { checkIfIsHuman } from "./mergeBy.ts";
 
 type PullRequestCommit =
   RestEndpointMethodTypes["pulls"]["listCommits"]["response"]["data"][number];
@@ -27,11 +33,43 @@ const toLinkedAccount = (
   return { id: author.id, login: author.login, type: author.type };
 };
 
+const coAuthorTrailerKey = "co-authored-by:";
+
+const parseCoAuthorTrailer = (line: string): CommitCoAuthor | undefined => {
+  if (!line.toLowerCase().startsWith(coAuthorTrailerKey)) return undefined;
+  const value = line.slice(coAuthorTrailerKey.length);
+  const emailStart = value.lastIndexOf("<");
+  const emailEnd = value.lastIndexOf(">");
+  if (emailStart === -1 || emailEnd < emailStart) return undefined;
+  const name = value.slice(0, emailStart).trim();
+  const email = value.slice(emailStart + 1, emailEnd).trim();
+  return name && email ? { name, email } : undefined;
+};
+
+const readCoAuthorTrailers = (message: string): CommitCoAuthor[] =>
+  message.split("\n").flatMap((line) => parseCoAuthorTrailer(line) ?? []);
+
+const dedupeByEmail = (
+  coAuthors: readonly CommitCoAuthor[],
+  excludedEmailKeys: ReadonlySet<string> = new Set(),
+): CommitCoAuthor[] => {
+  const byEmail = new Map<string, CommitCoAuthor>();
+  for (const coAuthor of coAuthors) {
+    const emailKey = toEmailKey(coAuthor.email);
+    if (!byEmail.has(emailKey) && !excludedEmailKeys.has(emailKey)) {
+      byEmail.set(emailKey, coAuthor);
+    }
+  }
+  return [...byEmail.values()];
+};
+
 /**
- * A merge commit is skipped: updating the branch from github creates one in
- * the name of whoever pressed the button, who wrote nothing of the change.
- * A commit linked to no github account is kept unless its email is one the
- * pull request author also commits with.
+ * In commit order: each commit's author, then the co-authors its message
+ * credits, as github's default squash message does. A merge commit is
+ * skipped: updating the branch from github creates one in the name of whoever
+ * pressed the button, who wrote nothing of the change. A commit linked to no
+ * github account is kept unless its email is one the pull request author also
+ * commits with.
  */
 export const findCommitCoAuthors = ({
   commits,
@@ -52,24 +90,55 @@ export const findCommitCoAuthors = ({
     }
   }
 
-  const coAuthors = new Map<string, CommitCoAuthor>();
+  const coAuthors: CommitCoAuthor[] = [];
   for (const { author, commit } of authoredCommits) {
     const name = commit.author?.name;
     const email = commit.author?.email;
-    if (!name || !email) continue;
-    const emailKey = toEmailKey(email);
     const account = toLinkedAccount(author);
     if (
-      coAuthors.has(emailKey) ||
-      pullRequestAuthorEmails.has(emailKey) ||
-      checkIsPullRequestAuthor(account) ||
-      (account !== null && !checkIsHuman(account))
+      name &&
+      email &&
+      !checkIsPullRequestAuthor(account) &&
+      (account === null || checkIsHuman(account))
     ) {
-      continue;
+      coAuthors.push({ name, email });
     }
-    coAuthors.set(emailKey, { name, email });
+    coAuthors.push(...readCoAuthorTrailers(commit.message));
   }
-  return [...coAuthors.values()];
+  return dedupeByEmail(coAuthors, pullRequestAuthorEmails);
+};
+
+/** github links this address to the account whatever the emails it keeps private */
+const toNoreplyCoAuthor = ({ id, login }: AccountInfo): CommitCoAuthor => ({
+  name: login,
+  email: `${id}+${login}@users.noreply.github.com`,
+});
+
+interface GetSquashCoAuthorsOptions {
+  repoContext: RepoContext;
+  pullRequestAuthor: GithubAccount | null | undefined;
+  reviewflowPr: ReviewflowPr;
+}
+
+/**
+ * The commit co-authors, and on a bot pull request its human approvers: the
+ * bot wrote the change, the approver took responsibility for it.
+ */
+export const getSquashCoAuthors = ({
+  repoContext,
+  pullRequestAuthor,
+  reviewflowPr,
+}: GetSquashCoAuthorsOptions): CommitCoAuthor[] => {
+  const commitCoAuthors = reviewflowPr.commitCoAuthors ?? [];
+  if (!pullRequestAuthor || checkIfIsHuman(repoContext, pullRequestAuthor)) {
+    return commitCoAuthors;
+  }
+  return dedupeByEmail([
+    ...commitCoAuthors,
+    ...reviewflowPr.reviews.approved
+      .filter((approver) => checkIfIsHuman(repoContext, approver))
+      .map(toNoreplyCoAuthor),
+  ]);
 };
 
 export const formatCoAuthorTrailers = (

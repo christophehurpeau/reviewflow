@@ -46,6 +46,7 @@ describe("updatePrIfNeeded", () => {
       update: changes,
       commentBody,
       defaultOptions,
+      coAuthors: [],
     });
 
   beforeEach(() => {
