@@ -77,14 +77,7 @@ describe("exportedBindings", () => {
     );
     const { bindings, reExports } = exportedBindings("barrel.ts", source);
     expect(bindings.map(({ name }) => name)).toEqual(["own"]);
-    expect(
-      reExports.map(({ specifier, local, exported, lines: range }) => [
-        specifier,
-        local,
-        exported,
-        range.start,
-      ]),
-    ).toEqual([
+    const expected = [
       ["./x", "a", "b", 4],
       ["./x", "T", "T", 5],
       ["./d", "default", "dd", 4],
@@ -93,7 +86,18 @@ describe("exportedBindings", () => {
       ["./s", "*", "*", 7],
       ["./t", "*", "t", 8],
       ["./dd", "default", "default", 9],
-    ]);
+    ];
+    // the order is oxc's module record order, which its releases change
+    const actual = reExports.map(
+      ({ specifier, local, exported, lines: range }) => [
+        specifier,
+        local,
+        exported,
+        range.start,
+      ],
+    );
+    expect(actual).toHaveLength(expected.length);
+    expect(actual).toEqual(expect.arrayContaining(expected));
   });
 
   it("exportedNames leaves `export *` out and counts a re-export once, by its new name", () => {
