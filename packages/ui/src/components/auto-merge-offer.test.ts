@@ -16,11 +16,15 @@ const commitMessage = { title: "chore(deps): update vitest (#12)", body: "" };
 
 const sha = "a".repeat(40);
 
+const expectedTitleMessage = { title: "feat: add a thing (#12)", body: "" };
+
 const blocked: AutoMergeOfferParams["pullRequest"] = {
   autoMerge: null,
   labels: [],
   mergeMethods: ["squash", "merge"],
   mergeState: "blocked",
+  number: 12,
+  title: "feat: add a thing",
   viewerCanEnableAutoMerge: true,
   viewerCanDisableAutoMerge: false,
 };
@@ -37,30 +41,39 @@ const offer = (
   });
 
 describe("autoMergeOffer", () => {
-  it("offers reviewflow's label on a blocked pull request", () => {
+  it("offers GitHub's auto-merge in the viewer's name with the title reviewflow expects before its bot wrote the message", () => {
     expect(offer()).toEqual({
       kind: "available",
-      via: { kind: "reviewflow", label },
+      via: {
+        kind: "githubWithCommitMessage",
+        commitMessage: expectedTitleMessage,
+      },
     });
   });
 
-  it("falls back to GitHub's auto-merge without reviewflow or its label", () => {
+  it("asks GitHub without a message when reviewflow does not follow the pull request", () => {
     expect(offer({ reviewflowPr: null })).toEqual({
       kind: "available",
       via: { kind: "github" },
     });
+  });
+
+  it("asks GitHub with the title reviewflow expects even when the account has no automerge label", () => {
     expect(
       offer({
         reviewflowPr: { automergeLabel: null, autoMergeCommitMessage: null },
       }),
     ).toEqual({
       kind: "available",
-      via: { kind: "github" },
+      via: {
+        kind: "githubWithCommitMessage",
+        commitMessage: expectedTitleMessage,
+      },
     });
   });
 
   it("offers GitHub's auto-merge in the viewer's name with reviewflow's commit message when reviewflow wrote it", () => {
-    const via = { kind: "githubWithReviewflowMessage", commitMessage };
+    const via = { kind: "githubWithCommitMessage", commitMessage };
     expect(
       offer({
         reviewflowPr: {
@@ -79,7 +92,7 @@ describe("autoMergeOffer", () => {
     ).toEqual({ kind: "available", via });
   });
 
-  it("keeps reviewflow's label when the repository does not squash, the only merge taking its message", () => {
+  it("asks GitHub without a message when the repository does not squash, the only merge taking one", () => {
     expect(
       offer({
         pullRequest: { ...blocked, mergeMethods: ["merge", "rebase"] },
@@ -88,7 +101,7 @@ describe("autoMergeOffer", () => {
           autoMergeCommitMessage: commitMessage,
         },
       }),
-    ).toEqual({ kind: "available", via: { kind: "reviewflow", label } });
+    ).toEqual({ kind: "available", via: { kind: "github" } });
   });
 
   it("waits for reviewflow while it is read, rather than picking GitHub's", () => {
@@ -119,15 +132,27 @@ describe("autoMergeOffer", () => {
     ).toEqual({ kind: "none" });
   });
 
-  it("says reviewflow was asked while its label waits for GitHub's auto-merge", () => {
+  it("says reviewflow was asked while its label waits for GitHub's auto-merge, and lets the viewer take it over in their name", () => {
+    const labelled = {
+      ...blocked,
+      labels: [{ name: label, color: "", description: null }],
+    };
+    expect(offer({ pullRequest: labelled })).toEqual({
+      kind: "requested",
+      label,
+      via: {
+        kind: "githubWithCommitMessage",
+        commitMessage: expectedTitleMessage,
+      },
+    });
     expect(
       offer({
-        pullRequest: {
-          ...blocked,
-          labels: [{ name: label, color: "", description: null }],
-        },
+        pullRequest: { ...labelled, viewerCanEnableAutoMerge: false },
       }),
-    ).toEqual({ kind: "requested", label });
+    ).toEqual({ kind: "requested", label, via: null });
+    expect(
+      offer({ pullRequest: { ...labelled, mergeState: "clean" } }),
+    ).toEqual({ kind: "requested", label, via: null });
   });
 
   it("shows the auto-merge set, cancelled the way it was asked for", () => {
@@ -167,6 +192,8 @@ const botPullRequest: ApprovalAutoMergeParams["pullRequest"] = {
   autoMerge: null,
   labels: [{ name: label, color: "", description: null }],
   mergeMethods: ["squash"],
+  number: 12,
+  title: "chore(deps): update vitest",
   viewerCanEnableAutoMerge: true,
 };
 
@@ -190,6 +217,15 @@ describe("approvalAutoMergeCommitMessage", () => {
         reviewflowPr: { ...botReviewflowPr, author: "release-bot" },
       }),
     ).toEqual(commitMessage);
+  });
+
+  it("uses the title reviewflow expects before its bot wrote the message", () => {
+    expect(
+      approvalAutoMergeCommitMessage({
+        ...botPr,
+        reviewflowPr: { ...botReviewflowPr, autoMergeCommitMessage: null },
+      }),
+    ).toEqual({ title: "chore(deps): update vitest (#12)", body: "" });
   });
 
   it("leaves a human's request to them", () => {
@@ -225,10 +261,6 @@ describe("approvalAutoMergeCommitMessage", () => {
       {
         ...botPr,
         pullRequest: { ...pullRequest, mergeMethods: ["merge" as const] },
-      },
-      {
-        ...botPr,
-        reviewflowPr: { ...reviewflowPr, autoMergeCommitMessage: null },
       },
       { ...botPr, reviewflowPr: { ...reviewflowPr, author: null } },
     ]) {

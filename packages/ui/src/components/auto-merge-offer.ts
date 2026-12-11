@@ -12,13 +12,14 @@ export type AutoMergeVia =
   | { kind: "reviewflow"; label: string };
 
 /**
- * How an auto-merge can be asked for: GitHub's, in the viewer's name, with
- * the commit message reviewflow expects, is cancelled as GitHub's.
+ * How the app asks for an auto-merge: always GitHub's, in the viewer's name.
+ * With reviewflow, a squash with the commit message its bot expects, so the
+ * bot leaves it to the viewer instead of taking it over in its own name.
  */
 export type AutoMergeRequestVia =
-  | AutoMergeVia
+  | { kind: "github" }
   | {
-      kind: "githubWithReviewflowMessage";
+      kind: "githubWithCommitMessage";
       commitMessage: PullRequestMergeCommitMessage;
     };
 
@@ -27,7 +28,8 @@ export type AutoMergeRequestVia =
  * - `enabled`: GitHub's auto-merge is set; `cancelVia` null when the viewer
  *   may not cancel it;
  * - `requested`: reviewflow's label is on the pull request and GitHub's
- *   auto-merge is not set yet: reviewflow is about to merge or set it;
+ *   auto-merge is not set yet: reviewflow is about to merge or set it in its
+ *   own name; `via` null when the viewer cannot take it over in theirs;
  * - `available`: the merge is blocked and auto-merge can be asked for;
  * - `unavailable`: it could be, once `reason` is gone;
  * - `none`: nothing to offer, the merge button says it all.
@@ -38,7 +40,7 @@ export type AutoMergeOffer =
       autoMerge: PullRequestAutoMerge;
       cancelVia: AutoMergeVia | null;
     }
-  | { kind: "requested"; label: string }
+  | { kind: "requested"; label: string; via: AutoMergeRequestVia | null }
   | { kind: "available"; via: AutoMergeRequestVia }
   | { kind: "unavailable"; reason: string }
   | { kind: "none" };
@@ -50,6 +52,8 @@ export interface AutoMergeOfferParams {
     | "labels"
     | "mergeMethods"
     | "mergeState"
+    | "number"
+    | "title"
     | "viewerCanDisableAutoMerge"
     | "viewerCanEnableAutoMerge"
   >;
@@ -72,33 +76,50 @@ const waitsForAutoMerge = (
   mergeState === "unstable" ||
   mergeState === "hasHooks";
 
-/** reviewflow squashes, and only a squash commit takes its message. */
-const reviewflowCommitMessage = (
-  pullRequest: Pick<PullRequestDetail, "mergeMethods">,
-  reviewflowPr: Pick<ReviewflowPrDetail, "autoMergeCommitMessage"> | null,
-): PullRequestMergeCommitMessage | null =>
-  pullRequest.mergeMethods.includes("squash")
-    ? (reviewflowPr?.autoMergeCommitMessage ?? null)
-    : null;
-
-const requestVia = (
-  commitMessage: PullRequestMergeCommitMessage | null,
-  label: string | null,
-): AutoMergeRequestVia => {
-  if (commitMessage !== null) {
-    return { kind: "githubWithReviewflowMessage", commitMessage };
-  }
-  if (label !== null) return { kind: "reviewflow", label };
-  return { kind: "github" };
+/**
+ * reviewflow squashes, and only a squash commit takes its message. Until its
+ * bot has written the message, the title it expects without options or
+ * commit notes.
+ */
+const squashCommitMessage = (
+  pullRequest: Pick<PullRequestDetail, "mergeMethods" | "number" | "title">,
+  reviewflowPr: Pick<ReviewflowPrDetail, "autoMergeCommitMessage">,
+): PullRequestMergeCommitMessage | null => {
+  if (!pullRequest.mergeMethods.includes("squash")) return null;
+  return (
+    reviewflowPr.autoMergeCommitMessage ?? {
+      title: `${pullRequest.title} (#${String(pullRequest.number)})`,
+      body: "",
+    }
+  );
 };
 
+const requestVia = (
+  pullRequest: Pick<PullRequestDetail, "mergeMethods" | "number" | "title">,
+  reviewflowPr: Pick<ReviewflowPrDetail, "autoMergeCommitMessage"> | null,
+): AutoMergeRequestVia => {
+  const commitMessage =
+    reviewflowPr === null
+      ? null
+      : squashCommitMessage(pullRequest, reviewflowPr);
+  if (commitMessage === null) return { kind: "github" };
+  return { kind: "githubWithCommitMessage", commitMessage };
+};
+
+const canAskForAutoMerge = (
+  pullRequest: Pick<
+    PullRequestDetail,
+    "mergeMethods" | "mergeState" | "viewerCanEnableAutoMerge"
+  >,
+): boolean =>
+  pullRequest.mergeMethods.length > 0 &&
+  waitsForAutoMerge(pullRequest.mergeState) &&
+  pullRequest.viewerCanEnableAutoMerge;
+
 /**
- * GitHub's auto-merge with the commit message reviewflow expects first: the
- * app holds the viewer's token, so the merge is in their name whatever their
- * merge-by setting. reviewflow's label without that message, which has the
- * bot write it and merge in its own name. GitHub's own auto-merge without
- * reviewflow. GitHub's answer on the viewer's rights gates all three: the bot
- * sets that same auto-merge.
+ * The app holds the viewer's token, so it always asks for GitHub's
+ * auto-merge in their name, whatever their merge-by setting; reviewflow's
+ * label would have its bot merge in its own name.
  */
 export const autoMergeOffer = ({
   pullRequest,
@@ -118,28 +139,33 @@ export const autoMergeOffer = ({
     })();
     return { kind: "enabled", autoMerge: pullRequest.autoMerge, cancelVia };
   }
-  if (labelled) return { kind: "requested", label };
-  if (
-    blockReason === null ||
-    pullRequest.mergeMethods.length === 0 ||
-    !waitsForAutoMerge(pullRequest.mergeState) ||
-    !pullRequest.viewerCanEnableAutoMerge
-  ) {
+  if (labelled) {
+    return {
+      kind: "requested",
+      label,
+      via: canAskForAutoMerge(pullRequest)
+        ? requestVia(pullRequest, reviewflowPr)
+        : null,
+    };
+  }
+  if (blockReason === null || !canAskForAutoMerge(pullRequest)) {
     return { kind: "none" };
   }
   if (reviewflowReading) {
     return { kind: "unavailable", reason: "Reading reviewflow…" };
   }
-  return {
-    kind: "available",
-    via: requestVia(reviewflowCommitMessage(pullRequest, reviewflowPr), label),
-  };
+  return { kind: "available", via: requestVia(pullRequest, reviewflowPr) };
 };
 
 export interface ApprovalAutoMergeParams {
   pullRequest: Pick<
     PullRequestDetail,
-    "autoMerge" | "labels" | "mergeMethods" | "viewerCanEnableAutoMerge"
+    | "autoMerge"
+    | "labels"
+    | "mergeMethods"
+    | "number"
+    | "title"
+    | "viewerCanEnableAutoMerge"
   >;
   reviewflowPr: Pick<
     ReviewflowPrDetail,
@@ -177,7 +203,7 @@ export const approvalAutoMergeCommitMessage = ({
   ) {
     return null;
   }
-  return reviewflowCommitMessage(pullRequest, reviewflowPr);
+  return squashCommitMessage(pullRequest, reviewflowPr);
 };
 
 /** GitHub refuses an auto-merge on a pull request it can merge right away. */

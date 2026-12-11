@@ -25,10 +25,7 @@ const enableEdit = (
   method: PullRequestMergeMethod,
 ): PullRequestEdit => {
   switch (via.kind) {
-    case "reviewflow": {
-      return { kind: "labels", add: [via.label], remove: [] };
-    }
-    case "githubWithReviewflowMessage": {
+    case "githubWithCommitMessage": {
       return {
         kind: "enableAutoMerge",
         method: "squash",
@@ -54,10 +51,7 @@ const enableAriaLabel = (
   method: PullRequestMergeMethod,
 ): string => {
   switch (via.kind) {
-    case "reviewflow": {
-      return "Enable auto-merge through reviewflow, which writes the commit message";
-    }
-    case "githubWithReviewflowMessage": {
+    case "githubWithCommitMessage": {
       return `Enable GitHub's auto-merge in your name, squashing into "${via.commitMessage.title}"`;
     }
     case "github": {
@@ -100,9 +94,38 @@ interface AutoMergeProps {
   onEdit: (edit: PullRequestEdit) => Promise<void>;
 }
 
+interface RequestAutoMergeButtonProps extends AutoMergeProps {
+  via: AutoMergeRequestVia;
+  method: PullRequestMergeMethod;
+  text: string;
+}
+
+function RequestAutoMergeButton({
+  pullRequest,
+  onEdit,
+  via,
+  method,
+  text,
+}: RequestAutoMergeButtonProps): ReactNode {
+  const send = useSendAndFollow(pullRequest, onEdit);
+  return (
+    <ActionButton
+      expectedDurationMs={1000}
+      text={text}
+      aria-label={enableAriaLabel(via, method)}
+      accent="success"
+      variant="tonal"
+      size="sm"
+      errorMessageVariant="flat"
+      errorToMessage={errorToMessage}
+      onPress={() => send(enableEdit(via, pullRequest, method))}
+    />
+  );
+}
+
 interface EnableAutoMergeButtonProps extends AutoMergeProps {
   offer: Extract<AutoMergeOffer, { kind: "available" | "unavailable" }>;
-  /** the method picked in the merge button, for GitHub's auto-merge without reviewflow's message */
+  /** the method picked in the merge button, for GitHub's auto-merge without reviewflow */
   method: PullRequestMergeMethod;
 }
 
@@ -113,7 +136,6 @@ export function EnableAutoMergeButton({
   offer,
   method,
 }: EnableAutoMergeButtonProps): ReactNode {
-  const send = useSendAndFollow(pullRequest, onEdit);
   if (offer.kind === "unavailable") {
     return (
       <Button
@@ -125,18 +147,13 @@ export function EnableAutoMergeButton({
       />
     );
   }
-  const { via } = offer;
   return (
-    <ActionButton
-      expectedDurationMs={1000}
+    <RequestAutoMergeButton
+      pullRequest={pullRequest}
+      via={offer.via}
+      method={method}
       text="Enable auto-merge"
-      aria-label={enableAriaLabel(via, method)}
-      accent="success"
-      variant="tonal"
-      size="sm"
-      errorMessageVariant="flat"
-      errorToMessage={errorToMessage}
-      onPress={() => send(enableEdit(via, pullRequest, method))}
+      onEdit={onEdit}
     />
   );
 }
@@ -156,7 +173,8 @@ const enabledText = ({
 
 /**
  * In place of the merge button while an auto-merge is set or asked for:
- * GitHub merges by itself, so there is nothing to press but the cancel.
+ * GitHub merges by itself, so there is nothing to press but the cancel, and,
+ * while only reviewflow's label asks for it, taking it over in one's name.
  */
 export function AutoMergeStatus({
   pullRequest,
@@ -175,8 +193,17 @@ export function AutoMergeStatus({
         <Text className="text-sm font-body-bold text-success">
           {offer.kind === "enabled"
             ? enabledText(offer)
-            : "Auto-merge asked of reviewflow"}
+            : "Auto-merge asked of reviewflow, which merges in its own name"}
         </Text>
+        {offer.kind === "requested" && offer.via !== null ? (
+          <RequestAutoMergeButton
+            pullRequest={pullRequest}
+            via={offer.via}
+            method={pullRequest.mergeMethods[0] ?? "squash"}
+            text="Enable auto-merge in my name"
+            onEdit={onEdit}
+          />
+        ) : null}
         {cancelVia === null ? null : (
           <ActionButton
             expectedDurationMs={1000}
