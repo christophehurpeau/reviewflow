@@ -18,6 +18,14 @@ vi.mock("../github/reviewAsUser.ts", () => ({
   requestOwnReviewAgain,
 }));
 
+const { enableAutoMergeAsUser } = vi.hoisted(() => ({
+  enableAutoMergeAsUser: vi.fn<() => Promise<void>>(),
+}));
+
+vi.mock("../github/enableAutoMergeAsUser.ts", () => ({
+  enableAutoMergeAsUser,
+}));
+
 const loggedInUser: AuthenticatedWsUser = {
   id: 42,
   login: "christophehurpeau",
@@ -337,5 +345,89 @@ describe("startReview", () => {
       ),
     ).rejects.toThrow("Not authenticated");
     expect(createReviewAsUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("enableAutoMerge", () => {
+  const commitMessage = { title: "feat: ship it (#412)", body: "Closes #3" };
+
+  const enableAutoMerge = (
+    mongoStores: MongoStores,
+    user: AuthenticatedWsUser | undefined,
+  ) =>
+    createPrsService({ mongoStores }, scopes).operations.enableAutoMerge(
+      { prId: "pr-id" },
+      user,
+    );
+
+  beforeEach(() => {
+    enableAutoMergeAsUser.mockReset();
+    enableAutoMergeAsUser.mockResolvedValue(undefined);
+  });
+
+  it("enables it with the user's token and the commit message reviewflow expects", async () => {
+    const pr = buildPr({ autoMergeCommitMessage: commitMessage });
+    const { mongoStores, partialUpdateOne } = createStores(pr);
+
+    await enableAutoMerge(mongoStores, loggedInUser);
+
+    expect(enableAutoMergeAsUser).toHaveBeenCalledWith(
+      "gh-token",
+      pr,
+      commitMessage,
+    );
+    expect(partialUpdateOne).not.toHaveBeenCalled();
+  });
+
+  it("rejects without calling github: an unknown pull request, another account, a closed one, or no commit message yet", async () => {
+    const cases: [ReviewflowPr | undefined, string][] = [
+      [undefined, "Unknown pull request"],
+      [
+        buildPr({
+          account: { id: 99, login: "other", type: "Organization" },
+          autoMergeCommitMessage: commitMessage,
+        }),
+        "You are not a member of this organization",
+      ],
+      [
+        buildPr({ isClosed: true, autoMergeCommitMessage: commitMessage }),
+        "This pull request is closed",
+      ],
+      [buildPr(), "reviewflow has not written the commit message"],
+    ];
+    for (const [pr, message] of cases) {
+      const { mongoStores } = createStores(pr);
+      await expect(enableAutoMerge(mongoStores, loggedInUser)).rejects.toThrow(
+        message,
+      );
+    }
+    expect(enableAutoMergeAsUser).not.toHaveBeenCalled();
+  });
+
+  it("forwards github's refusal", async () => {
+    const { mongoStores } = createStores(
+      buildPr({ autoMergeCommitMessage: commitMessage }),
+    );
+    enableAutoMergeAsUser.mockRejectedValue(
+      new ResourcesServerError(
+        "UNAUTHENTICATED",
+        "Your github authorization expired, sign in again",
+      ),
+    );
+
+    await expect(enableAutoMerge(mongoStores, loggedInUser)).rejects.toThrow(
+      "sign in again",
+    );
+  });
+
+  it("refuses an unauthenticated caller", async () => {
+    const { mongoStores } = createStores(
+      buildPr({ autoMergeCommitMessage: commitMessage }),
+    );
+
+    await expect(enableAutoMerge(mongoStores, undefined)).rejects.toThrow(
+      "Not authenticated",
+    );
+    expect(enableAutoMergeAsUser).not.toHaveBeenCalled();
   });
 });

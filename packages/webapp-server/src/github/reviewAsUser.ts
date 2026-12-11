@@ -1,70 +1,22 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { Octokit } from "@octokit/rest";
 import type { ReviewflowPr } from "@reviewflow/core";
-import { ResourcesServerError } from "liwi-resources-server";
 import { Logger } from "nightingale-logger";
+import type { GithubRefusalMessages } from "./githubAsUser.ts";
+import {
+  createApi,
+  isGithubError,
+  prTarget,
+  toResourcesServerError,
+} from "./githubAsUser.ts";
 
 const logger = new Logger("reviewflow:webapp-server:reviewAsUser");
 
 export const startReviewBody = "I started the review";
 
-const createApi = (accessToken: string): Octokit =>
-  new Octokit({ auth: accessToken });
-
-const prTarget = (pr: ReviewflowPr) => ({
-  owner: pr.account.login,
-  repo: pr.repo.name,
-  pull_number: pr.pr.number,
-});
-
-interface GithubErrorShape {
-  status: number;
-  response?: { data?: { message?: string } };
-}
-
-const isGithubError = (error: unknown): error is GithubErrorShape =>
-  typeof error === "object" &&
-  error !== null &&
-  typeof (error as { status?: unknown }).status === "number";
-
-/**
- * Github's own message is the only place the real reason lives for 403 and 422 —
- * saml enforcement, a secondary rate limit, reviewing your own pull request —
- * so it is forwarded rather than replaced.
- */
-const toResourcesServerError = ({
-  status,
-  response,
-}: GithubErrorShape): ResourcesServerError => {
-  const githubMessage = response?.data?.message;
-
-  switch (status) {
-    case 401:
-      return new ResourcesServerError(
-        "UNAUTHENTICATED",
-        "Your github authorization expired, sign in again",
-      );
-    case 403:
-      return new ResourcesServerError(
-        "FORBIDDEN",
-        githubMessage || "Github refused the review",
-      );
-    case 404:
-      return new ResourcesServerError(
-        "NOT_FOUND",
-        "This pull request is not visible with your github account",
-      );
-    case 422:
-      return new ResourcesServerError(
-        "BAD_REQUEST",
-        githubMessage || "Github could not accept the review",
-      );
-    default:
-      return new ResourcesServerError(
-        "UNEXPECTED_ERROR",
-        "Could not submit the review on github",
-      );
-  }
+const reviewRefusalMessages: GithubRefusalMessages = {
+  refused: "Github refused the review",
+  notAccepted: "Github could not accept the review",
+  failed: "Could not submit the review on github",
 };
 
 /**
@@ -94,7 +46,7 @@ export const createReviewAsUser = async (
       prId: pr._id,
     });
 
-    throw toResourcesServerError(error);
+    throw toResourcesServerError(error, reviewRefusalMessages);
   }
 };
 

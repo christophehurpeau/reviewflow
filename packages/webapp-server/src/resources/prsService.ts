@@ -12,6 +12,7 @@ import { ResourcesServerError } from "liwi-resources-server";
 import type { ServiceResource } from "liwi-resources-server";
 import { NotFoundError } from "liwi-store";
 import type { ResourcesContext } from "../ResourcesContext.ts";
+import { enableAutoMergeAsUser } from "../github/enableAutoMergeAsUser.ts";
 import {
   createReviewAsUser,
   requestOwnReviewAgain,
@@ -110,6 +111,38 @@ const startReviewForUser = async (
   return { prUrl };
 };
 
+const enableAutoMergeForUser = async (
+  mongoStores: MongoStores,
+  prId: string,
+  loggedInUser: AuthenticatedWsUser,
+): Promise<void> => {
+  const pr = await mongoStores.prs.findByKey(prId);
+  if (!pr) {
+    throw new ResourcesServerError("NOT_FOUND", "Unknown pull request");
+  }
+
+  const { user } = await requireAccount(
+    mongoStores,
+    pr.account.id,
+    loggedInUser,
+  );
+
+  if (pr.isClosed) {
+    throw new ResourcesServerError(
+      "BAD_REQUEST",
+      "This pull request is closed",
+    );
+  }
+  if (!pr.autoMergeCommitMessage) {
+    throw new ResourcesServerError(
+      "BAD_REQUEST",
+      "reviewflow has not written the commit message of this pull request yet, try again in a moment",
+    );
+  }
+
+  await enableAutoMergeAsUser(user.accessToken, pr, pr.autoMergeCommitMessage);
+};
+
 export const createPrsService = (
   { mongoStores }: ResourcesContext,
   scopes: MembershipScopes,
@@ -181,6 +214,10 @@ export const createPrsService = (
         );
         inFlightStartReviews.set(key, started);
         return started;
+      },
+      enableAutoMerge: async ({ prId }, loggedInUser) => {
+        const user = requireAuthenticatedUser(loggedInUser);
+        await enableAutoMergeForUser(mongoStores, prId, user);
       },
     },
   };

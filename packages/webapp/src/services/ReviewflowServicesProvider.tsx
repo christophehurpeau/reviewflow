@@ -49,7 +49,7 @@ const createRepositoriesServiceClient =
 
 const createPrsServiceClient = createResourceClientService<PrsService>("prs", {
   queries: { queryMyPrs: null },
-  operations: { startReview: null },
+  operations: { startReview: null, enableAutoMerge: null },
 });
 
 const createPersonalTokensServiceClient =

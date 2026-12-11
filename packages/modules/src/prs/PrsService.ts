@@ -20,11 +20,20 @@ export interface StartReviewResult {
   prUrl: string;
 }
 
+export interface EnableAutoMergeParams {
+  prId: string;
+}
+
 export interface PrsService {
   queries: {
     queryMyPrs: ServiceQuery<PrSummary[], QueryMyPrsParams>;
   };
   operations: {
     startReview: (params: StartReviewParams) => Promise<StartReviewResult>;
+    /**
+     * Github's auto-merge, enabled with the user's own github authorization:
+     * github merges in their name, with the commit message reviewflow expects.
+     */
+    enableAutoMerge: (params: EnableAutoMergeParams) => Promise<void>;
   };
 }
