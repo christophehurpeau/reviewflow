@@ -24,7 +24,7 @@ minimumReleaseAgeExclude:
   - react-native-css@4.0.0-rc.1
 nodeLinker: hoisted
 overrides:
-  rollup: npm:@rollup/wasm-node@4.69.3
+  rollup: npm:@rollup/wasm-node@4.70.0
 packages:
   - packages/*
 savePrefix: ""
