@@ -70,7 +70,7 @@
     "liwi-resources-websocket-client-node": "15.3.0",
     "nock": "15.0.7",
     "smee-client": "5.0.0",
-    "tsrs": "7.1.0-beta.tsrs9",
+    "tsrs": "7.1.0-rc.1",
     "type-fest": "5.10.0",
     "typescript": "npm:@typescript/typescript6@6.0.2"
   },
