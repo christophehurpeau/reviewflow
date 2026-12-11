@@ -159,6 +159,84 @@ describe("syncAutoApproval", () => {
     });
   });
 
+  describe("with approveOnLabel restricted to teams", () => {
+    const devUser = { id: 4, login: "dev", type: "User" };
+    const opsUser = { id: 5, login: "ops", type: "User" };
+    const teamsByLogin: Record<string, string[]> = {
+      dev: ["devs"],
+      ops: ["ops"],
+    };
+    const repoContextWithTeam = {
+      ...repoContext,
+      config: {
+        approveOnLabel: {
+          labelNames: ["risk: low"],
+          repositoryNames: ["aquastats"],
+          commitAuthorsTeams: ["devs", "ops"],
+        },
+      },
+      getTeamsForLogin: (login: string) => teamsByLogin[login] ?? [],
+    } as unknown as RepoContext;
+
+    test("approves on label a pull request made of commits of the teams and of this bot", async () => {
+      const { context, createReview } = createContext(
+        [],
+        [devUser, opsUser, botUser],
+      );
+      await expect(
+        syncAutoApproval({
+          pullRequest: createPullRequest(["risk: low"]),
+          context,
+          repoContext: repoContextWithTeam,
+          canStartApproving: true,
+        }),
+      ).resolves.toBe("APPROVE");
+      expect(createReview).toHaveBeenCalledWith({ event: "APPROVE" });
+    });
+
+    test("does not approve on label a pull request with a commit of someone outside the team", async () => {
+      const { context, createReview } = createContext([], [devUser, humanUser]);
+      await expect(
+        syncAutoApproval({
+          pullRequest: createPullRequest(["risk: low"]),
+          context,
+          repoContext: repoContextWithTeam,
+          canStartApproving: true,
+        }),
+      ).resolves.toBe(null);
+      expect(createReview).not.toHaveBeenCalled();
+    });
+
+    test("requests changes once someone outside the team pushes", async () => {
+      const { context, createReview } = createContext(reviews, [
+        devUser,
+        humanUser,
+      ]);
+      await expect(
+        syncAutoApproval({
+          pullRequest: createPullRequest(["risk: low"]),
+          context,
+          repoContext: repoContextWithTeam,
+        }),
+      ).resolves.toBe("REQUEST_CHANGES");
+      expect(createReview).toHaveBeenCalledWith({
+        event: "REQUEST_CHANGES",
+        body: "Waiting for another human review: commits not made by a member of the `devs` or `ops` team were pushed.",
+      });
+    });
+
+    test("requests changes once a commit without a GitHub author is pushed", async () => {
+      const { context } = createContext(reviews, [devUser, null]);
+      await expect(
+        syncAutoApproval({
+          pullRequest: createPullRequest(["risk: low"]),
+          context,
+          repoContext: repoContextWithTeam,
+        }),
+      ).resolves.toBe("REQUEST_CHANGES");
+    });
+  });
+
   test("approves again a renovate pull request rebased without new commits", async () => {
     const { context } = createContext(
       [{ user: botUser, state: "DISMISSED" }],

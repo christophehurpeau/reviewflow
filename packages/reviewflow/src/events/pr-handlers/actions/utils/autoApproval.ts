@@ -14,8 +14,8 @@ export const isAwaitingHumanReviewBody = (
 export const createAwaitingHumanReviewBody = (reason: string): string =>
   `${AWAITING_HUMAN_REVIEW}: ${reason}.`;
 
-const formatLabelNames = (labelNames: string[]): string =>
-  labelNames.map((labelName) => `\`${labelName}\``).join(" or ");
+const formatNames = (names: string[]): string =>
+  names.map((name) => `\`${name}\``).join(" or ");
 
 interface GetAwaitingHumanReviewReasonParams {
   approveOnLabel: ApproveOnLabel | undefined;
@@ -24,13 +24,20 @@ interface GetAwaitingHumanReviewReasonParams {
   autoApproveLabelName: string | undefined;
   /** read only when the pull request carries `autoApproveLabelName` */
   areCommitsAllMadeByBots: boolean;
+  /**
+   * read only when the pull request carries an `approveOnLabel` label and
+   * `approveOnLabel.commitAuthorsTeams` is set
+   */
+  areCommitsAllMadeByCommitAuthorsTeams: boolean;
 }
 
 /**
  * Why the bot cannot approve on its own anymore, or `null` while what made it
- * approve still holds: one of the `approveOnLabel` labels, or the auto-approve
- * label on a pull request whose commits all come from bots (renovate rebasing
- * its branch keeps it so, a person pushing a commit does not).
+ * approve still holds: one of the `approveOnLabel` labels, on a pull request
+ * whose commits all come from `commitAuthorsTeams` when it is set, or the
+ * auto-approve label on a pull request whose commits all come from bots
+ * (renovate rebasing its branch keeps it so, a person pushing a commit does
+ * not).
  */
 export const getAwaitingHumanReviewReason = ({
   approveOnLabel,
@@ -38,6 +45,7 @@ export const getAwaitingHumanReviewReason = ({
   labelNames,
   autoApproveLabelName,
   areCommitsAllMadeByBots,
+  areCommitsAllMadeByCommitAuthorsTeams,
 }: GetAwaitingHumanReviewReasonParams): string | null => {
   const approveOnLabelNames =
     approveOnLabel?.repositoryNames.includes(repositoryName) === true
@@ -45,7 +53,11 @@ export const getAwaitingHumanReviewReason = ({
       : [];
 
   if (approveOnLabelNames.some((name) => labelNames.includes(name))) {
-    return null;
+    const commitAuthorsTeams = approveOnLabel?.commitAuthorsTeams;
+    if (!commitAuthorsTeams || areCommitsAllMadeByCommitAuthorsTeams) {
+      return null;
+    }
+    return `commits not made by a member of the ${formatNames(commitAuthorsTeams)} team were pushed`;
   }
 
   if (autoApproveLabelName && labelNames.includes(autoApproveLabelName)) {
@@ -55,11 +67,11 @@ export const getAwaitingHumanReviewReason = ({
   }
 
   if (approveOnLabelNames.length > 0) {
-    return `the ${formatLabelNames(approveOnLabelNames)} label was removed`;
+    return `the ${formatNames(approveOnLabelNames)} label was removed`;
   }
 
   return autoApproveLabelName
-    ? `the ${formatLabelNames([autoApproveLabelName])} label was removed`
+    ? `the ${formatNames([autoApproveLabelName])} label was removed`
     : "the reason to approve automatically no longer holds";
 };
 

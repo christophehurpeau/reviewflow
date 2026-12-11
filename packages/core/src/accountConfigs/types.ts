@@ -81,9 +81,16 @@ interface WarnOnForcePushAfterReviewStarted {
  * removed, the bot requests changes, waiting for a human review, and approves
  * again when one is added back or a human approves.
  */
-export interface ApproveOnLabel {
+export interface ApproveOnLabel<TeamNames extends string = any> {
   labelNames: string[];
   repositoryNames: string[];
+  /**
+   * When set, the label approves only while every commit is authored by a
+   * member of one of these teams (or by this bot, updating the branch): a
+   * commit pushed by anyone else makes the bot request changes, as removing
+   * the label does.
+   */
+  commitAuthorsTeams?: TeamNames[];
 }
 
 export interface Config<TeamNames extends string = any> {
@@ -93,7 +100,7 @@ export interface Config<TeamNames extends string = any> {
   lintPullRequestTitleWithConventionalCommit?: RegExp | boolean;
   ignoreRepoPattern?: string;
   requiresReviewRequest?: boolean;
-  approveOnLabel?: ApproveOnLabel;
+  approveOnLabel?: ApproveOnLabel<TeamNames>;
   autoMergeRenovateWithSkipCi?: boolean;
   disableAutoMerge?: boolean;
   restrictAutoMergeTo?: string[];

@@ -1,7 +1,7 @@
 import { githubPalette } from "./color-palettes/githubPalette.ts";
 import type { Config } from "./types.ts";
 
-const config: Config<never> = {
+const config: Config<"devs"> = {
   autoAssignToCreator: true,
   cleanTitle: "conventionalCommit",
   lintPullRequestTitleWithConventionalCommit: /^(aquastats)$/,
@@ -9,6 +9,7 @@ const config: Config<never> = {
   approveOnLabel: {
     labelNames: ["risk: low"],
     repositoryNames: ["aquastats"],
+    commitAuthorsTeams: ["devs"],
   },
   prDefaultOptions: {
     autoMerge: false,
@@ -67,7 +68,9 @@ const config: Config<never> = {
       },
     ],
   },
-  teams: {},
+  teams: {
+    devs: { githubTeamName: "devs" },
+  },
   labels: {
     list: {
       /* checks */

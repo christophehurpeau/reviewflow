@@ -21,6 +21,7 @@ describe("getAwaitingHumanReviewReason", () => {
         labelNames: ["risk: low"],
         autoApproveLabelName,
         areCommitsAllMadeByBots: false,
+        areCommitsAllMadeByCommitAuthorsTeams: false,
       }),
     ).toBe(null);
   });
@@ -33,6 +34,7 @@ describe("getAwaitingHumanReviewReason", () => {
         labelNames: [],
         autoApproveLabelName,
         areCommitsAllMadeByBots: false,
+        areCommitsAllMadeByCommitAuthorsTeams: false,
       }),
     ).toBe("the `risk: low` label was removed");
   });
@@ -45,6 +47,7 @@ describe("getAwaitingHumanReviewReason", () => {
         labelNames: ["risk: low"],
         autoApproveLabelName,
         areCommitsAllMadeByBots: false,
+        areCommitsAllMadeByCommitAuthorsTeams: false,
       }),
     ).toBe("the `:white_check_mark: bot approval` label was removed");
   });
@@ -57,6 +60,7 @@ describe("getAwaitingHumanReviewReason", () => {
         labelNames: [autoApproveLabelName],
         autoApproveLabelName,
         areCommitsAllMadeByBots: true,
+        areCommitsAllMadeByCommitAuthorsTeams: false,
       }),
     ).toBe(null);
   });
@@ -69,8 +73,35 @@ describe("getAwaitingHumanReviewReason", () => {
         labelNames: [autoApproveLabelName],
         autoApproveLabelName,
         areCommitsAllMadeByBots: false,
+        areCommitsAllMadeByCommitAuthorsTeams: false,
       }),
     ).toBe("commits not made by a bot were pushed");
+  });
+
+  test("holds while an approveOnLabel label is on a pull request made only of commits of its team", () => {
+    expect(
+      getAwaitingHumanReviewReason({
+        approveOnLabel: { ...approveOnLabel, commitAuthorsTeams: ["devs"] },
+        repositoryName: "aquastats",
+        labelNames: ["risk: low"],
+        autoApproveLabelName,
+        areCommitsAllMadeByBots: false,
+        areCommitsAllMadeByCommitAuthorsTeams: true,
+      }),
+    ).toBe(null);
+  });
+
+  test("stops holding once a commit not made by a member of the approveOnLabel team is pushed", () => {
+    expect(
+      getAwaitingHumanReviewReason({
+        approveOnLabel: { ...approveOnLabel, commitAuthorsTeams: ["devs"] },
+        repositoryName: "aquastats",
+        labelNames: ["risk: low"],
+        autoApproveLabelName,
+        areCommitsAllMadeByBots: false,
+        areCommitsAllMadeByCommitAuthorsTeams: false,
+      }),
+    ).toBe("commits not made by a member of the `devs` team were pushed");
   });
 });
 

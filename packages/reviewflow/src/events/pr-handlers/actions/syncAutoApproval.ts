@@ -2,6 +2,7 @@ import type {
   EventsWithRepository,
   RepoContext,
 } from "../../../context/repoContext";
+import type { RestEndpointMethodTypes } from "../../../octokit.ts";
 import {
   areCommitsAllMadeByBots,
   checkIfIsThisBot,
@@ -16,7 +17,29 @@ import {
   decideBotReview,
   getAwaitingHumanReviewReason,
 } from "./utils/autoApproval.ts";
+import { isApproveOnLabel } from "./utils/autoApproveLabel.ts";
 import { readPullRequestCommits } from "./utils/readPullRequestCommits.ts";
+
+type PullRequestCommits =
+  RestEndpointMethodTypes["pulls"]["listCommits"]["response"]["data"];
+
+// this bot's commits are the merges of the base branch it makes on
+// `merge/update-branch`
+const areCommitsAllMadeByTeamMembers = (
+  repoContext: RepoContext,
+  commits: PullRequestCommits,
+  teamNames: string[],
+): boolean =>
+  commits.every(({ author }) => {
+    const login = author?.login;
+    if (!login) return false;
+    return (
+      checkIfIsThisBot({ login, type: author.type }) ||
+      repoContext
+        .getTeamsForLogin(login)
+        .some((teamName) => teamNames.includes(teamName))
+    );
+  });
 
 // the bot's approval counts toward required reviews: an approval from someone
 // who cannot write to the repository must not turn into one
@@ -79,17 +102,30 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
     autoApproveLabelName !== undefined &&
     labelNames.includes(autoApproveLabelName);
 
+  const { approveOnLabel } = repoContext.config;
+  const repositoryName = repoContext.repoEmbed.name;
+  const commitAuthorsTeams = approveOnLabel?.commitAuthorsTeams;
+  const hasRestrictedApproveOnLabel =
+    commitAuthorsTeams !== undefined &&
+    labelNames.some((labelName) =>
+      isApproveOnLabel({ approveOnLabel, labelName, repositoryName }),
+    );
+
+  const commits =
+    hasAutoApproveLabel || hasRestrictedApproveOnLabel
+      ? await readPullRequestCommits(context, pullRequest)
+      : [];
+
   const awaitingHumanReviewReason = getAwaitingHumanReviewReason({
-    approveOnLabel: repoContext.config.approveOnLabel,
-    repositoryName: repoContext.repoEmbed.name,
+    approveOnLabel,
+    repositoryName,
     labelNames,
     autoApproveLabelName,
     areCommitsAllMadeByBots:
-      hasAutoApproveLabel &&
-      areCommitsAllMadeByBots(
-        repoContext,
-        await readPullRequestCommits(context, pullRequest),
-      ),
+      hasAutoApproveLabel && areCommitsAllMadeByBots(repoContext, commits),
+    areCommitsAllMadeByCommitAuthorsTeams:
+      hasRestrictedApproveOnLabel &&
+      areCommitsAllMadeByTeamMembers(repoContext, commits, commitAuthorsTeams),
   });
 
   const event = decideBotReview({
