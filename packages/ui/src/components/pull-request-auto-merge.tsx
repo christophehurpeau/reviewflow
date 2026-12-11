@@ -194,8 +194,9 @@ export function AutoMergeStatus({
         <>
           {/* the bot waits silently on failing checks and on a restricted approval, trying again on each push, review or check */}
           <Text className="text-xs text-muted">
-            reviewflow sets GitHub&apos;s auto-merge once no check fails, and
-            GitHub then merges when nothing blocks.
+            reviewflow merges or sets GitHub&apos;s auto-merge once no check
+            fails and, on a bot&apos;s pull request, once a required approval is
+            given.
           </Text>
           {blockReason === null ? null : (
             <Text className="text-xs text-muted">{blockReason}</Text>
