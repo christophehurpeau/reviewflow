@@ -61,7 +61,7 @@
     "tailwindcss": "4.3.5"
   },
   "devDependencies": {
-    "@babel/core": "7.29.16",
+    "@babel/core": "7.29.17",
     "@react-native-community/datetimepicker": "9.2.1",
     "@react-native-community/slider": "5.2.1",
     "@react-native/metro-config": "0.88.1",
