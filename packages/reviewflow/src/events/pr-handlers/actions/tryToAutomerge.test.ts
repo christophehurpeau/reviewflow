@@ -7,6 +7,7 @@ import type { ProbotEvent } from "../../probot-types.ts";
 import type { PullRequestLabels } from "../utils/PullRequestData.ts";
 import type { ReviewflowPrContext } from "../utils/createPullRequestContext.ts";
 import type { PullRequestFromRestEndpoint } from "../utils/fetchPr.ts";
+import { mergeOrEnableGithubAutoMerge } from "./enableGithubAutoMerge.ts";
 import {
   tryToAutomerge,
   tryToAutomergeFromReschedule,
@@ -951,6 +952,91 @@ describe("tryToAutomerge with the merge by setting", (): void => {
   });
 
   describe("pull request opened by a bot", (): void => {
+    test("waits for an approval instead of merging", async (): Promise<void> => {
+      const result = await tryToAutomerge({
+        pullRequest: createBotPullRequest(),
+        context: createMergeByContext(),
+        repoContext: createMergeByRepoContext(),
+        reviewflowPrContext: createMergeByReviewflowPrContext({}),
+        stepsState: createStepsState(true),
+      });
+
+      expect(merge).not.toHaveBeenCalled();
+      expect(graphql).not.toHaveBeenCalled();
+      expect(reschedule).not.toHaveBeenCalled();
+      expect(result).toEqual({ wasMerged: false, isWaitingForApproval: true });
+    });
+
+    test("does not enable auto-merge when opened, before an approval", async (): Promise<void> => {
+      const result = await mergeOrEnableGithubAutoMerge(
+        { ...createBotPullRequest(), mergeable_state: "blocked" },
+        createMergeByContext(),
+        createMergeByRepoContext(),
+        createMergeByReviewflowPrContext({}),
+        { id: 29_139_614, login: "renovate[bot]", type: "Bot" },
+        true,
+      );
+
+      expect(graphql).not.toHaveBeenCalled();
+      expect(reschedule).not.toHaveBeenCalled();
+      expect(result).toEqual({ wasMerged: false, isWaitingForApproval: true });
+    });
+
+    test.each(["blocked", "unknown"])(
+      "neither enables auto-merge nor reschedules from a reschedule before an approval, with a %s mergeable state",
+      async (mergeableState): Promise<void> => {
+        const result = await tryToAutomergeFromReschedule({
+          pullRequest: {
+            ...createBotPullRequest(),
+            mergeable_state: mergeableState,
+          },
+          context: createMergeByContext(),
+          repoContext: createMergeByRepoContext(),
+          reviewflowPrContext: createMergeByReviewflowPrContext({}),
+          fromRescheduleTime: "short",
+          fromRescheduleAttempt: 0,
+        });
+
+        expect(merge).not.toHaveBeenCalled();
+        expect(graphql).not.toHaveBeenCalled();
+        expect(reschedule).not.toHaveBeenCalled();
+        expect(result).toEqual({
+          wasMerged: false,
+          isWaitingForApproval: true,
+        });
+      },
+    );
+
+    test("enables auto-merge in reviewflow's name once reviewflow approved", async (): Promise<void> => {
+      const autoMergeRequest = { enabledBy: { login: reviewflowBot.login } };
+      graphql.mockResolvedValueOnce({
+        enablePullRequestAutoMerge: { pullRequest: { autoMergeRequest } },
+      });
+
+      const result = await tryToAutomergeFromReschedule({
+        pullRequest: { ...createBotPullRequest(), mergeable_state: "blocked" },
+        context: createMergeByContext(),
+        repoContext: createMergeByRepoContext(),
+        reviewflowPrContext: createMergeByReviewflowPrContext({
+          approved: [reviewflowBot],
+        }),
+        fromRescheduleTime: "short",
+        fromRescheduleAttempt: 0,
+      });
+
+      expect(graphql).toHaveBeenCalledWith(
+        expect.stringContaining("enablePullRequestAutoMerge"),
+        expect.objectContaining({
+          commitHeadline: "feat: update README.md (#30)",
+        }),
+      );
+      expect(reschedule).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        wasMerged: false,
+        mergedRequest: autoMergeRequest,
+      });
+    });
+
     test("merges when only reviewflow approved", async (): Promise<void> => {
       const result = await tryToAutomerge({
         pullRequest: createBotPullRequest(),

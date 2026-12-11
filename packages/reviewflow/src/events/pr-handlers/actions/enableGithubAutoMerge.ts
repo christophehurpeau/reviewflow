@@ -28,6 +28,7 @@ import {
   findLastHumanApprover,
 } from "./utils/mergeBy.ts";
 import { checkIsMissingRestrictedApprobation } from "./utils/restrictedApprobation.ts";
+import { calcCodeReviewStep } from "./utils/steps/codeReviewStep.ts";
 
 function getGraphQLErrorMessages(err: unknown): string[] {
   if (!(err instanceof GraphqlResponseError)) return [];
@@ -75,6 +76,7 @@ export interface MergeOrEnableGithubAutoMergeResult {
   isRescheduled?: boolean;
   didFailedToEnableAutoMerge?: boolean;
   isWaitingForRestrictedApproval?: boolean;
+  isWaitingForApproval?: boolean;
   hasFailedChecks?: boolean;
   mergedRequest?: AutoMergeRequest;
 }
@@ -335,6 +337,19 @@ export const mergeOrEnableGithubAutoMerge = async <
     return {
       wasMerged: false,
       mergedRequest: { enabledBy },
+    };
+  }
+
+  // the approver decides who merges a bot pull request, so neither a merge nor
+  // an auto-merge in reviewflow's name may come before their approval
+  if (
+    checkIsPullRequestFromBot(repoContext, pullRequest) &&
+    calcCodeReviewStep({ repoContext, pullRequest, reviewflowPrContext })
+      .isMissingApprobation
+  ) {
+    return {
+      wasMerged: false,
+      isWaitingForApproval: true,
     };
   }
 

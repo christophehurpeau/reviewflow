@@ -14,6 +14,7 @@ import { editOpenedPR } from "./editOpenedPR.ts";
 import { disableGithubAutoMerge } from "./enableGithubAutoMerge.ts";
 import { tryToAutomerge } from "./tryToAutomerge.ts";
 import { updateBranch } from "./updateBranch.ts";
+import { syncAutoMergeCommitMessage } from "./updatePr.ts";
 import { updatePrCommentBodyIfNeeded } from "./updatePrCommentBody.ts";
 import { updateReviewStatus } from "./updateReviewStatus.ts";
 import { updateStatusCheckFromStepsState } from "./updateStatusCheckFromStepsState.ts";
@@ -52,6 +53,13 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
     context,
     reviewflowPrContext,
     newBody: commentBody,
+  });
+  await syncAutoMergeCommitMessage({
+    appContext,
+    pullRequest,
+    reviewflowPr: reviewflowPrContext.reviewflowPr,
+    commentBody,
+    defaultOptions: repoContext.config.prDefaultOptions,
   });
 
   if (options) {

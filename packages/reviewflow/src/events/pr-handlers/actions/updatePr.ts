@@ -35,7 +35,7 @@ interface SyncAutoMergeCommitMessageOptions {
   defaultOptions: Options;
 }
 
-const syncAutoMergeCommitMessage = async ({
+export const syncAutoMergeCommitMessage = async ({
   appContext,
   pullRequest,
   reviewflowPr,
