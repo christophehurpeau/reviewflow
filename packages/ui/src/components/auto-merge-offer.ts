@@ -1,6 +1,8 @@
 import type {
   PullRequestAutoMerge,
   PullRequestDetail,
+  PullRequestEdit,
+  PullRequestMergeCommitMessage,
   ReviewflowPrDetail,
 } from "@reviewflow/sdk";
 
@@ -8,6 +10,17 @@ import type {
 export type AutoMergeVia =
   | { kind: "github" }
   | { kind: "reviewflow"; label: string };
+
+/**
+ * How an auto-merge can be asked for: GitHub's, in the viewer's name, with
+ * the commit message reviewflow expects, is cancelled as GitHub's.
+ */
+export type AutoMergeRequestVia =
+  | AutoMergeVia
+  | {
+      kind: "githubWithReviewflowMessage";
+      commitMessage: PullRequestMergeCommitMessage;
+    };
 
 /**
  * What the merge box offers about auto-merge:
@@ -26,7 +39,7 @@ export type AutoMergeOffer =
       cancelVia: AutoMergeVia | null;
     }
   | { kind: "requested"; label: string }
-  | { kind: "available"; via: AutoMergeVia }
+  | { kind: "available"; via: AutoMergeRequestVia }
   | { kind: "unavailable"; reason: string }
   | { kind: "none" };
 
@@ -43,7 +56,10 @@ export interface AutoMergeOfferParams {
   /** why the merge is refused right now; null: it can be merged */
   blockReason: string | null;
   /** null: no reviewflow, no copy, or still reading (see `reviewflowReading`) */
-  reviewflowPr: Pick<ReviewflowPrDetail, "automergeLabel"> | null;
+  reviewflowPr: Pick<
+    ReviewflowPrDetail,
+    "autoMergeCommitMessage" | "automergeLabel"
+  > | null;
   reviewflowReading: boolean;
 }
 
@@ -56,11 +72,33 @@ const waitsForAutoMerge = (
   mergeState === "unstable" ||
   mergeState === "hasHooks";
 
+/** reviewflow squashes, and only a squash commit takes its message. */
+const reviewflowCommitMessage = (
+  pullRequest: Pick<PullRequestDetail, "mergeMethods">,
+  reviewflowPr: Pick<ReviewflowPrDetail, "autoMergeCommitMessage"> | null,
+): PullRequestMergeCommitMessage | null =>
+  pullRequest.mergeMethods.includes("squash")
+    ? (reviewflowPr?.autoMergeCommitMessage ?? null)
+    : null;
+
+const requestVia = (
+  commitMessage: PullRequestMergeCommitMessage | null,
+  label: string | null,
+): AutoMergeRequestVia => {
+  if (commitMessage !== null) {
+    return { kind: "githubWithReviewflowMessage", commitMessage };
+  }
+  if (label !== null) return { kind: "reviewflow", label };
+  return { kind: "github" };
+};
+
 /**
- * reviewflow first: its label has the bot write the commit message, check the
- * restricted approvals and say on the pull request why it could not. GitHub's
- * own auto-merge otherwise. GitHub's answer on the viewer's rights gates
- * both: the bot sets that same auto-merge.
+ * GitHub's auto-merge with the commit message reviewflow expects first: the
+ * app holds the viewer's token, so the merge is in their name whatever their
+ * merge-by setting. reviewflow's label without that message, which has the
+ * bot write it and merge in its own name. GitHub's own auto-merge without
+ * reviewflow. GitHub's answer on the viewer's rights gates all three: the bot
+ * sets that same auto-merge.
  */
 export const autoMergeOffer = ({
   pullRequest,
@@ -94,6 +132,87 @@ export const autoMergeOffer = ({
   }
   return {
     kind: "available",
-    via: label === null ? { kind: "github" } : { kind: "reviewflow", label },
+    via: requestVia(reviewflowCommitMessage(pullRequest, reviewflowPr), label),
   };
+};
+
+export interface ApprovalAutoMergeParams {
+  pullRequest: Pick<
+    PullRequestDetail,
+    "autoMerge" | "labels" | "mergeMethods" | "viewerCanEnableAutoMerge"
+  >;
+  reviewflowPr: Pick<
+    ReviewflowPrDetail,
+    "author" | "autoMergeCommitMessage" | "automergeLabel"
+  > | null;
+}
+
+/**
+ * A GitHub App's login, and reviewflow's own `-bot` convention; a bot named
+ * in the repository's reviewflow config is not recognised here.
+ */
+const isBotLogin = (login: string): boolean =>
+  login.endsWith("[bot]") || login.endsWith("-bot");
+
+/**
+ * The commit message of the auto-merge an approval enables first, null when
+ * it enables none. Only on a bot's pull request whose automerge reviewflow
+ * holds back until a human approves: the approver decides, and enabling it
+ * before the approval lands leaves the bot no window to merge in its own
+ * name. A human's request stays theirs.
+ */
+export const approvalAutoMergeCommitMessage = ({
+  pullRequest,
+  reviewflowPr,
+}: ApprovalAutoMergeParams): PullRequestMergeCommitMessage | null => {
+  if (reviewflowPr === null) return null;
+  const { author, automergeLabel: label } = reviewflowPr;
+  if (
+    author === null ||
+    !isBotLogin(author) ||
+    label === null ||
+    !pullRequest.labels.some(({ name }) => name === label) ||
+    pullRequest.autoMerge !== null ||
+    !pullRequest.viewerCanEnableAutoMerge
+  ) {
+    return null;
+  }
+  return reviewflowCommitMessage(pullRequest, reviewflowPr);
+};
+
+/** GitHub refuses an auto-merge on a pull request it can merge right away. */
+const isCleanStatusRefusal = (error: unknown): boolean =>
+  error instanceof Error && error.message.includes("is in clean status");
+
+export interface EnableAutoMergeBeforeApprovalParams {
+  commitMessage: PullRequestMergeCommitMessage;
+  /** the head the approval is for */
+  expectedHeadSha: string;
+  onEdit: (edit: PullRequestEdit) => Promise<void>;
+}
+
+/**
+ * Throws when the approval must not follow. A pull request GitHub can
+ * already merge needs no auto-merge: the approval alone goes, and the bot
+ * follows the approver's merge-by setting.
+ */
+export const enableAutoMergeBeforeApproval = async ({
+  commitMessage,
+  expectedHeadSha,
+  onEdit,
+}: EnableAutoMergeBeforeApprovalParams): Promise<void> => {
+  try {
+    await onEdit({
+      kind: "enableAutoMerge",
+      method: "squash",
+      expectedHeadSha,
+      commitMessage,
+    });
+  } catch (error) {
+    if (isCleanStatusRefusal(error)) return;
+    throw new Error(
+      `Auto-merge could not be enabled in your name, so the approval was not sent: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
+  }
 };

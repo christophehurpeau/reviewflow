@@ -17,12 +17,17 @@ import {
 import { XRegularIcon } from "alouette-icons/phosphor-icons/X";
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { useReviewflowPrRead } from "../dataSource.ts";
 import {
   useDraftText,
   usePullRequestDrafts,
 } from "../services/PullRequestDraftsProvider.tsx";
 import { usePullRequestReviewDraft } from "../services/PullRequestReviewDraftProvider.tsx";
 import { errorToMessage } from "../services/errorToMessage.ts";
+import {
+  approvalAutoMergeCommitMessage,
+  enableAutoMergeBeforeApproval,
+} from "./auto-merge-offer.ts";
 import { PullRequestMarkdownInput } from "./pull-request-markdown-input.tsx";
 
 export interface PullRequestActionProps {
@@ -59,7 +64,9 @@ const submitBlocker = (
  * dialog turns danger while requesting changes. Never offered to the author,
  * whom GitHub lets comment but not review. A review
  * pinned to a head since replaced only comments: a verdict is given on the
- * code as it stands, which the server checks too.
+ * code as it stands, which the server checks too. Approving a bot's pull
+ * request waiting on reviewflow's automerge label enables GitHub's auto-merge
+ * in the reviewer's name first.
  */
 export function PullRequestReviewButton({
   detail,
@@ -78,6 +85,11 @@ export function PullRequestReviewButton({
   const event = headMoved ? "comment" : chosen;
   const blocker = submitBlocker(event, body, comments.length);
   const verdictAccent = event === "requestChanges" ? "danger" : "brand";
+  const reviewflowPr = useReviewflowPrRead(pullRequest)?.value?.pr ?? null;
+  const autoMergeCommitMessage =
+    event === "approve"
+      ? approvalAutoMergeCommitMessage({ pullRequest, reviewflowPr })
+      : null;
 
   return (
     <>
@@ -118,11 +130,19 @@ export function PullRequestReviewButton({
               errorMessageVariant="flat"
               errorToMessage={errorToMessage}
               onPress={async () => {
+                const commitId = shas?.head ?? pullRequest.headSha;
+                if (autoMergeCommitMessage !== null) {
+                  await enableAutoMergeBeforeApproval({
+                    commitMessage: autoMergeCommitMessage,
+                    expectedHeadSha: commitId,
+                    onEdit,
+                  });
+                }
                 await onEdit({
                   kind: "review",
                   event,
                   body,
-                  commitId: shas?.head ?? pullRequest.headSha,
+                  commitId,
                   comments: comments.map(
                     ({ key: _key, ...comment }) => comment,
                   ),
@@ -177,6 +197,11 @@ export function PullRequestReviewButton({
           ) : null}
           {blocker === null ? null : (
             <Text className="text-sm text-muted">{blocker}</Text>
+          )}
+          {autoMergeCommitMessage === null ? null : (
+            <Text className="text-sm text-muted">
+              {`Approving first enables GitHub's auto-merge in your name, squashing into "${autoMergeCommitMessage.title}": GitHub merges once nothing blocks.`}
+            </Text>
           )}
           <View className="gap-xs">
             <Text className="font-body-bold text-sm">

@@ -1,8 +1,20 @@
-import { describe, expect, it } from "vitest";
-import type { AutoMergeOfferParams } from "./auto-merge-offer.ts";
-import { autoMergeOffer } from "./auto-merge-offer.ts";
+import { describe, expect, it, vi } from "vitest";
+import type { PullRequestEdit } from "@reviewflow/sdk";
+import type {
+  ApprovalAutoMergeParams,
+  AutoMergeOfferParams,
+} from "./auto-merge-offer.ts";
+import {
+  approvalAutoMergeCommitMessage,
+  autoMergeOffer,
+  enableAutoMergeBeforeApproval,
+} from "./auto-merge-offer.ts";
 
 const label = ":vertical_traffic_light: automerge";
+
+const commitMessage = { title: "chore(deps): update vitest (#12)", body: "" };
+
+const sha = "a".repeat(40);
 
 const blocked: AutoMergeOfferParams["pullRequest"] = {
   autoMerge: null,
@@ -19,7 +31,7 @@ const offer = (
   autoMergeOffer({
     pullRequest: blocked,
     blockReason: "Blocked: an approving review is required.",
-    reviewflowPr: { automergeLabel: label },
+    reviewflowPr: { automergeLabel: label, autoMergeCommitMessage: null },
     reviewflowReading: false,
     ...overrides,
   });
@@ -37,10 +49,46 @@ describe("autoMergeOffer", () => {
       kind: "available",
       via: { kind: "github" },
     });
-    expect(offer({ reviewflowPr: { automergeLabel: null } })).toEqual({
+    expect(
+      offer({
+        reviewflowPr: { automergeLabel: null, autoMergeCommitMessage: null },
+      }),
+    ).toEqual({
       kind: "available",
       via: { kind: "github" },
     });
+  });
+
+  it("offers GitHub's auto-merge in the viewer's name with reviewflow's commit message when reviewflow wrote it", () => {
+    const via = { kind: "githubWithReviewflowMessage", commitMessage };
+    expect(
+      offer({
+        reviewflowPr: {
+          automergeLabel: label,
+          autoMergeCommitMessage: commitMessage,
+        },
+      }),
+    ).toEqual({ kind: "available", via });
+    expect(
+      offer({
+        reviewflowPr: {
+          automergeLabel: null,
+          autoMergeCommitMessage: commitMessage,
+        },
+      }),
+    ).toEqual({ kind: "available", via });
+  });
+
+  it("keeps reviewflow's label when the repository does not squash, the only merge taking its message", () => {
+    expect(
+      offer({
+        pullRequest: { ...blocked, mergeMethods: ["merge", "rebase"] },
+        reviewflowPr: {
+          automergeLabel: label,
+          autoMergeCommitMessage: commitMessage,
+        },
+      }),
+    ).toEqual({ kind: "available", via: { kind: "reviewflow", label } });
   });
 
   it("waits for reviewflow while it is read, rather than picking GitHub's", () => {
@@ -112,5 +160,133 @@ describe("autoMergeOffer", () => {
       autoMerge,
       cancelVia: null,
     });
+  });
+});
+
+const botPullRequest: ApprovalAutoMergeParams["pullRequest"] = {
+  autoMerge: null,
+  labels: [{ name: label, color: "", description: null }],
+  mergeMethods: ["squash"],
+  viewerCanEnableAutoMerge: true,
+};
+
+const botReviewflowPr: NonNullable<ApprovalAutoMergeParams["reviewflowPr"]> = {
+  author: "renovate[bot]",
+  automergeLabel: label,
+  autoMergeCommitMessage: commitMessage,
+};
+
+const botPr: ApprovalAutoMergeParams = {
+  pullRequest: botPullRequest,
+  reviewflowPr: botReviewflowPr,
+};
+
+describe("approvalAutoMergeCommitMessage", () => {
+  it("enables auto-merge before approving a bot's pull request waiting on reviewflow's label", () => {
+    expect(approvalAutoMergeCommitMessage(botPr)).toEqual(commitMessage);
+    expect(
+      approvalAutoMergeCommitMessage({
+        ...botPr,
+        reviewflowPr: { ...botReviewflowPr, author: "release-bot" },
+      }),
+    ).toEqual(commitMessage);
+  });
+
+  it("leaves a human's request to them", () => {
+    expect(
+      approvalAutoMergeCommitMessage({
+        ...botPr,
+        reviewflowPr: { ...botReviewflowPr, author: "christophehurpeau" },
+      }),
+    ).toBeNull();
+  });
+
+  it("enables nothing without the label, with an auto-merge already set, or what it needs", () => {
+    const pullRequest = botPullRequest;
+    const reviewflowPr = botReviewflowPr;
+    for (const params of [
+      { ...botPr, reviewflowPr: null },
+      { ...botPr, pullRequest: { ...pullRequest, labels: [] } },
+      {
+        ...botPr,
+        pullRequest: {
+          ...pullRequest,
+          autoMerge: {
+            method: "squash" as const,
+            enabledBy: "alice",
+            enabledAt: null,
+          },
+        },
+      },
+      {
+        ...botPr,
+        pullRequest: { ...pullRequest, viewerCanEnableAutoMerge: false },
+      },
+      {
+        ...botPr,
+        pullRequest: { ...pullRequest, mergeMethods: ["merge" as const] },
+      },
+      {
+        ...botPr,
+        reviewflowPr: { ...reviewflowPr, autoMergeCommitMessage: null },
+      },
+      { ...botPr, reviewflowPr: { ...reviewflowPr, author: null } },
+    ]) {
+      expect(approvalAutoMergeCommitMessage(params)).toBeNull();
+    }
+  });
+});
+
+describe("enableAutoMergeBeforeApproval", () => {
+  it("enables a squash auto-merge with the message, on the approved head", async () => {
+    const onEdit = vi.fn<(edit: PullRequestEdit) => Promise<void>>(() =>
+      Promise.resolve(),
+    );
+
+    await enableAutoMergeBeforeApproval({
+      commitMessage,
+      expectedHeadSha: sha,
+      onEdit,
+    });
+
+    expect(onEdit).toHaveBeenCalledWith({
+      kind: "enableAutoMerge",
+      method: "squash",
+      expectedHeadSha: sha,
+      commitMessage,
+    });
+  });
+
+  it("lets the approval go alone on a pull request GitHub can already merge", async () => {
+    const onEdit = vi.fn(() =>
+      Promise.reject(
+        new Error("GitHub refused auto-merge: Pull request is in clean status"),
+      ),
+    );
+
+    await expect(
+      enableAutoMergeBeforeApproval({
+        commitMessage,
+        expectedHeadSha: sha,
+        onEdit,
+      }),
+    ).resolves.toBeUndefined();
+    expect(onEdit).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops the approval on any other refusal, saying so", async () => {
+    const onEdit = vi.fn(() =>
+      Promise.reject(new Error("GitHub refused auto-merge: Head sha changed")),
+    );
+
+    await expect(
+      enableAutoMergeBeforeApproval({
+        commitMessage,
+        expectedHeadSha: sha,
+        onEdit,
+      }),
+    ).rejects.toThrow(
+      "Auto-merge could not be enabled in your name, so the approval was not sent: GitHub refused auto-merge: Head sha changed",
+    );
   });
 });

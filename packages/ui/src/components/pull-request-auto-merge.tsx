@@ -7,7 +7,11 @@ import { ActionButton, Button, Text, View } from "alouette";
 import type { ReactNode } from "react";
 import { useOptionalPullRequestDataSource } from "../dataSource.ts";
 import { errorToMessage } from "../services/errorToMessage.ts";
-import type { AutoMergeOffer, AutoMergeVia } from "./auto-merge-offer.ts";
+import type {
+  AutoMergeOffer,
+  AutoMergeRequestVia,
+  AutoMergeVia,
+} from "./auto-merge-offer.ts";
 
 const methodNames: Record<PullRequestMergeMethod, string> = {
   merge: "merge commit",
@@ -16,17 +20,54 @@ const methodNames: Record<PullRequestMergeMethod, string> = {
 };
 
 const enableEdit = (
-  via: AutoMergeVia,
+  via: AutoMergeRequestVia,
   pullRequest: PullRequestDetail,
   method: PullRequestMergeMethod,
-): PullRequestEdit =>
-  via.kind === "reviewflow"
-    ? { kind: "labels", add: [via.label], remove: [] }
-    : {
+): PullRequestEdit => {
+  switch (via.kind) {
+    case "reviewflow": {
+      return { kind: "labels", add: [via.label], remove: [] };
+    }
+    case "githubWithReviewflowMessage": {
+      return {
+        kind: "enableAutoMerge",
+        method: "squash",
+        expectedHeadSha: pullRequest.headSha,
+        commitMessage: via.commitMessage,
+      };
+    }
+    case "github": {
+      return {
         kind: "enableAutoMerge",
         method,
         expectedHeadSha: pullRequest.headSha,
       };
+    }
+    default: {
+      return via satisfies never;
+    }
+  }
+};
+
+const enableAriaLabel = (
+  via: AutoMergeRequestVia,
+  method: PullRequestMergeMethod,
+): string => {
+  switch (via.kind) {
+    case "reviewflow": {
+      return "Enable auto-merge through reviewflow, which writes the commit message";
+    }
+    case "githubWithReviewflowMessage": {
+      return `Enable GitHub's auto-merge in your name, squashing into "${via.commitMessage.title}"`;
+    }
+    case "github": {
+      return `Enable GitHub's auto-merge (${methodNames[method]})`;
+    }
+    default: {
+      return via satisfies never;
+    }
+  }
+};
 
 const cancelEdit = (via: AutoMergeVia): PullRequestEdit =>
   via.kind === "reviewflow"
@@ -61,7 +102,7 @@ interface AutoMergeProps {
 
 interface EnableAutoMergeButtonProps extends AutoMergeProps {
   offer: Extract<AutoMergeOffer, { kind: "available" | "unavailable" }>;
-  /** the method picked in the merge button, for GitHub's auto-merge */
+  /** the method picked in the merge button, for GitHub's auto-merge without reviewflow's message */
   method: PullRequestMergeMethod;
 }
 
@@ -89,11 +130,7 @@ export function EnableAutoMergeButton({
     <ActionButton
       expectedDurationMs={1000}
       text="Enable auto-merge"
-      aria-label={
-        via.kind === "reviewflow"
-          ? "Enable auto-merge through reviewflow, which writes the commit message"
-          : `Enable GitHub's auto-merge (${methodNames[method]})`
-      }
+      aria-label={enableAriaLabel(via, method)}
       accent="success"
       variant="tonal"
       size="sm"
