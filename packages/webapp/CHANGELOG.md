@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.10.0](https://github.com/christophehurpeau/reviewflow/compare/v7.9.0...v7.10.0) (2026-12-11)
+
+### Features
+
+* make the merge-by setting configurable per organization
+* **reviewflow:** credit commit message co-authors and bot pull request approvers in the squash commit
+
+Version bump for dependency: @reviewflow/modules
+
+
 ## [7.9.0](https://github.com/christophehurpeau/reviewflow/compare/v7.8.0...v7.9.0) (2026-12-11)
 
 ### Features
