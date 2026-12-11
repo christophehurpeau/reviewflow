@@ -84,7 +84,7 @@
     "@lezer/highlight": "1.2.5",
     "@lezer/markdown": "1.8.3",
     "@pierre/diffs": "1.7.2",
-    "@pierre/trees": "1.0.0",
+    "@pierre/trees": "1.1.1",
     "@reviewflow/sdk": "workspace:*",
     "@tanstack/markdown": "1.2.1",
     "alouette-icons": "13.0.2",
