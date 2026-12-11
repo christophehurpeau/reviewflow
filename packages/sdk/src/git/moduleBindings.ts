@@ -128,7 +128,9 @@ interface MatchedImport {
 /**
  * The import a barrel-form re-export (`import d from "./d"; export { d }`)
  * passes on. Matched by position: for a default import, the export entry names
- * it `default` while the import entry carries no name.
+ * it `default` while the import entry carries no name. A namespace import
+ * (`import * as ns from "./n"; export { ns }`) has no position of its own: it
+ * is the one namespace entry of its statement.
  */
 const matchImport = (
   { result }: Parsed,
@@ -138,12 +140,12 @@ const matchImport = (
   const statement = result.module.staticImports.find(
     ({ moduleRequest: request }) => request.start === moduleRequest?.start,
   );
-  const imported =
-    importName.start === null
-      ? undefined
-      : statement?.entries.find(
-          (entry) => entry.importName.start === importName.start,
-        );
+  const imported = statement?.entries.find((entry) =>
+    kindOf(importName) === "All"
+      ? kindOf(entry.importName) === "NamespaceObject"
+      : importName.start !== null &&
+        entry.importName.start === importName.start,
+  );
   if (imported === undefined) return { name, local: null };
   return {
     name: nameOf(imported.importName) ?? "*",
