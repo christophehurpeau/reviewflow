@@ -1,3 +1,4 @@
+import type { CommitCoAuthor } from "@reviewflow/core";
 import type {
   EventsWithRepository,
   RepoContext,
@@ -9,8 +10,13 @@ import type { ReviewflowPrContext } from "../utils/createPullRequestContext";
 import { updatePrIfNeeded } from "./updatePr.ts";
 import { updatePrCommentBodyIfNeeded } from "./updatePrCommentBody.ts";
 import { updateCommentBodyCommitsNotes } from "./utils/body/updateBody.ts";
+import {
+  checkIfSameCoAuthors,
+  findCommitCoAuthors,
+} from "./utils/commitCoAuthors.ts";
 import type { ParsedCommit } from "./utils/commitMessages.ts";
 import { parseCommitMessage } from "./utils/commitMessages.ts";
+import { checkIfIsHuman } from "./utils/mergeBy.ts";
 import { readPullRequestCommits } from "./utils/readPullRequestCommits.ts";
 import syncLabel from "./utils/syncLabel.ts";
 
@@ -18,6 +24,25 @@ interface BreakingChangesCommits {
   commit: RestEndpointMethodTypes["pulls"]["listCommits"]["response"]["data"][number];
   breakingChangesNotes: ParsedCommit["notes"];
 }
+
+interface SyncCommitCoAuthorsOptions {
+  repoContext: RepoContext;
+  reviewflowPrContext: ReviewflowPrContext;
+  coAuthors: CommitCoAuthor[];
+}
+
+/** before the commit message is written from them */
+const syncCommitCoAuthors = async ({
+  repoContext,
+  reviewflowPrContext: { reviewflowPr },
+  coAuthors,
+}: SyncCommitCoAuthorsOptions): Promise<void> => {
+  if (checkIfSameCoAuthors(reviewflowPr.commitCoAuthors, coAuthors)) return;
+  reviewflowPr.commitCoAuthors = coAuthors;
+  await repoContext.appContext.mongoStores.prs.partialUpdateOne(reviewflowPr, {
+    $set: { commitCoAuthors: coAuthors },
+  });
+};
 
 export const readCommitsAndUpdateInfos = async <
   Name extends EventsWithRepository,
@@ -31,6 +56,16 @@ export const readCommitsAndUpdateInfos = async <
   commentBody = reviewflowPrContext.commentBody,
 ): Promise<void> => {
   const commits = await readPullRequestCommits(context, pullRequest);
+
+  await syncCommitCoAuthors({
+    repoContext,
+    reviewflowPrContext,
+    coAuthors: findCommitCoAuthors({
+      commits,
+      pullRequestAuthor: pullRequest.user,
+      checkIsHuman: (account) => checkIfIsHuman(repoContext, account),
+    }),
+  });
 
   const conventionalCommits = await Promise.all(
     commits.map((c) => parseCommitMessage(c.commit.message)),

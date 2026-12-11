@@ -247,6 +247,28 @@ describe("tryToAutomergeFromReschedule", (): void => {
     expect(result).toEqual({ wasMerged: true });
   });
 
+  test("credits the co-authors of the commits in the squash commit", async (): Promise<void> => {
+    const coAuthoredPrContext = createReviewflowPrContext();
+    coAuthoredPrContext.reviewflowPr.commitCoAuthors = [
+      { name: "Pair", email: "pair@example.com" },
+    ];
+
+    await tryToAutomergeFromReschedule({
+      pullRequest: createPullRequest([autoMergeLabel]),
+      context: createContext(),
+      repoContext: createRepoContext(),
+      reviewflowPrContext: coAuthoredPrContext,
+      fromRescheduleTime: "short",
+      fromRescheduleAttempt: 0,
+    });
+
+    expect(merge).toHaveBeenCalledWith(
+      expect.objectContaining({
+        commit_message: "Co-authored-by: Pair <pair@example.com>",
+      }),
+    );
+  });
+
   test("comments once and stops rescheduling when auto merge is not allowed on the repository", async (): Promise<void> => {
     merge.mockRejectedValueOnce(new Error("Pull Request is not mergeable"));
     graphql.mockRejectedValueOnce(
@@ -917,6 +939,33 @@ describe("tryToAutomerge with the merge by setting", (): void => {
 
       expect(graphql).toHaveBeenCalledTimes(1);
       expect(result).toEqual({ wasMerged: false, wasRefused: true });
+    });
+
+    test("keeps github's default body when reviewflow has co-authors but no commit notes", async (): Promise<void> => {
+      mergeBys.set(requesterId, "self");
+      const reviewflowPrContextWithCoAuthors = createMergeByReviewflowPrContext(
+        { autoMergeRequestedBy: requester },
+      );
+      reviewflowPrContextWithCoAuthors.reviewflowPr.commitCoAuthors = [
+        { name: "Pair", email: "pair@example.com" },
+      ];
+
+      const result = await tryToAutomerge({
+        pullRequest: createPullRequestWithAutoMerge({
+          enabledBy: requesterAsUser,
+          commitTitle: null,
+        }),
+        context: createMergeByContext(),
+        repoContext: createMergeByRepoContext(),
+        reviewflowPrContext: reviewflowPrContextWithCoAuthors,
+        stepsState: createStepsState(true),
+      });
+
+      expect(graphql).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        wasMerged: false,
+        mergedRequest: { enabledBy: requesterAsUser },
+      });
     });
 
     test("decides on the setting of who enabled auto-merge, not of the requester", async (): Promise<void> => {

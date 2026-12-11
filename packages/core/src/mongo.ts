@@ -212,6 +212,11 @@ export interface UnresolvedReviewThread {
   reviewId: number | null;
 }
 
+export interface CommitCoAuthor {
+  name: string;
+  email: string;
+}
+
 export interface ReviewflowPr extends MongoBaseModel {
   account: AccountEmbed;
   repo: RepoEmbed;
@@ -267,6 +272,11 @@ export interface ReviewflowPr extends MongoBaseModel {
    * pull request.
    */
   autoMergeCommitMessage?: { title: string; body: string };
+  /**
+   * The authors of the pull request's commits other than its own, credited in
+   * the squash commit. Absent until the bot reads the commits.
+   */
+  commitCoAuthors?: CommitCoAuthor[];
   flowDates?: {
     createdAt: Date;
     openedAt: Date;

@@ -46,6 +46,7 @@ export const syncAutoMergeCommitMessage = async ({
     pullRequest,
     commentBody,
     defaultOptions,
+    coAuthors: reviewflowPr.commitCoAuthors,
   });
   if (
     reviewflowPr.autoMergeCommitMessage?.title === title &&

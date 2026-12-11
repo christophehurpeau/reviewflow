@@ -1,5 +1,5 @@
 import { GraphqlResponseError } from "@octokit/graphql";
-import type { BasicUser } from "@reviewflow/core";
+import type { BasicUser, CommitCoAuthor } from "@reviewflow/core";
 import type {
   EventsWithRepository,
   RepoContext,
@@ -22,6 +22,7 @@ import { createCommitMessageFromCommentBody } from "./createCommitMessage.ts";
 import type { MergeBySelfRefusal } from "./refuseAutoMergeRequest.ts";
 import { refuseAutoMergeRequest } from "./refuseAutoMergeRequest.ts";
 import { requestRestrictedApprovalReviewers } from "./requestRestrictedApprovalReviewers.ts";
+import { formatCoAuthorTrailers } from "./utils/commitCoAuthors.ts";
 import {
   checkIfIsHuman,
   checkIfMergedBySelf,
@@ -87,25 +88,28 @@ interface CheckIsAutoMergeConformingOptions {
   autoMerge: GithubAutoMerge;
   pullRequest: PullRequestWithDecentData;
   commitMessage: [string, string];
+  coAuthors: readonly CommitCoAuthor[] | undefined;
 }
 
 /**
  * An auto-merge enabled without a commit title gets github's default one. The
  * body is compared only when reviewflow has commit notes: otherwise github's
- * default body (the list of commits) would make every auto-merge enabled from
- * github non conforming.
+ * default body (the list of commits, then the co-authors it credits itself)
+ * would make every auto-merge enabled from github non conforming.
  */
 const checkIsAutoMergeConforming = ({
   autoMerge,
   pullRequest,
   commitMessage: [commitHeadline, commitBody],
+  coAuthors,
 }: CheckIsAutoMergeConformingOptions): boolean => {
   const commitTitle: string | null = autoMerge.commit_title;
   const githubDefaultCommitTitle = `${pullRequest.title} (#${pullRequest.number})`;
+  const hasCommitNotes = commitBody !== formatCoAuthorTrailers(coAuthors);
   return (
     autoMerge.merge_method === "squash" &&
     (commitTitle ?? githubDefaultCommitTitle) === commitHeadline &&
-    (commitBody === "" || autoMerge.commit_message === commitBody)
+    (!hasCommitNotes || autoMerge.commit_message === commitBody)
   );
 };
 
@@ -265,10 +269,12 @@ export const mergeOrEnableGithubAutoMerge = async <
     };
   }
 
+  const coAuthors = reviewflowPrContext.reviewflowPr.commitCoAuthors;
   const commitMessage = createCommitMessageFromCommentBody({
     pullRequest,
     commentBody: reviewflowPrContext.commentBody,
     defaultOptions: repoContext.config.prDefaultOptions,
+    coAuthors,
   });
   const [commitHeadline, commitBody] = commitMessage;
 
@@ -280,6 +286,7 @@ export const mergeOrEnableGithubAutoMerge = async <
           autoMerge: pullRequest.auto_merge,
           pullRequest,
           commitMessage,
+          coAuthors,
         })
       ) {
         try {
