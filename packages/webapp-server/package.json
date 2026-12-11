@@ -38,7 +38,7 @@
     "@reviewflow/core": "workspace:*",
     "@reviewflow/modules": "workspace:*",
     "@slack/web-api": "8.6.0",
-    "cookie": "0.7.2",
+    "cookie": "2.0.2",
     "cookie-parser": "1.4.7",
     "express": "5.3.0",
     "jsonwebtoken": "9.0.3",
