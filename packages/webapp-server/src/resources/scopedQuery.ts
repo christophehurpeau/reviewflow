@@ -1,10 +1,7 @@
 import { ResourcesServerError } from "liwi-resources-server";
 import type { Query, QuerySubscription, SubscribeCallback } from "liwi-store";
-import { Logger } from "nightingale-logger";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import type { MembershipScopes } from "./membershipScopes.ts";
-
-const logger = new Logger("reviewflow:webapp-server:scopedQuery");
 
 /** criteria no document matches: what a query selects once its scope is lost */
 export const matchNothing: any = { _id: { $in: [] } };
@@ -26,8 +23,6 @@ export const toScopeOrUndefined = async <Scope>(
 export interface ScopedQueryOptions<Scope> {
   user: AuthenticatedWsUser;
   scopes: MembershipScopes;
-  /** the scope `createQuery` is first given */
-  initialScope: Scope | undefined;
   resolveScope: () => Promise<Scope | undefined>;
   /** `undefined`: a query selecting nothing */
   createQuery: (scope: Scope | undefined) => Query<any, any>;
@@ -50,18 +45,20 @@ const toSubscription = (
  * subscription on a query selecting nothing, so the client drops the rows and
  * gets them back with the membership.
  *
+ * Every `fetch` and every subscription resolves the scope when it starts, never
+ * reusing one resolved earlier: the live updates gate opens a subscription again
+ * long after the query was created, when the memberships may have changed with
+ * nothing watching them.
+ *
  * The swap happens inside the query, so a slot held around it by
- * `withSubscriptionLimits` is neither released nor taken again. A `fetch`
- * resolves the scope again, so it never reads a scope the user has lost.
+ * `withSubscriptionLimits` is neither released nor taken again.
  */
 export const createScopedQuery = <Scope>({
   user,
   scopes,
-  initialScope,
   resolveScope,
   createQuery,
 }: ScopedQueryOptions<Scope>): Query<any, any> => {
-  const initialQuery = createQuery(initialScope);
   const serialize = (scope: Scope | undefined): string =>
     JSON.stringify(scope ?? null);
 
@@ -69,53 +66,54 @@ export const createScopedQuery = <Scope>({
     callback: SubscribeCallback<any, any>,
     mode: "fetchAndSubscribe" | "subscribe",
   ): QuerySubscription => {
-    const first = initialQuery[mode](callback);
-    let inner = first;
-    let scopeKey = serialize(initialScope);
-    let latestRefresh = 0;
+    let inner: QuerySubscription | undefined;
+    let scopeKey: string | undefined;
+    let latestResolution = 0;
     let isStopped = false;
 
-    const refresh = async (): Promise<void> => {
-      const refreshId = ++latestRefresh;
-      let scope: Scope | undefined;
-      try {
-        scope = await resolveScope();
-      } catch (error) {
-        if (!isStopped && refreshId === latestRefresh) {
-          callback(error as Error, []);
-        }
-        return;
-      }
-      if (isStopped || refreshId !== latestRefresh) return;
+    const subscribeOnCurrentScope = async (
+      resolution: number,
+      subscribeMode: "fetchAndSubscribe" | "subscribe",
+    ): Promise<void> => {
+      const scope = await resolveScope();
+      if (isStopped || resolution !== latestResolution) return;
 
       const nextKey = serialize(scope);
       if (nextKey === scopeKey) return;
       scopeKey = nextKey;
-      inner.stop();
-      inner = createQuery(scope).fetchAndSubscribe(callback);
+      inner?.stop();
+      inner = createQuery(scope)[subscribeMode](callback);
+      await inner;
     };
 
+    // watched before the first resolution, so a change during it is not missed
     const unwatch = scopes.watch(user, () => {
-      refresh().catch((error: unknown) => {
-        logger.error("Could not refresh the scope of a subscription", {
-          error,
-        });
-      });
+      const resolution = ++latestResolution;
+      subscribeOnCurrentScope(resolution, "fetchAndSubscribe").catch(
+        (error: unknown) => {
+          if (!isStopped && resolution === latestResolution) {
+            callback(error as Error, []);
+          }
+        },
+      );
     });
+
+    const first = subscribeOnCurrentScope(++latestResolution, mode);
 
     return toSubscription(first, () => {
       isStopped = true;
       unwatch();
-      inner.stop();
+      inner?.stop();
     });
   };
 
   return {
-    changeParams: (params) => {
-      initialQuery.changeParams(params);
+    // the criteria derive from the scope: no params to change
+    changeParams: () => {
+      throw new Error("Method not supported.");
     },
-    changePartialParams: (params) => {
-      initialQuery.changePartialParams(params);
+    changePartialParams: () => {
+      throw new Error("Method not supported.");
     },
     fetch: async (onFulfilled) =>
       createQuery(await resolveScope()).fetch(onFulfilled),

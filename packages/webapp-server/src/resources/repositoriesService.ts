@@ -66,7 +66,6 @@ export const createRepositoriesService = (
       return createScopedQuery({
         user,
         scopes,
-        initialScope: true,
         resolveScope: () => resolveIsAuthorized(mongoStores, accountId, user),
         createQuery,
       });
@@ -92,7 +91,6 @@ export const createRepositoriesService = (
       return createScopedQuery({
         user,
         scopes,
-        initialScope: true,
         resolveScope: () => resolveIsAuthorized(mongoStores, accountId, user),
         createQuery,
       });

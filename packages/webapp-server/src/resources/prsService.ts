@@ -188,7 +188,6 @@ export const createPrsService = (
         return createScopedQuery({
           user,
           scopes,
-          initialScope: accounts,
           resolveScope: () =>
             toScopeOrUndefined(async () =>
               requireAccounts(mongoStores, accountId, user).then(

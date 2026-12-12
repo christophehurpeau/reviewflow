@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MongoStores, Org } from "@reviewflow/core";
+import type { Query } from "liwi-store";
 import { callBotApiForJson } from "../botApi.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import type { MembershipScopes } from "./membershipScopes.ts";
@@ -40,12 +41,22 @@ interface Stores {
   createQueryCollection: ReturnType<typeof vi.fn>;
 }
 
+const fakeQuery = () => ({ fetch: () => Promise.resolve() });
+
+/** a scoped query creates its inner query on its first fetch */
+const fetchQuery = async (
+  query: Query<any, any> | Promise<Query<any, any>>,
+): Promise<void> => {
+  const resolved = await query;
+  await resolved.fetch(() => undefined);
+};
+
 /** the user is a member of org 1, and of nothing else */
 const createStores = (isPaidEnabled = true): Stores => {
   const partialUpdateByKey = vi.fn(() => Promise.resolve());
   const partialUpdateOrgMemberByKey = vi.fn(() => Promise.resolve());
-  const createQuerySingleItem = vi.fn(() => "query");
-  const createQueryCollection = vi.fn(() => "query");
+  const createQuerySingleItem = vi.fn(fakeQuery);
+  const createQueryCollection = vi.fn(fakeQuery);
 
   const mongoStores: any = {
     orgMembers: {
@@ -246,10 +257,12 @@ describe("queryOrgMergeByPolicy", () => {
     vi.mocked(callBotApiForJson).mockResolvedValue({ role: "member" });
     const { mongoStores, createQuerySingleItem } = createStores();
 
-    await createOrgsService(
-      { mongoStores },
-      scopes,
-    ).queries.queryOrgMergeByPolicy({ orgId: 1 }, loggedInUser);
+    await fetchQuery(
+      createOrgsService({ mongoStores }, scopes).queries.queryOrgMergeByPolicy(
+        { orgId: 1 },
+        loggedInUser,
+      ),
+    );
 
     const transformer = transformerOf(createQuerySingleItem);
     expect(transformer(buildOrg(undefined))).toEqual({
@@ -276,7 +289,7 @@ describe("queryOrgPersonalTokensPolicy", () => {
     vi.mocked(callBotApiForJson).mockResolvedValue({ role: "admin" });
     const { mongoStores, createQuerySingleItem } = createStores();
 
-    await query(mongoStores);
+    await fetchQuery(query(mongoStores));
 
     expect(createQuerySingleItem).toHaveBeenCalledWith(
       expect.objectContaining({ criteria: { _id: 1 } }),
@@ -297,7 +310,7 @@ describe("queryOrgPersonalTokensPolicy", () => {
     vi.mocked(callBotApiForJson).mockResolvedValue({ role: "member" });
     const { mongoStores, createQuerySingleItem } = createStores();
 
-    await query(mongoStores);
+    await fetchQuery(query(mongoStores));
 
     expect(transformerOf(createQuerySingleItem)(buildOrg(undefined))).toEqual({
       _id: 1,
@@ -362,9 +375,11 @@ describe("queryMyOrgs", () => {
   it("tells whether each org allows personal tokens", async () => {
     const { mongoStores, createQueryCollection } = createStores();
 
-    await createOrgsService({ mongoStores }, scopes).queries.queryMyOrgs(
-      {},
-      loggedInUser,
+    await fetchQuery(
+      createOrgsService({ mongoStores }, scopes).queries.queryMyOrgs(
+        {},
+        loggedInUser,
+      ),
     );
     const transformer = transformerOf(createQueryCollection);
 

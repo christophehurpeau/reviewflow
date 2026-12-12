@@ -151,12 +151,11 @@ const createHarness = (members: OrgMember[]): Harness => {
         () => slots.acquire(userKey),
         vi.fn(),
       );
-      return {
-        query: limited,
-        subscription: limited.fetchAndSubscribe((error, changes) => {
-          received.push([error, changes]);
-        }),
-      };
+      const subscription = limited.fetchAndSubscribe((error, changes) => {
+        received.push([error, changes]);
+      });
+      await subscription;
+      return { query: limited, subscription };
     },
   };
 
@@ -303,6 +302,32 @@ describe("a prs subscription following the memberships of its user", () => {
     await query.fetch(() => undefined);
 
     expect(harness.lastCriteria()).toBe(JSON.stringify({ _id: { $in: [] } }));
+  });
+
+  it("subscribes again on the current scope, not on the one it was created with", async () => {
+    const harness = createHarness([orgMember(1), orgMember(2)]);
+    const { query, subscription } = await harness.open({
+      accountId: null,
+      bucket: "ready-to-merge",
+    });
+    // keeps the memberships watched while the first one is stopped, as the
+    // live updates gate does
+    await harness.open({ accountId: null, bucket: "drafts" });
+    subscription.stop();
+
+    harness.members = [orgMember(1)];
+    emit(harness, { type: "changed", keys: ["2_42"], next: [] });
+    await settle();
+
+    const reopened: unknown[] = [];
+    await query.fetchAndSubscribe((error, changes) => {
+      changes.forEach((change) => {
+        if (change.type === "initial") reopened.push(...change.initial);
+      });
+    });
+
+    expect(JSON.stringify(reopened)).toContain('"account.id":{"$in":[42,1]}');
+    expect(JSON.stringify(reopened)).not.toContain("[42,1,2]");
   });
 
   it("does not watch a query on the user's own account", async () => {

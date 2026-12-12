@@ -82,7 +82,7 @@ export const createOrgsService = (
   scopes: MembershipScopes,
 ): ServiceResource<OrgsService, AuthenticatedWsUser> => ({
   queries: {
-    queryMyOrgs: async (params, loggedInUser) => {
+    queryMyOrgs: (params, loggedInUser) => {
       const user = requireAuthenticatedUser(loggedInUser);
       const findOrgIds = async (): Promise<number[]> => {
         const orgMembers = await mongoStores.orgMembers.findAll({
@@ -94,7 +94,6 @@ export const createOrgsService = (
       return createScopedQuery({
         user,
         scopes,
-        initialScope: await findOrgIds(),
         resolveScope: findOrgIds,
         createQuery: (orgIds) =>
           mongoStores.orgs.createQueryCollection({
@@ -118,7 +117,6 @@ export const createOrgsService = (
       return createScopedQuery({
         user,
         scopes,
-        initialScope: true,
         resolveScope: () =>
           toScopeOrUndefined(async () => {
             await requireOrgMember(mongoStores, orgId, user);
@@ -144,7 +142,6 @@ export const createOrgsService = (
       return createScopedQuery({
         user,
         scopes,
-        initialScope: true,
         resolveScope: () =>
           toScopeOrUndefined(async () => {
             await requireOrgMember(mongoStores, orgId, user);
@@ -204,7 +201,6 @@ export const createOrgsService = (
       return createScopedQuery({
         user,
         scopes,
-        initialScope: true,
         resolveScope: () =>
           toScopeOrUndefined(async () => {
             await requireOrgMember(mongoStores, orgId, user);
