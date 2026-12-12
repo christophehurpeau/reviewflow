@@ -37,6 +37,12 @@ export const handleRequest = async (
   const method = request.method ?? "GET";
   const url = new URL(request.url ?? "/", "http://localhost");
 
+  // No page may frame the app: a framed app makes its own same-origin calls,
+  // so a foreign page overlaying it could lure the user's clicks into
+  // merging, approving, pushing or removing a worktree (clickjacking).
+  response.setHeader("x-frame-options", "DENY");
+  response.setHeader("content-security-policy", "frame-ancestors 'none'");
+
   const secFetchSite = request.headers["sec-fetch-site"];
   const verdict = judgeRequest({
     host: request.headers.host,
