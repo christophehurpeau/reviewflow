@@ -452,6 +452,16 @@ export interface PullRequestSummary extends PullRequestRef {
 }
 
 /**
+ * `GET /api/prs/summary?repo=<owner/repo>&number=<n>` of a host serving
+ * reviewflow's copy apart from its pull request reads (vigie's daemon): null
+ * without a token, for a pull request reviewflow never handled, or when it
+ * cannot be reached.
+ */
+export interface PullRequestSummaryResponse {
+  summary: PullRequestSummary | null;
+}
+
+/**
  * `GET /api/prs/candidates?repo=<owner/repo>&number=<n>` — what the editors
  * offer, read apart from the detail so the screen does not wait for them: the
  * repository's assignable users alone cost GitHub about half a second.
