@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  rollup: npm:@rollup/wasm-node@4.70.0
+  rollup: npm:@rollup/wasm-node@4.70.1
 
 importers:
 
@@ -3386,8 +3386,8 @@ packages:
       rollup:
         optional: true
 
-  '@rollup/wasm-node@4.70.0':
-    resolution: {integrity: sha512-BAyFWt1lFsQpQfKVYZAW7dkJOnzpBWmaXO2WcdgPsc57Hn7S7YPtTtAVdARL86RVZZfDv51sbFr6LZz/nUiKOA==}
+  '@rollup/wasm-node@4.70.1':
+    resolution: {integrity: sha512-ww9TL12X3ZRdFs8OZRKabAIp4DqD5LbLItEB4eUDBETI5qKLH9cjbP2IkxuImVLR4V8QzOu9OGQrN+ElRtS9Ew==}
     engines: {node: '>=18.0.0', npm: '>=8.0.0'}
     hasBin: true
 
@@ -10158,20 +10158,20 @@ snapshots:
   '@pob/rollup-esbuild@12.2.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)':
     dependencies:
       '@pob/rollup': 8.11.0
-      '@rollup/plugin-node-resolve': 16.0.3(@rollup/wasm-node@4.70.0)
-      '@rollup/plugin-replace': 6.0.3(@rollup/wasm-node@4.70.0)
-      '@rollup/plugin-run': 3.2.0(@rollup/wasm-node@4.70.0)
+      '@rollup/plugin-node-resolve': 16.0.3(@rollup/wasm-node@4.70.1)
+      '@rollup/plugin-replace': 6.0.3(@rollup/wasm-node@4.70.1)
+      '@rollup/plugin-run': 3.2.0(@rollup/wasm-node@4.70.1)
       esbuild: 0.28.2
-      rollup: '@rollup/wasm-node@4.70.0'
+      rollup: '@rollup/wasm-node@4.70.1'
       rollup-config-external-dependencies: 3.0.1
-      rollup-plugin-esbuild: 6.2.1(@rollup/wasm-node@4.70.0)(esbuild@0.28.2)(supports-color@8.1.1)
+      rollup-plugin-esbuild: 6.2.1(@rollup/wasm-node@4.70.1)(esbuild@0.28.2)(supports-color@8.1.1)
       typescript: '@typescript/typescript6@6.0.2'
     transitivePeerDependencies:
       - supports-color
 
   '@pob/rollup@8.11.0':
     dependencies:
-      rollup: '@rollup/wasm-node@4.70.0'
+      rollup: '@rollup/wasm-node@4.70.1'
 
   '@pob/root@29.0.0':
     dependencies:
@@ -10569,38 +10569,38 @@ snapshots:
 
   '@rolldown/pluginutils@1.1.1': {}
 
-  '@rollup/plugin-node-resolve@16.0.3(@rollup/wasm-node@4.70.0)':
+  '@rollup/plugin-node-resolve@16.0.3(@rollup/wasm-node@4.70.1)':
     dependencies:
-      '@rollup/pluginutils': 5.4.0(@rollup/wasm-node@4.70.0)
+      '@rollup/pluginutils': 5.4.0(@rollup/wasm-node@4.70.1)
       '@types/resolve': 1.20.2
       deepmerge: 4.3.1
       is-module: 1.0.0
       resolve: 1.22.12
     optionalDependencies:
-      rollup: '@rollup/wasm-node@4.70.0'
+      rollup: '@rollup/wasm-node@4.70.1'
 
-  '@rollup/plugin-replace@6.0.3(@rollup/wasm-node@4.70.0)':
+  '@rollup/plugin-replace@6.0.3(@rollup/wasm-node@4.70.1)':
     dependencies:
-      '@rollup/pluginutils': 5.4.0(@rollup/wasm-node@4.70.0)
+      '@rollup/pluginutils': 5.4.0(@rollup/wasm-node@4.70.1)
       magic-string: 0.30.21
     optionalDependencies:
-      rollup: '@rollup/wasm-node@4.70.0'
+      rollup: '@rollup/wasm-node@4.70.1'
 
-  '@rollup/plugin-run@3.2.0(@rollup/wasm-node@4.70.0)':
+  '@rollup/plugin-run@3.2.0(@rollup/wasm-node@4.70.1)':
     dependencies:
       '@types/node': 14.18.30
     optionalDependencies:
-      rollup: '@rollup/wasm-node@4.70.0'
+      rollup: '@rollup/wasm-node@4.70.1'
 
-  '@rollup/pluginutils@5.4.0(@rollup/wasm-node@4.70.0)':
+  '@rollup/pluginutils@5.4.0(@rollup/wasm-node@4.70.1)':
     dependencies:
       '@types/estree': 1.0.11
       estree-walker: 2.0.2
       picomatch: 4.0.7
     optionalDependencies:
-      rollup: '@rollup/wasm-node@4.70.0'
+      rollup: '@rollup/wasm-node@4.70.1'
 
-  '@rollup/wasm-node@4.70.0':
+  '@rollup/wasm-node@4.70.1':
     dependencies:
       '@types/estree': 1.0.11
     optionalDependencies:
@@ -14985,13 +14985,13 @@ snapshots:
 
   rollup-config-external-dependencies@3.0.1: {}
 
-  rollup-plugin-esbuild@6.2.1(@rollup/wasm-node@4.70.0)(esbuild@0.28.2)(supports-color@8.1.1):
+  rollup-plugin-esbuild@6.2.1(@rollup/wasm-node@4.70.1)(esbuild@0.28.2)(supports-color@8.1.1):
     dependencies:
       debug: 4.4.3(supports-color@8.1.1)
       es-module-lexer: 1.7.0
       esbuild: 0.28.2
       get-tsconfig: 4.14.0
-      rollup: '@rollup/wasm-node@4.70.0'
+      rollup: '@rollup/wasm-node@4.70.1'
       unplugin-utils: 0.2.5
     transitivePeerDependencies:
       - supports-color
