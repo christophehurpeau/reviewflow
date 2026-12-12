@@ -1,16 +1,21 @@
 import { describe, expect, test } from "vitest";
-import type { JudgedRequest } from "./requestGuard.ts";
-import { judgeRequest } from "./requestGuard.ts";
+import type { LocalRequest } from "./localRequestGuard.ts";
+import { judgeLocalRequest, loopbackOriginsOf } from "./localRequestGuard.ts";
 
-const judge = (request: Partial<JudgedRequest>) =>
-  judgeRequest({
+const devOrigins = loopbackOriginsOf(8085);
+
+const judge = ({
+  allowDevOrigins = false,
+  ...request
+}: Partial<LocalRequest> & { allowDevOrigins?: boolean }) =>
+  judgeLocalRequest({
     api: true,
-    allowDevOrigins: false,
     fromAppClient: false,
+    trustedOrigins: allowDevOrigins ? devOrigins : undefined,
     ...request,
   });
 
-describe("judgeRequest", () => {
+describe("judgeLocalRequest", () => {
   test("accepts loopback hosts on any port and no origin", () => {
     for (const host of [
       "127.0.0.1:7450",
@@ -39,7 +44,7 @@ describe("judgeRequest", () => {
     });
   });
 
-  test("echoes the expo dev origins only in dev", () => {
+  test("echoes the trusted origins only when given", () => {
     for (const origin of ["http://localhost:8085", "http://127.0.0.1:8085"]) {
       expect(
         judge({ host: "localhost:7450", origin, allowDevOrigins: true }),
@@ -74,7 +79,7 @@ describe("judgeRequest", () => {
   test("refuses an api request naming neither its origin nor its site, unless the app sent it", () => {
     expect(judge({ host: "127.0.0.1:7450" })).toEqual({
       allowed: false,
-      reason: "an api request without x-reviewflow-app",
+      reason: "an api request naming neither its origin nor its site",
     });
     expect(judge({ host: "127.0.0.1:7450", fromAppClient: true }).allowed).toBe(
       true,

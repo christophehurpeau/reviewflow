@@ -1,10 +1,14 @@
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { createServer } from "node:http";
-import { appClientHeader } from "@reviewflow/sdk";
+import {
+  appClientHeader,
+  judgeLocalRequest,
+  localServerSecurityHeaders,
+  loopbackOriginsOf,
+} from "@reviewflow/sdk";
 import { appLogger } from "nightingale-app-console";
 import { errorMessage } from "./errorMessage.ts";
 import { bodyTooLargeCode, readBody } from "./readBody.ts";
-import { judgeRequest } from "./requestGuard.ts";
 import type { RouteDeps } from "./routes.ts";
 import { routeApiRequest } from "./routes.ts";
 import { serveStatic } from "./static.ts";
@@ -18,6 +22,14 @@ export interface AppServerOptions extends RouteDeps {
 const logger = appLogger.child("server", "Server");
 
 const preflightMaxAgeSeconds = 600;
+
+/**
+ * The app's expo dev server, pinned by its `start` script: the reviewflow
+ * webapp's own dev server already holds expo's default 8081.
+ */
+export const webappDevPort = 8085;
+
+const devOrigins = loopbackOriginsOf(webappDevPort);
 
 const writeJson = (
   response: ServerResponse,
@@ -38,20 +50,18 @@ export const handleRequest = async (
   const method = request.method ?? "GET";
   const url = new URL(request.url ?? "/", "http://localhost");
 
-  // No page may frame the app: a framed app makes its own same-origin calls,
-  // so a foreign page overlaying it could lure the user's clicks into
-  // merging, approving, pushing or removing a worktree (clickjacking).
-  response.setHeader("x-frame-options", "DENY");
-  response.setHeader("content-security-policy", "frame-ancestors 'none'");
+  for (const [name, value] of Object.entries(localServerSecurityHeaders)) {
+    response.setHeader(name, value);
+  }
 
   const secFetchSite = request.headers["sec-fetch-site"];
-  const verdict = judgeRequest({
+  const verdict = judgeLocalRequest({
     host: request.headers.host,
     origin: request.headers.origin,
     secFetchSite: typeof secFetchSite === "string" ? secFetchSite : undefined,
     fromAppClient: request.headers[appClientHeader] !== undefined,
     api: url.pathname.startsWith("/api/"),
-    allowDevOrigins: options.allowDevOrigins === true,
+    trustedOrigins: options.allowDevOrigins === true ? devOrigins : undefined,
   });
   if (!verdict.allowed) {
     logger.warn("request refused", {

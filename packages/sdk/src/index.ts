@@ -25,6 +25,7 @@ export * from "./github/pullRequestHead.ts";
 export * from "./github/pullRequestRevisions.ts";
 export * from "./github/transport.ts";
 export * from "./api/clientHeader.ts";
+export * from "./api/localRequestGuard.ts";
 export type * from "./api/pullRequest.ts";
 export type * from "./types/entities.ts";
 export type * from "./types/ids.ts";
