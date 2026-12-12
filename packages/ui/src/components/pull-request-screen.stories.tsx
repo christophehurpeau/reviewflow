@@ -192,6 +192,50 @@ export const ReviewMergeBlockedStory: Story = {
   },
 };
 
+export const AutoMergeAskedOfReviewflowStory: Story = {
+  name: "PullRequestScreen Conversation, auto-merge asked of reviewflow",
+  render: () => (
+    <ScreenCase
+      initialTab="timeline"
+      detail={{
+        ...fixtures.detail,
+        pullRequest: {
+          ...fixtures.detail.pullRequest,
+          mergeState: "blocked",
+          mergeMethods: ["squash"],
+          viewerCanEnableAutoMerge: true,
+          labels: [
+            ...fixtures.detail.pullRequest.labels,
+            { name: "automerge", color: "0e8a16", description: null },
+          ],
+        },
+      }}
+      reviewflowPr={{
+        pr: {
+          ...fixtures.reviewflowPr,
+          automergeLabel: "automerge",
+          autoMergeCommitMessage: {
+            title: "feat: cart totals (#42)",
+            body: "",
+          },
+        },
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByText("Auto-merge by reviewflow"),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole("button", { name: "When reviewflow merges" }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole("button", { name: "Cancel auto-merge" }),
+    ).toBeVisible();
+  },
+};
+
 export const ReviewUnknownToReviewflowStory: Story = {
   name: "PullRequestScreen Review, unknown to reviewflow",
   render: () => <ScreenCase initialTab="review" reviewflowPr={{ pr: null }} />,

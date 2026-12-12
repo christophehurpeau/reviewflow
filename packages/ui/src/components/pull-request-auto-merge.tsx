@@ -3,7 +3,15 @@ import type {
   PullRequestEdit,
   PullRequestMergeMethod,
 } from "@reviewflow/sdk";
-import { ActionButton, Button, Text, View } from "alouette";
+import {
+  ActionButton,
+  Button,
+  IconButton,
+  Text,
+  Tooltip,
+  View,
+} from "alouette";
+import { InfoRegularIcon } from "alouette-icons/phosphor-icons/Info";
 import type { ReactNode } from "react";
 import { useOptionalPullRequestDataSource } from "../dataSource.ts";
 import { errorToMessage } from "../services/errorToMessage.ts";
@@ -164,17 +172,23 @@ interface AutoMergeStatusProps extends AutoMergeProps {
   blockReason: string | null;
 }
 
-const enabledText = ({
+const enabledDetails = ({
   autoMerge,
 }: Extract<AutoMergeOffer, { kind: "enabled" }>): string =>
   autoMerge.enabledBy === null
-    ? `Auto-merge enabled (${methodNames[autoMerge.method]})`
-    : `Auto-merge enabled by @${autoMerge.enabledBy} (${methodNames[autoMerge.method]})`;
+    ? `GitHub merges with a ${methodNames[autoMerge.method]} once nothing blocks.`
+    : `Enabled by @${autoMerge.enabledBy}: GitHub merges with a ${methodNames[autoMerge.method]} once nothing blocks.`;
+
+/** the bot waits silently on failing checks and on a restricted approval, trying again on each push, review or check */
+const reviewflowMergesWhen =
+  "reviewflow merges in its own name, or sets GitHub's auto-merge, once no check fails and, on a bot's pull request, once a required approval is given.";
 
 /**
  * In place of the merge button while an auto-merge is set or asked for:
  * GitHub merges by itself, so there is nothing to press but the cancel, and,
  * while only reviewflow's label asks for it, taking it over in one's name.
+ * One short line, to fit beside the tabs: who enabled it and how, or what
+ * reviewflow waits for, is the info button's tooltip.
  */
 export function AutoMergeStatus({
   pullRequest,
@@ -188,48 +202,55 @@ export function AutoMergeStatus({
       ? { kind: "reviewflow", label: offer.label }
       : offer.cancelVia;
   return (
-    <View className="gap-xxs">
-      <View className="flex-row flex-wrap items-center gap-xs">
-        <Text className="text-sm font-body-bold text-success">
-          {offer.kind === "enabled"
-            ? enabledText(offer)
-            : "Auto-merge asked of reviewflow, which merges in its own name"}
-        </Text>
-        {offer.kind === "requested" && offer.via !== null ? (
-          <RequestAutoMergeButton
-            pullRequest={pullRequest}
-            via={offer.via}
-            method={pullRequest.mergeMethods[0] ?? "squash"}
-            text="Enable auto-merge in my name"
-            onEdit={onEdit}
-          />
-        ) : null}
-        {cancelVia === null ? null : (
-          <ActionButton
-            expectedDurationMs={1000}
-            text="Cancel auto-merge"
+    <View className="flex-row flex-wrap items-center gap-xs">
+      <Text className="text-sm font-body-bold text-success">
+        {offer.kind === "enabled"
+          ? "Auto-merge enabled"
+          : "Auto-merge by reviewflow"}
+      </Text>
+      <Tooltip
+        content={(() => {
+          if (offer.kind === "enabled") return enabledDetails(offer);
+          if (blockReason === null) return reviewflowMergesWhen;
+          return `${reviewflowMergesWhen} ${blockReason}`;
+        })()}
+        render={(triggerProps) => (
+          <IconButton
+            {...triggerProps}
+            icon={<InfoRegularIcon />}
+            aria-label={
+              offer.kind === "enabled"
+                ? "Auto-merge details"
+                : "When reviewflow merges"
+            }
             accent="neutral"
             variant="soft"
             size="sm"
-            errorMessageVariant="flat"
-            errorToMessage={errorToMessage}
-            onPress={() => send(cancelEdit(cancelVia))}
           />
         )}
-      </View>
-      {offer.kind === "requested" ? (
-        <>
-          {/* the bot waits silently on failing checks and on a restricted approval, trying again on each push, review or check */}
-          <Text className="text-xs text-muted">
-            reviewflow merges or sets GitHub&apos;s auto-merge once no check
-            fails and, on a bot&apos;s pull request, once a required approval is
-            given.
-          </Text>
-          {blockReason === null ? null : (
-            <Text className="text-xs text-muted">{blockReason}</Text>
-          )}
-        </>
+      />
+      {offer.kind === "requested" && offer.via !== null ? (
+        <RequestAutoMergeButton
+          pullRequest={pullRequest}
+          via={offer.via}
+          method={pullRequest.mergeMethods[0] ?? "squash"}
+          text="Enable in my name"
+          onEdit={onEdit}
+        />
       ) : null}
+      {cancelVia === null ? null : (
+        <ActionButton
+          expectedDurationMs={1000}
+          text="Cancel"
+          aria-label="Cancel auto-merge"
+          accent="neutral"
+          variant="soft"
+          size="sm"
+          errorMessageVariant="flat"
+          errorToMessage={errorToMessage}
+          onPress={() => send(cancelEdit(cancelVia))}
+        />
+      )}
     </View>
   );
 }

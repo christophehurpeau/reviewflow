@@ -54,8 +54,13 @@ export const VariantsStory: StoryObj<typeof PullRequestSideCard> = {
         name: "Enable GitHub's auto-merge (squash)",
       }),
     ).toHaveLength(2);
+    await expect(canvas.getByText("Auto-merge enabled")).toBeVisible();
     await expect(
-      canvas.getByText("Auto-merge enabled by @ada (squash)"),
+      canvas.getByRole("button", {
+        name: "Auto-merge details",
+        description:
+          "Enabled by @ada: GitHub merges with a squash once nothing blocks.",
+      }),
     ).toBeVisible();
     await expect(
       canvas.getByRole("button", { name: "Cancel auto-merge" }),
