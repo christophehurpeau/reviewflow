@@ -139,7 +139,7 @@ const setup = () => {
     connect,
     accounts: () => ["christophehurpeau"],
     onPr: (pr, phase) => prs.push([pr.id, phase]),
-    onPrRemoved: (id) => removed.push(id),
+    onPrRemoved: (id, last) => removed.push(`${id}:${last?.id ?? "none"}`),
     onAccountBoard: (account) => read.push(account),
     onPullRequestChanged: (change) => changes.push(change),
     onStateChanged: (state) => states.push(state),
@@ -458,9 +458,54 @@ describe("follow events", () => {
     board.mockClear();
     stream.push({ type: "prRemoved", id: "a" });
     await flush();
-    expect(removed).toEqual(["a"]);
+    expect(removed).toEqual(["a:a"]);
     await vi.advanceTimersByTimeAsync(boardReadDelayMs);
     expect(board).toHaveBeenCalledTimes(1);
+    follower.close();
+  });
+
+  it("tells the screen of a pull request leaving the scope that its detail changed", async () => {
+    const { stream, follower, changes } = setup();
+    follower.setWatched(true);
+    await flush();
+    stream.push({
+      type: "pr",
+      pr: detail({ id: "a", ownerRepo: "christophehurpeau/x", number: 3 }),
+    });
+    stream.push({ type: "ready" });
+    await flush();
+    stream.push({ type: "prRemoved", id: "a" });
+    // a pull request this follower never saw has no screen to tell
+    stream.push({ type: "prRemoved", id: "unknown" });
+    await flush();
+    expect(changes).toEqual([
+      { ownerRepo: "christophehurpeau/x", number: 3, parts: ["detail"] },
+    ]);
+    follower.close();
+  });
+
+  it("answers the scope's pull requests while live only", async () => {
+    const { stream, follower } = setup();
+    const ref = { ownerRepo: "ChristopheHurpeau/X", number: 3 };
+    follower.setWatched(true);
+    await flush();
+    stream.push({
+      type: "pr",
+      pr: detail({ id: "a", ownerRepo: "christophehurpeau/x", number: 3 }),
+    });
+    await flush();
+    expect(follower.pullRequest(ref)).toBeNull();
+    expect(follower.pullRequests()).toEqual([]);
+
+    stream.push({ type: "ready" });
+    await flush();
+    expect(follower.pullRequest(ref)).toMatchObject({ id: "a" });
+    expect(follower.pullRequests().map((pr) => pr.id)).toEqual(["a"]);
+
+    stream.push({ type: "prRemoved", id: "a" });
+    await flush();
+    expect(follower.pullRequest(ref)).toBeNull();
+    expect(follower.pullRequests()).toEqual([]);
     follower.close();
   });
 

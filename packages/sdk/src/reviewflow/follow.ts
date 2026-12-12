@@ -1,4 +1,4 @@
-import type { PullRequestChange } from "../api/pullRequest.ts";
+import type { PullRequestChange, PullRequestRef } from "../api/pullRequest.ts";
 import { accountOfOwnerRepo } from "./board.ts";
 import { changedPullRequestParts } from "./changedParts.ts";
 import type {
@@ -38,6 +38,13 @@ export interface ReviewflowFollower {
   /** the token changed: the open stream is the old token's */
   restart: () => void;
   state: () => ReviewflowStreamState;
+  /**
+   * reviewflow's last word on a pull request of this connection's scope, while
+   * the stream is live: as fresh as a read of it, without one. Null otherwise.
+   */
+  pullRequest: (ref: PullRequestRef) => ReviewflowPrDetail | null;
+  /** every pull request of this connection's scope while the stream is live, empty otherwise */
+  pullRequests: () => ReviewflowPrDetail[];
   close: () => void;
 }
 
@@ -57,7 +64,12 @@ export interface CreateReviewflowFollowerParams {
   accounts: () => string[];
   /** the scope the stream sent before `ready`, then each later `pr` */
   onPr: (pr: ReviewflowPrDetail, phase: "change" | "scope") => void;
-  onPrRemoved: (id: string) => void;
+  /**
+   * A pull request left the scope, with its last copy when this follower saw
+   * it. Its screen is told its `detail` changed: the review state that took it
+   * out of scope (approving someone else's pull request) is never streamed.
+   */
+  onPrRemoved: (id: string, last: ReviewflowPrDetail | null) => void;
   /** an account's board was read again */
   onAccountBoard: (account: string, groups: ReviewflowGroup[]) => void;
   onBoardError?: (account: string, message: string) => void;
@@ -118,6 +130,8 @@ export const createReviewflowFollower = ({
   const accountOfPr = new Map<string, string>();
   /** kept across connections: a scope sent anew reports what changed meanwhile */
   const lastSeen = new Map<string, ReviewflowPrDetail>();
+  /** the pull requests the current connection streamed, by id */
+  const inScope = new Set<string>();
 
   const setState = (next: ReviewflowStreamState, error?: string): void => {
     if (state === next && error === undefined) return;
@@ -231,6 +245,7 @@ export const createReviewflowFollower = ({
         scheduleEveryBoard(connection, signal);
       } else if (event.type === "pr") {
         accountOfPr.set(event.pr.id, accountOfOwnerRepo(event.pr.ownerRepo));
+        inScope.add(event.pr.id);
         comparePr(event.pr);
         if (ready) {
           onPr(event.pr, "change");
@@ -244,9 +259,18 @@ export const createReviewflowFollower = ({
         }
       } else if (ready) {
         const account = accountOfPr.get(event.id);
+        const last = lastSeen.get(event.id) ?? null;
         accountOfPr.delete(event.id);
         lastSeen.delete(event.id);
-        onPrRemoved(event.id);
+        inScope.delete(event.id);
+        onPrRemoved(event.id, last);
+        if (last !== null) {
+          onPullRequestChanged?.({
+            ownerRepo: last.ownerRepo,
+            number: last.number,
+            parts: ["detail"],
+          });
+        }
         if (account === undefined) scheduleEveryBoard(connection, signal);
         else scheduleBoard(connection, account, signal);
       }
@@ -266,6 +290,7 @@ export const createReviewflowFollower = ({
         return;
       }
       let delayMs = reconnectDelayMs;
+      inScope.clear();
       setState("connecting");
       try {
         const reachedReady = await follow(connection, signal, resetFailures);
@@ -301,6 +326,7 @@ export const createReviewflowFollower = ({
     for (const read of boardReads.values()) clearTimeout(read.timer);
     boardReads.clear();
     accountOfPr.clear();
+    inScope.clear();
     setState("off");
   };
 
@@ -336,6 +362,24 @@ export const createReviewflowFollower = ({
       if (watched || wasOpen) start();
     },
     state: () => state,
+    pullRequest: ({ ownerRepo, number }) => {
+      if (state !== "live") return null;
+      const wanted = ownerRepo.toLowerCase();
+      for (const id of inScope) {
+        const pr = lastSeen.get(id);
+        if (pr?.number === number && pr.ownerRepo.toLowerCase() === wanted) {
+          return pr;
+        }
+      }
+      return null;
+    },
+    pullRequests: () => {
+      if (state !== "live") return [];
+      return [...inScope].flatMap((id) => {
+        const pr = lastSeen.get(id);
+        return pr === undefined ? [] : [pr];
+      });
+    },
     close: () => {
       watched = false;
       clearTimeout(linger);
