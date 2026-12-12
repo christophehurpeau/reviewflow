@@ -77,6 +77,49 @@ const startReview = (mongoStores: MongoStores) =>
     loggedInUser,
   );
 
+describe("getPrHeading", () => {
+  const getPrHeading = (
+    mongoStores: MongoStores,
+    user: AuthenticatedWsUser | undefined,
+  ) =>
+    createPrsService({ mongoStores }, scopes).operations.getPrHeading(
+      { prId: "pr-id" },
+      user,
+    );
+
+  it("names the pull request to a member of its account", async () => {
+    const { mongoStores } = createStores(buildPr({ title: "feat: ship it" }));
+
+    await expect(getPrHeading(mongoStores, loggedInUser)).resolves.toEqual({
+      orgLogin: "org",
+      repoName: "repo",
+      number: 412,
+      title: "feat: ship it",
+      isClosed: false,
+    });
+  });
+
+  it("rejects an unknown pull request, another account, or an unauthenticated caller", async () => {
+    const cases: [
+      ReviewflowPr | undefined,
+      AuthenticatedWsUser | undefined,
+      string,
+    ][] = [
+      [undefined, loggedInUser, "Unknown pull request"],
+      [
+        buildPr({ account: { id: 99, login: "other", type: "Organization" } }),
+        loggedInUser,
+        "You are not a member of this organization",
+      ],
+      [buildPr(), undefined, "Not authenticated"],
+    ];
+    for (const [pr, user, message] of cases) {
+      const { mongoStores } = createStores(pr);
+      await expect(getPrHeading(mongoStores, user)).rejects.toThrow(message);
+    }
+  });
+});
+
 describe("startReview", () => {
   beforeEach(() => {
     createReviewAsUser.mockReset();

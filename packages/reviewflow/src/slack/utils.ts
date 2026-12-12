@@ -48,7 +48,7 @@ export const createPrLink = (
 /**
  * Slack cannot submit the review itself: it would have to act as the reviewer,
  * whose github token only ever exists in the webapp's session. The link opens
- * the webapp, which starts the review and forwards to the pull request.
+ * the webapp, where the reviewer confirms, then goes on to the pull request.
  */
 export const createStartReviewLink = (prId: string): string =>
   createLink(

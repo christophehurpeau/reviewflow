@@ -7,7 +7,11 @@ import {
   toPrSummary,
 } from "@reviewflow/core";
 import type { MongoStores, PrBucketAccount } from "@reviewflow/core";
-import type { PrsService, StartReviewResult } from "@reviewflow/modules";
+import type {
+  PrHeading,
+  PrsService,
+  StartReviewResult,
+} from "@reviewflow/modules";
 import { ResourcesServerError } from "liwi-resources-server";
 import type { ServiceResource } from "liwi-resources-server";
 import { NotFoundError } from "liwi-store";
@@ -29,6 +33,27 @@ import {
   matchNothing,
   toScopeOrUndefined,
 } from "./scopedQuery.ts";
+
+const getPrHeadingForUser = async (
+  mongoStores: MongoStores,
+  prId: string,
+  loggedInUser: AuthenticatedWsUser,
+): Promise<PrHeading> => {
+  const pr = await mongoStores.prs.findByKey(prId);
+  if (!pr) {
+    throw new ResourcesServerError("NOT_FOUND", "Unknown pull request");
+  }
+
+  await requireAccount(mongoStores, pr.account.id, loggedInUser);
+
+  return {
+    orgLogin: pr.account.login,
+    repoName: pr.repo.name,
+    number: pr.pr.number,
+    title: pr.title,
+    isClosed: pr.isClosed,
+  };
+};
 
 const startReviewForUser = async (
   mongoStores: MongoStores,
@@ -199,6 +224,10 @@ export const createPrsService = (
       },
     },
     operations: {
+      getPrHeading: async ({ prId }, loggedInUser) => {
+        const user = requireAuthenticatedUser(loggedInUser);
+        return getPrHeadingForUser(mongoStores, prId, user);
+      },
       startReview: async ({ prId }, loggedInUser) => {
         const user = requireAuthenticatedUser(loggedInUser);
         const key = `${prId}:${user.id}`;
