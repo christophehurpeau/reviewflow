@@ -14,13 +14,15 @@ export const checkIfUserIsBot = (
   return false;
 };
 
+/** only for a login GitHub resolved itself: a `[bot]` suffix cannot be taken by a user account */
+export const isThisBotLogin = (login: string): boolean =>
+  login === `${process.env.REVIEWFLOW_NAME}[bot]`;
+
 export const checkIfIsThisBot = (user: {
   login: string;
   type?: string;
 }): boolean => {
-  return (
-    user.type === "Bot" && user.login === `${process.env.REVIEWFLOW_NAME}[bot]`
-  );
+  return user.type === "Bot" && isThisBotLogin(user.login);
 };
 
 export const areCommitsAllMadeByBots = (

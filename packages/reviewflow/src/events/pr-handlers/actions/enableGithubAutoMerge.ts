@@ -22,16 +22,21 @@ import { createCommitMessageFromCommentBody } from "./createCommitMessage.ts";
 import type { MergeBySelfRefusal } from "./refuseAutoMergeRequest.ts";
 import { refuseAutoMergeRequest } from "./refuseAutoMergeRequest.ts";
 import { requestRestrictedApprovalReviewers } from "./requestRestrictedApprovalReviewers.ts";
+import { isTargetingDefaultBranch } from "./utils/autoApproveLabelChanges.ts";
 import {
   formatCoAuthorTrailers,
   getSquashCoAuthors,
 } from "./utils/commitCoAuthors.ts";
+import hasLabelInPR from "./utils/labels/hasLabelInPR.ts";
 import {
   checkIfIsHuman,
   checkIfMergedBySelf,
   findLastHumanApprover,
 } from "./utils/mergeBy.ts";
-import { checkIsMissingRestrictedApprobation } from "./utils/restrictedApprobation.ts";
+import {
+  checkIsAutoApprovedForHead,
+  checkIsMissingRestrictedApprobation,
+} from "./utils/restrictedApprobation.ts";
 import { calcCodeReviewStep } from "./utils/steps/codeReviewStep.ts";
 
 function getGraphQLErrorMessages(err: unknown): string[] {
@@ -66,6 +71,14 @@ function isAutoMergeNotAllowedGraphQLError(err: unknown): boolean {
 function isPullRequestInCleanStatusGraphQLError(err: unknown): boolean {
   return getGraphQLErrorMessages(err).some((message) =>
     message.includes("is in clean status"),
+  );
+}
+
+// the head moved between the moment the pull request was read and the mutation: the push has its
+// own event, which decides for the new head.
+function isHeadMovedGraphQLError(err: unknown): boolean {
+  return getGraphQLErrorMessages(err).some((message) =>
+    message.includes("expected head oid does not match the current head oid"),
   );
 }
 
@@ -232,13 +245,27 @@ export const mergeOrEnableGithubAutoMerge = async <
       didFailedToEnableAutoMerge: true,
     };
   }
+  const approvedLogins = reviewflowPrContext.reviewflowPr.reviews.approved.map(
+    (approval) => approval.login,
+  );
   if (
     checkIsMissingRestrictedApprobation({
       restrictAutoMergeTo: repoContext.config.restrictAutoMergeTo,
       authorLogin: pullRequest.user?.login,
-      approvedLogins: reviewflowPrContext.reviewflowPr.reviews.approved.map(
-        (approval) => approval.login,
-      ),
+      approvedLogins,
+      isAutoApprovedForHead: checkIsAutoApprovedForHead({
+        hasAutoApproveLabelConfig:
+          repoContext.config.autoApproveLabel !== undefined,
+        hasAutoApproveLabel: hasLabelInPR(
+          pullRequest.labels,
+          repoContext.labels["review/auto-approve"],
+        ),
+        isTargetingDefaultBranch: isTargetingDefaultBranch(pullRequest.base),
+        autoApprovedHeadSha:
+          reviewflowPrContext.reviewflowPr.autoApprovedHeadSha,
+        headSha: pullRequest.head.sha,
+        approvedLogins,
+      }),
     })
   ) {
     await requestRestrictedApprovalReviewers(pullRequest, context, repoContext);
@@ -334,6 +361,7 @@ export const mergeOrEnableGithubAutoMerge = async <
         });
         await enableGithubAutoMergeMutation(context, {
           pullRequestId: pullRequest.node_id,
+          expectedHeadOid: pullRequest.head.sha,
           mergeMethod: "SQUASH",
           commitHeadline,
           commitBody,
@@ -345,6 +373,7 @@ export const mergeOrEnableGithubAutoMerge = async <
             wasAlreadyMerged: true,
           };
         }
+        if (isHeadMovedGraphQLError(error)) return { wasMerged: false };
         throw error;
       }
     }
@@ -453,6 +482,7 @@ export const mergeOrEnableGithubAutoMerge = async <
         owner: pullRequest.base.repo.owner!.login,
         repo: pullRequest.base.repo.name,
         pull_number: pullRequest.number,
+        sha: pullRequest.head.sha,
         commit_title: commitHeadline,
         commit_message: commitBody,
       });
@@ -487,6 +517,7 @@ The pull request must be in a state where requirements have not yet been satisfi
 */
     const response = await enableGithubAutoMergeMutation(context, {
       pullRequestId: pullRequest.node_id,
+      expectedHeadOid: pullRequest.head.sha,
       mergeMethod: "SQUASH",
       commitHeadline,
       commitBody,
@@ -510,6 +541,8 @@ The pull request must be in a state where requirements have not yet been satisfi
         didFailedToEnableAutoMerge: true,
       };
     }
+
+    if (isHeadMovedGraphQLError(error)) return { wasMerged: false };
 
     if (!triedToMerge && isPullRequestInCleanStatusGraphQLError(error)) {
       const mergeResult = await mergeMergeablePullRequest();

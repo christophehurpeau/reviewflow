@@ -9,6 +9,8 @@ export interface AutoMergeRequest {
 
 export interface EnablePullRequestAutoMergeParams {
   pullRequestId: string;
+  /** github refuses to enable auto-merge once the head moved past the commit reviewflow checked */
+  expectedHeadOid: string;
   mergeMethod: "SQUASH";
   commitHeadline: string;
   commitBody: string;
@@ -27,9 +29,10 @@ export const enableGithubAutoMergeMutation = (
   params: EnablePullRequestAutoMergeParams,
 ): Promise<EnablePullRequestAutoMergeResponse> => {
   return context.octokit.graphql<EnablePullRequestAutoMergeResponse>(
-    `mutation EnableGithubAutoMergeMutation($pullRequestId: ID!, $mergeMethod: PullRequestMergeMethod!, $commitHeadline: String!, $commitBody: String!) {
+    `mutation EnableGithubAutoMergeMutation($pullRequestId: ID!, $expectedHeadOid: GitObjectID!, $mergeMethod: PullRequestMergeMethod!, $commitHeadline: String!, $commitBody: String!) {
       enablePullRequestAutoMerge(input: {
         pullRequestId: $pullRequestId,
+        expectedHeadOid: $expectedHeadOid,
         mergeMethod: $mergeMethod,
         commitHeadline: $commitHeadline,
         commitBody: $commitBody

@@ -1,4 +1,9 @@
-import { checkIsMissingRestrictedApprobation } from "../restrictedApprobation.ts";
+import { isTargetingDefaultBranch } from "../autoApproveLabelChanges.ts";
+import hasLabelInPR from "../labels/hasLabelInPR.ts";
+import {
+  checkIsAutoApprovedForHead,
+  checkIsMissingRestrictedApprobation,
+} from "../restrictedApprobation.ts";
 import type { BaseStepState, CalcStepOptions } from "./BaseStepState";
 
 // TODO if was pr draft, requires a new review
@@ -33,10 +38,23 @@ export function calcCodeReviewStep<TeamNames extends string>({
   const approvals = reviewflowPrContext.reviewflowPr.reviews?.approved ?? [];
   const hasApprovals = approvals.length > 0;
 
+  const approvedLogins = approvals.map((approval) => approval.login);
   const isMissingRestrictedApprobation = checkIsMissingRestrictedApprobation({
     restrictAutoMergeTo: repoContext.config.restrictAutoMergeTo,
     authorLogin: pullRequest.user?.login,
-    approvedLogins: approvals.map((approval) => approval.login),
+    approvedLogins,
+    isAutoApprovedForHead: checkIsAutoApprovedForHead({
+      hasAutoApproveLabelConfig:
+        repoContext.config.autoApproveLabel !== undefined,
+      hasAutoApproveLabel: hasLabelInPR(
+        pullRequest.labels,
+        repoContext.labels["review/auto-approve"],
+      ),
+      isTargetingDefaultBranch: isTargetingDefaultBranch(pullRequest.base),
+      autoApprovedHeadSha: reviewflowPrContext.reviewflowPr.autoApprovedHeadSha,
+      headSha: pullRequest.head.sha,
+      approvedLogins,
+    }),
   });
 
   const isMissingApprobation =
