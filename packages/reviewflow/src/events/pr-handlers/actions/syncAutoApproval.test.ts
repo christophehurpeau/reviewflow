@@ -8,6 +8,8 @@ import { syncAutoApproval } from "./syncAutoApproval.ts";
 const botUser = { id: 1, login: "reviewflow-dev[bot]", type: "Bot" };
 const renovateUser = { id: 2, login: "renovate[bot]", type: "Bot" };
 const humanUser = { id: 3, login: "human", type: "User" };
+const suffixBotUser = { id: 8, login: "human-bot", type: "User" };
+const githubActionsUser = { id: 7, login: "github-actions[bot]", type: "Bot" };
 const autoApproveLabel = { id: 10, name: ":white_check_mark: bot approval" };
 
 interface FakeReview {
@@ -394,6 +396,27 @@ describe("syncAutoApproval", () => {
     },
   );
 
+  test("approves a pull request of an account listed in botUsers only it pushed to", async () => {
+    const machineUser = { id: 9, login: "machine", type: "User" };
+    const { context } = createContext(
+      [],
+      [machineUser],
+      [createHeadRefActivity("branch_creation", machineUser)],
+    );
+    await expect(
+      syncAutoApproval({
+        pullRequest: createPullRequest([autoApproveLabel.name], machineUser),
+        context,
+        ...createPersistence(),
+        repoContext: {
+          ...repoContext,
+          config: { ...repoContext.config, botUsers: ["machine"] },
+        },
+        canStartApproving: true,
+      }),
+    ).resolves.toBe("APPROVE");
+  });
+
   test("approves again a renovate pull request rebased without new commits", async () => {
     const { context } = createContext(
       [{ user: botUser, state: "DISMISSED" }],
@@ -428,7 +451,21 @@ describe("syncAutoApproval", () => {
       name: "opened by a person",
       pullRequestUser: humanUser,
       headRefActivities: [createHeadRefActivity("force_push", renovateUser)],
-      reason: "the pull request was not opened by a bot",
+      reason: "the pull request was not opened by a bot the label approves",
+    },
+    {
+      name: "opened by an account whose login ends in -bot",
+      pullRequestUser: suffixBotUser,
+      headRefActivities: [createHeadRefActivity("force_push", suffixBotUser)],
+      reason: "the pull request was not opened by a bot the label approves",
+    },
+    {
+      name: "opened by a workflow",
+      pullRequestUser: githubActionsUser,
+      headRefActivities: [
+        createHeadRefActivity("force_push", githubActionsUser),
+      ],
+      reason: "the pull request was not opened by a bot the label approves",
     },
     {
       name: "whose pushes cannot be read",

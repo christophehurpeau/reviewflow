@@ -25,10 +25,28 @@ export const checkIfIsThisBot = (user: {
   return user.type === "Bot" && isThisBotLogin(user.login);
 };
 
-export const areCommitsAllMadeByBots = (
+/** writers drive it from a workflow of their own branch */
+const GITHUB_ACTIONS_LOGIN = "github-actions[bot]";
+
+/**
+ * A bot whose pull requests the auto-approve label approves without the
+ * `autoApproveLabel` config: a GitHub App, a type GitHub sets itself, or an
+ * account listed in `botUsers`. A login ending in `-bot` is not one: any
+ * account can take it.
+ */
+export const checkIfUserIsTrustedBot = (
+  repoContext: RepoContext,
+  user: Pick<BasicUser, "login" | "type">,
+): boolean => {
+  if (user.type === "Bot") return user.login !== GITHUB_ACTIONS_LOGIN;
+  return repoContext.config.botUsers?.includes(user.login) === true;
+};
+
+export const areCommitsAllMadeByTrustedBots = (
   repoContext: RepoContext,
   commits: RestEndpointMethodTypes["pulls"]["listCommits"]["response"]["data"],
 ): boolean =>
   commits.every(
-    (c) => c.author && checkIfUserIsBot(repoContext, c.author as BasicUser),
+    (c) =>
+      c.author && checkIfUserIsTrustedBot(repoContext, c.author as BasicUser),
   );

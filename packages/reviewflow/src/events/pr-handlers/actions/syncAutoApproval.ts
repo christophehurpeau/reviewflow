@@ -5,9 +5,10 @@ import type {
 } from "../../../context/repoContext";
 import type { RestEndpointMethodTypes } from "../../../octokit.ts";
 import {
-  areCommitsAllMadeByBots,
+  areCommitsAllMadeByTrustedBots,
   checkIfIsThisBot,
   checkIfUserIsBot,
+  checkIfUserIsTrustedBot,
 } from "../../../utils/github/isBotUser.ts";
 import { readCountedApproverIds } from "../../../utils/github/pullRequest/countedApprovals.ts";
 import { getReviewsState } from "../../../utils/github/pullRequest/reviews.ts";
@@ -156,12 +157,12 @@ const readBotPullRequestIneligibilityReason = async <
 }: ReadBotPullRequestIneligibilityReasonParams<Name>): Promise<
   string | null
 > => {
-  if (!areCommitsAllMadeByBots(repoContext, commits)) {
+  if (!areCommitsAllMadeByTrustedBots(repoContext, commits)) {
     return "commits not made by a bot were pushed";
   }
   const author = pullRequest.user;
-  if (!author || !checkIfUserIsBot(repoContext, author)) {
-    return "the pull request was not opened by a bot";
+  if (!author || !checkIfUserIsTrustedBot(repoContext, author)) {
+    return "the pull request was not opened by a bot the label approves";
   }
   return readPushersIneligibilityReason({
     context,

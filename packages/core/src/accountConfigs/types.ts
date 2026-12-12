@@ -138,6 +138,10 @@ export interface Config<TeamNames extends string = any> {
   parsePR?: ParsePR;
   prDefaultOptions: Options;
 
+  /**
+   * Accounts treated as bots. Without `autoApproveLabel`, the auto-approve
+   * label approves their pull requests, as it does a GitHub App's.
+   */
   botUsers?: string[];
   /**
    * Logins (`<app-slug>[bot]`) of the GitHub apps the maintainers installed
