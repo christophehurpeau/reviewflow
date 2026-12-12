@@ -331,6 +331,37 @@ describe("syncAutoApproval", () => {
     });
   });
 
+  test.each([
+    {
+      name: "approves a renovate pull request only renovate pushed to",
+      pusher: renovateUser,
+      expected: "APPROVE",
+    },
+    {
+      name: "does not approve a renovate pull request someone else pushed to",
+      pusher: humanUser,
+      expected: null,
+    },
+  ])(
+    "$name once renovate adds the auto-approve label",
+    async ({ pusher, expected }) => {
+      const { context } = createContext(
+        [],
+        [renovateUser],
+        [createHeadRefActivity("branch_creation", pusher)],
+      );
+      await expect(
+        syncAutoApproval({
+          pullRequest: createPullRequest([autoApproveLabel.name]),
+          context,
+          ...createPersistence(),
+          repoContext,
+          canStartApproving: true,
+        }),
+      ).resolves.toBe(expected);
+    },
+  );
+
   test("approves again a renovate pull request rebased without new commits", async () => {
     const { context } = createContext(
       [{ user: botUser, state: "DISMISSED" }],

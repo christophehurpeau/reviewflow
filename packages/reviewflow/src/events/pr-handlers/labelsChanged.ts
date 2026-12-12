@@ -131,18 +131,14 @@ export default function labelsChanged(
 
         if (context.payload.action === "labeled") {
           if (label.id === autoApproveLabel?.id) {
-            await (repoContext.config.autoApproveLabel
-              ? syncAutoApproval({
-                  pullRequest: updatedPr,
-                  context,
-                  repoContext,
-                  appContext,
-                  reviewflowPrContext,
-                  canStartApproving: true,
-                })
-              : context.octokit.rest.pulls.createReview(
-                  context.pullRequest({ event: "APPROVE" }),
-                ));
+            await syncAutoApproval({
+              pullRequest: updatedPr,
+              context,
+              repoContext,
+              appContext,
+              reviewflowPrContext,
+              canStartApproving: true,
+            });
 
             let labels: PullRequestLabels = updatedPr.labels;
             const autoMergeWithSkipCi =
