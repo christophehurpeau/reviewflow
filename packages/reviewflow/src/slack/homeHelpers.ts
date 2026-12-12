@@ -16,7 +16,7 @@ import {
 import type { KnownBlock } from "@slack/web-api";
 import type { OctokitRestCompat } from "../octokit.ts";
 import { prsUrl } from "../webappUrl.ts";
-import { createLink, createStartReviewLink } from "./utils.ts";
+import { createLink, createStartReviewLink, escapeText } from "./utils.ts";
 
 export type GithubSearchResponse = Awaited<
   ReturnType<OctokitRestCompat["search"]["issuesAndPullRequests"]>
@@ -52,7 +52,9 @@ const maxContextElements = 10;
 /** the viewer reads as themselves where naming them is the point of the segment */
 const slackSelfLabel = "_you_";
 
-const wrapCheckName = (name: string): string => `\`${name}\``;
+/** a backtick in the name would close the code span and let the rest be parsed */
+const wrapCheckName = (name: string): string =>
+  `\`${escapeText(name.replaceAll("`", "'"))}\``;
 
 const createTitleBlock = (title: string): KnownBlock => ({
   type: "section",

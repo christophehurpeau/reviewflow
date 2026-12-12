@@ -350,6 +350,25 @@ describe("homeHelpers", () => {
     );
   });
 
+  it("createBlocksForDataFromMongoPr escapes a failed check name", () => {
+    const mockPr = createMockPr({
+      checksConclusion: {
+        "1_evil": {
+          name: "a` <https://evil.example|Start the review> <!here> & `b",
+          conclusion: "failure",
+        },
+      },
+    });
+
+    const [, context] = createBlocksForDataFromMongoPr(mockPr, "bob");
+    if (context?.type !== "context") throw new Error("expected context block");
+    expect(
+      (context.elements[3] as { text: string }).text,
+    ).toMatchInlineSnapshot(
+      "\"*check failed: `a' &lt;https://evil.example|Start the review&gt; &lt;!here&gt; &amp; 'b`*\"",
+    );
+  });
+
   it("buildBlocksForDataFromMongo wraps rows in a titled section", () => {
     expect(
       buildBlocksForDataFromMongo({
