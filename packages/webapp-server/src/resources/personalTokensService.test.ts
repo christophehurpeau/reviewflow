@@ -176,6 +176,22 @@ describe("createPersonalToken", () => {
     expect(insertOne).not.toHaveBeenCalled();
   });
 
+  it("takes back a token that concurrent creations pushed past the limit", async () => {
+    const { mongoStores, insertOne } = createStores();
+    const deleteByKey = vi.fn(() => Promise.resolve());
+    mongoStores.personalTokens.count = vi
+      .fn()
+      .mockResolvedValueOnce(19)
+      .mockResolvedValueOnce(21);
+    mongoStores.personalTokens.deleteByKey = deleteByKey;
+
+    await expect(create(mongoStores, "vigie")).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+    expect(insertOne).toHaveBeenCalledOnce();
+    expect(deleteByKey).toHaveBeenCalledWith("new-token-id");
+  });
+
   it("requires a session", async () => {
     const { mongoStores } = createStores();
 

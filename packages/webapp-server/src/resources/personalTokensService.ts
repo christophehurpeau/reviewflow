@@ -37,6 +37,18 @@ const activeTokensCriteria = (userId: number): Criteria<PersonalToken> => ({
   revokedAt: { $exists: false },
 });
 
+const countActiveTokens = (
+  mongoStores: MongoStores,
+  userId: number,
+): Promise<number> =>
+  mongoStores.personalTokens.count(activeTokensCriteria(userId));
+
+const tooManyTokensError = (): ResourcesServerError =>
+  new ResourcesServerError(
+    "BAD_REQUEST",
+    `You already have ${maxActiveTokensPerUser} tokens, revoke one first`,
+  );
+
 const toPersonalTokenSummary = ({
   _id,
   name,
@@ -129,17 +141,23 @@ export const createPersonalTokensService = ({
       const validName = validateName(name);
       requireRecentSignIn(user);
 
-      const activeCount = await mongoStores.personalTokens.count(
-        activeTokensCriteria(user.id),
-      );
-      if (activeCount >= maxActiveTokensPerUser) {
-        throw new ResourcesServerError(
-          "BAD_REQUEST",
-          `You already have ${maxActiveTokensPerUser} tokens, revoke one first`,
-        );
+      if (
+        (await countActiveTokens(mongoStores, user.id)) >=
+        maxActiveTokensPerUser
+      ) {
+        throw tooManyTokensError();
       }
 
-      return insertToken(mongoStores, user, validName);
+      // counted again once inserted: concurrent creations all passed the first
+      // count, and the ones that went past the limit are taken back
+      const created = await insertToken(mongoStores, user, validName);
+      if (
+        (await countActiveTokens(mongoStores, user.id)) > maxActiveTokensPerUser
+      ) {
+        await mongoStores.personalTokens.deleteByKey(created._id);
+        throw tooManyTokensError();
+      }
+      return created;
     },
 
     // revoked before the new one exists: a failure in between leaves the
