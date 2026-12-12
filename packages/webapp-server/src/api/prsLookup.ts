@@ -121,7 +121,7 @@ export const lookupPrs = async (
     }
 
     // same rule as the bot, on the repository name alone
-    const config = accountConfigs[account.login] || defaultConfig;
+    const config = accountConfigs[account.id] || defaultConfig;
     if (
       shouldIgnoreRepo(
         repository.fullName.slice(repository.fullName.indexOf("/") + 1),

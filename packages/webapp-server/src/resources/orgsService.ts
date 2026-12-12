@@ -168,7 +168,7 @@ export const createOrgsService = (
       }
       await requireOrgMember(mongoStores, org._id, user);
 
-      const accountConfig = accountConfigs[org.login];
+      const accountConfig = accountConfigs[org._id];
       const slackTeam = org.slackTeamId
         ? await mongoStores.slackTeams.findByKey(org.slackTeamId)
         : undefined;

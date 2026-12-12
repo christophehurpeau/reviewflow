@@ -43,7 +43,7 @@ export const createHandlerOrgChange = <
   app.on(eventName, async (context) => {
     const org = context.payload.organization;
     if (!org) return;
-    const config = accountConfigs[org.login] || defaultConfig;
+    const config = accountConfigs[org.id] || defaultConfig;
     const accountContext = await obtainAccountContext<EventName>(
       appContext,
       context,

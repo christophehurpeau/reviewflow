@@ -19,21 +19,21 @@ interface CacheEntry {
  */
 const cacheDurationMs = 30_000;
 
-const cache = new Map<string, Map<number, CacheEntry>>();
+const cache = new Map<number, Map<number, CacheEntry>>();
 
-const getDefaultDmSettings = (org: string): UserDmSettings["settings"] => {
-  const accountConfig = accountConfigs[org] || defaultConfig;
+const getDefaultDmSettings = (orgId: number): UserDmSettings["settings"] => {
+  const accountConfig = accountConfigs[orgId] || defaultConfig;
   return accountConfig.defaultDmSettings
     ? { ...defaultDmSettings, ...accountConfig.defaultDmSettings }
     : defaultDmSettings;
 };
 
 export const updateCache = (
-  org: string,
+  orgId: number,
   userId: number,
   userDmSettings: MongoInsertType<UserDmSettings>,
 ): MongoInsertType<UserDmSettings> => {
-  const orgDefaultDmSettings = getDefaultDmSettings(org);
+  const orgDefaultDmSettings = getDefaultDmSettings(orgId);
 
   // set defaults to make sure we always have all settings even after an update
   userDmSettings.settings = {
@@ -41,10 +41,10 @@ export const updateCache = (
     ...userDmSettings.settings,
   };
 
-  let orgCache = cache.get(org);
+  let orgCache = cache.get(orgId);
   if (!orgCache) {
     orgCache = new Map();
-    cache.set(org, orgCache);
+    cache.set(orgId, orgCache);
   }
   orgCache.set(userId, {
     userDmSettings,
@@ -56,11 +56,10 @@ export const updateCache = (
 
 export const getUserDmSettings = async (
   mongoStores: MongoStores,
-  org: string,
   orgId: number,
   userId: number,
 ): Promise<MongoInsertType<UserDmSettings>> => {
-  const cacheEntry = cache.get(org)?.get(userId);
+  const cacheEntry = cache.get(orgId)?.get(userId);
   if (cacheEntry && cacheEntry.expiresAt > Date.now()) {
     return cacheEntry.userDmSettings;
   }
@@ -71,10 +70,10 @@ export const getUserDmSettings = async (
   });
 
   if (userDmSettingsConfig) {
-    return updateCache(org, userId, userDmSettingsConfig);
+    return updateCache(orgId, userId, userDmSettingsConfig);
   }
 
-  return updateCache(org, userId, {
+  return updateCache(orgId, userId, {
     orgId,
     userId,
     // oxlint-disable-next-line typescript/consistent-type-assertions

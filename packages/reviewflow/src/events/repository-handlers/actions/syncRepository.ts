@@ -114,7 +114,7 @@ export const syncRepository = async ({
     { touchUpdated: false },
   );
 
-  const config = accountConfigs[owner.login] || defaultConfig;
+  const config = accountConfigs[owner.id] || defaultConfig;
 
   if (!shouldIgnoreRepo(name, config)) {
     const labels = await octokit.paginate(

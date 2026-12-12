@@ -51,7 +51,7 @@ export const createRepositoryHandler = <
     const owner = context.payload.repository?.owner;
     if (!owner) return;
     const repositoryContext = context as ProbotEvent<EventsWithRepository>;
-    const config = accountConfigs[owner.login] || defaultConfig;
+    const config = accountConfigs[owner.id] || defaultConfig;
     const accountContext = await obtainAccountContext(
       appContext,
       repositoryContext,

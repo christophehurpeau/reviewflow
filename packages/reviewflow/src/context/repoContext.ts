@@ -472,7 +472,7 @@ export const obtainRepoContext = <T extends EventsWithRepository>(
   const existingPromise = repoContextsPromise.get(key);
   if (existingPromise) return Promise.resolve(existingPromise);
 
-  let accountConfig = accountConfigs[owner!.login];
+  let accountConfig = accountConfigs[owner!.id];
 
   if (!accountConfig) {
     context.log.info(`using default config for ${owner!.login}`);

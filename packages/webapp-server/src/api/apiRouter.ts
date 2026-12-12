@@ -196,7 +196,7 @@ export default function apiRouter(
         resolved.repository.settings,
         detail.baseRef,
       ),
-      automergeLabel: automergeLabel(resolved.account.login),
+      automergeLabel: automergeLabel(resolved.account.id),
       autoMergeCommitMessage: pr.autoMergeCommitMessage ?? null,
       mergeBy: mergeBy ?? null,
     });

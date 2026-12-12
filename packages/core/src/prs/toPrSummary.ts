@@ -31,7 +31,7 @@ export const readPrChecksAndStatuses = ({
     statusesConclusionRecord,
     result: getFailedOrWaitingChecksAndStatuses(
       { checksConclusionRecord, statusesConclusionRecord },
-      accountConfigs[account.login]?.checksAllowedToFail,
+      accountConfigs[account.id]?.checksAllowedToFail,
     ),
   };
 };
@@ -128,7 +128,7 @@ const selectRequestedReviewers = (
  * Without that label in the account's config, reviewflow cannot tell.
  */
 const canEnableAutoMerge = (pr: ReviewflowPr): boolean => {
-  const label = automergeLabel(pr.account.login);
+  const label = automergeLabel(pr.account.id);
   return (
     !pr.isClosed &&
     !pr.isDraft &&

@@ -150,7 +150,7 @@ describe("syncRepository", () => {
           ...githubRepository,
           name: "devenv",
           full_name: "ornikar/devenv",
-          owner: { id: 2, login: "ornikar", type: "Organization" },
+          owner: { id: 14_105_587, login: "ornikar", type: "Organization" },
         },
       ]),
       repository,

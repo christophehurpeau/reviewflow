@@ -98,7 +98,7 @@ describe("toPrSummary checks", () => {
   it("ignores the checks the account config allows to fail", () => {
     const summary = toPrSummary(
       buildPr({
-        account: { id: 1, login: "ornikar", type: "Organization" },
+        account: { id: 14_105_587, login: "ornikar", type: "Organization" },
         checksConclusion: {
           a: { name: "build", conclusion: "failure" },
         },
@@ -404,9 +404,14 @@ describe("toPrSummary unresolvedThreads", () => {
 });
 
 describe("toPrSummary canEnableAutoMerge", () => {
-  const label = automergeLabel("christophehurpeau") ?? "";
+  const christophehurpeauId = 302_891;
+  const label = automergeLabel(christophehurpeauId) ?? "";
   const ready: Partial<ReviewflowPr> = {
-    account: { id: 1, login: "christophehurpeau", type: "User" },
+    account: {
+      id: christophehurpeauId,
+      login: "christophehurpeau",
+      type: "User",
+    },
     autoMergeCommitMessage: { title: "feat: something (#42)", body: "" },
   };
 

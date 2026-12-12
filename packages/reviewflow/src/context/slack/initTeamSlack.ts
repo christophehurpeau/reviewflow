@@ -158,7 +158,6 @@ export const initTeamSlack = async <TeamNames extends string>(
 
       const userDmSettings = await getUserDmSettings(
         mongoStores,
-        account.login,
         account._id,
         toUser.id,
       );
