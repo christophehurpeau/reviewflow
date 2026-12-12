@@ -7,8 +7,10 @@ import {
   mockAccessToken,
   mockLabels,
   nock,
+  storedPrIdentity,
 } from "../../tests/setup.ts";
 import type { ProbotEvent } from "../probot-types.ts";
+import { createEmptyReviews } from "./utils/groupReviewsWithState.ts";
 
 vi.mock("../../context/slack/initTeamSlack", () => ({
   initTeamSlack: () => Promise.resolve(voidTeamSlack()),
@@ -113,7 +115,22 @@ describe("check_suite.completed", (): void => {
   let probot: Probot;
 
   beforeEach(async () => {
-    probot = await initializeProbotApp();
+    // approved, so that the label is the only thing missing on #30
+    probot = await initializeProbotApp({
+      prs: {
+        findOne: () =>
+          Promise.resolve({
+            ...storedPrIdentity,
+            commentId: 1,
+            reviews: {
+              ...createEmptyReviews(),
+              approved: [{ id: 2, login: "reviewer", type: "User" }],
+            },
+            assignees: [],
+            unresolvedThreads: [],
+          }),
+      },
+    });
     mockAccessToken();
     mockLabels();
   });
