@@ -5,8 +5,10 @@ import {
   applyStreamEvent,
   assembleBoard,
   isPullRequestOnBoard,
+  isReviewRequestOnBoard,
   readAccountBoards,
   withAccountBoard,
+  withoutAnsweredReviewRequests,
 } from "./board.ts";
 import type { ReviewflowGroup, ReviewflowPrDetail } from "./client.ts";
 
@@ -152,6 +154,84 @@ describe("isPullRequestOnBoard", () => {
     expect(isPullRequestOnBoard(null, { ownerRepo: "beta/x", number: 3 })).toBe(
       false,
     );
+  });
+});
+
+describe("answered review requests", () => {
+  const reviewed = { ownerRepo: "Owner/Repo", number: 1 };
+  const requesting = () =>
+    assembleBoard(
+      {
+        owner: {
+          fetchedAt: "2026-10-18T10:00:00.000Z",
+          groups: [
+            group("requesting-attention", [
+              {
+                key: "requested-reviews",
+                total: 4,
+                prs: [
+                  detail({ id: "a", number: 1 }),
+                  detail({ id: "b", number: 2 }),
+                ],
+              },
+              {
+                key: "re-requested-reviews",
+                total: 1,
+                prs: [detail({ id: "a", number: 1 })],
+              },
+            ]),
+            group("mine", [
+              {
+                key: "ready-to-merge",
+                total: 1,
+                prs: [detail({ id: "a", number: 1 })],
+              },
+            ]),
+          ],
+        },
+      },
+      "me",
+    );
+
+  it("tells a pull request in a review request bucket, whatever the owner's case", () => {
+    const { board } = requesting();
+    expect(isReviewRequestOnBoard(board, reviewed)).toBe(true);
+    expect(
+      isReviewRequestOnBoard(board, { ownerRepo: "owner/repo", number: 3 }),
+    ).toBe(false);
+    expect(isReviewRequestOnBoard(null, reviewed)).toBe(false);
+  });
+
+  it("is not a review request in any other bucket", () => {
+    const { board } = withoutAnsweredReviewRequests(requesting(), [reviewed]);
+    expect(isReviewRequestOnBoard(board, reviewed)).toBe(false);
+    expect(isPullRequestOnBoard(board, reviewed)).toBe(true);
+  });
+
+  it("drops answered pull requests from the review request buckets only, totals with them", () => {
+    const { board } = withoutAnsweredReviewRequests(requesting(), [reviewed]);
+    expect(
+      board?.groups.map((g) =>
+        g.buckets.map((bucket) => ({
+          key: bucket.key,
+          total: bucket.total,
+          numbers: bucket.prs.map((pr) => pr.number),
+        })),
+      ),
+    ).toEqual([
+      [
+        { key: "requested-reviews", total: 3, numbers: [2] },
+        { key: "re-requested-reviews", total: 0, numbers: [] },
+      ],
+      [{ key: "ready-to-merge", total: 1, numbers: [1] }],
+    ]);
+  });
+
+  it("answers the board as is when nothing was answered", () => {
+    const response = requesting();
+    expect(withoutAnsweredReviewRequests(response, [])).toBe(response);
+    const empty = { board: null, viewer: "me" };
+    expect(withoutAnsweredReviewRequests(empty, [reviewed])).toBe(empty);
   });
 });
 

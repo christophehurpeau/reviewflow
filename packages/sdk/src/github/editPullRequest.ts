@@ -463,6 +463,8 @@ export interface EditPullRequestOptions {
   logger?: EditLogger;
   /** called by `applyPullRequestEdit` once a viewed mark was written */
   onFileViewed?: (path: string, viewed: boolean) => void;
+  /** called once GitHub recorded a review, with the login GitHub attributed it to */
+  onReviewSubmitted?: (reviewer: string) => void;
 }
 
 interface RepoRef {
@@ -853,7 +855,7 @@ export const editPullRequest = async (
           commitId: edit.commitId,
         });
       }
-      await transport.rest({
+      const review = await transport.rest<{ user: { login: string } | null }>({
         method: "POST",
         path: `${pullPath}/reviews`,
         body: {
@@ -863,6 +865,14 @@ export const editPullRequest = async (
           comments: edit.comments.map(restComment),
         },
       });
+      const reviewer = review?.user?.login;
+      if (reviewer !== undefined) {
+        try {
+          options.onReviewSubmitted?.(reviewer);
+        } catch (error) {
+          options.logger?.error("submitted review not reported", { error });
+        }
+      }
       return null;
     }
     case "applySuggestions": {

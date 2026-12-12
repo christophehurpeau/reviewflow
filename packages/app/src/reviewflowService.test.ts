@@ -13,7 +13,10 @@ import { boardReadDelayMs, fail, lingerMs } from "@reviewflow/sdk";
 import { createMemoryCredentialKey } from "./credentials/memoryKey.test-utils.ts";
 import { createFileCredentialStore } from "./credentials/store.ts";
 import { heartbeatMs } from "./eventStream.ts";
-import { createReviewflowService } from "./reviewflowService.ts";
+import {
+  answeredReviewHoldMs,
+  createReviewflowService,
+} from "./reviewflowService.ts";
 import { routeApiRequest } from "./routes.ts";
 import type { PullRequestOperations, RouteDeps } from "./routes.ts";
 
@@ -129,7 +132,10 @@ const fakeStream = () => {
   };
 };
 
-const setup = (client: Partial<ReviewflowClient> = {}) => {
+const setup = (
+  client: Partial<ReviewflowClient> = {},
+  now = () => new Date("2026-11-06T10:00:00.000Z"),
+) => {
   const stream = fakeStream();
   const store = createFileCredentialStore(
     createMemoryCredentialKey(),
@@ -156,7 +162,7 @@ const setup = (client: Partial<ReviewflowClient> = {}) => {
     store,
     createClient,
     openStream: stream.open,
-    now: () => new Date("2026-11-06T10:00:00.000Z"),
+    now,
   });
   return { service, stream, store, client: fullClient, createClient };
 };
@@ -333,6 +339,104 @@ describe("board", () => {
     service.board(true).catch(() => undefined);
     await flush();
     expect(client.board).toHaveBeenCalledTimes(4);
+    service.close();
+  });
+});
+
+describe("reviewSubmitted", () => {
+  const reviewed = { ownerRepo: "reviewflow/repo", number: 1 };
+
+  const requestedPrs = (board: { board: any }): number[] =>
+    board.board.groups[0].buckets
+      .find((bucket: { key: string }) => bucket.key === "requested-reviews")
+      .prs.map((pr: { number: number }) => pr.number);
+
+  const setupRequesting = (now?: () => Date) => {
+    const reviewflow = { lists: true };
+    const requesting = (account: string): ReviewflowGroup[] => [
+      {
+        key: "requesting-attention",
+        title: "Requesting attention",
+        buckets: [
+          {
+            key: "requested-reviews",
+            title: "Requested reviews",
+            total: account === "reviewflow" && reviewflow.lists ? 1 : 0,
+            prs: account === "reviewflow" && reviewflow.lists ? [detail()] : [],
+          },
+        ],
+      },
+    ];
+    return {
+      reviewflow,
+      ...setup({ board: vi.fn(async (account) => requesting(account)) }, now),
+    };
+  };
+
+  test("the viewer's review drops the request at once, held until reviewflow drops it", async () => {
+    const { service, reviewflow } = setupRequesting();
+    await service.setToken({ url, token });
+    expect(requestedPrs(await service.board(false))).toEqual([1]);
+    const writes: string[] = [];
+    const close = service.subscribe((chunk) => writes.push(chunk));
+    await flush();
+
+    service.reviewSubmitted({ ...reviewed, reviewer: "Me" });
+    const emitted = frames(writes).find((f) => f.event === "board");
+    expect(requestedPrs(emitted!.data)).toEqual([]);
+
+    // a read made before reviewflow processed the review's webhook
+    expect(requestedPrs(await service.board(true))).toEqual([]);
+
+    reviewflow.lists = false;
+    await service.board(true);
+    // requested again later: reviewflow is followed again
+    reviewflow.lists = true;
+    expect(requestedPrs(await service.board(true))).toEqual([1]);
+    close();
+    service.close();
+  });
+
+  test("a review GitHub attributed to another login changes nothing", async () => {
+    const { service } = setupRequesting();
+    await service.setToken({ url, token });
+    await service.board(false);
+    service.reviewSubmitted({ ...reviewed, reviewer: "someone-else" });
+    expect(requestedPrs(await service.board(false))).toEqual([1]);
+    service.close();
+  });
+
+  test("a pull request off the review requests is not held for later", async () => {
+    const { service, reviewflow } = setupRequesting();
+    await service.setToken({ url, token });
+    reviewflow.lists = false;
+    await service.board(false);
+    service.reviewSubmitted({ ...reviewed, reviewer: "me" });
+    reviewflow.lists = true;
+    expect(requestedPrs(await service.board(true))).toEqual([1]);
+    service.close();
+  });
+
+  test("the request comes back after the hold when reviewflow never drops it", async () => {
+    let time = new Date("2026-11-06T10:00:00.000Z").getTime();
+    const { service } = setupRequesting(() => new Date(time));
+    await service.setToken({ url, token });
+    await service.board(false);
+    service.reviewSubmitted({ ...reviewed, reviewer: "me" });
+    time += answeredReviewHoldMs - 1;
+    expect(requestedPrs(await service.board(false))).toEqual([]);
+    time += 1;
+    expect(requestedPrs(await service.board(false))).toEqual([1]);
+    service.close();
+  });
+
+  test("a new token forgets the reviews held", async () => {
+    const { service } = setupRequesting();
+    await service.setToken({ url, token });
+    await service.board(false);
+    service.reviewSubmitted({ ...reviewed, reviewer: "me" });
+    await service.setToken({ url, token });
+    expect(requestedPrs(await service.board(false))).toEqual([1]);
     service.close();
   });
 });

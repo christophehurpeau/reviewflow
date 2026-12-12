@@ -818,6 +818,64 @@ describe("editPullRequest", () => {
     ).rejects.toThrow("Forbidden");
   });
 
+  it("reports the login GitHub attributed a review to", async () => {
+    ghGraphql.mockResolvedValue({
+      data: { repository: { pullRequest: { headRefOid: sha } } },
+      errors: [],
+    });
+    ghRest.mockResolvedValueOnce({ user: { login: "reviewer" } });
+    const onReviewSubmitted = vi.fn();
+
+    await applyPullRequestEdit(
+      transport,
+      {
+        ...ref,
+        edit: {
+          kind: "review",
+          event: "approve",
+          body: "",
+          commitId: sha,
+          comments: [],
+        },
+      },
+      { onReviewSubmitted },
+    );
+
+    expect(onReviewSubmitted).toHaveBeenCalledWith("reviewer");
+  });
+
+  it("logs a review report that throws, the review being recorded", async () => {
+    ghGraphql.mockResolvedValue({ data: {}, errors: [] });
+    ghRest.mockResolvedValueOnce({ user: { login: "reviewer" } });
+    const failure = new Error("board is closed");
+    const logger = { warn: vi.fn(), error: vi.fn() };
+
+    await expect(
+      applyPullRequestEdit(
+        transport,
+        {
+          ...ref,
+          edit: {
+            kind: "review",
+            event: "comment",
+            body: "x",
+            commitId: sha,
+            comments: [],
+          },
+        },
+        {
+          logger,
+          onReviewSubmitted: () => {
+            throw failure;
+          },
+        },
+      ),
+    ).resolves.toBeNull();
+    expect(logger.error).toHaveBeenCalledWith("submitted review not reported", {
+      error: failure,
+    });
+  });
+
   it("hands the logger the thrown error itself when the viewed mark cannot be applied", async () => {
     ghGraphql
       .mockResolvedValueOnce({

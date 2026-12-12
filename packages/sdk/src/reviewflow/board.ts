@@ -145,20 +145,68 @@ export type ReviewflowBoardSnapshot = Record<string, AccountBoard>;
 export const accountOfOwnerRepo = (ownerRepo: string): string =>
   ownerRepo.slice(0, ownerRepo.indexOf("/")).toLowerCase();
 
+const isPullRequest = (
+  pr: Pick<ReviewflowBoardPr, "number" | "ownerRepo">,
+  { ownerRepo, number }: PullRequestRef,
+): boolean =>
+  pr.number === number &&
+  pr.ownerRepo.toLowerCase() === ownerRepo.toLowerCase();
+
 export const isPullRequestOnBoard = (
   board: ReviewflowBoardResponse["board"],
-  { ownerRepo, number }: PullRequestRef,
-): boolean => {
-  const wanted = ownerRepo.toLowerCase();
-  return (
-    board?.groups.some((group) =>
-      group.buckets.some((bucket) =>
-        bucket.prs.some(
-          (pr) => pr.number === number && pr.ownerRepo.toLowerCase() === wanted,
-        ),
-      ),
-    ) ?? false
-  );
+  ref: PullRequestRef,
+): boolean =>
+  board?.groups.some((group) =>
+    group.buckets.some((bucket) =>
+      bucket.prs.some((pr) => isPullRequest(pr, ref)),
+    ),
+  ) ?? false;
+
+/** reviewflow's buckets of a review asked of the viewer, for the first time or again */
+const reviewRequestBuckets = new Set([
+  "requested-reviews",
+  "re-requested-reviews",
+]);
+
+export const isReviewRequestOnBoard = (
+  board: ReviewflowBoardResponse["board"],
+  ref: PullRequestRef,
+): boolean =>
+  board?.groups.some((group) =>
+    group.buckets.some(
+      (bucket) =>
+        reviewRequestBuckets.has(bucket.key) &&
+        bucket.prs.some((pr) => isPullRequest(pr, ref)),
+    ),
+  ) ?? false;
+
+/**
+ * The board without the review requests the viewer answered after it was
+ * read: reviewflow learns of a review from its webhook, seconds later.
+ */
+export const withoutAnsweredReviewRequests = (
+  response: ReviewflowBoardResponse,
+  answered: PullRequestRef[],
+): ReviewflowBoardResponse => {
+  if (response.board === null || answered.length === 0) return response;
+  const isAnswered = (pr: ReviewflowBoardPr): boolean =>
+    answered.some((ref) => isPullRequest(pr, ref));
+  return {
+    ...response,
+    board: {
+      ...response.board,
+      groups: response.board.groups.map((group) => ({
+        ...group,
+        buckets: group.buckets.map((bucket) => {
+          if (!reviewRequestBuckets.has(bucket.key)) return bucket;
+          const prs = bucket.prs.filter((pr) => !isAnswered(pr));
+          const removed = bucket.prs.length - prs.length;
+          if (removed === 0) return bucket;
+          return { ...bucket, total: Math.max(0, bucket.total - removed), prs };
+        }),
+      })),
+    },
+  };
 };
 
 /** Replaces one account's read; the other accounts' are left as they are. */

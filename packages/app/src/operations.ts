@@ -50,8 +50,11 @@ export const operations: PullRequestOperations = {
   fetchPullRequestCandidates,
   fetchPullRequestRevisions,
   parsePullRequestEdit,
-  editPullRequest: (transport, request) =>
-    applyPullRequestEdit(transport, request, { logger: editLogger }),
+  editPullRequest: (transport, request, options) =>
+    applyPullRequestEdit(transport, request, {
+      ...options,
+      logger: editLogger,
+    }),
   readPullRequestDiff,
   readFileAtSha,
   readReadingOrder,

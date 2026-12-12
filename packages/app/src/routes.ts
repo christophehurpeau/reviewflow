@@ -30,6 +30,7 @@ import type {
   DiffReadingOrderResponse,
   DiffStep,
   DiffWhitespace,
+  EditPullRequestOptions,
   EditPullRequestRequest,
   EditPullRequestResponse,
   GitHubTransport,
@@ -139,6 +140,7 @@ export interface PullRequestOperations {
   editPullRequest: (
     transport: GitHubTransport,
     request: EditPullRequestRequest,
+    options: Pick<EditPullRequestOptions, "onReviewSubmitted">,
   ) => Promise<string | null>;
   readPullRequestDiff: (params: {
     checkout: string;
@@ -938,7 +940,10 @@ const handlePrRevisions: Handler = async (
   return ok(await operations.fetchPullRequestRevisions(transport, subjectId));
 };
 
-const handlePrEdit: Handler = async ({ transport, operations }, request) => {
+const handlePrEdit: Handler = async (
+  { transport, operations, reviewflow },
+  request,
+) => {
   if (request.method !== "POST") return notAllowed();
   const payload =
     (await request.readJson()) as Partial<EditPullRequestRequest> | null;
@@ -946,10 +951,15 @@ const handlePrEdit: Handler = async ({ transport, operations }, request) => {
   if (typeof ref === "string") return bad(ref);
   const edit = operations.parsePullRequestEdit(payload?.edit);
   if (typeof edit === "string") return bad(edit);
-  const followUpError = await operations.editPullRequest(transport, {
-    ...ref,
-    edit,
-  });
+  const followUpError = await operations.editPullRequest(
+    transport,
+    { ...ref, edit },
+    {
+      onReviewSubmitted: (reviewer) => {
+        reviewflow.reviewSubmitted({ ...ref, reviewer });
+      },
+    },
+  );
   const body: EditPullRequestResponse = { edited: edit.kind, followUpError };
   return ok(body);
 };

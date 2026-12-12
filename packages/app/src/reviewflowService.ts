@@ -17,10 +17,12 @@ import {
   assembleBoard,
   createReviewflowClient,
   createReviewflowFollower,
+  isReviewRequestOnBoard,
   readAccountBoards,
   readReviewflowStream,
   toBoardPr,
   withAccountBoard,
+  withoutAnsweredReviewRequests,
 } from "@reviewflow/sdk";
 import { appLogger } from "nightingale-app-console";
 import type { CredentialStore } from "./credentials/store.ts";
@@ -48,6 +50,15 @@ export interface SetReviewflowTokenRequest {
 
 export const tokenRefusedCode = "ERR_REVIEWFLOW_TOKEN_REFUSED";
 
+/** how long a review request answered here stays off the board when reviewflow never drops it */
+export const answeredReviewHoldMs = 2 * 60_000;
+
+interface AnsweredReview {
+  ref: PullRequestRef;
+  /** epoch ms */
+  heldUntil: number;
+}
+
 export interface ReviewflowService {
   status: () => ReviewflowConnectionStatus;
   /** verified against reviewflow first; throws a `tokenRefusedCode` error and stores nothing otherwise */
@@ -57,6 +68,12 @@ export interface ReviewflowService {
   clearToken: () => ReviewflowConnectionStatus;
   /** held in memory; read from reviewflow when empty or when `refresh` */
   board: (refresh: boolean) => Promise<ReviewflowBoardResponse>;
+  /**
+   * A review GitHub recorded from this machine. When it is the viewer's, the
+   * pull request leaves their review requests until a read of reviewflow, which
+   * learns of it from its webhook, no longer lists it there.
+   */
+  reviewSubmitted: (review: PullRequestRef & { reviewer: string }) => void;
   /** read from reviewflow at each call, never kept; `account` null spans every account */
   closedPullRequests: (
     account: string | null,
@@ -103,6 +120,7 @@ export const createReviewflowService = ({
   now = () => new Date(),
 }: ReviewflowServiceOptions = {}): ReviewflowService => {
   let snapshot: ReviewflowBoardSnapshot = {};
+  let answeredReviews: AnsweredReview[] = [];
   let streamError: string | null = null;
   /** bumped when the token changes: a read started before belongs to the old one */
   let generation = 0;
@@ -133,9 +151,27 @@ export const createReviewflowService = ({
     };
   };
 
-  const boardResponse = (): ReviewflowBoardResponse => {
+  const readBoardResponse = (): ReviewflowBoardResponse => {
     const { stored } = connection();
     return assembleBoard(snapshot, stored?.login ?? null, stored?.accounts);
+  };
+
+  const boardResponse = (): ReviewflowBoardResponse => {
+    const time = now().getTime();
+    answeredReviews = answeredReviews.filter(
+      ({ heldUntil }) => heldUntil > time,
+    );
+    return withoutAnsweredReviewRequests(
+      readBoardResponse(),
+      answeredReviews.map(({ ref }) => ref),
+    );
+  };
+
+  const forgetReviewsReviewflowCaughtUpWith = (): void => {
+    const { board } = readBoardResponse();
+    answeredReviews = answeredReviews.filter(({ ref }) =>
+      isReviewRequestOnBoard(board, ref),
+    );
   };
 
   const hub = createEventHub({
@@ -177,6 +213,7 @@ export const createReviewflowService = ({
         groups,
         fetchedAt: now().toISOString(),
       });
+      forgetReviewsReviewflowCaughtUpWith();
       emitBoard();
     },
     onBoardError: (account, message) => {
@@ -207,6 +244,7 @@ export const createReviewflowService = ({
     for (const { account, groups } of read.boards) {
       snapshot = withAccountBoard(snapshot, account, { groups, fetchedAt });
     }
+    forgetReviewsReviewflowCaughtUpWith();
     if (read.boards.length === 0 && read.errors.length > 0) {
       throw new Error(
         withoutToken(
@@ -250,6 +288,7 @@ export const createReviewflowService = ({
         store,
       );
       snapshot = {};
+      answeredReviews = [];
       streamError = null;
       follower.restart();
       emitStatus();
@@ -261,6 +300,7 @@ export const createReviewflowService = ({
       generation++;
       writeReviewflowConnection(null, store);
       snapshot = {};
+      answeredReviews = [];
       streamError = null;
       follower.restart();
       emitStatus();
@@ -286,6 +326,17 @@ export const createReviewflowService = ({
         await boardRead.done;
       }
       return boardResponse();
+    },
+
+    reviewSubmitted: ({ reviewer, ...ref }) => {
+      const { stored } = connection();
+      if (stored?.login?.toLowerCase() !== reviewer.toLowerCase()) return;
+      if (!isReviewRequestOnBoard(readBoardResponse().board, ref)) return;
+      answeredReviews.push({
+        ref,
+        heldUntil: now().getTime() + answeredReviewHoldMs,
+      });
+      emitBoard();
     },
 
     closedPullRequests: async (account) => {
