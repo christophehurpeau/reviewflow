@@ -1,3 +1,5 @@
+import { appClientHeader } from "@reviewflow/sdk";
+
 /**
  * Which requests the server answers, judged from two headers.
  *
@@ -16,12 +18,13 @@
  * - **A plain GET from a foreign page** (`<img src>`, `<script src>`), which
  *   browsers send without `Origin`. The response is unreadable, but the route
  *   still runs: a fetch, a GitHub call. `Sec-Fetch-Site` names it cross-site;
- *   an api request so marked is refused. A page is still reachable from a
- *   link: only `/api/` is guarded this way.
+ *   an api request so marked is refused. A browser too old to send
+ *   `Sec-Fetch-Site` names nothing, so an api request with neither header
+ *   must carry `appClientHeader`, which such a page cannot add. A page is
+ *   still reachable from a link: only `/api/` is guarded this way.
  *
  * The Host check accepts any port, so an SSH tunnel to a different local port
- * keeps working. A request with no `Origin` and no `Sec-Fetch-Site` (curl, a
- * native build) is not a browser cross-origin call and passes.
+ * keeps working.
  */
 
 /**
@@ -59,6 +62,8 @@ export interface JudgedRequest {
   host?: string;
   origin?: string;
   secFetchSite?: string;
+  /** `appClientHeader` was sent */
+  fromAppClient: boolean;
   /** an `/api/` route, which acts as the user */
   api: boolean;
   /** `REVIEWFLOW_APP_DEV`: the expo dev server's origins are trusted too */
@@ -69,6 +74,7 @@ export const judgeRequest = ({
   host,
   origin,
   secFetchSite,
+  fromAppClient,
   api,
   allowDevOrigins,
 }: JudgedRequest): RequestVerdict => {
@@ -77,11 +83,16 @@ export const judgeRequest = ({
   }
 
   if (origin === undefined) {
-    if (
-      api &&
-      secFetchSite !== undefined &&
-      crossSiteFetches.has(secFetchSite)
-    ) {
+    if (!api) return { allowed: true, corsOrigin: null };
+    if (secFetchSite === undefined) {
+      return fromAppClient
+        ? { allowed: true, corsOrigin: null }
+        : {
+            allowed: false,
+            reason: `an api request without ${appClientHeader}`,
+          };
+    }
+    if (crossSiteFetches.has(secFetchSite)) {
       return { allowed: false, reason: `a ${secFetchSite} request` };
     }
     return { allowed: true, corsOrigin: null };

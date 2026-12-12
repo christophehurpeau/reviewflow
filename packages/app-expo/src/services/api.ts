@@ -1,8 +1,15 @@
+import { appClientHeader } from "@reviewflow/sdk";
 import { serverBaseUrl } from "./serverBaseUrl.ts";
 
 const url = (path: string, query?: Record<string, string>): string => {
   const search = query === undefined ? "" : `?${new URLSearchParams(query)}`;
   return `${serverBaseUrl()}${path}${search}`;
+};
+
+const appFetch = (input: string, init?: RequestInit): Promise<Response> => {
+  const headers = new Headers(init?.headers);
+  headers.set(appClientHeader, "1");
+  return fetch(input, { ...init, headers });
 };
 
 const unreachable = (error: unknown): Error =>
@@ -31,7 +38,7 @@ const send = async (
 ): Promise<Response> => {
   let response: Response;
   try {
-    response = await fetch(url(path, query), init);
+    response = await appFetch(url(path, query), init);
   } catch (error) {
     if (init?.signal?.aborted) throw error;
     throw unreachable(error);
@@ -88,7 +95,7 @@ export const requestAnswer = async (
 ): Promise<{ status: number; body: unknown }> => {
   let response: Response;
   try {
-    response = await fetch(url(path), {
+    response = await appFetch(url(path), {
       method,
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),

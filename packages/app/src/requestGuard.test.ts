@@ -3,7 +3,12 @@ import type { JudgedRequest } from "./requestGuard.ts";
 import { judgeRequest } from "./requestGuard.ts";
 
 const judge = (request: Partial<JudgedRequest>) =>
-  judgeRequest({ api: true, allowDevOrigins: false, ...request });
+  judgeRequest({
+    api: true,
+    allowDevOrigins: false,
+    fromAppClient: false,
+    ...request,
+  });
 
 describe("judgeRequest", () => {
   test("accepts loopback hosts on any port and no origin", () => {
@@ -13,7 +18,7 @@ describe("judgeRequest", () => {
       "[::1]:7450",
       "LOCALHOST",
     ]) {
-      expect(judge({ host })).toEqual({
+      expect(judge({ host, fromAppClient: true })).toEqual({
         allowed: true,
         corsOrigin: null,
       });
@@ -64,6 +69,17 @@ describe("judgeRequest", () => {
         false,
       );
     }
+  });
+
+  test("refuses an api request naming neither its origin nor its site, unless the app sent it", () => {
+    expect(judge({ host: "127.0.0.1:7450" })).toEqual({
+      allowed: false,
+      reason: "an api request without x-reviewflow-app",
+    });
+    expect(judge({ host: "127.0.0.1:7450", fromAppClient: true }).allowed).toBe(
+      true,
+    );
+    expect(judge({ host: "127.0.0.1:7450", api: false }).allowed).toBe(true);
   });
 
   test("lets a foreign link open a page, and same-origin or typed requests through", () => {

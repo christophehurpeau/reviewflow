@@ -1,5 +1,6 @@
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { createServer } from "node:http";
+import { appClientHeader } from "@reviewflow/sdk";
 import { appLogger } from "nightingale-app-console";
 import { errorMessage } from "./errorMessage.ts";
 import { bodyTooLargeCode, readBody } from "./readBody.ts";
@@ -48,6 +49,7 @@ export const handleRequest = async (
     host: request.headers.host,
     origin: request.headers.origin,
     secFetchSite: typeof secFetchSite === "string" ? secFetchSite : undefined,
+    fromAppClient: request.headers[appClientHeader] !== undefined,
     api: url.pathname.startsWith("/api/"),
     allowDevOrigins: options.allowDevOrigins === true,
   });
@@ -69,7 +71,7 @@ export const handleRequest = async (
   if (method === "OPTIONS") {
     response.writeHead(204, {
       "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS",
-      "access-control-allow-headers": "content-type",
+      "access-control-allow-headers": `content-type, ${appClientHeader}`,
       "access-control-max-age": String(preflightMaxAgeSeconds),
     });
     response.end();
