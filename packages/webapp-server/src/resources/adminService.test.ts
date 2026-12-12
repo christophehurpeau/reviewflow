@@ -8,6 +8,8 @@ const adminUser: AuthenticatedWsUser = {
   id: 1_234_567,
   login: "jane-doe",
   accessToken: "token",
+  sessionId: "session-id",
+  signedInAt: Date.now(),
 };
 
 const adminInEditor: AuthenticatedWsUser = {
@@ -19,6 +21,8 @@ const otherUser: AuthenticatedWsUser = {
   id: 42,
   login: "someone",
   accessToken: "token",
+  sessionId: "session-id",
+  signedInAt: Date.now(),
 };
 
 const createStores = () => {

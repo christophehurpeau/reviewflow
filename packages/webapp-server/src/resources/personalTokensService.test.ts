@@ -4,12 +4,17 @@ import { ResourcesServerError } from "liwi-resources-server";
 import { NotFoundError } from "liwi-store";
 import { hashPersonalToken } from "../auth/personalTokens.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
-import { createPersonalTokensService } from "./personalTokensService.ts";
+import {
+  createPersonalTokensService,
+  maxSignInAgeToMintTokenMs,
+} from "./personalTokensService.ts";
 
 const loggedInUser: AuthenticatedWsUser = {
   id: 42,
   login: "christophehurpeau",
   accessToken: "gh-token",
+  sessionId: "session-id",
+  signedInAt: Date.now(),
 };
 
 const activeCriteria = { userId: 42, revokedAt: { $exists: false } };
@@ -65,6 +70,14 @@ const createStores = ({
 };
 
 const unauthenticated = expect.objectContaining({ code: "UNAUTHENTICATED" });
+const reauthenticationRequired = expect.objectContaining({
+  code: "REAUTHENTICATION_REQUIRED",
+});
+
+const signedInLongAgo: AuthenticatedWsUser = {
+  ...loggedInUser,
+  signedInAt: Date.now() - maxSignInAgeToMintTokenMs - 1000,
+};
 
 describe("queryMyPersonalTokens", () => {
   it("lists the user's active tokens, newest first", () => {
@@ -264,5 +277,47 @@ describe("regeneratePersonalToken", () => {
         mongoStores,
       }).operations.regeneratePersonalToken({ tokenId: "token-id" }, undefined),
     ).rejects.toEqual(unauthenticated);
+  });
+});
+
+describe("minting a token from an old sign in", () => {
+  it("asks to sign in again before creating a token", async () => {
+    const { mongoStores, insertOne } = createStores();
+
+    await expect(
+      createPersonalTokensService({
+        mongoStores,
+      }).operations.createPersonalToken({ name: "vigie" }, signedInLongAgo),
+    ).rejects.toEqual(reauthenticationRequired);
+    expect(insertOne).not.toHaveBeenCalled();
+  });
+
+  it("asks to sign in again before regenerating, and keeps the old token", async () => {
+    const { mongoStores, insertOne, partialUpdateByKey } = createStores({
+      revocable: existingToken,
+    });
+
+    await expect(
+      createPersonalTokensService({
+        mongoStores,
+      }).operations.regeneratePersonalToken(
+        { tokenId: "token-id" },
+        signedInLongAgo,
+      ),
+    ).rejects.toEqual(reauthenticationRequired);
+    expect(partialUpdateByKey).not.toHaveBeenCalled();
+    expect(insertOne).not.toHaveBeenCalled();
+  });
+
+  it("still lets the user revoke a token", async () => {
+    const { mongoStores, partialUpdateByKey } = createStores({
+      revocable: existingToken,
+    });
+
+    await createPersonalTokensService({
+      mongoStores,
+    }).operations.revokePersonalToken({ tokenId: "token-id" }, signedInLongAgo);
+
+    expect(partialUpdateByKey).toHaveBeenCalledOnce();
   });
 });

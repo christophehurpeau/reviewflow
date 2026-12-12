@@ -17,6 +17,15 @@ const userAgent = "vitest";
 const notStartedHere = "GitHub+sign+in+expired+or+was+not+started+here.";
 const mongoStores = createFakeAuthSessions().mongoStores as MongoStores;
 
+vi.mock("@octokit/rest", () => ({
+  Octokit: class {
+    users = {
+      getAuthenticated: () =>
+        Promise.resolve({ data: { id: 42, login: "someone" } }),
+    };
+  },
+}));
+
 vi.mock("../auth/githubToken.ts", () => ({
   isGithubTokenGranted: vi.fn(),
   revokeGithubToken: vi.fn(() => Promise.resolve()),
@@ -107,6 +116,54 @@ describe("login", () => {
   });
 });
 
+describe("login with a session", () => {
+  const signedInHeaders = async (): Promise<Record<string, string>> => ({
+    ...headers(),
+    cookie: `${authCookieName}=${await signAuthCookie(
+      mongoStores,
+      { id: 42, login: "someone", accessToken: "gh-token", time: 0 },
+      userAgent,
+    )}`,
+  });
+
+  it("goes straight to the asked page", async () => {
+    const response = await callApp(createApp(), {
+      method: "GET",
+      url: "/app/login?returnTo=%2Fsettings%2Ftokens",
+      headers: await signedInHeaders(),
+    });
+
+    expect(response.location).toBe("http://localhost:8081/settings/tokens");
+  });
+
+  it("goes through github again when asked to reauthenticate", async () => {
+    const response = await callApp(createApp(), {
+      method: "GET",
+      url: "/app/login?reauth=1&returnTo=%2Fsettings%2Ftokens",
+      headers: await signedInHeaders(),
+    });
+
+    expect(response.location).toMatch(
+      /^https:\/\/github\.com\/login\/oauth\/authorize/,
+    );
+    expect(stateOf(response.location).returnTo).toBe("/settings/tokens");
+  });
+
+  it.each([
+    "//evil.example.com",
+    "/\\evil.example.com",
+    "https://evil.example.com",
+  ])("drops a return path outside the webapp: %s", async (returnTo) => {
+    const response = await callApp(createApp(), {
+      method: "GET",
+      url: `/app/login?reauth=1&returnTo=${encodeURIComponent(returnTo)}`,
+      headers: headers(),
+    });
+
+    expect(stateOf(response.location).returnTo).toBeUndefined();
+  });
+});
+
 describe("login-response", () => {
   it("refuses a callback whose browser did not start the sign in", async () => {
     const getToken = vi.spyOn(githubAuth.oauth2, "getToken");
@@ -191,6 +248,38 @@ describe("login-response", () => {
           cookie.includes("Path=/app/login-response"),
       ),
     ).toBe(true);
+  });
+});
+
+describe("login-response replacing a session", () => {
+  it("ends the session the browser had, and returns to the asked page", async () => {
+    vi.spyOn(githubAuth.oauth2, "getToken").mockResolvedValue({
+      token: { access_token: "new-gh-token" },
+    } as never);
+    const previousToken = await signAuthCookie(
+      mongoStores,
+      { id: 42, login: "someone", accessToken: "gh-token", time: 0 },
+      userAgent,
+    );
+
+    const response = await callApp(createApp(), {
+      method: "GET",
+      url: callbackUrl({ nonce: "nonce-1", returnTo: "/settings/tokens" }),
+      headers: {
+        ...headers(),
+        cookie: `${githubOAuthNonceCookie.name}=nonce-1; ${authCookieName}=${previousToken}`,
+      },
+    });
+
+    expect(response.location).toBe("http://localhost:8081/settings/tokens");
+    await expect(
+      verifyAuthCookie(mongoStores, previousToken, userAgent),
+    ).resolves.toBeUndefined();
+    expect(revokeGithubToken).toHaveBeenCalledWith("gh-token");
+    const newCookie = setCookies(response.headers).find((cookie) =>
+      cookie.startsWith(`${authCookieName}=ey`),
+    );
+    expect(newCookie).toBeDefined();
   });
 });
 

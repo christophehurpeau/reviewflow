@@ -1,5 +1,6 @@
 import type {
   AdminService,
+  AuthSessionsService,
   OrgsService,
   PersonalTokensService,
   PrsService,
@@ -65,6 +66,12 @@ const createPersonalTokensServiceClient =
     },
   });
 
+const createAuthSessionsServiceClient =
+  createResourceClientService<AuthSessionsService>("authSessions", {
+    queries: { queryMyAuthSessions: null },
+    operations: { revokeAuthSession: null, revokeOtherAuthSessions: null },
+  });
+
 const createAdminServiceClient = createResourceClientService<AdminService>(
   "admin",
   {
@@ -80,6 +87,7 @@ interface ReviewflowServices {
   repositoriesService: RepositoriesService;
   prsService: PrsService;
   personalTokensService: PersonalTokensService;
+  authSessionsService: AuthSessionsService;
 }
 
 const ReviewflowServicesContext = createContext<ReviewflowServices | undefined>(
@@ -110,6 +118,7 @@ export function ReviewflowServicesProvider({
     repositoriesService: createRepositoriesServiceClient(transportClient),
     prsService: createPrsServiceClient(transportClient),
     personalTokensService: createPersonalTokensServiceClient(transportClient),
+    authSessionsService: createAuthSessionsServiceClient(transportClient),
   }));
 
   return (

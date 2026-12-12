@@ -324,6 +324,8 @@ export interface PersonalToken extends MongoBaseModel {
 export interface AuthSession extends MongoBaseModel {
   userId: number;
   client: "browser" | "editor";
+  /** shown to tell the sessions of a user apart; absent for an editor */
+  userAgent?: string;
   /** when the jwt expires: the ttl index drops the session then */
   expiresAt: Date;
   /** last time github confirmed the access token in the jwt is still granted */
@@ -361,7 +363,7 @@ export interface MongoStores {
   prs: MongoSubscribeStore<ReviewflowPr>;
   installationsEvents: MongoStore<InstallationEvent>;
   personalTokens: MongoSubscribeStore<PersonalToken>;
-  authSessions: MongoStore<AuthSession>;
+  authSessions: MongoSubscribeStore<AuthSession>;
   // prEvents: MongoStore<PrEventsModel>;
 }
 
@@ -603,6 +605,6 @@ export default function init(): InitializedMongoStores {
     prs: createMongoSubscribeStore(prs),
     installationsEvents,
     personalTokens: createMongoSubscribeStore(personalTokens),
-    authSessions,
+    authSessions: createMongoSubscribeStore(authSessions),
   };
 }

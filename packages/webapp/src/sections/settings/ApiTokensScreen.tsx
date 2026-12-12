@@ -22,6 +22,7 @@ interface ApiTokensScreenProps {
   onCreate: (name: string) => Promise<CreatedPersonalToken>;
   onRegenerate: (tokenId: string) => Promise<CreatedPersonalToken>;
   onRevoke: (tokenId: string) => Promise<void>;
+  onReauthenticate: () => void;
 }
 
 export function ApiTokensScreen({
@@ -33,6 +34,7 @@ export function ApiTokensScreen({
   onCreate,
   onRegenerate,
   onRevoke,
+  onReauthenticate,
 }: ApiTokensScreenProps): ReactNode {
   return (
     <Screen title="API tokens" backLabel="Back to settings" onBack={onBack}>
@@ -54,6 +56,7 @@ export function ApiTokensScreen({
                         onCreate={onCreate}
                         onRegenerate={onRegenerate}
                         onRevoke={onRevoke}
+                        onReauthenticate={onReauthenticate}
                       />
                     )}
                   </ResourceView>

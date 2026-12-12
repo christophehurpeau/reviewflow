@@ -18,3 +18,9 @@ export const websocketUrl = (): string => {
 export const goToLogin = (): void => {
   globalThis.location.href = serverUrl("/app/login");
 };
+
+/** through github even with a session, then back to `returnTo` */
+export const goToReauthentication = (returnTo: string): void => {
+  const query = new URLSearchParams({ reauth: "1", returnTo });
+  globalThis.location.href = serverUrl(`/app/login?${query.toString()}`);
+};

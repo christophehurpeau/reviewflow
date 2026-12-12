@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { MongoStores } from "@reviewflow/core";
+import cookieParser from "cookie-parser";
+import express from "express";
 import type { AuthInfo } from "../auth/authCookie.ts";
 import { verifyAuthCookie, vscodeUserAgent } from "../auth/authCookie.ts";
+import { callApp } from "../tests/callRouter.ts";
 import { createFakeAuthSessions } from "../tests/fakeAuthSessions.ts";
 import type { VscodeAuthState } from "./vscode-auth.ts";
-import {
+import vscodeAuth, {
   buildVscodeAuthState,
   buildVscodeErrorRedirect,
   createVscodeRedirect,
@@ -12,6 +15,11 @@ import {
   redeemCode,
   renderEditorHandoffPage,
 } from "./vscode-auth.ts";
+
+vi.mock("../auth/githubToken.ts", () => ({
+  isGithubTokenGranted: vi.fn(),
+  revokeGithubToken: vi.fn(() => Promise.resolve()),
+}));
 
 const authInfo: AuthInfo = {
   id: 42,
@@ -190,5 +198,46 @@ describe("renderEditorHandoffPage", () => {
 
     expect(page).not.toContain("<script>alert(1)</script>");
     expect(page).toContain("&quot;&gt;&lt;script&gt;");
+  });
+});
+
+describe("POST /app/vscode/logout", () => {
+  const createApp = (): express.Express => {
+    const app = express();
+    app.use(cookieParser());
+    const router = express.Router();
+    vscodeAuth(router, mongoStores);
+    app.use("/app", router);
+    return app;
+  };
+
+  it("ends the editor session, so a copy of its token stops working", async () => {
+    const redirect = await createVscodeRedirect(
+      mongoStores,
+      authInfo,
+      authState(),
+    );
+    const token = redeemCode(codeOf(redirect))!;
+
+    const response = await callApp(createApp(), {
+      method: "POST",
+      url: "/app/vscode/logout",
+      headers: { authorization: `Bearer ${token}`, host: "localhost:3000" },
+    });
+
+    expect(response.status).toBe(204);
+    await expect(
+      verifyAuthCookie(mongoStores, token, vscodeUserAgent),
+    ).resolves.toBeUndefined();
+  });
+
+  it("answers the same without a token", async () => {
+    const response = await callApp(createApp(), {
+      method: "POST",
+      url: "/app/vscode/logout",
+      headers: { host: "localhost:3000" },
+    });
+
+    expect(response.status).toBe(204);
   });
 });

@@ -31,22 +31,35 @@ interface LoginState {
   nonce: string;
   /** the state built by buildVscodeAuthState, when an editor asked for the sign in */
   editor?: string;
+  returnTo?: string;
 }
 
-const parseLoginState = (
-  rawState: unknown,
-): { nonce: unknown; vscodeState: VscodeAuthState | undefined } => {
-  if (typeof rawState !== "string") {
-    return { nonce: undefined, vscodeState: undefined };
-  }
+/** a path of the webapp only: anything else would make the sign in an open redirect */
+const isWebappPath = (value: unknown): value is string =>
+  typeof value === "string" &&
+  value.startsWith("/") &&
+  !value.startsWith("//") &&
+  !value.startsWith("/\\") &&
+  value.length <= 200;
+
+interface ParsedLoginState {
+  nonce: unknown;
+  vscodeState: VscodeAuthState | undefined;
+  returnTo: string;
+}
+
+const parseLoginState = (rawState: unknown): ParsedLoginState => {
+  const invalid = { nonce: undefined, vscodeState: undefined, returnTo: "/" };
+  if (typeof rawState !== "string") return invalid;
   try {
     const parsed = JSON.parse(rawState) as Partial<LoginState> | null;
     return {
       nonce: parsed?.nonce,
       vscodeState: parseVscodeAuthState(parsed?.editor),
+      returnTo: isWebappPath(parsed?.returnTo) ? parsed.returnTo : "/",
     };
   } catch {
-    return { nonce: undefined, vscodeState: undefined };
+    return invalid;
   }
 };
 
@@ -131,12 +144,19 @@ export default function auth(router: Router, mongoStores: MongoStores): void {
         req.query.client === "vscode" && typeof req.query.state === "string"
           ? req.query.state
           : undefined;
+      const returnTo = isWebappPath(req.query.returnTo)
+        ? req.query.returnTo
+        : undefined;
+      // asked by an operation that needs a recent sign in: the session there is
+      // not enough, github has to prove the account again
+      const isReauthentication = req.query.reauth === "1";
 
       if (
         !vscodeState &&
+        !isReauthentication &&
         (await getAuthInfoFromCookie(mongoStores, req, res))
       ) {
-        res.redirect(webappUrl("/"));
+        res.redirect(webappUrl(returnTo ?? "/"));
         return;
       }
 
@@ -155,6 +175,7 @@ export default function auth(router: Router, mongoStores: MongoStores): void {
                     : "vscode",
                 )
               : undefined,
+            returnTo,
           } satisfies LoginState),
         }),
       );
@@ -179,7 +200,7 @@ export default function auth(router: Router, mongoStores: MongoStores): void {
 
   router.get("/login-response", async (req, res, next) => {
     try {
-      const { nonce, vscodeState } = parseLoginState(req.query.state);
+      const { nonce, vscodeState, returnTo } = parseLoginState(req.query.state);
       const isStartedHere = consumeOAuthNonce(
         req,
         res,
@@ -234,6 +255,18 @@ export default function auth(router: Router, mongoStores: MongoStores): void {
         return;
       }
 
+      // signing in again replaces the session this browser had: left behind,
+      // any copy of its cookie would stay valid
+      const previousCookie: string | undefined = req.cookies[authCookieName];
+      if (previousCookie) {
+        await endAuthSession(
+          mongoStores,
+          previousCookie,
+          req.headers["user-agent"],
+          { keepGithubToken: authInfo.accessToken },
+        );
+      }
+
       const token = await signAuthCookie(
         mongoStores,
         authInfo,
@@ -246,7 +279,7 @@ export default function auth(router: Router, mongoStores: MongoStores): void {
         sameSite: "lax",
       });
 
-      res.redirect(webappUrl("/"));
+      res.redirect(webappUrl(returnTo));
     } catch (error) {
       next(error);
     }

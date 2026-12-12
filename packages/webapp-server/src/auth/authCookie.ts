@@ -64,9 +64,11 @@ export const signAuthToken = async (
   audience: string,
 ): Promise<string> => {
   const now = Date.now();
+  const isEditor = audience === vscodeUserAgent;
   const session = await mongoStores.authSessions.insertOne({
     userId: authInfo.id,
-    client: audience === vscodeUserAgent ? "editor" : "browser",
+    client: isEditor ? "editor" : "browser",
+    userAgent: isEditor ? undefined : audience,
     expiresAt: new Date(now + tokenTtlSeconds * 1000),
     githubTokenCheckedAt: new Date(now),
   });
@@ -165,6 +167,11 @@ export const verifyAuthCookie = async (
   return authInfo;
 };
 
+interface EndAuthSessionOptions {
+  /** the github token of the session replacing this one, which must survive */
+  keepGithubToken?: string;
+}
+
 /**
  * Ends the session of this token for every copy of it, and revokes the github
  * access token it carries, which would otherwise stay usable by whoever read
@@ -174,6 +181,7 @@ export const endAuthSession = async (
   mongoStores: MongoStores,
   token: string,
   userAgent: string | undefined,
+  { keepGithubToken }: EndAuthSessionOptions = {},
 ): Promise<void> => {
   const authInfo = await readAuthToken(token, userAgent);
   if (!authInfo) return;
@@ -181,5 +189,7 @@ export const endAuthSession = async (
   await mongoStores.authSessions.deleteByKey(authInfo.sessionId, {
     userId: authInfo.id,
   });
-  await revokeGithubToken(authInfo.accessToken);
+  if (authInfo.accessToken !== keepGithubToken) {
+    await revokeGithubToken(authInfo.accessToken);
+  }
 };

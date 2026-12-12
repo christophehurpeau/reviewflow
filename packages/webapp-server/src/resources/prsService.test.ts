@@ -30,6 +30,8 @@ const loggedInUser: AuthenticatedWsUser = {
   id: 42,
   login: "christophehurpeau",
   accessToken: "gh-token",
+  sessionId: "session-id",
+  signedInAt: Date.now(),
 };
 
 const buildPr = (overrides: Partial<ReviewflowPr> = {}): ReviewflowPr =>

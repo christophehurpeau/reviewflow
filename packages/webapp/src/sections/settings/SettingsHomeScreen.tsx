@@ -12,6 +12,7 @@ import {
   useHeldList,
 } from "alouette";
 import { KeyRegularIcon } from "alouette-icons/phosphor-icons/Key";
+import { MonitorRegularIcon } from "alouette-icons/phosphor-icons/Monitor";
 import { ShieldCheckRegularIcon } from "alouette-icons/phosphor-icons/ShieldCheck";
 import type { ReactNode } from "react";
 import type { ResourceResult } from "react-liwi";
@@ -60,6 +61,7 @@ interface SettingsHomeScreenProps {
   onSelectUser: () => void;
   onSelectOrg: (org: OrgSummary) => void;
   onSelectApiTokens: () => void;
+  onSelectSessions: () => void;
   /** hides the entry only: the server refuses everyone else */
   isAdmin: boolean;
   onSelectAdmin: () => void;
@@ -71,6 +73,7 @@ export function SettingsHomeScreen({
   onSelectUser,
   onSelectOrg,
   onSelectApiTokens,
+  onSelectSessions,
   isAdmin,
   onSelectAdmin,
 }: SettingsHomeScreenProps): ReactNode {
@@ -80,12 +83,24 @@ export function SettingsHomeScreen({
       <ListHoldScope>
         <View className="gap-l">
           <ListSection title="Your account">
-            <PressableListItem onPress={onSelectUser}>
-              <View className="flex-row items-center gap-m">
-                <Avatar name={userLogin} size="sm" />
-                <Text className="font-body-bold">{userLogin}</Text>
-              </View>
-            </PressableListItem>
+            <View className="gap-xs">
+              <PressableListItem onPress={onSelectUser}>
+                <View className="flex-row items-center gap-m">
+                  <Avatar name={userLogin} size="sm" />
+                  <Text className="font-body-bold">{userLogin}</Text>
+                </View>
+              </PressableListItem>
+              <PressableListItem onPress={onSelectSessions}>
+                <View className="flex-row items-center gap-m">
+                  <Icon
+                    icon={<MonitorRegularIcon />}
+                    size={20}
+                    className="text-muted"
+                  />
+                  <Text className="font-body-bold">Sessions</Text>
+                </View>
+              </PressableListItem>
+            </View>
           </ListSection>
 
           <ListSection title="Your organizations">

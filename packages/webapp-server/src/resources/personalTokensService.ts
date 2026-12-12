@@ -4,6 +4,7 @@ import type {
   PersonalTokenSummary,
   PersonalTokensService,
 } from "@reviewflow/modules";
+import { reauthenticationRequiredCode } from "@reviewflow/modules";
 import { ResourcesServerError } from "liwi-resources-server";
 import type { ServiceResource } from "liwi-resources-server";
 import type { Criteria } from "liwi-store";
@@ -15,6 +16,21 @@ import { requireAuthenticatedUser } from "./requireAuth.ts";
 
 const maxNameLength = 100;
 const maxActiveTokensPerUser = 20;
+
+/**
+ * A token never expires, while a session can be a copy of a stolen cookie:
+ * minting one needs a github sign in recent enough to prove the account.
+ */
+export const maxSignInAgeToMintTokenMs = 10 * 60 * 1000;
+
+const requireRecentSignIn = (user: AuthenticatedWsUser): void => {
+  if (Date.now() - user.signedInAt > maxSignInAgeToMintTokenMs) {
+    throw new ResourcesServerError(
+      reauthenticationRequiredCode,
+      "Sign in again with GitHub to create a token",
+    );
+  }
+};
 
 const activeTokensCriteria = (userId: number): Criteria<PersonalToken> => ({
   userId,
@@ -111,6 +127,7 @@ export const createPersonalTokensService = ({
     createPersonalToken: async ({ name }, loggedInUser) => {
       const user = requireAuthenticatedUser(loggedInUser);
       const validName = validateName(name);
+      requireRecentSignIn(user);
 
       const activeCount = await mongoStores.personalTokens.count(
         activeTokensCriteria(user.id),
@@ -129,6 +146,7 @@ export const createPersonalTokensService = ({
     // user without a token, never with the old one still valid
     regeneratePersonalToken: async ({ tokenId }, loggedInUser) => {
       const user = requireAuthenticatedUser(loggedInUser);
+      requireRecentSignIn(user);
       const revoked = await revokeOwnToken(mongoStores, user.id, tokenId);
       return insertToken(mongoStores, user, revoked.name);
     },

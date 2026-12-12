@@ -44,6 +44,8 @@ describe("getAuthenticatedUser", () => {
       id: 42,
       login: "someone",
       accessToken: "gh-token",
+      sessionId: expect.any(String),
+      signedInAt: 0,
       isEditorSession: false,
     });
   });

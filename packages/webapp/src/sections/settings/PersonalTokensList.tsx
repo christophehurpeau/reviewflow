@@ -2,6 +2,7 @@ import type {
   CreatedPersonalToken,
   PersonalTokenSummary,
 } from "@reviewflow/modules";
+import { reauthenticationRequiredCode } from "@reviewflow/modules";
 import {
   Button,
   ExternalLinkText,
@@ -14,6 +15,7 @@ import {
   Menu,
   MenuItem,
   Modal,
+  QuestionAlertDialog,
   Separator,
   SimpleVForm,
   Text,
@@ -25,6 +27,7 @@ import { ArrowsClockwiseRegularIcon } from "alouette-icons/phosphor-icons/Arrows
 import { DotsThreeRegularIcon } from "alouette-icons/phosphor-icons/DotsThree";
 import { PlusRegularIcon } from "alouette-icons/phosphor-icons/Plus";
 import { TrashRegularIcon } from "alouette-icons/phosphor-icons/Trash";
+import { ResourcesServerError } from "liwi-resources-client";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { NotEnabledMessage } from "#/components/not-enabled-message.tsx";
@@ -54,6 +57,10 @@ const formatLastUse = ({
     ? `last used ${formatDate(lastUsedAt)} from ${lastUsedIp}`
     : `last used ${formatDate(lastUsedAt)}`;
 };
+
+const isReauthenticationRequired = (error: unknown): boolean =>
+  error instanceof ResourcesServerError &&
+  error.code === reauthenticationRequiredCode;
 
 const submitErrorToMessage = (error: unknown): string =>
   error instanceof FormValidationError
@@ -211,6 +218,8 @@ interface PersonalTokensListProps {
   onCreate: (name: string) => Promise<CreatedPersonalToken>;
   onRegenerate: (tokenId: string) => Promise<CreatedPersonalToken>;
   onRevoke: (tokenId: string) => Promise<void>;
+  /** leaves the app for the github sign in, which comes back to this screen */
+  onReauthenticate: () => void;
 }
 
 export function PersonalTokensList({
@@ -219,10 +228,27 @@ export function PersonalTokensList({
   onCreate,
   onRegenerate,
   onRevoke,
+  onReauthenticate,
 }: PersonalTokensListProps): ReactNode {
   const [isCreating, setIsCreating] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingAction>();
   const [revealedToken, setRevealedToken] = useState<string>();
+  const [needsReauthentication, setNeedsReauthentication] = useState(false);
+
+  const mintToken = async (
+    mint: () => Promise<CreatedPersonalToken>,
+    close: () => void,
+  ): Promise<void> => {
+    try {
+      const created = await mint();
+      close();
+      setRevealedToken(created.token);
+    } catch (error: unknown) {
+      if (!isReauthenticationRequired(error)) throw error;
+      close();
+      setNeedsReauthentication(true);
+    }
+  };
 
   const closePendingAction = (): void => {
     setPendingAction(undefined);
@@ -274,11 +300,14 @@ export function PersonalTokensList({
         onClose={() => {
           setIsCreating(false);
         }}
-        onCreate={async (name) => {
-          const created = await onCreate(name);
-          setIsCreating(false);
-          setRevealedToken(created.token);
-        }}
+        onCreate={(name) =>
+          mintToken(
+            () => onCreate(name),
+            () => {
+              setIsCreating(false);
+            },
+          )
+        }
       />
       <WarningAlertDialog
         expectedDurationMs={100}
@@ -290,9 +319,8 @@ export function PersonalTokensList({
         onCancel={closePendingAction}
         onConfirm={async () => {
           if (!pendingAction) return;
-          const created = await onRegenerate(pendingAction.token._id);
-          closePendingAction();
-          setRevealedToken(created.token);
+          const tokenId = pendingAction.token._id;
+          await mintToken(() => onRegenerate(tokenId), closePendingAction);
         }}
       >
         {`"${pendingAction?.token.name}" stops working immediately and is replaced by a new token.`}
@@ -313,6 +341,20 @@ export function PersonalTokensList({
       >
         {`"${pendingAction?.token.name}" stops working immediately.`}
       </WarningAlertDialog>
+      <QuestionAlertDialog
+        accent="brand"
+        expectedDurationMs={1000}
+        visible={needsReauthentication}
+        title="Sign in again"
+        confirmText="Sign in with GitHub"
+        onCancel={() => {
+          setNeedsReauthentication(false);
+        }}
+        onConfirm={onReauthenticate}
+      >
+        A token never expires: creating one needs a GitHub sign in from the last
+        few minutes.
+      </QuestionAlertDialog>
       <RevealedTokenModal
         token={revealedToken}
         onClose={() => {

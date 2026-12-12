@@ -10,6 +10,8 @@ const loggedInUser: AuthenticatedWsUser = {
   id: 42,
   login: "christophehurpeau",
   accessToken: "gh-token",
+  sessionId: "session-id",
+  signedInAt: Date.now(),
 };
 
 const knownUser = { _id: 42, login: "christophehurpeau", type: "User" };

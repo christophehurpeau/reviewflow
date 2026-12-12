@@ -42,6 +42,7 @@ const callbacks = {
   onCreate: fn(() => Promise.resolve(createdToken)),
   onRegenerate: fn(() => Promise.resolve(createdToken)),
   onRevoke: fn(() => Promise.resolve()),
+  onReauthenticate: fn(),
 };
 
 // tokens hold dates: kept out of `args`, which storybook walks to infer argTypes

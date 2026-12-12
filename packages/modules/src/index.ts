@@ -1,5 +1,7 @@
 export type * from "./admin/AdminService.ts";
+export type * from "./auth-sessions/AuthSessionsService.ts";
 export type * from "./auth/AuthenticatedUser.ts";
+export * from "./auth/reauthentication.ts";
 export type * from "./dm/MessageCategory.ts";
 export * from "./live-updates/liveUpdates.ts";
 export * from "./paid-features/paidFeatures.ts";

@@ -2,6 +2,8 @@ import type { ServiceResource } from "liwi-resources-server";
 import { ResourcesServerService } from "liwi-resources-server";
 import type { ResourcesContext } from "../ResourcesContext.ts";
 import { createAdminService } from "./adminService.ts";
+import { createAuthSessionsService } from "./authSessionsService.ts";
+import { withLiveSession } from "./liveSession.ts";
 import type { SpannedAccounts } from "./liveUpdatesGate.ts";
 import { withLiveUpdatesGate } from "./liveUpdatesGate.ts";
 import type { MembershipScopes } from "./membershipScopes.ts";
@@ -64,13 +66,17 @@ export const createResourcesServerService = (
       { queryMyPrs: accountsOfMyPrs },
     ],
     ["personalTokens", createPersonalTokensService(appContext)],
+    ["authSessions", createAuthSessionsService(appContext)],
     ["admin", createAdminService(appContext)],
   ];
 
   return new ResourcesServerService({
     serviceResources: new Map<string, ServiceResource<any, any>>(
       resources.map(([name, resource, spans]) => {
-        const limited = withSubscriptionLimits(resource, slots);
+        const limited = withSubscriptionLimits(
+          withLiveSession(resource, mongoStores),
+          slots,
+        );
         return [
           name,
           spans

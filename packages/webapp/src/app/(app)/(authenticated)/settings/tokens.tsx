@@ -4,6 +4,7 @@ import { useResource } from "react-liwi";
 import { ApiTokensScreen } from "#/sections/settings/ApiTokensScreen.tsx";
 import { useAuthenticatedUser } from "#/services/AuthenticatedUserProvider.tsx";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
+import { goToReauthentication } from "#/services/serverUrl.ts";
 
 export default function ApiTokensPage(): ReactNode {
   const router = useRouter();
@@ -41,6 +42,9 @@ export default function ApiTokensPage(): ReactNode {
       onRevoke={(tokenId) =>
         personalTokensService.operations.revokePersonalToken({ tokenId })
       }
+      onReauthenticate={() => {
+        goToReauthentication("/settings/tokens");
+      }}
     />
   );
 }

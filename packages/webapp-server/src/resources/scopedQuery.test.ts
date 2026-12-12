@@ -22,6 +22,8 @@ const createLoggedInUser = (): AuthenticatedWsUser => ({
   id: 42,
   login: "christophehurpeau",
   accessToken: "token",
+  sessionId: "session-id",
+  signedInAt: Date.now(),
 });
 
 const orgMember = (

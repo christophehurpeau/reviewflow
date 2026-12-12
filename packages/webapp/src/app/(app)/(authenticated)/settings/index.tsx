@@ -30,6 +30,9 @@ export default function SettingsPage(): ReactNode {
       onSelectApiTokens={() => {
         router.navigate("/settings/tokens");
       }}
+      onSelectSessions={() => {
+        router.navigate("/settings/sessions");
+      }}
       onSelectAdmin={() => {
         router.navigate("/admin");
       }}

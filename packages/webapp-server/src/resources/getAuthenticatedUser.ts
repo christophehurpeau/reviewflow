@@ -27,6 +27,9 @@ const isAllowedOrigin = (origin: string | undefined, host: string): boolean => {
 
 export interface AuthenticatedWsUser extends AuthenticatedUser {
   accessToken: AuthInfo["accessToken"];
+  sessionId: string;
+  /** when the user last went through the github sign in, as a timestamp */
+  signedInAt: AuthInfo["time"];
   /** signed in through the editor extension, whose token lives on disk for days */
   isEditorSession?: boolean;
 }
@@ -53,6 +56,8 @@ export const getAuthenticatedUser = async (
     id: authInfo.id,
     login: authInfo.login,
     accessToken: authInfo.accessToken,
+    sessionId: authInfo.sessionId,
+    signedInAt: authInfo.time,
     isEditorSession: request.headers["user-agent"] === vscodeUserAgent,
   };
 };

@@ -1,8 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { MongoStores } from "@reviewflow/core";
 import type { Request, Response, Router } from "express";
+import { readBearerToken } from "../api/authenticatePersonalToken.ts";
 import type { AuthInfo } from "../auth/authCookie.ts";
-import { signAuthToken, vscodeUserAgent } from "../auth/authCookie.ts";
+import {
+  endAuthSession,
+  signAuthToken,
+  vscodeUserAgent,
+} from "../auth/authCookie.ts";
 
 /**
  * `publisher.name` of the extension, which is what the editor routes a
@@ -193,7 +198,10 @@ export const redeemCode = (code: unknown): string | undefined => {
   return pending.token;
 };
 
-export default function vscodeAuth(router: Router): void {
+export default function vscodeAuth(
+  router: Router,
+  mongoStores: MongoStores,
+): void {
   router.post("/vscode/token", (req: Request, res: Response): void => {
     const token = redeemCode(req.query.code);
     if (!token) {
@@ -201,5 +209,16 @@ export default function vscodeAuth(router: Router): void {
       return;
     }
     res.json({ token });
+  });
+
+  // the editor forgetting its token is not enough: a copy of it would stay valid
+  router.post("/vscode/logout", async (req, res, next) => {
+    try {
+      const token = readBearerToken(req.headers.authorization);
+      if (token) await endAuthSession(mongoStores, token, vscodeUserAgent);
+      res.status(204).end();
+    } catch (error) {
+      next(error);
+    }
   });
 }

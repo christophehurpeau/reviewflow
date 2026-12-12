@@ -17,7 +17,9 @@ export interface ApiAuth {
 const bearerPrefix = "Bearer ";
 const lastUseWriteIntervalMs = 60_000;
 
-const readBearerToken = (header: string | undefined): string | undefined =>
+export const readBearerToken = (
+  header: string | undefined,
+): string | undefined =>
   header?.startsWith(bearerPrefix)
     ? header.slice(bearerPrefix.length)
     : undefined;

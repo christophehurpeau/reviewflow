@@ -18,6 +18,8 @@ const user: AuthenticatedWsUser = {
   id: 42,
   login: "jane-doe",
   accessToken: "token",
+  sessionId: "session-id",
+  signedInAt: Date.now(),
 };
 
 const queryResult: QueryResult<{ _id: string }[]> = {

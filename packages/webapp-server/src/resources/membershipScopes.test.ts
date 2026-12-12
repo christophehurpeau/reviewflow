@@ -23,6 +23,8 @@ const user = (id: number): AuthenticatedWsUser => ({
   id,
   login: `user-${id}`,
   accessToken: "token",
+  sessionId: "session-id",
+  signedInAt: Date.now(),
 });
 
 const orgMember = (orgId: number, userId: number): OrgMember => ({
