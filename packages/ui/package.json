@@ -93,7 +93,7 @@
   },
   "devDependencies": {
     "@pierre/theme": "2.1.0",
-    "@storybook/react-native": "10.7.3",
+    "@storybook/react-native": "11.0.1",
     "@types/react": "19.3.3",
     "@typescript/native": "npm:typescript@7.0.2",
     "alouette": "26.1.0",
