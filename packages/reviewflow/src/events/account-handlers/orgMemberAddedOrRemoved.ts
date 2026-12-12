@@ -25,6 +25,7 @@ export default function orgMemberAddedOrRemoved(
         o.installationId,
         context.payload.organization,
       );
+      await accountContext.updateGithubTeamMembers();
     },
   );
 }

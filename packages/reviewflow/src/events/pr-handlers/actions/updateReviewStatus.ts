@@ -36,17 +36,19 @@ export const updateReviewStatus = async <
   // TODO move that elsewhere
   const teamLabels: LabelToSync[] = [];
   if (pullRequest.user) {
-    repoContext.getTeamsForLogin(pullRequest.user.login).forEach((teamName) => {
-      const team = repoContext.config.teams[teamName];
-      if (team.labels) {
-        team.labels.forEach((labelKey) => {
-          const label = repoContext.labels[labelKey];
-          if (label) {
-            teamLabels.push({ shouldHaveLabel: true, label });
-          }
-        });
-      }
-    });
+    repoContext
+      .getTeamsForUser(Number(pullRequest.user.id))
+      .forEach((teamName) => {
+        const team = repoContext.config.teams[teamName];
+        if (team.labels) {
+          team.labels.forEach((labelKey) => {
+            const label = repoContext.labels[labelKey];
+            if (label) {
+              teamLabels.push({ shouldHaveLabel: true, label });
+            }
+          });
+        }
+      });
   }
 
   return syncLabels(

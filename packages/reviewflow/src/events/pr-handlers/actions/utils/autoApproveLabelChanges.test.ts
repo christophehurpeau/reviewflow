@@ -84,8 +84,7 @@ describe("getHeadRefActivitiesIneligibilityReason", () => {
     getHeadRefActivitiesIneligibilityReason({
       activities: activities.map(([activityType, actorLogin, after]) => ({
         activityType,
-        actorLogin,
-        actorType: "Bot",
+        actor: actorLogin ? { id: 1, login: actorLogin, type: "Bot" } : null,
         after: after ?? "previous",
       })),
       headSha: "head",

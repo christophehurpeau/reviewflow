@@ -240,9 +240,9 @@ describe("syncAutoApproval", () => {
   describe("with approveOnLabel restricted to teams", () => {
     const devUser = { id: 4, login: "dev", type: "User" };
     const opsUser = { id: 5, login: "ops", type: "User" };
-    const teamsByLogin: Record<string, string[]> = {
-      dev: ["devs"],
-      ops: ["ops"],
+    const teamsByUserId: Record<number, string[]> = {
+      [devUser.id]: ["devs"],
+      [opsUser.id]: ["ops"],
     };
     const repoContextWithTeam = {
       ...repoContext,
@@ -253,7 +253,7 @@ describe("syncAutoApproval", () => {
           commitAuthorsTeams: ["devs", "ops"],
         },
       },
-      getTeamsForLogin: (login: string) => teamsByLogin[login] ?? [],
+      getTeamsForUser: (userId: number) => teamsByUserId[userId] ?? [],
     } as unknown as RepoContext;
 
     test("approves on label a pull request made of commits of the teams and of this bot", async () => {
@@ -283,6 +283,25 @@ describe("syncAutoApproval", () => {
       await expect(
         syncAutoApproval({
           pullRequest: createPullRequest(["risk: low"]),
+          context,
+          ...createPersistence(),
+          repoContext: repoContextWithTeam,
+          canStartApproving: true,
+        }),
+      ).resolves.toBe(null);
+      expect(createReview).not.toHaveBeenCalled();
+    });
+
+    test("does not approve on label the commits of an account that took the login of a team member", async () => {
+      const loginTaker = { ...devUser, id: 40 };
+      const { context, createReview } = createContext(
+        [],
+        [loginTaker],
+        [createHeadRefActivity("branch_creation", loginTaker)],
+      );
+      await expect(
+        syncAutoApproval({
+          pullRequest: createPullRequest(["risk: low"], loginTaker),
           context,
           ...createPersistence(),
           repoContext: repoContextWithTeam,

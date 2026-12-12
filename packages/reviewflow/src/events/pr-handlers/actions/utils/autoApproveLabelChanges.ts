@@ -83,16 +83,16 @@ export const getCommitsIneligibilityReason = ({
   return null;
 };
 
-export interface HeadRefActivity {
-  activityType: string;
-  actorLogin: string | undefined;
-  actorType: string | undefined;
-  after: string;
-}
-
 export interface Pusher {
+  id: number;
   login: string;
   type: string | undefined;
+}
+
+export interface HeadRefActivity {
+  activityType: string;
+  actor: Pusher | null;
+  after: string;
 }
 
 interface GetHeadRefActivitiesIneligibilityReasonParams {
@@ -131,10 +131,7 @@ export const getHeadRefActivitiesIneligibilityReason = ({
   }
   const isPushedBySomeoneElse = activities
     .slice(0, lastResetIndex + 1)
-    .some(
-      ({ actorLogin, actorType }) =>
-        !actorLogin || !isAllowedPusher({ login: actorLogin, type: actorType }),
-    );
+    .some(({ actor }) => !actor || !isAllowedPusher(actor));
   return isPushedBySomeoneElse
     ? `the branch was pushed by someone other than ${allowedPushers}`
     : null;

@@ -27,7 +27,7 @@ export interface AccountContext<TeamNames extends string = any> {
   initSlack: () => Promise<void>;
   getMembersForTeams: (teamIds: number[]) => Promise<AccountEmbedWithoutType[]>;
   getGithubTeamsForMember: (memberId: number) => Promise<OrgMember["teams"]>;
-  getTeamsForLogin: (githubLogin: string) => TeamNames[];
+  getTeamsForUser: (githubUserId: number) => TeamNames[];
   updateGithubTeamMembers: () => Promise<void>;
   lock: (callback: () => Promise<void> | void) => Promise<void>;
 }
@@ -52,8 +52,9 @@ const initAccountContext = async <
     initTeamSlack(appContext, context, config, account);
   const slackPromise = initSlack(account);
 
-  const githubLoginToTeams = new Map<string, string[]>();
-  // TODO const githubLoginToSlackId = new Map<string, string>();
+  // keyed by the immutable user id: a login can be renamed, then registered by
+  // another account
+  let githubUserIdToTeams = new Map<number, string[]>();
 
   const updateGithubTeamMembers = async (): Promise<void> => {
     if (accountInfo.type !== "Organization") {
@@ -64,10 +65,10 @@ const initAccountContext = async <
       "org.id": accountInfo.id,
     });
 
-    members.forEach((member) => {
-      const teamNames = getTeams(config, member);
-      githubLoginToTeams.set(member.user.login, teamNames);
-    });
+    // rebuilt rather than updated, so a member who left the org loses their teams
+    githubUserIdToTeams = new Map(
+      members.map((member) => [member.user.id, getTeams(config, member)]),
+    );
   };
 
   await updateGithubTeamMembers();
@@ -105,8 +106,8 @@ const initAccountContext = async <
       });
     },
 
-    getTeamsForLogin: (githubLogin): string[] =>
-      githubLoginToTeams.get(githubLogin) || [],
+    getTeamsForUser: (githubUserId): string[] =>
+      githubUserIdToTeams.get(githubUserId) || [],
 
     getMembersForTeams: async (teamIds): Promise<AccountEmbedWithoutType[]> => {
       if (!teamIds || teamIds.length === 0) return [];

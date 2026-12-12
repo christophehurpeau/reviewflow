@@ -84,6 +84,19 @@ editing the pull request is the way to trigger that by hand. For example:
   Who pushed it is then unknown, so on a fork the automerge request ends as
   after a push without write access.
 
+## Bot: identifying GitHub accounts
+
+A login can be renamed, then registered by another account, and GitHub sends
+no webhook for a user rename. Anything that grants a right or matches an account
+against stored data (team membership, approvals, cache keys) goes by the
+account's numeric id, never by its login.
+
+GitHub has two ids per object. The REST and webhook `id` is the numeric one,
+which is what the stores hold (`users._id`, `orgMembers.user.id`). The GraphQL
+`id` is a node id string (`U_kgDO…`). Its numeric counterpart is `databaseId`,
+the one to read in a GraphQL query whose result is compared with stored ids.
+Octokit types integers as `number | bigint`: convert them with `Number()`.
+
 ## Commands
 
 ```sh

@@ -18,8 +18,13 @@ export const readHeadRefActivities = async <Name extends EventsWithRepository>(
   );
   return activities.map((activity) => ({
     activityType: activity.activity_type,
-    actorLogin: activity.actor?.login,
-    actorType: activity.actor?.type,
+    actor: activity.actor
+      ? {
+          id: Number(activity.actor.id),
+          login: activity.actor.login,
+          type: activity.actor.type,
+        }
+      : null,
     after: activity.after,
   }));
 };

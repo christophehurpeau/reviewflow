@@ -37,11 +37,11 @@ type PullRequestCommits =
 
 const isTeamMember = (
   repoContext: RepoContext,
-  login: string,
+  userId: number,
   teamNames: string[],
 ): boolean =>
   repoContext
-    .getTeamsForLogin(login)
+    .getTeamsForUser(userId)
     .some((teamName) => teamNames.includes(teamName));
 
 // this bot's commits are the merges of the base branch it makes on
@@ -56,7 +56,7 @@ const areCommitsAllMadeByTeamMembers = (
     if (!login) return false;
     return (
       checkIfIsThisBot({ login, type: author.type }) ||
-      isTeamMember(repoContext, login, teamNames)
+      isTeamMember(repoContext, Number(author.id), teamNames)
     );
   });
 
@@ -129,7 +129,7 @@ const readCommitAuthorsTeamsIneligibilityReason = async <
     pullRequest,
     isAllowedPusher: (pusher) =>
       checkIfIsThisBot(pusher) ||
-      isTeamMember(repoContext, pusher.login, commitAuthorsTeams),
+      isTeamMember(repoContext, pusher.id, commitAuthorsTeams),
     allowedPushers: `a member of the ${teams} team`,
   });
 };
