@@ -295,6 +295,20 @@ describe("findCheckoutUnder", () => {
     ).toBe(join(reposBase, "perso", "gadgets"));
   });
 
+  test("skips a bare repository committed inside another checkout", async () => {
+    const base = join(root, "untrusted");
+    const evil = join(base, "evil");
+    createCheckout(evil, "git@github.com:someone/evil.git");
+    git(evil, "init", "--quiet", "--bare", "victim");
+    git(
+      join(evil, "victim"),
+      "config",
+      "remote.origin.url",
+      "git@github.com:victim-owner/victim.git",
+    );
+    expect(await findCheckoutUnder(base, "victim-owner/victim")).toBeNull();
+  });
+
   test("finds nothing for an unknown repo or a missing base", async () => {
     expect(
       await findCheckoutUnder(reposBase, "christophehurpeau/other"),

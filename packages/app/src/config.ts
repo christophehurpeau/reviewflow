@@ -196,8 +196,19 @@ const isNamed = (entry: Dirent, name: string): boolean =>
   entry.name.toLowerCase() === name.toLowerCase();
 
 /**
+ * A directory found by walking a folder is trusted as a checkout only with its
+ * own `.git`, which no commit can contain. Without one, git's discovery would
+ * take a bare repository committed inside someone's repository for the
+ * repository of that directory, and run under the config its author wrote.
+ */
+const hasOwnGitDirectory = (path: string): boolean =>
+  existsSync(join(path, ".git"));
+
+/**
  * `<base>/<repo>`, then `<base>/<owner>/<repo>`, then `<base>/<any>/<repo>`:
  * the layouts a directory of checkouts is kept in, by owner or by any grouping.
+ * A grouping is never itself a checkout: what lies inside one is its
+ * repository's content.
  */
 const candidateCheckouts = async (
   base: string,
@@ -208,10 +219,12 @@ const candidateCheckouts = async (
   const direct = entries
     .filter((entry) => isNamed(entry, repo))
     .map((entry) => join(base, entry.name));
-  const groupings = entries.toSorted(
-    (left, right) =>
-      Number(!isNamed(left, owner)) - Number(!isNamed(right, owner)),
-  );
+  const groupings = entries
+    .filter((entry) => !hasOwnGitDirectory(join(base, entry.name)))
+    .toSorted(
+      (left, right) =>
+        Number(!isNamed(left, owner)) - Number(!isNamed(right, owner)),
+    );
   const nested = await Promise.all(
     groupings.map(async (grouping) => {
       const children = await readDirectories(join(base, grouping.name));
@@ -220,7 +233,7 @@ const candidateCheckouts = async (
         .map((entry) => join(base, grouping.name, entry.name));
     }),
   );
-  return [...direct, ...nested.flat()];
+  return [...direct, ...nested.flat()].filter(hasOwnGitDirectory);
 };
 
 /** The first checkout under `base` whose origin remote names `ownerRepo`. */
@@ -286,8 +299,7 @@ export const resolveCheckout = async (
 
 /** `owner/repo` of a directory's origin; null when it is no checkout of a GitHub repository. */
 const ownerRepoOfDirectory = async (path: string): Promise<string | null> => {
-  // a directory without `.git` costs no git process: most of a folder's entries are no checkout
-  if (!existsSync(join(path, ".git"))) return null;
+  if (!hasOwnGitDirectory(path)) return null;
   const origin = await readOriginUrl(path);
   if ("failure" in origin) {
     console.warn(`skipping ${path}: ${origin.failure}`);
