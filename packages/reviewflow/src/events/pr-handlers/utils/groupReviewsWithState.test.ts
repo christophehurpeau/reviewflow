@@ -61,7 +61,9 @@ describe("groupReviewsState requestedAt", () => {
 
     const reviews = groupReviewsState(
       {
-        reviewersWithState: [{ ...chris, state: "APPROVED" }],
+        reviewersWithState: [
+          { ...chris, state: "APPROVED", authorAssociation: "MEMBER" },
+        ],
         requestedReviewers: [],
         requestedTeam: [],
       },
@@ -94,5 +96,56 @@ describe("groupReviewsState requestedAt", () => {
     expect(reviews.reviewed).toEqual([
       { id: 42, login: "chris", endedAt: submittedAt, submittedAt },
     ]);
+  });
+});
+
+describe("groupReviewsState approvals", () => {
+  const approvalsBy = (
+    ...reviewers: { authorAssociation?: string; type: string }[]
+  ) =>
+    groupReviewsState(
+      {
+        reviewersWithState: reviewers.map((reviewer, index) => ({
+          id: index,
+          login: `reviewer-${index}`,
+          state: "APPROVED" as const,
+          ...reviewer,
+        })),
+        requestedReviewers: [],
+        requestedTeam: [],
+      },
+      undefined,
+    );
+
+  it("counts approvals from users with access to the repository", () => {
+    const reviews = approvalsBy(
+      { type: "User", authorAssociation: "OWNER" },
+      { type: "User", authorAssociation: "MEMBER" },
+      { type: "User", authorAssociation: "COLLABORATOR" },
+    );
+
+    expect(reviews.approved.map(({ login }) => login)).toEqual([
+      "reviewer-0",
+      "reviewer-1",
+      "reviewer-2",
+    ]);
+  });
+
+  it("does not count an approval from an outsider", () => {
+    const reviews = approvalsBy(
+      { type: "User", authorAssociation: "NONE" },
+      { type: "User", authorAssociation: "CONTRIBUTOR" },
+      { type: "User", authorAssociation: "FIRST_TIME_CONTRIBUTOR" },
+      { type: "User" },
+    );
+
+    expect(reviews.approved).toEqual([]);
+    expect(reviews.commented).toHaveLength(4);
+  });
+
+  it("counts an approval from an app installed on the repository", () => {
+    const reviews = approvalsBy({ type: "Bot", authorAssociation: "NONE" });
+
+    expect(reviews.approved).toHaveLength(1);
   });
 });

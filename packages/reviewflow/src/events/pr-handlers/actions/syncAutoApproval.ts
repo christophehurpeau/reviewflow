@@ -9,7 +9,10 @@ import {
   checkIfIsThisBot,
   checkIfUserIsBot,
 } from "../../../utils/github/isBotUser.ts";
-import { getReviewsState } from "../../../utils/github/pullRequest/reviews.ts";
+import {
+  getReviewsState,
+  isTrustedAuthorAssociation,
+} from "../../../utils/github/pullRequest/reviews.ts";
 import type { ProbotEvent } from "../../probot-types";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData";
 import type { ReviewflowPrContext } from "../utils/createPullRequestContext.ts";
@@ -44,20 +47,6 @@ const areCommitsAllMadeByTeamMembers = (
         .some((teamName) => teamNames.includes(teamName))
     );
   });
-
-// the bot's approval counts toward required reviews: an approval from someone
-// who cannot write to the repository must not turn into one
-const TRUSTED_AUTHOR_ASSOCIATIONS = new Set([
-  "OWNER",
-  "MEMBER",
-  "COLLABORATOR",
-]);
-
-const isTrustedAuthorAssociation = (
-  authorAssociation: string | undefined,
-): boolean =>
-  authorAssociation !== undefined &&
-  TRUSTED_AUTHOR_ASSOCIATIONS.has(authorAssociation);
 
 interface SyncAutoApprovalParams<Name extends EventsWithRepository> {
   pullRequest: PullRequestWithDecentData;

@@ -3,6 +3,7 @@ import type {
   ReviewerWithState,
   ReviewsState,
 } from "../../../utils/github/pullRequest/reviews";
+import { isApprovalCounted } from "../../../utils/github/pullRequest/reviews.ts";
 
 const getKeyFromState = (
   state: ReviewerWithState["state"],
@@ -58,6 +59,11 @@ export function groupReviewsState(
         reviews.reviewRequested.push(
           requestedAt ? { ...reviewer, requestedAt } : reviewer,
         );
+      } else if (
+        state === "APPROVED" &&
+        !isApprovalCounted({ type: reviewer.type, authorAssociation })
+      ) {
+        reviews.commented.push(reviewer);
       } else {
         reviews[getKeyFromState(state)].push(reviewer);
       }

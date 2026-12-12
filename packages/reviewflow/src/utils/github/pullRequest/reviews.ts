@@ -30,6 +30,30 @@ export interface ReviewsState {
   requestedTeam: TeamInfo[];
 }
 
+const TRUSTED_AUTHOR_ASSOCIATIONS = new Set([
+  "OWNER",
+  "MEMBER",
+  "COLLABORATOR",
+]);
+
+export const isTrustedAuthorAssociation = (
+  authorAssociation: string | undefined,
+): boolean =>
+  authorAssociation !== undefined &&
+  TRUSTED_AUTHOR_ASSOCIATIONS.has(authorAssociation);
+
+/**
+ * Without a branch protection requiring reviews, github merges whatever
+ * reviewflow decides, so an approval from someone with no access to the
+ * repository must not count. An app can only review where the owner installed
+ * it, so a `Bot` approval counts whatever its association.
+ */
+export const isApprovalCounted = (
+  reviewer: Pick<ReviewerWithState, "type" | "authorAssociation">,
+): boolean =>
+  reviewer.type === "Bot" ||
+  isTrustedAuthorAssociation(reviewer.authorAssociation);
+
 export const getReviewsState = async <EventName extends EventsWithRepository>(
   context: ProbotEvent<EventName>,
   pullRequest: PullRequestWithDecentData,
