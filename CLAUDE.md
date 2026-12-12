@@ -52,12 +52,7 @@ not hold, or when no reviewflow token is set.
   `@rollup/wasm-node` is there because the native linux-x64 binary crashes
   with SIGILL on the production server cpu (Xeon E3-1245 V2, x86-64-v2, no
   AVX2); `allowBuilds.mongodb-memory-server: false` because the mongod binary
-  is downloaded on first use and cached, not at install;
-  `trustPolicyExclude` lists the exact `@pierre/theme` version in use
-  because its maintainers publish it by hand, without the npm provenance its
-  1.0.x versions had ([pierre#1080](https://github.com/pierrecomputer/pierre/issues/1080)):
-  for each new version, check on npm that it was published by one of the
-  package's usual maintainers before replacing the entry.
+  is downloaded on first use and cached, not at install.
 - **Bot**: probot on top of express for GitHub App webhooks, octokit (REST and
   GraphQL) for the GitHub api, commitlint for commit/title conventions, the Slack
   web api client for messages and app home, Sentry for error reporting.
