@@ -15,6 +15,11 @@ description: >
   `packages/reviewflow/.env`. Rollup watches and restarts it. Check it is running
   and that `packages/reviewflow/build/` is newer than the change; never start or
   stop it yourself, ask the user.
+- Only this instance may answer the webhooks. A second `reviewflow-dev` instance,
+  with its own code and database, can be running elsewhere and acts as the same
+  bot: before any scenario, have the user stop it and confirm. Bot actions in
+  pairs, or statuses contradicting each other within the same second, mean it is
+  still answering: stop the test and tell the user.
 - Test repository: `reviewflow/reviewflow-test` (default branch `master`, repo id
   `167861157`, org `reviewflow` id `64312233`). Use no other repository.
 - `gh` is authenticated as `christophehurpeau`: pull requests you open are theirs,
