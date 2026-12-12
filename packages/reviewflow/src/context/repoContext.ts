@@ -466,11 +466,26 @@ export const obtainRepoContext = <T extends EventsWithRepository>(
   const owner = repo.owner;
   const key = repo.id;
 
+  // a context built for the previous owner of a transferred repository must
+  // not be reused: the transferred webhook may be missed or not yet processed,
+  // and rebuilding runs the transfer detection of `findOrCreateRepository`
+  const isOwnedByEventOwner = (repoContext: RepoContext): boolean =>
+    repoContext.accountEmbed.id === owner!.id;
+
   const existingRepoContext = repoContexts.get(key);
-  if (existingRepoContext) return existingRepoContext;
+  if (existingRepoContext) {
+    if (isOwnedByEventOwner(existingRepoContext)) return existingRepoContext;
+    repoContexts.delete(key);
+  }
 
   const existingPromise = repoContextsPromise.get(key);
-  if (existingPromise) return Promise.resolve(existingPromise);
+  if (existingPromise) {
+    return existingPromise.then((repoContext) =>
+      isOwnedByEventOwner(repoContext)
+        ? repoContext
+        : obtainRepoContext(appContext, context),
+    );
+  }
 
   let accountConfig = accountConfigs[owner!.id];
 
