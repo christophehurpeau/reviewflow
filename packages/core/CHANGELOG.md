@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.11.0](https://github.com/christophehurpeau/reviewflow/compare/v7.10.0...v7.11.0) (2026-12-12)
+
+### Features
+
+* **deps:** update dependency @slack/web-api to v8.6.0 ([#1304](https://github.com/christophehurpeau/reviewflow/issues/1304))
+* **reviewflow:** approve dependency updates on label only after checking their changes ([#1330](https://github.com/christophehurpeau/reviewflow/issues/1330))
+
 ## [7.10.0](https://github.com/christophehurpeau/reviewflow/compare/v7.9.0...v7.10.0) (2026-12-11)
 
 ### Features

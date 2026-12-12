@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.11.0](https://github.com/christophehurpeau/reviewflow/compare/v7.10.0...v7.11.0) (2026-12-12)
+
+### Features
+
+* **deps:** update dependency @pierre/trees to v1.1.1 ([#1327](https://github.com/christophehurpeau/reviewflow/issues/1327))
+* **deps:** update dependency @slack/web-api to v8.6.0 ([#1304](https://github.com/christophehurpeau/reviewflow/issues/1304))
+* **deps:** update dependency @tanstack/markdown to v1 ([#1311](https://github.com/christophehurpeau/reviewflow/issues/1311))
+* **deps:** update dependency oxc-parser to v0.162.0 ([#1307](https://github.com/christophehurpeau/reviewflow/issues/1307))
+* **reviewflow:** approve dependency updates on label only after checking their changes ([#1330](https://github.com/christophehurpeau/reviewflow/issues/1330))
+
+### Bug Fixes
+
+* **deps:** update dependency @tanstack/react-query to v5.108.6 ([#1324](https://github.com/christophehurpeau/reviewflow/issues/1324))
+* **deps:** update dependency mongodb-memory-server to v12 ([#1326](https://github.com/christophehurpeau/reviewflow/issues/1326))
+
 ## [7.10.0](https://github.com/christophehurpeau/reviewflow/compare/v7.9.0...v7.10.0) (2026-12-11)
 
 ### Features
