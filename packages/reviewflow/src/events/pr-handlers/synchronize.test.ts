@@ -265,4 +265,23 @@ describe("synchronize", (): void => {
       "/repos/christophehurpeau/reviewflow-test/pulls/30/merge",
     ]);
   });
+
+  test("leaves a head that moved again to the processing of the newer one", async () => {
+    fetchedPr = {
+      ...pullRequestOpened.payload.pull_request,
+      head: {
+        ...pullRequestOpened.payload.pull_request.head,
+        sha: "f".repeat(40),
+      },
+    };
+
+    await receiveSynchronize();
+
+    expect(postedStatusContexts).toEqual([]);
+    expect(partialUpdateOnePr).not.toHaveBeenCalledWith(expect.anything(), {
+      $set: expect.objectContaining({
+        "flowDates.lastPushedAt": expect.any(Date),
+      }),
+    });
+  });
 });

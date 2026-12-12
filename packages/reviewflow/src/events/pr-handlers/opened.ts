@@ -95,6 +95,7 @@ export default function opened(app: Probot, appContext: AppContext): void {
               ),
               editOpenedPR({
                 fromOpenedEvent: true,
+                isHeadProcessed: true,
                 pullRequest,
                 pullRequestLabels,
                 context,

@@ -4,6 +4,7 @@ import { checkIfIsThisBot } from "../../utils/github/isBotUser.ts";
 import { getChecksAndStatusesForPullRequest } from "../../utils/github/pullRequest/checksAndStatuses.ts";
 import { editOpenedPR } from "./actions/editOpenedPR.ts";
 import { endAutoMergeRequestOnChangeWithoutWriteAccess } from "./actions/endAutoMergeRequestOnChangeWithoutWriteAccess.ts";
+import { processHeadChange } from "./actions/processHeadChange.ts";
 import { tryToAutomerge } from "./actions/tryToAutomerge.ts";
 import { updateStatusCheckFromStepsState } from "./actions/updateStatusCheckFromStepsState.ts";
 import { calcStepsState } from "./actions/utils/steps/calcStepsState.ts";
@@ -38,7 +39,7 @@ export default function edited(app: Probot, appContext: AppContext): void {
           context,
           repoContext,
           reviewflowPrContext,
-          change: "base",
+          change: { type: "base", author: sender },
         });
       }
 
@@ -49,6 +50,23 @@ export default function edited(app: Probot, appContext: AppContext): void {
           ? getChecksAndStatusesForPullRequest(context, pullRequest)
           : undefined,
       ]);
+
+      const processedHeadSha = reviewflowPrContext.reviewflowPr.headSha;
+      if (
+        processedHeadSha &&
+        processedHeadSha !== updatedPullRequest.head.sha
+      ) {
+        await processHeadChange({
+          context,
+          appContext,
+          repoContext,
+          reviewflowPrContext,
+          pullRequest: updatedPullRequest,
+          push: { type: "unhandled-push" },
+          previousSha: processedHeadSha,
+        });
+        return;
+      }
 
       if (checksAndStatuses) {
         reviewflowPrContext.reviewflowPr.checksConclusion =

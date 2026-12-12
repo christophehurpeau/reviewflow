@@ -13,11 +13,26 @@ import hasLabelInPR from "./utils/labels/hasLabelInPR.ts";
 import { setAutoMergeRequestedBy } from "./utils/mergeBy.ts";
 import { removeLabel } from "./utils/syncLabel.ts";
 
-export type ChangeOfReviewedCode = "base" | "push";
+interface ChangeAuthor {
+  login: string;
+  type?: string;
+}
 
-const changeDescriptions: Record<ChangeOfReviewedCode, string> = {
-  push: "pushed to the branch of this pull request",
-  base: "changed the base branch of this pull request",
+export type ChangeOfReviewedCode =
+  | { type: "push"; author: ChangeAuthor }
+  | { type: "base"; author: ChangeAuthor }
+  /** a head found while its push event was lost or is still to come */
+  | { type: "unhandled-push" };
+
+const describeChange = (change: ChangeOfReviewedCode): string => {
+  if (change.type === "unhandled-push") {
+    return "the branch of this pull request changed without reviewflow knowing who pushed to it, and a fork can be pushed to without write access to this repository.";
+  }
+  const action =
+    change.type === "push"
+      ? "pushed to the branch of this pull request"
+      : "changed the base branch of this pull request";
+  return `@${change.author.login}, who has no write access to this repository, ${action}.`;
 };
 
 const isNotFound = (error: unknown): boolean =>
@@ -47,7 +62,8 @@ interface EndAutoMergeRequestOnChangeWithoutWriteAccessOptions<
  * merges or enables auto-merge again on the new code.
  *
  * Only a fork can be changed without write access: same-repository branches
- * spare the permission request, and the bot accounts pushing to them.
+ * spare the permission request, and the bot accounts pushing to them. On a
+ * fork, a push whose author is unknown is treated as one without write access.
  *
  * Returns whether the request ended.
  */
@@ -69,12 +85,11 @@ export const endAutoMergeRequestOnChangeWithoutWriteAccess = async <
     return false;
   }
 
-  const sender = context.payload.sender;
+  if (!checkIsFromFork(pullRequest)) return false;
   if (
-    !sender ||
-    checkIfIsThisBot(sender) ||
-    !checkIsFromFork(pullRequest) ||
-    (await readHasWriteAccess(context, sender.login))
+    change.type !== "unhandled-push" &&
+    (checkIfIsThisBot(change.author) ||
+      (await readHasWriteAccess(context, change.author.login)))
   ) {
     return false;
   }
@@ -82,7 +97,6 @@ export const endAutoMergeRequestOnChangeWithoutWriteAccess = async <
   context.log.info(
     {
       ...context.repo({ issue_number: pullRequest.number }),
-      sender: sender.login,
       change,
     },
     "change without write access: ending the automerge request",
@@ -127,7 +141,7 @@ export const endAutoMergeRequestOnChangeWithoutWriteAccess = async <
   await context.octokit.rest.issues.createComment(
     context.repo({
       issue_number: pullRequest.number,
-      body: `${requester ? `@${requester.login} ` : ""}Automerge was disabled: @${sender.login}, who has no write access to this repository, ${changeDescriptions[change]}. Request it again once the changes are reviewed.`,
+      body: `${requester ? `@${requester.login} ` : ""}Automerge was disabled: ${describeChange(change)} Request it again once the changes are reviewed.`,
     }),
   );
 

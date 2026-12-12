@@ -64,6 +64,11 @@ export interface EditOpenedPullRequestOptions<
   stepsState: StepsState;
   previousSha?: string;
   pushedAt?: Date;
+  /**
+   * Whether the head of `pullRequest` was processed (opened or pushed):
+   * recorded as `headSha`, which the merge decision compares to the head.
+   */
+  isHeadProcessed?: boolean;
   checksAndStatuses?: ChecksAndStatuses;
   reviews?: ReviewflowPr["reviews"];
 }
@@ -84,6 +89,7 @@ export const editOpenedPR = async <
   stepsState,
   previousSha,
   pushedAt,
+  isHeadProcessed = false,
   checksAndStatuses,
   reviews,
 }: EditOpenedPullRequestOptions<EventName, TeamNames>): Promise<void> => {
@@ -360,9 +366,9 @@ export const editOpenedPR = async <
       .map(toBasicUser);
   }
 
-  if (checksAndStatuses) {
-    // the merge decision of the same event compares it to the head
+  if (isHeadProcessed) {
     reviewflowPrContext.reviewflowPr.headSha = pullRequest.head.sha;
+    partialUpdateReviewflowPr.headSha = pullRequest.head.sha;
   }
 
   const promises: (Promise<unknown> | undefined)[] = [
@@ -383,7 +389,6 @@ export const editOpenedPR = async <
           reviewflowPrContext.reviewflowPr,
           {
             $set: {
-              headSha: pullRequest.head.sha,
               ...partialUpdateReviewflowPr,
               checksConclusion: checksAndStatuses.checksConclusionRecord,
               statusesConclusion: checksAndStatuses.statusesConclusionRecord,

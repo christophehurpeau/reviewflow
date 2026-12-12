@@ -70,6 +70,20 @@ not hold, or when no reviewflow token is set.
 
 Prefer the `alouette-*` skills over reading its source when working in the webapp.
 
+## Bot: recovering from missed events
+
+Webhooks can be lost, arrive late or out of order, and a handler can fail
+half-way. What the bot stores about a pull request is state it can re-derive
+from GitHub: a later event that finds it stale brings it back in line, and
+editing the pull request is the way to trigger that by hand. For example:
+
+- labels: every pull request event resyncs the stored labels from its payload,
+  so a missed `labeled` event is caught up by the next one;
+- head: `headSha` is the last head whose push was processed. No merge is
+  decided on another head, and `edited` processes the head it finds as a push.
+  Who pushed it is then unknown, so on a fork the automerge request ends as
+  after a push without write access.
+
 ## Commands
 
 ```sh
