@@ -44,6 +44,28 @@ describe("parseTouchedLines", () => {
       ],
     ]);
   });
+
+  it("reads an added line `++ b/<path>` as content, not as a file header", () => {
+    const diff = [
+      "diff --git a/a.ts b/a.ts",
+      "--- a/a.ts",
+      "+++ b/a.ts",
+      "@@ -0,0 +1 @@",
+      "+++ b/other.ts",
+      "@@ -5 +5 @@",
+      "-old",
+      "+new",
+    ].join("\n");
+    expect([...parseTouchedLines(diff)]).toEqual([
+      [
+        "a.ts",
+        [
+          { start: 1, end: 1 },
+          { start: 5, end: 5 },
+        ],
+      ],
+    ]);
+  });
 });
 
 describe("createBindingsCache", () => {

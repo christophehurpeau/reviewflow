@@ -188,16 +188,20 @@ const hunkHeader = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/;
 export const parseTouchedLines = (diff: string): Map<string, LineRange[]> => {
   const touched = new Map<string, LineRange[]>();
   let current: LineRange[] | null = null;
+  // an added line `++ b/x` is printed `+++ b/x` in a hunk body
+  let inFileHeader = false;
   for (const line of diff.split("\n")) {
     if (line.startsWith("diff --git ")) {
       current = null;
-    } else if (line.startsWith("+++ ")) {
+      inFileHeader = true;
+    } else if (inFileHeader && line.startsWith("+++ ")) {
       const path = line.slice(4).split("\t")[0]!;
       if (path.startsWith("b/")) {
         current = touched.get(path.slice(2)) ?? [];
         touched.set(path.slice(2), current);
       }
     } else if (line.startsWith("@@")) {
+      inFileHeader = false;
       const match = hunkHeader.exec(line);
       if (current === null || match === null) continue;
       const start = Number(match[1]);
