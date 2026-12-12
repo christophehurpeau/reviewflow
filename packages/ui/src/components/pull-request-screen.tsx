@@ -191,6 +191,7 @@ function PullRequestBody({
                   candidatesError={candidatesError}
                   tab={tab}
                   openCommit={openCommit}
+                  pinnedStart={headerStart}
                   onEdited={onEdited}
                   onTabChange={onTabChange}
                   onOpenCommitChange={onOpenCommitChange}

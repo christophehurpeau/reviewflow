@@ -13,7 +13,7 @@ export function CenteredBadge({
   return <View className="justify-center">{children}</View>;
 }
 
-function StatusBadge({ status }: { status: PrStatus }): ReactNode {
+export function StatusBadge({ status }: { status: PrStatus }): ReactNode {
   return (
     <CenteredBadge>
       <Badge accent={usePrStatusAccent(status)}>{prStatusLabels[status]}</Badge>

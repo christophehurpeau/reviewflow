@@ -1,4 +1,5 @@
 import type {
+  PrStatus,
   PullRequestCandidatesResponse,
   PullRequestDetail,
   PullRequestDetailResponse,
@@ -49,6 +50,7 @@ import {
   PullRequestPartPending,
   PullRequestPartReading,
 } from "./pull-request-part-notice.tsx";
+import { PullRequestPinnedBar } from "./pull-request-pinned-bar.tsx";
 import { ReadOnlySection } from "./pull-request-read-only-section.tsx";
 import { RepoName } from "./pull-request-repo-name.tsx";
 import { PullRequestReview } from "./pull-request-review.tsx";
@@ -165,16 +167,14 @@ export function PullRequestSummaryHeader({
 }
 
 interface HeaderProps extends EditableProps {
-  summary: PullRequestSummary | null;
+  status: PrStatus | null;
 }
 
 /**
  * The header: the title and its number, Edit and the way out beside
- * them, and one line saying whose branch goes where. The review status is
- * reviewflow's, never recomputed from GitHub's: without reviewflow's
- * summary, an open pull request shows none.
+ * them, and one line saying whose branch goes where.
  */
-function Header({ detail, summary, onEdited }: HeaderProps): ReactNode {
+function Header({ detail, status, onEdited }: HeaderProps): ReactNode {
   const { pullRequest } = detail;
   const [editing, setEditing] = useState(false);
 
@@ -210,10 +210,7 @@ function Header({ detail, summary, onEdited }: HeaderProps): ReactNode {
         </View>
       )}
       <MergeLine
-        status={reviewflowPrStatus({
-          state: pullRequest.state,
-          reviewState: summary?.reviewState ?? null,
-        })}
+        status={status}
         author={pullRequest.author?.login ?? null}
         baseRef={pullRequest.baseRef}
         headRef={pullRequest.headRef}
@@ -622,6 +619,8 @@ export interface PullRequestPanelProps extends CandidatesProps {
   /** the commit whose diff is open on the Commits tab; absent: the tab holds it */
   openCommit?: string | null;
   onOpenCommitChange?: (oid: string | null) => void;
+  /** at the start of the title pinned while scrolling: a back button */
+  pinnedStart?: ReactNode;
 }
 
 /**
@@ -642,8 +641,14 @@ export function PullRequestPanel({
   onTabChange,
   openCommit,
   onOpenCommitChange,
+  pinnedStart,
 }: PullRequestPanelProps): ReactNode {
   const { pullRequest, errors } = detail;
+  // reviewflow's review status, never recomputed from GitHub's: without its summary, an open pull request shows none
+  const status = reviewflowPrStatus({
+    state: pullRequest.state,
+    reviewState: summary?.reviewState ?? null,
+  });
   const checks = usePullRequestDataSource().usePart(
     pullRequest,
     "checks",
@@ -656,6 +661,29 @@ export function PullRequestPanel({
       label={`Review (${pluralOf(pullRequest.changedFiles, "file")})`}
     />
   );
+  const tabContent = ((): ReactNode => {
+    if (tab === "commits") {
+      return (
+        <PullRequestCommits
+          detail={detail}
+          openCommit={openCommit}
+          onEdited={onEdited}
+          onOpenCommitChange={onOpenCommitChange}
+        />
+      );
+    }
+    if (tab === "checks") return <ChecksTab pullRequest={pullRequest} />;
+    if (tab === "review") {
+      return <PullRequestReview detail={detail} onEdited={onEdited} />;
+    }
+    return (
+      <TimelineTab
+        detail={detail}
+        candidates={candidates}
+        onEdited={onEdited}
+      />
+    );
+  })();
   return (
     <View className="gap-l">
       {[...new Set([...errors, ...(candidates?.errors ?? [])])].map((error) => (
@@ -666,57 +694,42 @@ export function PullRequestPanel({
           {`Reviewers, assignees and labels cannot be edited: ${candidatesError}`}
         </WarningMessage>
       )}
-      <Header detail={detail} summary={summary} onEdited={onEdited} />
+      <Header detail={detail} status={status} onEdited={onEdited} />
       <ConflictWarning pullRequest={pullRequest} />
-      <View className="flex-row flex-wrap items-center justify-between gap-sm">
-        <Tabs
-          aria-label="Pull request sections"
-          value={tab}
-          onValueChange={(next) => {
-            if (isPullRequestTab(next)) onTabChange(next);
-          }}
-        >
-          {viewerIsAuthor ? null : reviewTab}
-          <Tab value="timeline" label="Conversation" />
-          <Tab
-            value="commits"
-            label={`Commits (${String(pullRequest.commitsTotal)})`}
-          />
-          <Tab
-            value="checks"
-            label={
-              checks === null
-                ? "Checks"
-                : `Checks (${String(checks.checksTotal)})`
-            }
-          />
-          {viewerIsAuthor ? reviewTab : null}
-        </Tabs>
-        <PullRequestActions detail={detail} onEdited={onEdited} />
-      </View>
-      {(() => {
-        if (tab === "commits") {
-          return (
-            <PullRequestCommits
-              detail={detail}
-              openCommit={openCommit}
-              onEdited={onEdited}
-              onOpenCommitChange={onOpenCommitChange}
+      <PullRequestPinnedBar
+        start={pinnedStart}
+        status={status}
+        number={pullRequest.number}
+        title={pullRequest.title}
+        below={tabContent}
+      >
+        <View className="flex-row flex-wrap items-center justify-between gap-sm">
+          <Tabs
+            aria-label="Pull request sections"
+            value={tab}
+            onValueChange={(next) => {
+              if (isPullRequestTab(next)) onTabChange(next);
+            }}
+          >
+            {viewerIsAuthor ? null : reviewTab}
+            <Tab value="timeline" label="Conversation" />
+            <Tab
+              value="commits"
+              label={`Commits (${String(pullRequest.commitsTotal)})`}
             />
-          );
-        }
-        if (tab === "checks") return <ChecksTab pullRequest={pullRequest} />;
-        if (tab === "review") {
-          return <PullRequestReview detail={detail} onEdited={onEdited} />;
-        }
-        return (
-          <TimelineTab
-            detail={detail}
-            candidates={candidates}
-            onEdited={onEdited}
-          />
-        );
-      })()}
+            <Tab
+              value="checks"
+              label={
+                checks === null
+                  ? "Checks"
+                  : `Checks (${String(checks.checksTotal)})`
+              }
+            />
+            {viewerIsAuthor ? reviewTab : null}
+          </Tabs>
+          <PullRequestActions detail={detail} onEdited={onEdited} />
+        </View>
+      </PullRequestPinnedBar>
     </View>
   );
 }

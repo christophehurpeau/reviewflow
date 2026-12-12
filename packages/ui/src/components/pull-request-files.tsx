@@ -61,6 +61,7 @@ import {
   PullRequestPartPending,
   PullRequestPartReading,
 } from "./pull-request-part-notice.tsx";
+import { usePinnedHeight } from "./pull-request-pinned-bar.tsx";
 import type { WalkthroughLayout } from "./pull-request-walkthrough.tsx";
 import { revealTopOf } from "./scroll-parent.ts";
 
@@ -590,10 +591,11 @@ export function PullRequestFiles({
   const shownCommit = shownStep?.commit;
   const commitFiles = shownStep?.files;
   const diffArea = useRef<ComponentRef<typeof View>>(null);
+  const pinnedHeight = usePinnedHeight();
   const revealDiffTop = (): void => {
     const element: unknown = diffArea.current;
     if (typeof HTMLElement !== "undefined" && element instanceof HTMLElement) {
-      revealTopOf(element, 0);
+      revealTopOf(element, pinnedHeight);
     }
   };
   const viewedCount = (files.value?.files ?? []).filter(

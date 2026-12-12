@@ -35,7 +35,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Platform } from "react-native";
+import { Platform, useWindowDimensions } from "react-native";
 import type { PullRequestDiffRefusal } from "../dataSource.ts";
 import { usePullRequestReviewDraft } from "../services/PullRequestReviewDraftProvider.tsx";
 import { usePullRequestSlots } from "../slots.tsx";
@@ -67,6 +67,7 @@ import type {
   DiffStyle,
   PullRequestDiffReview,
 } from "./pull-request-diff-viewer.tsx";
+import { usePinnedHeight } from "./pull-request-pinned-bar.tsx";
 import { PullRequestReadingSteps } from "./pull-request-reading-steps.tsx";
 import type { WalkthroughDisplay } from "./pull-request-walkthrough.tsx";
 import {
@@ -83,6 +84,11 @@ const PullRequestDiffTree = lazy(() => import("./pull-request-diff-tree.tsx"));
 
 /** the tree renders DOM in a shadow root */
 const diffTreeAvailable = Platform.OS === "web";
+
+/** what the sticky file list leaves free under it, at the bottom of the window */
+const asideBottomMargin = 64;
+/** the Reading order / Tree tabs above the tree, which takes the rest of the list's height */
+const asideTabsHeight = 64;
 
 type AsideView = "list" | "tree";
 
@@ -219,6 +225,10 @@ export function PullRequestDiffView({
 }: PullRequestDiffViewProps): ReactNode {
   const [diffStyle, setDiffStyle] = useState<DiffStyle>("split");
   const [toolbarHeight, setToolbarHeight] = useState(0);
+  const pinnedHeight = usePinnedHeight();
+  const stickyTop = pinnedHeight + toolbarHeight;
+  const { height: windowHeight } = useWindowDimensions();
+  const asideMaxHeight = windowHeight - stickyTop - asideBottomMargin;
   const fileElements = useMemo(createDiffFileElements, []);
   const highlightProbe = useRef<ComponentRef<typeof View>>(null);
   const toolbar = useRef<ComponentRef<typeof View>>(null);
@@ -341,7 +351,7 @@ export function PullRequestDiffView({
   const goToFile = (path: string): void => {
     const element = fileElements.elementOf(path);
     if (element === undefined) return;
-    scrollToTopOf(element, toolbarHeight);
+    scrollToTopOf(element, stickyTop);
     const color = cssVariableOf(highlightProbe.current, "--color-enabled");
     if (color !== "") fileElements.highlight(path, color);
   };
@@ -356,7 +366,8 @@ export function PullRequestDiffView({
     >
       <View
         ref={toolbar}
-        className="-mx-l flex-row flex-wrap items-center justify-between gap-xs bg-screen px-l py-sm web:sticky web:top-0 web:z-10"
+        className="-mx-l flex-row flex-wrap items-center justify-between gap-xs bg-screen px-l py-sm web:sticky web:z-10"
+        style={{ top: pinnedHeight }}
         onLayout={(event) => {
           setToolbarHeight(event.nativeEvent.layout.height);
         }}
@@ -513,7 +524,7 @@ export function PullRequestDiffView({
                 viewedPaths={viewedPaths}
                 patch={shownDiff.patch}
                 aside={aside}
-                stickyTop={toolbarHeight}
+                stickyTop={stickyTop}
                 renderDiff={(patch, partStickyTop) =>
                   renderPart(patch, partStickyTop, null)
                 }
@@ -529,7 +540,7 @@ export function PullRequestDiffView({
                 viewedPaths={viewedPaths}
                 patch={shownDiff.patch}
                 aside={aside}
-                stickyTop={toolbarHeight}
+                stickyTop={stickyTop}
                 renderDiff={(patch, partReadingOrder, partStickyTop) =>
                   renderPart(patch, partStickyTop, partReadingOrder)
                 }
@@ -546,10 +557,18 @@ export function PullRequestDiffView({
                 <View
                   className={
                     aside
-                      ? "w-[280px] shrink-0 gap-sm web:sticky web:max-h-[calc(100vh-8rem)] web:overflow-y-auto"
+                      ? "w-[280px] shrink-0 gap-sm web:sticky web:overflow-y-auto"
                       : ""
                   }
-                  style={aside ? { top: toolbarHeight } : undefined}
+                  style={
+                    aside
+                      ? {
+                          top: stickyTop,
+                          maxHeight:
+                            Platform.OS === "web" ? asideMaxHeight : undefined,
+                        }
+                      : undefined
+                  }
                 >
                   {aside && diffTreeAvailable ? (
                     <Tabs
@@ -566,7 +585,13 @@ export function PullRequestDiffView({
                   ) : null}
                   {aside && asideView === "tree" ? (
                     // a height of its own: the tree virtualizes, and grows to every row without one
-                    <View className="web:h-[calc(100vh-12rem)]">
+                    <View
+                      style={
+                        Platform.OS === "web"
+                          ? { height: asideMaxHeight - asideTabsHeight }
+                          : undefined
+                      }
+                    >
                       <Suspense fallback={<DiffLoading />}>
                         <PullRequestDiffTree
                           files={treeFiles}
@@ -622,7 +647,7 @@ export function PullRequestDiffView({
                           themeType={mode}
                           fontFamily={fontFamily}
                           wordWrap={wordWrap}
-                          stickyTop={toolbarHeight}
+                          stickyTop={stickyTop}
                           collapse={collapse}
                           review={review}
                           commitComposer={shownCommitComposer}
