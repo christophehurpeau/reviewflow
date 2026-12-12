@@ -125,8 +125,8 @@ function ChecksBlocker({
 
 /**
  * What still refuses the merge, the merge button's reasons one per line, so a
- * reviewer sees them before reading. Left out while GitHub computes the
- * mergeability, which the next read settles.
+ * reviewer sees them before reading; the checks are `ChecksBlocker`'s. Left
+ * out while GitHub computes the mergeability, which the next read settles.
  */
 function MergeBlockers({
   pullRequest,

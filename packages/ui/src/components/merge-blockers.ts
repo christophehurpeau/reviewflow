@@ -127,13 +127,20 @@ export const mergeBlockReason = (
 const sentence = (fragment: string): string =>
   `${fragment.charAt(0).toUpperCase()}${fragment.slice(1)}.`;
 
-/** The same reasons, one sentence each, for a list; empty when it can be merged. */
+/**
+ * The same reasons, one sentence each, for a list, less the checks: the
+ * review screen states them in their own banner. Empty when it can be merged
+ * or when only the checks block it.
+ */
 export const mergeBlockerLines = (params: MergeBlockersParams): string[] => {
-  const { pullRequest } = params;
+  const { pullRequest, reviewflowPr } = params;
   if (pullRequest.mergeMethods.length === 0) return [noMergeMethod];
   if (pullRequest.mergeState !== "blocked") {
     const blocker = mergeStateBlocker(pullRequest.mergeState);
     return blocker === null ? [] : [blocker];
   }
-  return blockedFragments(params).map(sentence);
+  const checks = reviewflowPr === null ? [] : checksBlockers(reviewflowPr);
+  return blockedFragments(params)
+    .filter((fragment) => !checks.includes(fragment))
+    .map(sentence);
 };

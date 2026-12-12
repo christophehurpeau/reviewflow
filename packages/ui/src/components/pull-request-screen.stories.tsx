@@ -186,6 +186,9 @@ export const ReviewMergeBlockedStory: Story = {
         "1 unresolved conversation (the base branch requires them resolved).",
       ),
     ).toBeVisible();
+    await expect(
+      canvas.queryByText("1 check failing: e2e / checkout."),
+    ).toBeNull();
   },
 };
 

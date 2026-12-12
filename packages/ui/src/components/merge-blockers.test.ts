@@ -139,7 +139,7 @@ describe("mergeBlockReason", () => {
 });
 
 describe("mergeBlockerLines", () => {
-  it("lists each blocker as a sentence", () => {
+  it("lists each blocker but the checks as a sentence", () => {
     expect(
       mergeBlockerLines({
         pullRequest: blocked({ reviewDecision: "reviewRequired" }),
@@ -151,9 +151,23 @@ describe("mergeBlockerLines", () => {
       }),
     ).toEqual([
       "An approving review is required.",
-      "4 checks failing: test (24), lint, build +1.",
       "1 unresolved conversation (the base branch requires them resolved).",
     ]);
+  });
+
+  it("is empty when only the checks block, not the generic reason", () => {
+    expect(
+      mergeBlockerLines({
+        pullRequest: blocked(),
+        reviewflowPr: reviewflowPr({
+          checks: {
+            ...reviewflowPr().checks,
+            conclusion: "inProgress",
+            running: 6,
+          },
+        }),
+      }),
+    ).toEqual([]);
   });
 
   it("is the generic reason when nothing known blocks", () => {
