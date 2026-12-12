@@ -1,8 +1,9 @@
 import type { PullRequestPart, PullRequestRef } from "@reviewflow/sdk";
 import type { QueryClient } from "@tanstack/react-query";
 import {
-  candidatesQuery,
+  isAnnouncedByReviewflow,
   partQuery,
+  partStaleTimeFor,
   repositoryAttachmentQuery,
   reviewflowPrQuery,
 } from "./pullRequestDataSource.tsx";
@@ -37,18 +38,19 @@ export const prefetchWithoutGitHub = async (
 };
 
 /**
- * Everything the screen reads as it opens, for a pull request about to be
- * shown: GitHub is asked no sooner than the screen would ask it anyway.
+ * What the screen reads as it opens, for a pull request about to be shown:
+ * GitHub is asked no sooner than the screen would ask it anyway. The
+ * candidates are left to the conversation tab, the only one that reads them.
  */
 export const prefetchPullRequest = async (
   client: QueryClient,
   ref: PullRequestRef,
 ): Promise<void> => {
+  const staleTime = partStaleTimeFor(isAnnouncedByReviewflow(client, ref));
   await Promise.all([
     ...openingParts.map((part) =>
-      client.query(partQuery(ref, part)).catch(ignoreFailure),
+      client.query({ ...partQuery(ref, part), staleTime }).catch(ignoreFailure),
     ),
-    client.query(candidatesQuery(ref)).catch(ignoreFailure),
     prefetchWithoutGitHub(client, ref),
   ]);
 };

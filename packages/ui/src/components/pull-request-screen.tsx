@@ -87,7 +87,7 @@ function PullRequestBody({
   renderHeaderActions,
 }: PullRequestBodyProps): ReactNode {
   const dataSource = usePullRequestDataSource();
-  const { usePart, useCandidates, reload } = dataSource;
+  const { usePart, reload } = dataSource;
   const useSummary = dataSource.useSummary ?? useNoSummary;
   const ref: PullRequestRef = { ownerRepo, number };
   const summary = useSummary(ref);
@@ -97,7 +97,6 @@ function PullRequestBody({
   const detailState = usePart(ref, "detail");
   const checks = usePart(ref, "checks");
   const timeline = usePart(ref, "timeline");
-  const { value: candidates, error: candidatesError } = useCandidates(ref);
   const { value: detail, cached, error } = detailState;
   const partsReadInTabs = usePartReadingCount();
   const reading =
@@ -188,8 +187,6 @@ function PullRequestBody({
                 <PullRequestPanel
                   detail={detail}
                   summary={summary}
-                  candidates={candidates}
-                  candidatesError={candidatesError}
                   tab={tab}
                   openCommit={openCommit}
                   pinnedStart={headerStart}

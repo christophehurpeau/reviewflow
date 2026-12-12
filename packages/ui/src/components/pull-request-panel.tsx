@@ -551,10 +551,28 @@ function Labels({ detail, candidates, onEdited }: CandidatesProps): ReactNode {
 }
 
 /** The status, then GitHub's sidebar order: reviewers, assignees, labels. */
-function Sidebar({ detail, candidates, onEdited }: CandidatesProps): ReactNode {
+interface SidebarProps extends CandidatesProps {
+  /** why the editors stay read-only, when GitHub refused what they offer */
+  candidatesError: string | null;
+}
+
+function Sidebar({
+  detail,
+  candidates,
+  candidatesError,
+  onEdited,
+}: SidebarProps): ReactNode {
   const editAndRefresh = useEditAndRefresh({ detail, onEdited });
   return (
     <View className="gap-xxl md:w-[296px] md:shrink-0">
+      {(candidates?.errors ?? []).map((error) => (
+        <WarningMessage key={error}>{error}</WarningMessage>
+      ))}
+      {candidatesError === null ? null : (
+        <WarningMessage>
+          {`Reviewers, assignees and labels cannot be edited: ${candidatesError}`}
+        </WarningMessage>
+      )}
       <Status detail={detail} onEdited={onEdited} />
 
       <View className="gap-xs">
@@ -582,17 +600,24 @@ export const isPullRequestTab = (value: unknown): value is PullRequestTab =>
   value === "review";
 
 /** The timeline opens on the description, as GitHub's first comment. */
-function TimelineTab({
-  detail,
-  candidates,
-  onEdited,
-}: CandidatesProps): ReactNode {
+/**
+ * The candidates are read here, by the only tab whose editors offer them:
+ * opening a pull request on another tab asks GitHub for none.
+ */
+function TimelineTab({ detail, onEdited }: EditableProps): ReactNode {
+  const { value: candidates, error: candidatesError } =
+    usePullRequestDataSource().useCandidates(detail.pullRequest);
   return (
     <View className="flex-col gap-l md:flex-row md:items-start">
       <View className="min-w-0 gap-m md:flex-1">
         <PullRequestTimeline detail={detail} onEdited={onEdited} />
       </View>
-      <Sidebar detail={detail} candidates={candidates} onEdited={onEdited} />
+      <Sidebar
+        detail={detail}
+        candidates={candidates}
+        candidatesError={candidatesError}
+        onEdited={onEdited}
+      />
     </View>
   );
 }
@@ -610,11 +635,9 @@ function PullRequestActions({ detail, onEdited }: EditableProps): ReactNode {
   );
 }
 
-export interface PullRequestPanelProps extends CandidatesProps {
+export interface PullRequestPanelProps extends EditableProps {
   /** reviewflow's copy, where the review status comes from; null without reviewflow */
   summary: PullRequestSummary | null;
-  /** why the editors stay read-only, when GitHub refused what they offer */
-  candidatesError: string | null;
   /** absent: the first tab, Review for a reviewer and Conversation for the author */
   tab?: PullRequestTab;
   onTabChange: (tab: PullRequestTab) => void;
@@ -636,8 +659,6 @@ export interface PullRequestPanelProps extends CandidatesProps {
 export function PullRequestPanel({
   detail,
   summary,
-  candidates,
-  candidatesError,
   onEdited,
   tab: tabProp,
   onTabChange,
@@ -678,24 +699,13 @@ export function PullRequestPanel({
     if (tab === "review") {
       return <PullRequestReview detail={detail} onEdited={onEdited} />;
     }
-    return (
-      <TimelineTab
-        detail={detail}
-        candidates={candidates}
-        onEdited={onEdited}
-      />
-    );
+    return <TimelineTab detail={detail} onEdited={onEdited} />;
   })();
   return (
     <View className="gap-l">
-      {[...new Set([...errors, ...(candidates?.errors ?? [])])].map((error) => (
+      {errors.map((error) => (
         <WarningMessage key={error}>{error}</WarningMessage>
       ))}
-      {candidatesError === null ? null : (
-        <WarningMessage>
-          {`Reviewers, assignees and labels cannot be edited: ${candidatesError}`}
-        </WarningMessage>
-      )}
       <Header detail={detail} status={status} onEdited={onEdited} />
       <ConflictWarning pullRequest={pullRequest} />
       <PullRequestPinnedBar

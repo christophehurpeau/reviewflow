@@ -14,6 +14,8 @@ import type {
   PullRequestRef,
   PullRequestRevisionsResponse,
   PullRequestSummary,
+  ReviewflowBoardResponse,
+  ReviewflowConnectionStatus,
   ReviewflowPrResponse,
 } from "@reviewflow/sdk";
 import {
@@ -46,7 +48,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { getJson, getNdjson, postJson } from "./api.ts";
 import { repoAttachmentKey } from "./configApi.ts";
-import { useLiveState } from "./liveEvents.tsx";
+import { readLiveState, useLiveState } from "./liveEvents.tsx";
 import {
   partsKey,
   pullRequestKey,
@@ -116,6 +118,30 @@ export const reviewflowPrQuery = (ref: PullRequestRef) =>
  * events are live, the server follows reviewflow's stream, and the pull request
  * is on the board that stream keeps. Both queries are kept by the live events.
  */
+/** `useAnnouncedByReviewflow` outside a component, read once */
+export const isAnnouncedByReviewflow = (
+  client: QueryClient,
+  ref: PullRequestRef,
+): boolean =>
+  readLiveState() === "live" &&
+  client.getQueryData<ReviewflowConnectionStatus>(statusQueryKey)?.stream ===
+    "live" &&
+  isPullRequestOnBoard(
+    client.getQueryData<ReviewflowBoardResponse>(boardQueryKey)?.board ?? null,
+    ref,
+  );
+
+/**
+ * While reviewflow announces a pull request's changes, a part is read again
+ * when it says the part changed: the read after some time only catches what
+ * reviewflow does not see (a reaction, the viewed marks, the base moving, the
+ * viewer's rights), so it waits longer.
+ */
+const announcedPartStaleTimeMs = 10 * 60_000;
+
+export const partStaleTimeFor = (announced: boolean): number =>
+  announced ? announcedPartStaleTimeMs : partStaleTimeMs;
+
 const useAnnouncedByReviewflow = (ref: PullRequestRef): boolean => {
   const live = useLiveState() === "live";
   const { data: status } = useQuery({
@@ -150,13 +176,6 @@ const stateOf = <T,>(query: {
   error: query.error === null ? null : errorToMessage(query.error),
 });
 
-/**
- * A part older than a minute is read again when shown. That re-read is not
- * reported as `reading` while reviewflow announces this pull request's
- * changes and has not said this part changed: it only confirms what is shown.
- * Otherwise (no live events, no stream, a pull request off the board, a part
- * invalidated by an event, a reload or an edit) it is.
- */
 /** the reviewflow login, which names the viewer of reviewflow's copy */
 const useReviewflowLogin = (): string | null =>
   useQuery({
@@ -172,6 +191,12 @@ const isoOf = (epochMs: number): string => new Date(epochMs).toISOString();
  * the head GitHub reports, so GitHub is not asked for them; and the detail,
  * shown as a cached read until GitHub answers, so the screen opens on the
  * pull request rather than on a loader.
+ *
+ * A part is read again when shown once older than `partStaleTimeFor` allows.
+ * That re-read is not reported as `reading` while reviewflow announces this
+ * pull request's changes and has not said this part changed: it only confirms
+ * what is shown. Otherwise (no live events, no stream, a pull request off the
+ * board, a part invalidated by an event, a reload or an edit) it is.
  */
 const usePart = <Part extends PullRequestPart>(
   ref: PullRequestRef,
@@ -200,6 +225,7 @@ const usePart = <Part extends PullRequestPart>(
   const client = useQueryClient();
   const query = useQuery({
     ...options,
+    staleTime: partStaleTimeFor(announced),
     enabled:
       !isChecks ||
       (reviewflowRead.status !== "pending" && reviewflowChecks === null),

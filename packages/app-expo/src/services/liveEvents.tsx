@@ -35,6 +35,8 @@ const setLiveState = (next: LiveState): void => {
   for (const listener of listeners) listener();
 };
 
+export const readLiveState = (): LiveState => liveState;
+
 export const useLiveState = (): LiveState =>
   useSyncExternalStore(
     (listener) => {
