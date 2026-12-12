@@ -112,7 +112,10 @@ const readIneligibilityReason = async <Name extends EventsWithRepository>({
   if (commitsReason) return commitsReason;
 
   const headRefActivitiesReason = getHeadRefActivitiesIneligibilityReason({
-    activities: await readHeadRefActivities(context, pullRequest.head.ref),
+    activities: await readHeadRefActivities(context, {
+      headRef: pullRequest.head.ref,
+      headSha: pullRequest.head.sha,
+    }),
     headSha: pullRequest.head.sha,
     isAllowedPusher: ({ login }) =>
       pullRequestAuthors.includes(login) || isThisBotLogin(login),

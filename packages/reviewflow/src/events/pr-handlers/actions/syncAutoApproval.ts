@@ -83,7 +83,10 @@ const readPushersIneligibilityReason = async <
 }: ReadPushersIneligibilityReasonParams<Name>): Promise<string | null> => {
   try {
     return getHeadRefActivitiesIneligibilityReason({
-      activities: await readHeadRefActivities(context, pullRequest.head.ref),
+      activities: await readHeadRefActivities(context, {
+        headRef: pullRequest.head.ref,
+        headSha: pullRequest.head.sha,
+      }),
       headSha: pullRequest.head.sha,
       isAllowedPusher,
       allowedPushers,
