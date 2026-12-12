@@ -1,5 +1,7 @@
 import { Octokit } from "@octokit/rest";
 import type { MongoStores } from "@reviewflow/core";
+import type { WebappErrorCode } from "@reviewflow/modules";
+import { webappErrorMessages } from "@reviewflow/modules";
 import type { Request, Response, Router } from "express";
 import type { SessionAuthInfo } from "../auth/authCookie.ts";
 import {
@@ -124,11 +126,13 @@ export const getUser = async (
 const sendLoginError = (
   res: Response,
   vscodeState: VscodeAuthState | undefined,
-  error: string,
+  error: WebappErrorCode,
 ): void => {
   if (vscodeState) {
     res.send(
-      renderEditorHandoffPage(buildVscodeErrorRedirect(vscodeState, error)),
+      renderEditorHandoffPage(
+        buildVscodeErrorRedirect(vscodeState, webappErrorMessages[error]),
+      ),
     );
     return;
   }
@@ -209,18 +213,13 @@ export default function auth(router: Router, mongoStores: MongoStores): void {
       );
 
       if (req.query.error) {
-        const error =
-          typeof req.query.error_description === "string"
-            ? req.query.error_description
-            : "Authentication failed";
-        sendLoginError(res, vscodeState, error);
+        sendLoginError(res, vscodeState, "github-refused");
         return;
       }
 
       if (!isStartedHere) {
-        const error = "GitHub sign in expired or was not started here.";
         // an error carries no token, so the editor may hear about it either way
-        sendLoginError(res, vscodeState, error);
+        sendLoginError(res, vscodeState, "github-not-started-here");
         return;
       }
 
@@ -230,8 +229,7 @@ export default function auth(router: Router, mongoStores: MongoStores): void {
       });
 
       if (!accessToken) {
-        const error = "Could not get access token";
-        sendLoginError(res, vscodeState, error);
+        sendLoginError(res, vscodeState, "github-no-token");
         return;
       }
 

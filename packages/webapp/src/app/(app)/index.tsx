@@ -1,3 +1,4 @@
+import { webappErrorMessage } from "@reviewflow/modules";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -61,7 +62,8 @@ function SignedInRedirect(): ReactNode {
 
 /**
  * The only route a signed out visitor may render: the oauth routes send their
- * outcome back here, as `error` and `loggedOut` query parameters.
+ * outcome back here, as `error` (a `WebappErrorCode`) and `loggedOut` query
+ * parameters.
  */
 export default function HomePage(): ReactNode {
   const user = useAuthenticatedUserOrNull();
@@ -74,7 +76,7 @@ export default function HomePage(): ReactNode {
 
   return (
     <LandingScreen
-      error={error}
+      error={webappErrorMessage(error)}
       loggedOut={loggedOut === "1"}
       onSignIn={goToLogin}
     />

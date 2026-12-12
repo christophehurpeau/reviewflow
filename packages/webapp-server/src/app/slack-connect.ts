@@ -1,5 +1,6 @@
 import { isOrgInstallationActive } from "@reviewflow/core";
 import type { MongoStores, SlackTeam } from "@reviewflow/core";
+import type { WebappErrorCode } from "@reviewflow/modules";
 import { WebClient } from "@slack/web-api";
 import type { Request, Response, Router } from "express";
 import type { MongoInsertType } from "liwi-mongo";
@@ -22,8 +23,10 @@ const createRedirectUri = (req: Request): string => {
   return `${host}/app/slack-connect-response`;
 };
 
-const orgErrorUrl = (orgLogin: string | undefined, error: string): string =>
-  webappUrl(orgLogin ? `/org/${orgLogin}` : "/", { error });
+const orgErrorUrl = (
+  orgLogin: string | undefined,
+  error: WebappErrorCode,
+): string => webappUrl(orgLogin ? `/org/${orgLogin}` : "/", { error });
 
 const parseJSONSafe = (string: string) => {
   try {
@@ -51,7 +54,7 @@ const isOrgMember = async (
 };
 
 const notAMemberUrl = (): string =>
-  webappUrl("/", { error: "You are not a member of this organization." });
+  webappUrl("/", { error: "not-org-member" satisfies WebappErrorCode });
 
 export const slackOAuthNonceCookie: OAuthNonceCookie = {
   name: "slack_oauth_nonce",
@@ -85,7 +88,9 @@ export default function slackConnect(
 
       if (!org?.slackTeamId) {
         res.redirect(
-          webappUrl("/", { error: "Organization is not installed." }),
+          webappUrl("/", {
+            error: "org-not-installed" satisfies WebappErrorCode,
+          }),
         );
         return;
       }
@@ -168,12 +173,7 @@ export default function slackConnect(
 
       if (req.query.error) {
         res.redirect(
-          webappUrl("/", {
-            error:
-              typeof req.query.error_description === "string"
-                ? req.query.error_description
-                : "Could not get slack access token",
-          }),
+          webappUrl("/", { error: "slack-refused" satisfies WebappErrorCode }),
         );
 
         return;
@@ -182,7 +182,7 @@ export default function slackConnect(
       if (!isStartedHere) {
         res.redirect(
           webappUrl("/", {
-            error: "Slack authorization expired or was not started here.",
+            error: "slack-not-started-here" satisfies WebappErrorCode,
           }),
         );
         return;
@@ -205,26 +205,21 @@ export default function slackConnect(
       });
 
       if (!accessToken.token.ok) {
-        res.redirect(
-          orgErrorUrl(
-            orgLogin,
-            `Could not get access token (${(accessToken.token as any)?.error || "Unknown"})`,
-          ),
-        );
+        res.redirect(orgErrorUrl(orgLogin, "slack-no-token"));
         return;
       }
 
       const org = await mongoStores.orgs.findByKey(orgId);
 
       if (!org) {
-        res.redirect(orgErrorUrl(orgLogin, "Organization is not installed."));
+        res.redirect(orgErrorUrl(orgLogin, "org-not-installed"));
         return;
       }
 
       // install slack, not login
       if (isInstall) {
         if (!(accessToken.token.team as any)?.id) {
-          res.redirect(orgErrorUrl(orgLogin, "Invalid token: no team id."));
+          res.redirect(orgErrorUrl(orgLogin, "slack-no-team-id"));
           return;
         }
 
@@ -266,17 +261,12 @@ export default function slackConnect(
       const identity = await slackClient.users.identity({});
 
       if (!org.slackTeamId && !org.slackToken) {
-        res.redirect(
-          orgErrorUrl(
-            orgLogin,
-            "Organization is not linked to slack. Install it first.",
-          ),
-        );
+        res.redirect(orgErrorUrl(orgLogin, "org-not-linked-to-slack"));
         return;
       }
 
       if (org.slackTeamId && accessToken.token.team_id !== org.slackTeamId) {
-        res.redirect(orgErrorUrl(org.login, "Invalid slack team."));
+        res.redirect(orgErrorUrl(org.login, "slack-team-mismatch"));
         return;
       }
 

@@ -83,7 +83,7 @@ const setCookies = (headers: Record<string, unknown>): string[] => {
   return typeof setCookie === "string" ? [setCookie] : [];
 };
 
-const notAMember = "You+are+not+a+member+of+this+organization.";
+const notAMember = "not-org-member";
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -180,7 +180,7 @@ describe("membership", () => {
 });
 
 describe("state binding", () => {
-  const notStartedHere = "Slack+authorization+expired+or+was+not+started+here.";
+  const notStartedHere = "slack-not-started-here";
 
   it("stores the nonce sent in the state in an httpOnly cookie", async () => {
     const app = createApp({ orgMember: { _id: `${orgId}_${userId}` } });
@@ -264,7 +264,7 @@ describe("state binding", () => {
     });
 
     expect(getToken).toHaveBeenCalledOnce();
-    expect(response.location).toContain("invalid_code");
+    expect(response.location).toContain("error=slack-no-token");
     expect(
       setCookies(response.headers).some(
         (cookie) =>

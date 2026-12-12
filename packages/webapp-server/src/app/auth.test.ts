@@ -14,7 +14,7 @@ import { createFakeAuthSessions } from "../tests/fakeAuthSessions.ts";
 import auth, { githubOAuthNonceCookie } from "./auth.ts";
 
 const userAgent = "vitest";
-const notStartedHere = "GitHub+sign+in+expired+or+was+not+started+here.";
+const notStartedHere = "github-not-started-here";
 const mongoStores = createFakeAuthSessions().mongoStores as MongoStores;
 
 vi.mock("@octokit/rest", () => ({
@@ -239,7 +239,7 @@ describe("login-response", () => {
 
     expect(getToken).toHaveBeenCalledOnce();
     expect(response.location).toBe(
-      "http://localhost:8081/?error=Could+not+get+access+token",
+      "http://localhost:8081/?error=github-no-token",
     );
     expect(
       setCookies(response.headers).some(
