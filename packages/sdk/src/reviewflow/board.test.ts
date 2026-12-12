@@ -4,6 +4,7 @@ import type { ReviewflowBoardSnapshot } from "./board.ts";
 import {
   applyStreamEvent,
   assembleBoard,
+  findBoardPullRequest,
   firstRequestedReviews,
   isPullRequestOnBoard,
   isReviewRequestOnBoard,
@@ -143,6 +144,15 @@ describe("isPullRequestOnBoard", () => {
     expect(
       isPullRequestOnBoard(board, { ownerRepo: "Beta/X", number: 3 }),
     ).toBe(true);
+  });
+
+  it("finds the row itself, and nothing for another pull request", () => {
+    expect(
+      findBoardPullRequest(board, { ownerRepo: "Beta/X", number: 3 }),
+    ).toMatchObject({ ownerRepo: "beta/x", number: 3 });
+    expect(
+      findBoardPullRequest(board, { ownerRepo: "beta/x", number: 1 }),
+    ).toBeNull();
   });
 
   it("is false for another number, another repository, or no board", () => {

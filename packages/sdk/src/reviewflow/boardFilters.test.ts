@@ -18,6 +18,7 @@ const pr = (overrides: Partial<ReviewflowBoardPr> = {}): ReviewflowBoardPr => ({
   title: "A change",
   url: "https://github.com/christophehurpeau/api/pull/1",
   headRef: "feat/a",
+  baseRef: "main",
   state: "open",
   reviewState: "requested",
   author: "ada",

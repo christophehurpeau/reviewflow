@@ -17,9 +17,11 @@ import type {
   ReviewflowPrResponse,
 } from "@reviewflow/sdk";
 import {
+  findBoardPullRequest,
   isPullRequestOnBoard,
   isPullRequestPart,
   reviewflowChecksOfHead,
+  summaryOfBoardPr,
   withFileViewed,
 } from "@reviewflow/sdk";
 import type {
@@ -271,9 +273,22 @@ const useReviewflowPr = (
 ): PullRequestReadState<ReviewflowPrResponse> =>
   stateOf(useQuery(reviewflowPrQuery(ref)));
 
-/** reviewflow's copy heads the screen while GitHub is read */
-const useSummary = (ref: PullRequestRef): PullRequestSummary | null =>
-  useQuery(reviewflowPrQuery(ref)).data?.pr ?? null;
+/**
+ * reviewflow's copy heads the screen while GitHub is read; until it is read,
+ * the board's row, already in memory, so the title shows as the screen opens.
+ */
+const useSummary = (ref: PullRequestRef): PullRequestSummary | null => {
+  const reviewflowPr = useQuery(reviewflowPrQuery(ref)).data?.pr;
+  const { data: board } = useQuery({
+    queryKey: boardQueryKey,
+    queryFn: () => readBoard(false),
+    // the board screen reads it: this only follows its answers
+    enabled: false,
+  });
+  if (reviewflowPr !== undefined && reviewflowPr !== null) return reviewflowPr;
+  const row = findBoardPullRequest(board?.board ?? null, ref);
+  return row === null ? null : summaryOfBoardPr(row);
+};
 
 const diffKey = (
   ref: PullRequestRef,

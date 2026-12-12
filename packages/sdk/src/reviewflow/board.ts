@@ -1,4 +1,4 @@
-import type { PullRequestRef } from "../api/pullRequest.ts";
+import type { PullRequestRef, PullRequestSummary } from "../api/pullRequest.ts";
 import type { PrState } from "../types/entities.ts";
 import type {
   ReviewflowChecksConclusion,
@@ -32,6 +32,7 @@ export interface ReviewflowBoardPr {
   title: string;
   url: string;
   headRef: string | null;
+  baseRef: string | null;
   state: PrState | null;
   reviewState: ReviewflowReviewState | null;
   author: string | null;
@@ -107,6 +108,7 @@ export const toBoardPr = (pr: ReviewflowPrDetail): ReviewflowBoardPr => ({
   title: pr.title,
   url: pr.url,
   headRef: pr.headRef,
+  baseRef: pr.baseRef,
   state: pr.state,
   reviewState: pr.reviewState,
   author: pr.author,
@@ -152,15 +154,41 @@ const isPullRequest = (
   pr.number === number &&
   pr.ownerRepo.toLowerCase() === ownerRepo.toLowerCase();
 
+/** the pull request's row, from whichever bucket holds it first */
+export const findBoardPullRequest = (
+  board: ReviewflowBoardResponse["board"],
+  ref: PullRequestRef,
+): ReviewflowBoardPr | null => {
+  for (const group of board?.groups ?? []) {
+    for (const bucket of group.buckets) {
+      const found = bucket.prs.find((pr) => isPullRequest(pr, ref));
+      if (found !== undefined) return found;
+    }
+  }
+  return null;
+};
+
+/** a board row heads the screen as reviewflow's copy would, without the shas */
+export const summaryOfBoardPr = (
+  pr: ReviewflowBoardPr,
+): PullRequestSummary => ({
+  ownerRepo: pr.ownerRepo,
+  number: pr.number,
+  title: pr.title,
+  url: pr.url,
+  state: pr.state,
+  reviewState: pr.reviewState,
+  author: pr.author,
+  headRef: pr.headRef,
+  baseRef: pr.baseRef,
+  headSha: null,
+  baseSha: null,
+});
+
 export const isPullRequestOnBoard = (
   board: ReviewflowBoardResponse["board"],
   ref: PullRequestRef,
-): boolean =>
-  board?.groups.some((group) =>
-    group.buckets.some((bucket) =>
-      bucket.prs.some((pr) => isPullRequest(pr, ref)),
-    ),
-  ) ?? false;
+): boolean => findBoardPullRequest(board, ref) !== null;
 
 const requestedReviewsBucket = "requested-reviews";
 /** reviewflow's buckets of a review asked of the viewer, for the first time or again */

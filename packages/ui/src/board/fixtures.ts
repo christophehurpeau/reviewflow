@@ -20,6 +20,7 @@ const pr = (
   title,
   url: `https://github.com/christophehurpeau/storefront/pull/${String(number)}`,
   headRef: `feat/${String(number)}`,
+  baseRef: "main",
   state: "open",
   reviewState: "requested",
   author: "ada",

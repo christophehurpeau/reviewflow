@@ -3,7 +3,7 @@ import { firstRequestedReviews } from "@reviewflow/sdk";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
 import { useCallback } from "react";
-import { prefetchPullRequest } from "./prefetchPullRequest.ts";
+import { prefetchWithoutGitHub } from "./prefetchPullRequest.ts";
 import { boardQueryKey, readBoard } from "./reviewflowApi.ts";
 
 const prefetchedCount = 2;
@@ -22,9 +22,11 @@ const whenIdle = (run: () => void): (() => void) => {
 };
 
 /**
- * Reads the first requested reviews of the board once it is shown and the
- * screen idle, one pull request after the other, so the board's own reads
- * never wait on them. Nothing new starts once the screen loses the focus.
+ * Reads what reviewflow holds of the first requested reviews of the board,
+ * once it is shown and the screen idle, so opening one shows its header and
+ * checks at once, at no cost to the GitHub api. One pull request after the
+ * other, so the board's own reads never wait on them; nothing new starts once
+ * the screen loses the focus.
  */
 export const usePrefetchRequestedReviews = (): void => {
   const client = useQueryClient();
@@ -48,7 +50,7 @@ export const usePrefetchRequestedReviews = (): void => {
         (async () => {
           for (const ref of targets) {
             if (stopped) return;
-            await prefetchPullRequest(client, ref);
+            await prefetchWithoutGitHub(client, ref);
           }
         })().catch(() => undefined);
       });
