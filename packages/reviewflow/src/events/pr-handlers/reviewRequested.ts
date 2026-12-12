@@ -99,7 +99,7 @@ export default function reviewRequested(
                 reviewflowPrContext.reviewflowPr._id,
               )}`
             : ""
-        }\n> ${pullRequest.title}`;
+        }\n> ${slackUtils.escapeText(pullRequest.title)}`;
 
         const message = { text };
 

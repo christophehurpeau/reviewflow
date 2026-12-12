@@ -140,7 +140,7 @@ export default function closed(app: Probot, appContext: AppContext): void {
           (pullRequest as any).merged
             ? `:rocket: ${senderMention} merged`
             : `:wastebasket: ${senderMention} closed`
-        } ${ownerPart} ${prLink}\n> ${pullRequest.title}`;
+        } ${ownerPart} ${prLink}\n> ${slackUtils.escapeText(pullRequest.title)}`;
       };
       if (context.payload.sender.id !== owner!.id) {
         repoContext.slack.postMessage("pr-lifecycle", owner!, {

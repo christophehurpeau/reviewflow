@@ -1,6 +1,5 @@
 import type { AccountEmbed, SlackMessage } from "@reviewflow/core";
 import type { Probot } from "probot";
-import { slackifyMarkdown } from "slackify-markdown";
 import type { AppContext } from "../../context/AppContext.ts";
 import type { PostSlackMessageResult } from "../../context/slack/TeamSlack.ts";
 import * as slackUtils from "../../slack/utils.ts";
@@ -244,21 +243,23 @@ export default function reviewSubmitted(
               }`;
 
           if (state === "changes_requested") {
-            return `:${emoji}: ${mention} requests changes on ${ownerPart} ${prUrl}\n> ${pullRequest.title}`;
+            return `:${emoji}: ${mention} requests changes on ${ownerPart} ${prUrl}\n> ${slackUtils.escapeText(pullRequest.title)}`;
           }
           if (state === "approved") {
             return `${
               toOwner ? ":clap: " : ""
             }:${emoji}: ${mention} approves ${ownerPart} ${prUrl}${
               merged ? " and PR is merged :tada:" : ""
-            }\n> ${pullRequest.title}`;
+            }\n> ${slackUtils.escapeText(pullRequest.title)}`;
           }
 
           const commentLink = slackUtils.createLink(reviewUrl, "commented");
-          return `:${emoji}: ${mention} ${commentLink} on ${ownerPart} ${prUrl}\n> ${pullRequest.title}`;
+          return `:${emoji}: ${mention} ${commentLink} on ${ownerPart} ${prUrl}\n> ${slackUtils.escapeText(pullRequest.title)}`;
         };
 
-        const slackifiedBody = slackifyMarkdown(body as unknown as string);
+        const slackifiedBody = body
+          ? slackUtils.slackifyUntrustedMarkdown(body)
+          : null;
 
         const messageToOwner = createSlackMessageWithSecondaryBlock(
           createMessage(true, true),
@@ -334,7 +335,7 @@ export default function reviewSubmitted(
 
         const message = createSlackMessageWithSecondaryBlock(
           `:speech_balloon: ${mention} ${commentLink} on his PR ${prUrl}`,
-          body,
+          slackUtils.slackifyUntrustedMarkdown(body),
         );
 
         await Promise.all([

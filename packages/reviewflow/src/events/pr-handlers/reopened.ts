@@ -118,7 +118,7 @@ export default function reopened(app: Probot, appContext: AppContext): void {
           isSender: context.payload.sender.login === owner!.login,
         });
 
-        return `:recycle: ${senderMention} reopened ${ownerPart} ${prLink}\n> ${pullRequest.title}`;
+        return `:recycle: ${senderMention} reopened ${ownerPart} ${prLink}\n> ${slackUtils.escapeText(pullRequest.title)}`;
       };
 
       if (context.payload.sender.id !== owner!.id) {

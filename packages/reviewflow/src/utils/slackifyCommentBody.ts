@@ -1,6 +1,6 @@
 import type { Block } from "@slack/web-api";
-import { slackifyMarkdown } from "slackify-markdown";
 import type { RepoContext } from "../context/repoContext.ts";
+import { slackifyUntrustedMarkdown } from "../slack/utils.ts";
 import { createMrkdwnSectionBlock } from "./slack/createSlackMessageWithSecondaryBlock.ts";
 
 export const slackifyCommentBody = (
@@ -20,7 +20,7 @@ export const slackifyCommentBody = (
   // }
   return [
     createMrkdwnSectionBlock(
-      slackifyMarkdown(
+      slackifyUntrustedMarkdown(
         body
           .replace("```suggestion", "_Suggested change:_\n```suggestion")
           .replace(

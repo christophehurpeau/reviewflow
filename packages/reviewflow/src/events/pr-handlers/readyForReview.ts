@@ -136,7 +136,7 @@ export default function readyForReview(
             prChangesInformation ? ` · ${prChangesInformation}` : ""
           }${
             startReviewLink ? ` · ${startReviewLink}` : ""
-          }\n> ${pullRequest.title}`;
+          }\n> ${slackUtils.escapeText(pullRequest.title)}`;
 
         const messageRequestedReviewers = {
           text: createText({}),

@@ -1,3 +1,4 @@
+import { slackifyMarkdown } from "slackify-markdown";
 import type { RepoContext } from "../context/repoContext";
 import type { CommitFromRestEndpoint } from "../events/commit-handlers/utils/fetchCommit";
 import type {
@@ -13,6 +14,20 @@ export const escapeText = (text: string): string => {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
 };
+
+/**
+ * slackify-markdown copies raw html and code as is, and keeps `<@U…>` and
+ * `<#C…>` in text on purpose, so `<!here>`, a mention or `<url|label>` in a
+ * GitHub body would reach Slack as a live mention or link. Written as an
+ * entity, `<` is read back by markdown as text, which slackify escapes except
+ * for mentions; the links slackify writes start with a url, never `@` or `#`.
+ * A markdown autolink (`<https://…>`) is then shown as plain text.
+ */
+export const slackifyUntrustedMarkdown = (markdown: string): string =>
+  slackifyMarkdown(markdown.replaceAll("<", "&lt;")).replace(
+    /<(?=[@#])/g,
+    "&lt;",
+  );
 
 export const createLink = (url: string, text: string): string => {
   return `<${url}|${escapeText(text || "")}>`;
