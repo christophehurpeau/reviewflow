@@ -36,6 +36,7 @@ import {
   matchNothing,
   toScopeOrUndefined,
 } from "./scopedQuery.ts";
+import { createSyncGate } from "./syncGate.ts";
 
 const buildSlackStatus = (
   org: Org,
@@ -80,6 +81,7 @@ const requireOrg = async (
 export const createOrgsService = (
   { mongoStores }: ResourcesContext,
   scopes: MembershipScopes,
+  syncGate = createSyncGate(),
 ): ServiceResource<OrgsService, AuthenticatedWsUser> => ({
   queries: {
     queryMyOrgs: (params, loggedInUser) => {
@@ -256,7 +258,9 @@ export const createOrgsService = (
       await requireOrgMember(mongoStores, orgId, loggedInUser);
       const org = await requireOrg(mongoStores, orgId);
 
-      await callBotApi("/sync/org", { orgId: org._id });
+      await syncGate(`org:${org._id}`, () =>
+        callBotApi("/sync/org", { orgId: org._id }),
+      );
     },
 
     setAllowPersonalTokens: async ({ orgId, allow }, loggedInUser) => {

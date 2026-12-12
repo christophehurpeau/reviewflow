@@ -8,10 +8,12 @@ import { isAdminUser, readAdminUserIds } from "./adminAuth.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import { requireMergeByOrNull } from "./mergeBy.ts";
 import { requireAuthenticatedUser } from "./requireAuth.ts";
+import { createSyncGate } from "./syncGate.ts";
 
 export const createUsersService = (
   { mongoStores }: ResourcesContext,
   adminUserIds: ReadonlySet<number> = readAdminUserIds(),
+  syncGate = createSyncGate(),
 ): ServiceResource<UsersService, AuthenticatedWsUser> => ({
   queries: {
     queryMe: (params, loggedInUser) => {
@@ -48,7 +50,9 @@ export const createUsersService = (
         );
       }
 
-      await callBotApi("/sync/user", { userId: user.id });
+      await syncGate(`user:${user.id}`, () =>
+        callBotApi("/sync/user", { userId: user.id }),
+      );
     },
 
     setMergeBy: async ({ mergeBy }, loggedInUser) => {

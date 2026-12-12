@@ -16,6 +16,7 @@ import {
   matchNothing,
   toScopeOrUndefined,
 } from "./scopedQuery.ts";
+import { createSyncGate } from "./syncGate.ts";
 
 const toRepositorySummary = ({
   _id,
@@ -45,6 +46,7 @@ const resolveIsAuthorized = (
 export const createRepositoriesService = (
   { mongoStores }: ResourcesContext,
   scopes: MembershipScopes,
+  syncGate = createSyncGate(),
 ): ServiceResource<RepositoriesService, AuthenticatedWsUser> => ({
   queries: {
     queryAccountRepositories: async ({ accountId }, loggedInUser) => {
@@ -106,7 +108,9 @@ export const createRepositoriesService = (
         throw new ResourcesServerError("NOT_FOUND", "Unknown repository");
       }
 
-      await callBotApi("/sync/repository", { repositoryId });
+      await syncGate(`repository:${repository._id}`, () =>
+        callBotApi("/sync/repository", { repositoryId: repository._id }),
+      );
     },
   },
 });
