@@ -131,7 +131,10 @@ const parseSuggestionRef = (
   if (!isNonEmptyString(ref.commentId)) {
     return "a suggestion needs its commentId";
   }
-  return { threadId: ref.threadId, commentId: ref.commentId };
+  if (!isStringArray(ref.lines)) {
+    return "a suggestion needs the lines the screen showed";
+  }
+  return { threadId: ref.threadId, commentId: ref.commentId, lines: ref.lines };
 };
 
 const parseApplySuggestions = (

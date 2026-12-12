@@ -638,6 +638,11 @@ export interface PullRequestSuggestionRef {
   threadId: string;
   /** the comment's GraphQL node id */
   commentId: string;
+  /**
+   * The lines the screen showed the comment suggesting: the commit is
+   * refused when the comment was edited since to suggest others.
+   */
+  lines: string[];
 }
 
 export interface EditPullRequestResponse {

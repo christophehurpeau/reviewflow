@@ -120,6 +120,9 @@ const toSide = (side: string | null): PullRequestDiffSide | null => {
   return side === "LEFT" ? "LEFT" : "RIGHT";
 };
 
+const sameLines = (a: string[], b: string[]): boolean =>
+  a.length === b.length && a.every((line, index) => line === b[index]);
+
 /** Each suggestion as GitHub holds it, or why the batch is refused. */
 export const planSuggestions = (
   answer: SuggestionsAnswer,
@@ -171,6 +174,11 @@ export const planSuggestions = (
     const [lines] = parsed.committable ?? [];
     if (refusal !== null || thread.line === null || lines === undefined) {
       throw new Error(`${thread.path}: ${refusal ?? "nothing to commit"}`);
+    }
+    if (!sameLines(lines, ref.lines)) {
+      throw new Error(
+        `${thread.path}: the suggestion was edited since it was read: read it again before committing`,
+      );
     }
     const planned: PlannedSuggestion = {
       threadId: thread.id,

@@ -72,9 +72,10 @@ export function PullRequestSuggestionBatchProvider({
         const edit: PullRequestEdit = {
           kind: "applySuggestions",
           expectedHeadSha: pullRequest.headSha,
-          suggestions: suggestions.map(({ threadId, commentId }) => ({
+          suggestions: suggestions.map(({ threadId, commentId, lines }) => ({
             threadId,
             commentId,
+            lines,
           })),
           headline,
           body,

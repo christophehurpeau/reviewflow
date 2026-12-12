@@ -22,7 +22,7 @@ const head = "a".repeat(40);
 const edit: ApplySuggestionsEdit = {
   kind: "applySuggestions",
   expectedHeadSha: head,
-  suggestions: [{ threadId: "T1", commentId: "C2" }],
+  suggestions: [{ threadId: "T1", commentId: "C2", lines: ["const b = 2;"] }],
   headline: "Apply suggestion from code review",
   body: "",
 };
@@ -122,12 +122,23 @@ describe("planSuggestions", () => {
     ).toThrow(/pending review/);
   });
 
+  it("refuses a suggestion edited since the screen read it", () => {
+    expect(() =>
+      planSuggestions(
+        answer({
+          comments: [comment({ body: "```suggestion\nconst b = 3;\n```" })],
+        }) as never,
+        edit,
+      ),
+    ).toThrow(/src\/a.ts: the suggestion was edited since it was read/);
+  });
+
   it("refuses two suggestions of the batch on one line", () => {
     const batch = {
       ...edit,
       suggestions: [
-        { threadId: "T1", commentId: "C2" },
-        { threadId: "T2", commentId: "C3" },
+        { threadId: "T1", commentId: "C2", lines: ["const b = 2;"] },
+        { threadId: "T2", commentId: "C3", lines: ["const b = 2;"] },
       ],
     };
     expect(() =>
@@ -212,6 +223,12 @@ describe("editPullRequest applySuggestions", () => {
     expect(
       parsePullRequestEdit({ ...edit, suggestions: [{ threadId: "T1" }] }),
     ).toMatch(/commentId/);
+    expect(
+      parsePullRequestEdit({
+        ...edit,
+        suggestions: [{ threadId: "T1", commentId: "C2" }],
+      }),
+    ).toMatch(/lines the screen showed/);
   });
 
   it("commits the rewritten file on the head branch, then resolves the thread", async () => {

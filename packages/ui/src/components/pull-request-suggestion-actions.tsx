@@ -107,12 +107,14 @@ export function SuggestionActions({
     side: thread.side,
     startSide: thread.startSide,
   });
+  const [shownLines] = suggestions.committable ?? [];
   const own: BatchedSuggestion | null =
-    refusal !== null || thread.line === null
+    refusal !== null || thread.line === null || shownLines === undefined
       ? null
       : {
           threadId: thread.id,
           commentId: comment.id,
+          lines: shownLines,
           path: thread.path,
           startLine: thread.startLine,
           line: thread.line,
