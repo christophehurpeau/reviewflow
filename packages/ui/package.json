@@ -83,7 +83,7 @@
     "@lezer/common": "1.5.7",
     "@lezer/highlight": "1.2.5",
     "@lezer/markdown": "1.8.3",
-    "@pierre/diffs": "1.7.2",
+    "@pierre/diffs": "1.7.3",
     "@pierre/trees": "1.1.1",
     "@reviewflow/sdk": "workspace:*",
     "@tanstack/markdown": "1.2.1",
