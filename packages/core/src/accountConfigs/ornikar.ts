@@ -210,6 +210,7 @@ const config: Config<"backends" | "frontends" | "ops"> = {
     ],
   },
 
+  autoApproveLabel: { authors: ["renovate[bot]"] },
   botUsers: ["michael-robot"],
 
   teams: {

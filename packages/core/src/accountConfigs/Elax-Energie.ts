@@ -11,6 +11,7 @@ const config: Config<"devs"> = {
     repositoryNames: ["aquastats"],
     commitAuthorsTeams: ["devs"],
   },
+  autoApproveLabel: { authors: ["renovate[bot]"] },
   prDefaultOptions: {
     autoMerge: false,
     autoMergeWithSkipCi: false,
