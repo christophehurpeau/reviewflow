@@ -3,11 +3,14 @@ import type {
   PullRequestEdit,
   PullRequestReviewEvent,
 } from "@reviewflow/sdk";
+import type { AccentOrNeutral, ButtonState } from "alouette";
 import {
   ActionButton,
   Button,
   Code,
+  ErrorMessage,
   IconButton,
+  MenuItem,
   Modal,
   Radio,
   RadioGroup,
@@ -28,6 +31,7 @@ import {
   approvalAutoMergeCommitMessage,
   enableAutoMergeBeforeApproval,
 } from "./auto-merge-offer.ts";
+import { MenuSplitButton } from "./menu-split-button.tsx";
 import { PullRequestMarkdownInput } from "./pull-request-markdown-input.tsx";
 
 export interface PullRequestActionProps {
@@ -57,6 +61,106 @@ const submitBlocker = (
   return null;
 };
 
+/** Why Approve cannot skip the dialog: what is pending goes with the review. */
+const quickApproveBlocker = ({
+  headMoved,
+  body,
+  commentCount,
+}: {
+  headMoved: boolean;
+  body: string;
+  commentCount: number;
+}): string | null => {
+  if (headMoved) {
+    return "New commits were pushed since this review started: approve from the latest changes.";
+  }
+  if (commentCount > 0 || body.trim() !== "") {
+    return "Pending comments and the summary are sent from Review changes.";
+  }
+  return null;
+};
+
+const settledDisplayDurationMs = 4000;
+
+interface ReviewButtonGroupProps {
+  label: string;
+  accent: AccentOrNeutral;
+  /** why Approve cannot be sent from the menu; null: it can */
+  approveBlocker: string | null;
+  onReview: () => void;
+  onApprove: () => Promise<void>;
+}
+
+/**
+ * The approval's pending, success and failure states show on the main button,
+ * since the menu closes on the press.
+ */
+function ReviewButtonGroup({
+  label,
+  accent,
+  approveBlocker,
+  onReview,
+  onApprove,
+}: ReviewButtonGroupProps): ReactNode {
+  const [approveState, setApproveState] = useState<ButtonState | undefined>(
+    undefined,
+  );
+  const [approveError, setApproveError] = useState<unknown>(null);
+
+  const settle = (state: ButtonState): void => {
+    setApproveState(state);
+    setTimeout(() => {
+      setApproveState(undefined);
+    }, settledDisplayDurationMs);
+  };
+
+  const approve = (): void => {
+    setApproveError(null);
+    setApproveState("loading");
+    onApprove().then(
+      () => {
+        settle("success");
+      },
+      (error: unknown) => {
+        setApproveError(error);
+        settle("failed");
+      },
+    );
+  };
+
+  return (
+    <View className="shrink gap-xs">
+      <MenuSplitButton
+        text={label}
+        menuLabel="Review actions"
+        accent={accent}
+        state={approveState}
+        expectedDurationMs={1000}
+        onPress={onReview}
+      >
+        <MenuItem
+          label="Approve now"
+          accent="success"
+          description={approveBlocker ?? undefined}
+          disabled={approveBlocker !== null}
+          onPress={approve}
+        />
+      </MenuSplitButton>
+      {approveError === null ? null : (
+        <ErrorMessage
+          size="sm"
+          dismissIconAriaLabel="Dismiss the error"
+          onDismiss={() => {
+            setApproveError(null);
+          }}
+        >
+          {errorToMessage(approveError)}
+        </ErrorMessage>
+      )}
+    </View>
+  );
+}
+
 /**
  * "Review changes", ending the Review tab's sticky toolbar: the verdict, a
  * summary and the inline comments the diff collected, sent as one review.
@@ -66,7 +170,8 @@ const submitBlocker = (
  * pinned to a head since replaced only comments: a verdict is given on the
  * code as it stands, which the server checks too. Approving a bot's pull
  * request waiting on reviewflow's automerge label enables GitHub's auto-merge
- * in the reviewer's name first.
+ * in the reviewer's name first. Its caret approves without the dialog when
+ * nothing is pending.
  */
 export function PullRequestReviewButton({
   detail,
@@ -86,25 +191,57 @@ export function PullRequestReviewButton({
   const blocker = submitBlocker(event, body, comments.length);
   const verdictAccent = event === "requestChanges" ? "danger" : "brand";
   const reviewflowPr = useReviewflowPrRead(pullRequest)?.value?.pr ?? null;
+  const approvalCommitMessage = approvalAutoMergeCommitMessage({
+    pullRequest,
+    reviewflowPr,
+  });
   const autoMergeCommitMessage =
-    event === "approve"
-      ? approvalAutoMergeCommitMessage({ pullRequest, reviewflowPr })
-      : null;
+    event === "approve" ? approvalCommitMessage : null;
+  const approveBlocker = quickApproveBlocker({
+    headMoved,
+    body,
+    commentCount: comments.length,
+  });
+
+  const sendReview = async (review: {
+    event: PullRequestReviewEvent;
+    body: string;
+    commitId: string;
+  }): Promise<void> => {
+    if (review.event === "approve" && approvalCommitMessage !== null) {
+      await enableAutoMergeBeforeApproval({
+        commitMessage: approvalCommitMessage,
+        expectedHeadSha: review.commitId,
+        onEdit,
+      });
+    }
+    await onEdit({
+      kind: "review",
+      ...review,
+      comments: comments.map(({ key: _key, ...comment }) => comment),
+    });
+  };
 
   return (
     <>
-      <Button
-        text={
+      <ReviewButtonGroup
+        label={
           comments.length === 0
             ? "Review changes"
             : `Review changes (${String(comments.length)})`
         }
         accent={comments.length === 0 ? "neutral" : "brand"}
-        variant="tonal"
-        size="sm"
-        onPress={() => {
+        approveBlocker={approveBlocker}
+        onReview={() => {
           setOpen(true);
         }}
+        onApprove={() =>
+          sendReview({
+            event: "approve",
+            body: "",
+            commitId: shas?.head ?? pullRequest.headSha,
+          })
+        }
       />
       <Modal
         visible={open}
@@ -130,22 +267,10 @@ export function PullRequestReviewButton({
               errorMessageVariant="flat"
               errorToMessage={errorToMessage}
               onPress={async () => {
-                const commitId = shas?.head ?? pullRequest.headSha;
-                if (autoMergeCommitMessage !== null) {
-                  await enableAutoMergeBeforeApproval({
-                    commitMessage: autoMergeCommitMessage,
-                    expectedHeadSha: commitId,
-                    onEdit,
-                  });
-                }
-                await onEdit({
-                  kind: "review",
+                await sendReview({
                   event,
                   body,
-                  commitId,
-                  comments: comments.map(
-                    ({ key: _key, ...comment }) => comment,
-                  ),
+                  commitId: shas?.head ?? pullRequest.headSha,
                 });
                 clear();
                 summary.discard(body);
