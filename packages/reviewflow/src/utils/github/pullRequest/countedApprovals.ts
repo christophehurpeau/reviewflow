@@ -26,7 +26,9 @@ const isNotFound = (error: unknown): boolean =>
   "status" in error &&
   error.status === 404;
 
-const readHasWriteAccess = async <EventName extends EventsWithRepository>(
+export const readHasWriteAccess = async <
+  EventName extends EventsWithRepository,
+>(
   context: ProbotEvent<EventName>,
   login: string,
 ): Promise<boolean> => {

@@ -3,6 +3,7 @@ import type { AppContext } from "../../context/AppContext.ts";
 import { checkIfIsThisBot } from "../../utils/github/isBotUser.ts";
 import { getChecksAndStatusesForPullRequest } from "../../utils/github/pullRequest/checksAndStatuses.ts";
 import { editOpenedPR } from "./actions/editOpenedPR.ts";
+import { endAutoMergeRequestOnChangeWithoutWriteAccess } from "./actions/endAutoMergeRequestOnChangeWithoutWriteAccess.ts";
 import { tryToAutomerge } from "./actions/tryToAutomerge.ts";
 import { updateStatusCheckFromStepsState } from "./actions/updateStatusCheckFromStepsState.ts";
 import { calcStepsState } from "./actions/utils/steps/calcStepsState.ts";
@@ -29,6 +30,16 @@ export default function edited(app: Probot, appContext: AppContext): void {
       const sender = context.payload.sender;
       if (checkIfIsThisBot(sender)) {
         return;
+      }
+
+      if (context.payload.changes.base) {
+        await endAutoMergeRequestOnChangeWithoutWriteAccess({
+          pullRequest,
+          context,
+          repoContext,
+          reviewflowPrContext,
+          change: "base",
+        });
       }
 
       const [updatedPullRequest, checksAndStatuses] = await Promise.all([

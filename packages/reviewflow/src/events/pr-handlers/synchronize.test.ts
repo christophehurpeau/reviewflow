@@ -23,11 +23,31 @@ describe("synchronize", (): void => {
   let reviews: unknown[];
   let postedPaths: string[];
   let postedStatusContexts: string[];
+  let deletedPaths: string[];
+  let autoMergeRequestedBy: { id: number; login: string } | undefined;
 
   const headSha = pullRequestOpened.payload.pull_request.head.sha;
+  const autoMergeLabel = {
+    id: 1_285_313_520,
+    name: ":vertical_traffic_light: automerge",
+  };
+  const maintainer = { id: 302_891, login: "christophehurpeau" };
+  const forkContributor = { id: 1001, login: "fork-contributor", type: "User" };
 
-  const receiveSynchronize = (): Promise<void> =>
-    probot.receive({
+  interface ReceiveSynchronizeOptions {
+    sender?: Record<string, unknown>;
+    headRepoFullName?: string;
+    labels?: unknown[];
+  }
+
+  const receiveSynchronize = ({
+    sender = pullRequestOpened.payload.sender,
+    headRepoFullName = pullRequestOpened.payload.pull_request.head.repo
+      .full_name,
+    labels = pullRequestOpened.payload.pull_request.labels,
+  }: ReceiveSynchronizeOptions = {}): Promise<void> => {
+    const { pull_request: pullRequest } = pullRequestOpened.payload;
+    return probot.receive({
       id: "1",
       name: "pull_request",
       payload: {
@@ -35,14 +55,26 @@ describe("synchronize", (): void => {
         action: "synchronize",
         before: "0".repeat(40),
         after: headSha,
+        sender,
+        pull_request: {
+          ...pullRequest,
+          labels,
+          head: {
+            ...pullRequest.head,
+            repo: { ...pullRequest.head.repo, full_name: headRepoFullName },
+          },
+        },
       } as any,
     });
+  };
 
   beforeEach(async () => {
     partialUpdateOnePr.mockClear();
     reviews = [];
     postedPaths = [];
     postedStatusContexts = [];
+    deletedPaths = [];
+    autoMergeRequestedBy = undefined;
     probot = await initializeProbotApp({
       prs: {
         findOne: () =>
@@ -50,6 +82,7 @@ describe("synchronize", (): void => {
             ...storedPrIdentity,
             commentId: 1,
             reviews: createEmptyReviews(),
+            autoMergeRequestedBy,
             assignees: [],
             unresolvedThreads: [],
             flowDates: {
@@ -94,7 +127,13 @@ describe("synchronize", (): void => {
         }
         return {};
       });
-    nock("https://api.github.com").persist().delete(/.*/).reply(200, {});
+    nock("https://api.github.com")
+      .persist()
+      .delete(/.*/)
+      .reply(200, (request: Request) => {
+        deletedPaths.push(decodeURIComponent(new URL(request.url).pathname));
+        return [];
+      });
   });
 
   test("stores the receipt time of a push", async () => {
@@ -130,6 +169,64 @@ describe("synchronize", (): void => {
         expect.stringMatching(/\/pulls\/30\/reviews$/),
       );
       expect(postedStatusContexts).not.toContain("reviewflow-dev");
+    });
+  });
+
+  describe("automerge request", () => {
+    const automergeLabelPath = `/repos/reviewflow/reviewflow-test/issues/30/labels/${autoMergeLabel.name}`;
+
+    const mockPermission = (permission: string): void => {
+      nock("https://api.github.com")
+        .get(
+          `/repos/reviewflow/reviewflow-test/collaborators/${forkContributor.login}/permission`,
+        )
+        .reply(200, { permission });
+    };
+
+    beforeEach(() => {
+      autoMergeRequestedBy = maintainer;
+    });
+
+    test("ends when someone without write access pushes to a fork", async () => {
+      mockPermission("read");
+
+      await receiveSynchronize({
+        sender: forkContributor,
+        headRepoFullName: `${forkContributor.login}/reviewflow-test`,
+        labels: [autoMergeLabel],
+      });
+
+      expect(deletedPaths).toContain(automergeLabelPath);
+      expect(partialUpdateOnePr).toHaveBeenCalledWith(expect.anything(), {
+        $unset: { autoMergeRequestedBy: true },
+      });
+      expect(postedPaths).toContain(
+        "/repos/reviewflow/reviewflow-test/issues/30/comments",
+      );
+    });
+
+    test("stays when someone with write access pushes to a fork", async () => {
+      mockPermission("write");
+
+      await receiveSynchronize({
+        sender: forkContributor,
+        headRepoFullName: `${forkContributor.login}/reviewflow-test`,
+        labels: [autoMergeLabel],
+      });
+
+      expect(deletedPaths).not.toContain(automergeLabelPath);
+      expect(partialUpdateOnePr).not.toHaveBeenCalledWith(expect.anything(), {
+        $unset: { autoMergeRequestedBy: true },
+      });
+    });
+
+    test("stays on a push to a branch of the repository, without reading permissions", async () => {
+      await receiveSynchronize({
+        sender: forkContributor,
+        labels: [autoMergeLabel],
+      });
+
+      expect(deletedPaths).not.toContain(automergeLabelPath);
     });
   });
 });

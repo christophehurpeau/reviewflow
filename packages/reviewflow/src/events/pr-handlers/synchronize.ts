@@ -3,6 +3,7 @@ import type { AppContext } from "../../context/AppContext.ts";
 import { getChecksAndStatusesForPullRequest } from "../../utils/github/pullRequest/checksAndStatuses.ts";
 import { calcAndUpdateChecksAndStatuses } from "./actions/calcAndUpdateChecksAndStatuses.ts";
 import { editOpenedPR } from "./actions/editOpenedPR.ts";
+import { endAutoMergeRequestOnChangeWithoutWriteAccess } from "./actions/endAutoMergeRequestOnChangeWithoutWriteAccess.ts";
 import { syncAutoApproval } from "./actions/syncAutoApproval.ts";
 import { tryToAutomerge } from "./actions/tryToAutomerge.ts";
 import { updateStatusCheckFromStepsState } from "./actions/updateStatusCheckFromStepsState.ts";
@@ -28,6 +29,15 @@ export default function synchronize(app: Probot, appContext: AppContext): void {
       reviewflowPrContext,
     ): Promise<void> => {
       if (!reviewflowPrContext) return;
+
+      // before the pull request is fetched, so that it reads the labels left
+      await endAutoMergeRequestOnChangeWithoutWriteAccess({
+        pullRequest,
+        context,
+        repoContext,
+        reviewflowPrContext,
+        change: "push",
+      });
 
       const [updatedPr, checksAndStatuses] = await Promise.all([
         fetchPr(context, pullRequest.number),
