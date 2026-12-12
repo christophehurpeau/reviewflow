@@ -42,6 +42,7 @@ export interface CommitToCheck {
   authorLogin: string | undefined;
   committerLogin: string | undefined;
   isVerified: boolean;
+  isMerge: boolean;
 }
 
 interface GetCommitsIneligibilityReasonParams {
@@ -55,15 +56,19 @@ export const getCommitsIneligibilityReason = ({
   authors,
   isThisBotLogin,
 }: GetCommitsIneligibilityReasonParams): string | null => {
-  for (const { authorLogin, committerLogin, isVerified } of commits) {
-    if (
-      !authorLogin ||
-      (!authors.includes(authorLogin) && !isThisBotLogin(authorLogin))
-    ) {
+  for (const { authorLogin, committerLogin, isVerified, isMerge } of commits) {
+    const isAuthorsCommit =
+      authorLogin !== undefined && authors.includes(authorLogin);
+    if (!isAuthorsCommit && (!authorLogin || !isThisBotLogin(authorLogin))) {
       return `a commit not authored by ${formatNames(authors)} was pushed`;
     }
     if (!isVerified || committerLogin !== GITHUB_WEB_FLOW_LOGIN) {
       return "a commit not signed by GitHub was pushed";
+    }
+    // a merge made through the api has no content of its own, unlike any
+    // other commit that would bear the name of this bot
+    if (!isAuthorsCommit && !isMerge) {
+      return "a commit of this bot that is not a merge was pushed";
     }
   }
   // the squash merge of another of their pull requests, brought in by a merge

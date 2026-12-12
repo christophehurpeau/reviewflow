@@ -44,28 +44,35 @@ describe("getFilesIneligibilityReason", () => {
 });
 
 describe("getCommitsIneligibilityReason", () => {
-  const signedCommit = (authorLogin: string) => ({
+  const signedCommit = (authorLogin: string, isMerge = false) => ({
     authorLogin,
     committerLogin: "web-flow",
     isVerified: true,
+    isMerge,
   });
+  const renovateCommit = signedCommit("renovate[bot]");
+  const botMerge = signedCommit("reviewflow[bot]", true);
 
-  const check = (authorLogins: string[]) =>
+  const check = (commits: ReturnType<typeof signedCommit>[]) =>
     getCommitsIneligibilityReason({
-      commits: authorLogins.map(signedCommit),
+      commits,
       authors: ["renovate[bot]"],
       isThisBotLogin: (login) => login === "reviewflow[bot]",
     });
 
   test("accepts the commit of renovate and the merges of this bot", () => {
-    expect(check(["renovate[bot]", "reviewflow[bot]", "reviewflow[bot]"])).toBe(
-      null,
-    );
+    expect(check([renovateCommit, botMerge, botMerge])).toBe(null);
   });
 
   test("refuses a second commit of renovate, brought in by a merge of this bot", () => {
-    expect(check(["renovate[bot]", "renovate[bot]", "reviewflow[bot]"])).toBe(
+    expect(check([renovateCommit, renovateCommit, botMerge])).toBe(
       "more than one commit authored by `renovate[bot]` was pushed",
+    );
+  });
+
+  test("refuses a commit bearing the name of this bot that is not a merge", () => {
+    expect(check([renovateCommit, signedCommit("reviewflow[bot]")])).toBe(
+      "a commit of this bot that is not a merge was pushed",
     );
   });
 });

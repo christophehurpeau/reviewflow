@@ -286,6 +286,7 @@ describe("syncAutoApproval", () => {
       author: renovateUser,
       committer: { login: "web-flow" },
       commit: { verification: { verified: true } },
+      parents: [{ sha: "base" }],
     };
 
     const basePackageJson = {
@@ -334,6 +335,9 @@ describe("syncAutoApproval", () => {
           },
         }),
       );
+      const listActivities = vi.fn(() =>
+        Promise.resolve({ data: headRefActivities }),
+      );
       const packageJsonsByRef: Record<string, unknown> = {
         "merge-base": basePackageJson,
         head: headPackageJson,
@@ -347,8 +351,7 @@ describe("syncAutoApproval", () => {
             pulls: { listReviews, createReview },
             repos: {
               compareCommitsWithBasehead,
-              listActivities: () =>
-                Promise.resolve({ data: headRefActivities }),
+              listActivities,
               getContent: ({ ref }: { ref: string }) =>
                 Promise.resolve({
                   data: {
@@ -391,6 +394,7 @@ describe("syncAutoApproval", () => {
         context: context as any,
         createReview,
         compareCommitsWithBasehead,
+        listActivities,
       };
     };
 
@@ -398,7 +402,11 @@ describe("syncAutoApproval", () => {
       ({
         ...createPullRequest([autoApproveLabel.name]),
         user,
-        head: { sha: "head", repo: { full_name: "org/aquastats" } },
+        head: {
+          sha: "head",
+          ref: "renovate/vitest",
+          repo: { full_name: "org/aquastats" },
+        },
         base: {
           sha: "base",
           ref: baseRef,
@@ -407,7 +415,9 @@ describe("syncAutoApproval", () => {
       }) as unknown as PullRequestWithDecentData;
 
     test("approves a devDependency bumped within its major and records the head it checked", async () => {
-      const { context, createReview } = createCheckedContext({});
+      const { context, createReview, listActivities } = createCheckedContext(
+        {},
+      );
       const persistence = createPersistence();
       await expect(
         syncAutoApproval({
@@ -419,6 +429,10 @@ describe("syncAutoApproval", () => {
         }),
       ).resolves.toBe("APPROVE");
       expect(createReview).toHaveBeenCalledWith({ event: "APPROVE" });
+      expect(listActivities).toHaveBeenCalledWith({
+        ref: "refs/heads/renovate/vitest",
+        per_page: 100,
+      });
       expect(persistence.partialUpdateOne).toHaveBeenCalledWith(
         persistence.reviewflowPrContext.reviewflowPr,
         { $set: { autoApprovedHeadSha: "head" } },
@@ -462,6 +476,13 @@ describe("syncAutoApproval", () => {
           ],
         },
         reason: "a commit not signed by GitHub was pushed",
+      },
+      {
+        name: "a commit bearing the name of this bot that is not a merge",
+        options: {
+          commits: [renovateCommit, { ...renovateCommit, author: botUser }],
+        },
+        reason: "a commit of this bot that is not a merge was pushed",
       },
       {
         name: "a second commit of renovate",
@@ -547,6 +568,31 @@ describe("syncAutoApproval", () => {
         persistence.reviewflowPrContext.reviewflowPr,
         { $unset: { autoApprovedHeadSha: true } },
       );
+    });
+
+    test("requests changes on a branch pushed by another of the authors than the one of the pull request", async () => {
+      const otherBotUser = { id: 6, login: "other[bot]", type: "Bot" };
+      const { context, createReview } = createCheckedContext({
+        reviews,
+        headRefActivities: [createHeadRefActivity("force_push", otherBotUser)],
+      });
+      await expect(
+        syncAutoApproval({
+          pullRequest: createRenovatePullRequest(),
+          context,
+          ...createPersistence(),
+          repoContext: {
+            ...repoContextWithConfig,
+            config: {
+              autoApproveLabel: { authors: ["renovate[bot]", "other[bot]"] },
+            },
+          } as unknown as RepoContext,
+        }),
+      ).resolves.toBe("REQUEST_CHANGES");
+      expect(createReview).toHaveBeenCalledWith({
+        event: "REQUEST_CHANGES",
+        body: "Waiting for another human review: the branch was pushed by someone other than `renovate[bot]`.",
+      });
     });
 
     test("does not approve a pull request opened by someone else", async () => {

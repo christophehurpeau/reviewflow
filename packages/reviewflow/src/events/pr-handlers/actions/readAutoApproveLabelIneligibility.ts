@@ -102,6 +102,8 @@ const readIneligibilityReason = async <Name extends EventsWithRepository>({
   if (!isTargetingDefaultBranch(pullRequest.base)) {
     return "the pull request does not target the default branch";
   }
+  // another of `authors` is someone else on this pull request
+  const pullRequestAuthors = [authorLogin];
 
   const { data: comparison } =
     await context.octokit.rest.repos.compareCommitsWithBasehead(
@@ -123,8 +125,9 @@ const readIneligibilityReason = async <Name extends EventsWithRepository>({
       authorLogin: commit.author?.login,
       committerLogin: commit.committer?.login,
       isVerified: commit.commit.verification?.verified === true,
+      isMerge: commit.parents.length > 1,
     })),
-    authors,
+    authors: pullRequestAuthors,
     isThisBotLogin,
   });
   if (commitsReason) return commitsReason;
@@ -132,7 +135,7 @@ const readIneligibilityReason = async <Name extends EventsWithRepository>({
   const headRefActivitiesReason = getHeadRefActivitiesIneligibilityReason({
     activities: await readHeadRefActivities(context, pullRequest.head.ref),
     headSha: pullRequest.head.sha,
-    authors,
+    authors: pullRequestAuthors,
     isThisBotLogin,
   });
   if (headRefActivitiesReason) return headRefActivitiesReason;
