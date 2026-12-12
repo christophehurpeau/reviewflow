@@ -10,9 +10,15 @@ const findOrg = vi.fn((id: number) =>
   Promise.resolve({ _id: id, login: "org", installationId: 1 }),
 );
 
+const updateOrg = vi.fn((_id: number, _update: unknown) => Promise.resolve());
+
 const appContext = {
   mongoStores: {
-    orgs: { findByKey: findOrg },
+    orgs: {
+      findByKey: findOrg,
+      findOne: () => Promise.resolve(undefined),
+      partialUpdateByKey: updateOrg,
+    },
     orgMembers: { findAll: () => Promise.resolve([]) },
   },
 } as unknown as AppContext;
@@ -49,6 +55,9 @@ describe("obtainAccountContext", () => {
 
     expect(afterRename).toBe(beforeRename);
     expect(afterRename.accountEmbed.login).toBe("new-login");
+    expect(updateOrg).toHaveBeenLastCalledWith(2001, {
+      $set: { login: "new-login" },
+    });
   });
 
   test("retries after a failed init instead of caching the rejection", async () => {

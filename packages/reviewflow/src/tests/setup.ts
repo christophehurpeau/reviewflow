@@ -41,6 +41,8 @@ export const initializeProbotApp = async ({
   const mockStores = {
     orgs: {
       findByKey: () => Promise.resolve({ _id: 1, installationId: 1 }),
+      findOne: () => Promise.resolve(undefined),
+      partialUpdateByKey: () => Promise.resolve(),
       ...orgs,
     },
     repositories: {
@@ -78,6 +80,8 @@ export const initializeProbotApp = async ({
     },
     users: {
       findByKey: () => Promise.resolve({ _id: 1, installationId: 1 }),
+      findOne: () => Promise.resolve(undefined),
+      partialUpdateByKey: () => Promise.resolve(),
       ...users,
     },
     prs: {

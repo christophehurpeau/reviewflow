@@ -5,6 +5,17 @@ import { syncTeamsAndTeamMembers } from "../events/account-handlers/actions/sync
 import { syncUser } from "../events/account-handlers/actions/syncUser.ts";
 import type { ProbotEvent } from "../events/probot-types.ts";
 import type { AppContext } from "./AppContext.ts";
+import { syncAccountLogin } from "./syncAccountLogin.ts";
+
+const followRename = async <T extends Org | User>(
+  mongoStores: AppContext["mongoStores"],
+  account: T,
+  accountInfo: AccountInfo,
+): Promise<T> => {
+  if (account.login === accountInfo.login) return account;
+  await syncAccountLogin(mongoStores, accountInfo);
+  return { ...account, login: accountInfo.login };
+};
 
 export const getOrCreateAccount = async <T extends EmitterWebhookEventName>(
   { mongoStores }: AppContext,
@@ -15,7 +26,9 @@ export const getOrCreateAccount = async <T extends EmitterWebhookEventName>(
   switch (accountInfo.type!) {
     case "Organization": {
       let org = await mongoStores.orgs.findByKey(accountInfo.id);
-      if (org?.installationId) return org;
+      if (org?.installationId) {
+        return followRename(mongoStores, org, accountInfo);
+      }
 
       // TODO diff org vs user...
       org = await syncOrg(
@@ -36,7 +49,9 @@ export const getOrCreateAccount = async <T extends EmitterWebhookEventName>(
 
     case "User": {
       let user = await mongoStores.users.findByKey(accountInfo.id);
-      if (user?.installationId) return user;
+      if (user?.installationId) {
+        return followRename(mongoStores, user, accountInfo);
+      }
 
       user = await syncUser(
         mongoStores,

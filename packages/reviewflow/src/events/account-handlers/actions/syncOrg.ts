@@ -1,4 +1,5 @@
 import type { MongoStores, Org } from "@reviewflow/core";
+import { releaseStaleLogin } from "../../../context/syncAccountLogin.ts";
 import type { OctokitPaginate, OctokitRestCompat } from "../../../octokit";
 
 interface OrgInfo {
@@ -13,6 +14,7 @@ export const syncOrg = async (
   installationId: number | undefined,
   org: OrgInfo,
 ): Promise<Org> => {
+  await releaseStaleLogin(mongoStores.orgs, org);
   const orgInStore = await mongoStores.orgs.upsertOne({
     _id: org.id,
     login: org.login,
@@ -44,11 +46,16 @@ export const syncOrg = async (
               teams: [], // teams is synced in syncTeamMembers
             },
           ),
-          mongoStores.users.upsertOne({
-            _id: memberId,
+          releaseStaleLogin(mongoStores.users, {
+            id: memberId,
             login: member.login,
-            type: member.type,
-          }),
+          }).then(() =>
+            mongoStores.users.upsertOne({
+              _id: memberId,
+              login: member.login,
+              type: member.type,
+            }),
+          ),
         ]);
       }),
     );

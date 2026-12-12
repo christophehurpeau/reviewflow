@@ -17,6 +17,7 @@ import { getOrCreateAccount } from "./getOrCreateAccount.ts";
 import type { EventsWithRepository } from "./repoContext.ts";
 import type { TeamSlack } from "./slack/initTeamSlack.ts";
 import { initTeamSlack } from "./slack/initTeamSlack.ts";
+import { syncAccountLogin } from "./syncAccountLogin.ts";
 
 export interface AccountContext<TeamNames extends string = any> {
   config: Config<TeamNames>;
@@ -181,10 +182,16 @@ export const obtainAccountContext = <
 ): Promise<AccountContext> => {
   const existingAccountContext = accountContexts.get(accountInfo.id);
   if (existingAccountContext) {
-    // follows a rename: the embed is shared by the account's repo contexts and
-    // copied into the documents they write
-    existingAccountContext.accountEmbed.login = accountInfo.login;
-    return Promise.resolve(existingAccountContext);
+    if (existingAccountContext.accountEmbed.login === accountInfo.login) {
+      return Promise.resolve(existingAccountContext);
+    }
+    // follows a rename, once stored so that a failure is retried on the next
+    // event: the embed is shared by the account's repo contexts and copied into
+    // the documents they write
+    return syncAccountLogin(appContext.mongoStores, accountInfo).then(() => {
+      existingAccountContext.accountEmbed.login = accountInfo.login;
+      return existingAccountContext;
+    });
   }
 
   const existingPromise = accountContextsPromise.get(accountInfo.id);

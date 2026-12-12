@@ -1,4 +1,5 @@
 import type { MongoStores, User } from "@reviewflow/core";
+import { releaseStaleLogin } from "../../../context/syncAccountLogin.ts";
 import type { OctokitRestCompat } from "../../../octokit";
 
 interface UserInfo {
@@ -12,6 +13,7 @@ export const syncUser = async (
   installationId: number | undefined,
   userInfo: UserInfo,
 ): Promise<User> => {
+  await releaseStaleLogin(mongoStores.users, userInfo);
   const user = await mongoStores.users.upsertOne({
     _id: userInfo.id,
     login: userInfo.login,
