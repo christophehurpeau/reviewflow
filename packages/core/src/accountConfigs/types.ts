@@ -79,7 +79,9 @@ interface WarnOnForcePushAfterReviewStarted {
  * adds one of `labelNames`, its author included: only configure a label whoever
  * can add it is trusted to. Does not enable automerge. Once all of them are
  * removed, the bot requests changes, waiting for a human review, and approves
- * again when one is added back or a human approves.
+ * again when one is added back. A human approval in the meantime makes it
+ * dismiss its own review instead, so that it does not count as a second
+ * approval.
  */
 export interface ApproveOnLabel<TeamNames extends string = any> {
   labelNames: string[];

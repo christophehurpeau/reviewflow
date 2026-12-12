@@ -80,7 +80,7 @@ export const getAwaitingHumanReviewReason = ({
 };
 
 export type BotReviewState = "APPROVED" | "CHANGES_REQUESTED" | "DISMISSED";
-export type BotReviewEvent = "APPROVE" | "REQUEST_CHANGES";
+export type BotReviewEvent = "APPROVE" | "DISMISS" | "REQUEST_CHANGES";
 
 interface DecideBotReviewParams {
   /** the bot's last decision on the pull request, undefined if it never made one */
@@ -95,6 +95,11 @@ interface DecideBotReviewParams {
  * The review the bot submits to bring its decision in line with the pull
  * request, or `null` when it already is. It only ever requests changes on a
  * pull request it approved on its own, never on one it was not involved in.
+ *
+ * It approves only while its reason to approve holds. A human approval only lifts its
+ * request for changes, by dismissing its own review: approving would add a
+ * second approval, under the app's identity, to a branch protection requiring
+ * several approvals or one from someone other than the last pusher.
  */
 export const decideBotReview = ({
   botState,
@@ -102,11 +107,11 @@ export const decideBotReview = ({
   hasHumanApproval,
   awaitingHumanReviewReason,
 }: DecideBotReviewParams): BotReviewEvent | null => {
-  const shouldApprove = hasHumanApproval || awaitingHumanReviewReason === null;
-
-  if (botState === undefined) {
-    return canStartApproving && shouldApprove ? "APPROVE" : null;
+  if (awaitingHumanReviewReason === null) {
+    if (botState === undefined) return canStartApproving ? "APPROVE" : null;
+    return botState === "APPROVED" ? null : "APPROVE";
   }
-  if (shouldApprove) return botState === "APPROVED" ? null : "APPROVE";
+  if (botState === undefined) return null;
+  if (hasHumanApproval) return botState === "DISMISSED" ? null : "DISMISS";
   return botState === "CHANGES_REQUESTED" ? null : "REQUEST_CHANGES";
 };

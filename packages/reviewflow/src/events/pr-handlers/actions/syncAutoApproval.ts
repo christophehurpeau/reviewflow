@@ -204,11 +204,58 @@ const persistAutoApprovedHeadSha = async ({
   );
 };
 
+interface DismissOwnReviewParams<Name extends EventsWithRepository> {
+  context: ProbotEvent<Name>;
+  pullRequest: PullRequestWithDecentData;
+  reason: string;
+}
+
+/**
+ * Dismisses the bot's last decision. Returns false when github refuses it, as
+ * a branch protection restricting who dismisses reviews does: its request for
+ * changes then stays, for a person to dismiss.
+ */
+const dismissOwnReview = async <Name extends EventsWithRepository>({
+  context,
+  pullRequest,
+  reason,
+}: DismissOwnReviewParams<Name>): Promise<boolean> => {
+  const reviews = await context.octokit.paginate(
+    context.octokit.rest.pulls.listReviews,
+    context.repo({ pull_number: pullRequest.number }),
+  );
+  const ownDecision = reviews.findLast(
+    (review) =>
+      review.user !== null &&
+      checkIfIsThisBot(review.user) &&
+      (review.state === "APPROVED" || review.state === "CHANGES_REQUESTED"),
+  );
+  if (!ownDecision) return false;
+  try {
+    await context.octokit.rest.pulls.dismissReview(
+      context.repo({
+        pull_number: pullRequest.number,
+        review_id: Number(ownDecision.id),
+        message: `A human approval stands alone: ${reason}.`,
+      }),
+    );
+    return true;
+  } catch (error) {
+    context.log.error(
+      { ...context.repo({ issue_number: pullRequest.number }), err: error },
+      "syncAutoApproval: could not dismiss its own review",
+    );
+    return false;
+  }
+};
+
 /**
  * Keeps the bot's automatic approval in line with the pull request: once what
  * made it approve no longer holds, it requests changes, waiting for a human
- * review; once that holds again or a human approves, it approves again.
- * Returns the review it submitted, if any.
+ * review; once that holds again, it approves again. A human approval in the
+ * meantime makes it dismiss its own review rather than approve, so that only
+ * the human approval counts. Returns the review it submitted or dismissed, if
+ * any.
  */
 export const syncAutoApproval = async <Name extends EventsWithRepository>({
   pullRequest,
@@ -330,6 +377,15 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
       autoApprovedHeadSha:
         autoApproveLabelIneligibilityReason === null ? headSha : undefined,
     });
+  }
+
+  if (event === "DISMISS") {
+    const isDismissed = await dismissOwnReview({
+      context,
+      pullRequest,
+      reason: awaitingHumanReviewReason!,
+    });
+    return isDismissed ? event : null;
   }
 
   if (event === "APPROVE") {

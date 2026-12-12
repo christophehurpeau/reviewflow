@@ -131,15 +131,39 @@ describe("decideBotReview", () => {
     ).toBe(null);
   });
 
-  test("approves again once a human approves", () => {
+  test("dismisses its own review rather than approve once a human approves", () => {
+    for (const botState of ["CHANGES_REQUESTED", "APPROVED"] as const) {
+      expect(
+        decideBotReview({
+          botState,
+          canStartApproving: false,
+          hasHumanApproval: true,
+          awaitingHumanReviewReason: "the `risk: low` label was removed",
+        }),
+      ).toBe("DISMISS");
+    }
+  });
+
+  test("leaves a human approval alone once its own review is dismissed", () => {
     expect(
       decideBotReview({
-        botState: "CHANGES_REQUESTED",
+        botState: "DISMISSED",
         canStartApproving: false,
         hasHumanApproval: true,
         awaitingHumanReviewReason: "the `risk: low` label was removed",
       }),
-    ).toBe("APPROVE");
+    ).toBe(null);
+  });
+
+  test("does not start approving on a human approval alone", () => {
+    expect(
+      decideBotReview({
+        botState: undefined,
+        canStartApproving: true,
+        hasHumanApproval: true,
+        awaitingHumanReviewReason: "commits not made by a member were pushed",
+      }),
+    ).toBe(null);
   });
 
   test("approves again once its reason holds again", () => {

@@ -13,6 +13,7 @@ const githubActionsUser = { id: 7, login: "github-actions[bot]", type: "Bot" };
 const autoApproveLabel = { id: 10, name: ":white_check_mark: bot approval" };
 
 interface FakeReview {
+  id?: number;
   user: typeof botUser;
   state: string;
   author_association?: string;
@@ -33,6 +34,7 @@ const createContext = (
   const listReviews = vi.fn();
   const listCommits = vi.fn();
   const createReview = vi.fn();
+  const dismissReview = vi.fn();
   const listActivities = vi.fn(() =>
     headRefActivities instanceof Error
       ? Promise.reject(headRefActivities)
@@ -44,7 +46,7 @@ const createContext = (
     log: { error: vi.fn() },
     octokit: {
       rest: {
-        pulls: { listReviews, listCommits, createReview },
+        pulls: { listReviews, listCommits, createReview, dismissReview },
         repos: {
           listActivities,
           getCollaboratorPermissionLevel: ({
@@ -60,7 +62,7 @@ const createContext = (
       paginate: (
         method: unknown,
         params: unknown,
-        mapFn: (res: { data: unknown[] }) => unknown,
+        mapFn: (res: { data: unknown[] }) => unknown = ({ data }) => data,
       ) =>
         Promise.resolve(
           mapFn({
@@ -75,7 +77,7 @@ const createContext = (
         ),
     },
   };
-  return { context: context as any, createReview };
+  return { context: context as any, createReview, dismissReview };
 };
 
 const repoContext = {
@@ -142,11 +144,17 @@ describe("syncAutoApproval", () => {
     });
   });
 
-  test("approves again once a member approves", async () => {
-    const { context, createReview } = createContext(
+  test("dismisses its own review rather than approve once a member approves", async () => {
+    const { context, createReview, dismissReview } = createContext(
       [
-        { user: botUser, state: "CHANGES_REQUESTED" },
-        { user: humanUser, state: "APPROVED", author_association: "MEMBER" },
+        { id: 20, user: botUser, state: "APPROVED" },
+        { id: 21, user: botUser, state: "CHANGES_REQUESTED" },
+        {
+          id: 22,
+          user: humanUser,
+          state: "APPROVED",
+          author_association: "MEMBER",
+        },
       ],
       [],
     );
@@ -157,8 +165,41 @@ describe("syncAutoApproval", () => {
         ...createPersistence(),
         repoContext,
       }),
-    ).resolves.toBe("APPROVE");
-    expect(createReview).toHaveBeenCalledWith({ event: "APPROVE" });
+    ).resolves.toBe("DISMISS");
+    expect(createReview).not.toHaveBeenCalled();
+    expect(dismissReview).toHaveBeenCalledWith({
+      pull_number: 1,
+      review_id: 21,
+      message:
+        "A human approval stands alone: the `risk: low` label was removed.",
+    });
+  });
+
+  test("keeps its request for changes when github refuses to dismiss it", async () => {
+    const { context, dismissReview } = createContext(
+      [
+        { id: 21, user: botUser, state: "CHANGES_REQUESTED" },
+        {
+          id: 22,
+          user: humanUser,
+          state: "APPROVED",
+          author_association: "MEMBER",
+        },
+      ],
+      [],
+    );
+    dismissReview.mockRejectedValue(
+      Object.assign(new Error("Forbidden"), { status: 403 }),
+    );
+    await expect(
+      syncAutoApproval({
+        pullRequest: createPullRequest([]),
+        context,
+        ...createPersistence(),
+        repoContext,
+      }),
+    ).resolves.toBe(null);
+    expect(context.log.error).toHaveBeenCalled();
   });
 
   test("keeps waiting when a member without write access approves", async () => {

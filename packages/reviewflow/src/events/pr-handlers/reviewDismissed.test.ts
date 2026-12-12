@@ -143,4 +143,40 @@ describe("review dismissed", (): void => {
       expect.objectContaining({ event: "REQUEST_CHANGES" }),
     );
   });
+  test("refreshes the stored reviews once it dismissed its approval for a human one", async () => {
+    const humanUser = { id: 2002, login: "human", type: "User" };
+    nock("https://api.github.com")
+      .persist()
+      .get(/\/pulls\/30\/reviews/)
+      .reply(200, [
+        {
+          id: 5,
+          user: botUser,
+          state: "DISMISSED",
+          body: null,
+          submitted_at: "2026-12-01T00:00:00Z",
+        },
+        {
+          id: 6,
+          user: humanUser,
+          state: "APPROVED",
+          author_association: "MEMBER",
+          body: null,
+          submitted_at: "2026-12-02T00:00:00Z",
+        },
+      ])
+      .get(/\/collaborators\/human\/permission/)
+      .reply(200, { permission: "write" });
+
+    await receiveBotReviewDismissed(null);
+
+    expect(createReview).not.toHaveBeenCalled();
+    expect(partialUpdateOnePr).toHaveBeenCalledWith(expect.anything(), {
+      $set: expect.objectContaining({
+        reviews: expect.objectContaining({
+          approved: [expect.objectContaining({ id: humanUser.id })],
+        }),
+      }),
+    });
+  });
 });

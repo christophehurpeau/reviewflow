@@ -110,7 +110,8 @@ export const processHeadChange = async <
   });
   // the reviews held here still count the approval just withdrawn: the
   // event of the bot's review updates the status
-  const isAutoApprovalWithdrawn = botReview === "REQUEST_CHANGES";
+  const isAutoApprovalWithdrawn =
+    botReview === "REQUEST_CHANGES" || botReview === "DISMISS";
 
   const stepsState = calcStepsState({
     repoContext,

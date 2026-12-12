@@ -41,14 +41,27 @@ export default function reviewDismissed(
         isByThisBot &&
         !isAwaitingHumanReviewDismissed
       ) {
-        // reviewflow's approval, probably dismissed as stale by a new commit
-        await syncAutoApproval({
-          pullRequest: await fetchPr(context, pullRequest.number),
+        // reviewflow's approval, dismissed as stale by a new commit or by
+        // reviewflow itself once a human approval stands alone
+        const updatedPr = await fetchPr(context, pullRequest.number);
+        const botReview = await syncAutoApproval({
+          pullRequest: updatedPr,
           context,
           repoContext,
           appContext,
           reviewflowPrContext,
         });
+        // a new review of the bot updates the status from its own event
+        if (botReview === null) {
+          await updateAfterReviewChange(
+            updatedPr,
+            context,
+            appContext,
+            repoContext,
+            reviewflowPrContext,
+            await getReviewsState(context, updatedPr),
+          );
+        }
         return;
       }
 
