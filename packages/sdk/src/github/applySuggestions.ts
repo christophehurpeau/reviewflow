@@ -162,13 +162,13 @@ export const planSuggestions = (
     const refusal = suggestionCommitRefusal({
       state: toPrState(pullRequest.state),
       viewerCanApplySuggestion: pullRequest.viewerCanApplySuggestion,
-      suggestionCount: parsed.length,
+      suggestions: parsed,
       outdated: thread.isOutdated,
       line: thread.line,
       side: toSide(thread.diffSide) ?? "RIGHT",
       startSide: toSide(thread.startDiffSide),
     });
-    const [lines] = parsed;
+    const [lines] = parsed.committable ?? [];
     if (refusal !== null || thread.line === null || lines === undefined) {
       throw new Error(`${thread.path}: ${refusal ?? "nothing to commit"}`);
     }

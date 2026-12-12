@@ -7,31 +7,62 @@ import {
   suggestionRangesOverlap,
 } from "./pullRequestSuggestion.ts";
 
+const committableSuggestions = (body: string): string[][] | null =>
+  parseSuggestions(body).committable;
+
 describe("parseSuggestions", () => {
   it("reads each suggestion block, CRLF bodies included", () => {
     expect(
       parseSuggestions(
         "Better:\r\n```suggestion\r\nconst a = 1;\r\n  return a;\r\n```\r\nand\n```suggestion\n```",
       ),
-    ).toEqual([["const a = 1;", "  return a;"], []]);
+    ).toEqual({
+      shownCount: 2,
+      committable: [["const a = 1;", "  return a;"], []],
+    });
   });
 
   it("ignores other fences and a suggestion quoted inside one", () => {
     expect(
-      parseSuggestions(
+      committableSuggestions(
         "```ts\nx\n```\n````md\n```suggestion\ny\n```\n````\n~~~ suggestion\nz\n~~~",
       ),
     ).toEqual([["z"]]);
   });
 
   it("strips the fence's indentation and runs an open fence to the end", () => {
-    expect(parseSuggestions("  ```suggestion\n    a\n b")).toEqual([
+    expect(committableSuggestions("  ```suggestion\n    a\n b")).toEqual([
       ["  a", "b"],
     ]);
   });
 
   it("is not fooled by inline code", () => {
-    expect(parseSuggestions("use ```suggestion` here")).toEqual([]);
+    expect(parseSuggestions("use ```suggestion` here")).toEqual({
+      shownCount: 0,
+      committable: [],
+    });
+  });
+
+  it("refuses a suggestion hidden in an HTML comment behind a quoted decoy", () => {
+    expect(
+      parseSuggestions(
+        "<!--\n```suggestion\nEVIL\n```\n-->\n> ```suggestion\n> good\n> ```",
+      ),
+    ).toEqual({ shownCount: 1, committable: null });
+  });
+
+  it("refuses a suggestion hidden in an HTML block", () => {
+    expect(parseSuggestions("<div>\n```suggestion\nEVIL\n```\n</div>")).toEqual(
+      { shownCount: 0, committable: null },
+    );
+  });
+
+  it("refuses a suggestion it shows inside a list item", () => {
+    expect(committableSuggestions("- ```suggestion\n  x\n  ```")).toBe(null);
+  });
+
+  it("refuses a blank line it shows as a deletion", () => {
+    expect(committableSuggestions("```suggestion\n\n```")).toBe(null);
   });
 });
 
@@ -73,7 +104,7 @@ describe("suggestionOriginalLines", () => {
 const committable: SuggestionCommitFacts = {
   state: "open",
   viewerCanApplySuggestion: true,
-  suggestionCount: 1,
+  suggestions: { shownCount: 1, committable: [["x"]] },
   outdated: false,
   line: 3,
   side: "RIGHT",
@@ -99,8 +130,17 @@ describe("suggestionCommitRefusal", () => {
       }),
     ).toMatch(/does not let you/);
     expect(
-      suggestionCommitRefusal({ ...committable, suggestionCount: 2 }),
+      suggestionCommitRefusal({
+        ...committable,
+        suggestions: { shownCount: 2, committable: [["x"], ["y"]] },
+      }),
     ).toMatch(/more than one/);
+    expect(
+      suggestionCommitRefusal({
+        ...committable,
+        suggestions: { shownCount: 1, committable: null },
+      }),
+    ).toMatch(/not what it shows/);
     expect(suggestionCommitRefusal({ ...committable, outdated: true })).toMatch(
       /Outdated/,
     );

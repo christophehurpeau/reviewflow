@@ -400,6 +400,9 @@ importers:
 
   packages/sdk:
     dependencies:
+      '@tanstack/markdown':
+        specifier: 1.2.1
+        version: 1.2.1(react@19.3.0)
       oxc-parser:
         specifier: 0.162.0
         version: 0.162.0

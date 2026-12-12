@@ -1,3 +1,5 @@
+import type { BlockNode } from "@tanstack/markdown";
+import { parseMarkdown } from "@tanstack/markdown/parser";
 import type {
   PullRequestDiffSide,
   PullRequestThread,
@@ -13,12 +15,13 @@ const withoutIndent = (line: string, indent: number): string => {
 };
 
 /**
- * The ```` ```suggestion ```` blocks of a comment, each as the lines it puts
- * in place of the commented ones (none: it deletes them). Every fence is
+ * The ```` ```suggestion ```` fences of a comment's lines. Every fence is
  * walked, so a suggestion quoted inside another code block is not one. Like
- * CommonMark, a fence left open runs to the end of the comment.
+ * CommonMark, a fence left open runs to the end of the comment. The markdown
+ * parser cannot be read for these lines: it drops the difference between a
+ * suggestion deleting the lines and one putting a blank line in their place.
  */
-export const parseSuggestions = (body: string): string[][] => {
+const readFencedSuggestions = (body: string): string[][] => {
   const lines = body.replaceAll("\r\n", "\n").split("\n");
   const suggestions: string[][] = [];
   let index = 0;
@@ -40,6 +43,70 @@ export const parseSuggestions = (body: string): string[][] => {
     if (info.trim().split(/\s/)[0] === "suggestion") suggestions.push(content);
   }
   return suggestions;
+};
+
+const childBlocks = (node: BlockNode): BlockNode[] => {
+  if (node.type === "list" || node.type === "footnotes") {
+    return node.items.flatMap((item) => item.children);
+  }
+  if (
+    node.type === "blockquote" ||
+    node.type === "callout" ||
+    node.type === "component"
+  ) {
+    return node.children;
+  }
+  return [];
+};
+
+const collectShownSuggestions = (nodes: BlockNode[]): string[][] =>
+  nodes.flatMap((node) => {
+    if (node.type === "code" && node.lang === "suggestion") {
+      return [node.value === "" ? [] : node.value.split("\n")];
+    }
+    return collectShownSuggestions(childBlocks(node));
+  });
+
+/**
+ * What `MarkdownText` renders as suggested changes, from the same parser. It
+ * falls back to plain text, showing none, when that parser throws.
+ */
+const readShownSuggestions = (body: string): string[][] => {
+  try {
+    return collectShownSuggestions(
+      parseMarkdown(body, { allowHtml: true }).children,
+    );
+  } catch {
+    return [];
+  }
+};
+
+const sameLines = (a: string[][], b: string[][]): boolean =>
+  a.length === b.length &&
+  a.every(
+    (lines, index) =>
+      lines.length === b[index]?.length &&
+      lines.every((line, lineIndex) => line === b[index]?.[lineIndex]),
+  );
+
+export interface CommentSuggestions {
+  /** how many suggested changes the comment shows */
+  shownCount: number;
+  /**
+   * Each suggestion as the lines it puts in place of the commented ones
+   * (none: it deletes them). Null when they are not the ones the comment
+   * shows: a fence hidden in HTML, or one nested in a quote or a list.
+   */
+  committable: string[][] | null;
+}
+
+export const parseSuggestions = (body: string): CommentSuggestions => {
+  const shown = readShownSuggestions(body);
+  const fenced = readFencedSuggestions(body);
+  return {
+    shownCount: shown.length,
+    committable: sameLines(shown, fenced) ? fenced : null,
+  };
 };
 
 type SuggestionThread = Pick<
@@ -90,8 +157,7 @@ export const suggestionOriginalLines = (
 export interface SuggestionCommitFacts {
   state: PrState;
   viewerCanApplySuggestion: boolean;
-  /** `parseSuggestions(body).length` */
-  suggestionCount: number;
+  suggestions: CommentSuggestions;
   outdated: boolean;
   /** the line on the head; null once gone from the diff */
   line: number | null;
@@ -107,7 +173,7 @@ export interface SuggestionCommitFacts {
 export const suggestionCommitRefusal = ({
   state,
   viewerCanApplySuggestion,
-  suggestionCount,
+  suggestions,
   outdated,
   line,
   side,
@@ -119,8 +185,11 @@ export const suggestionCommitRefusal = ({
   if (!viewerCanApplySuggestion) {
     return "GitHub does not let you commit to this pull request's branch";
   }
-  if (suggestionCount === 0) return "The comment holds no suggestion";
-  if (suggestionCount > 1) {
+  if (suggestions.committable === null) {
+    return "What the comment would commit is not what it shows";
+  }
+  if (suggestions.shownCount === 0) return "The comment holds no suggestion";
+  if (suggestions.shownCount > 1) {
     return "The comment holds more than one suggestion: GitHub commits one per comment";
   }
   if (outdated || line === null) {

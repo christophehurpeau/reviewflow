@@ -94,14 +94,14 @@ export function SuggestionActions({
   const batch = useSuggestionBatch();
   const [message, setMessage] = useState<SuggestionCommitMessage | null>(null);
   const [committing, setCommitting] = useState<PullRequestSuggestionRef[]>([]);
-  const suggestionCount = parseSuggestions(comment.body).length;
-  if (batch === null || suggestionCount === 0) return null;
+  const suggestions = parseSuggestions(comment.body);
+  if (batch === null || suggestions.shownCount === 0) return null;
 
   const { pullRequest } = batch;
   const refusal = suggestionCommitRefusal({
     state: pullRequest.state,
     viewerCanApplySuggestion: pullRequest.viewerCanApplySuggestion,
-    suggestionCount,
+    suggestions,
     outdated: thread.outdated,
     line: thread.line,
     side: thread.side,
