@@ -35,7 +35,7 @@ export interface TeamSlack {
     name: string,
   ) => Promise<void>;
   updateHome: (githubLogin: string) => void;
-  updateSlackMember: (githubId: number, githubLogin: string) => Promise<void>;
+  updateSlackMember: (githubId: number) => Promise<void>;
   /** Stops messaging the users no longer stored as members of the account. */
   pruneRemovedMembers: () => Promise<void>;
   shouldShowLoginMessage: (githubLogin: string) => boolean;

@@ -293,9 +293,12 @@ export const initTeamSlack = async <TeamNames extends string>(
       } as any);
     },
 
-    updateSlackMember: async (userId, userLogin): Promise<void> => {
-      // delete existing member if existing
-      membersMap.delete(userLogin);
+    // the login is read from the stored membership, never from the caller: a
+    // session can still carry a login its account renamed and another took
+    updateSlackMember: async (userId): Promise<void> => {
+      for (const [githubLogin, user] of membersMap) {
+        if (user.member.userGithubId === userId) membersMap.delete(githubLogin);
+      }
 
       const member = await mongoStores.orgMembers.findOne({
         "org.id": account._id,
@@ -307,10 +310,11 @@ export const initTeamSlack = async <TeamNames extends string>(
       const slackClient = getSlackClient(member.slack.teamId);
       if (slackClient) {
         const im = await openConversation(slackClient, member.slack.id);
-        membersMap.set(userLogin, {
+        membersMap.set(member.user.login, {
           member: {
             id: member.slack.id,
             userGithubId: member.user.id,
+            teamId: member.slack.teamId,
             teams: member.teams,
           },
           slackClient,

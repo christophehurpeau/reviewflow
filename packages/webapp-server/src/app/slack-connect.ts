@@ -302,7 +302,6 @@ export default function slackConnect(
         orgId,
         orgLogin,
         userId: user.authInfo.id,
-        userLogin: user.authInfo.login,
       });
 
       res.redirect(webappUrl(orgLogin ? `/org/${orgLogin}` : "/"));

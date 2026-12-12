@@ -56,4 +56,38 @@ describe("initTeamSlack", () => {
     expect(slack.shouldShowLoginMessage("removed")).toBe(true);
     expect(slack.mention("kept")).toBe("<@U4101>");
   });
+
+  test("keys a relinked member by its stored login, dropping the login it had", async () => {
+    const renamedMember = createMember(4103, "old-login");
+    const takerMember = createMember(4104, "taker");
+    const relinkedMember: OrgMember = {
+      ...renamedMember,
+      user: { id: 4103, login: "new-login" },
+      slack: { id: "U4103-relinked" },
+    };
+    const appContext = {
+      mongoStores: {
+        orgMembers: {
+          findAll: () => Promise.resolve([renamedMember, takerMember]),
+          findOne: () => Promise.resolve(relinkedMember),
+        },
+      },
+    } as unknown as AppContext;
+    nock("https://slack.com")
+      .post("/api/conversations.open")
+      .times(3)
+      .reply(200, { ok: true, channel: { id: "D1" } });
+
+    const slack = await initTeamSlack(
+      appContext,
+      { log: { error: () => {} } } as any,
+      defaultConfig,
+      org,
+    );
+    await slack.updateSlackMember(4103);
+
+    expect(slack.mention("new-login")).toBe("<@U4103-relinked>");
+    expect(slack.mention("old-login")).toBe("old-login");
+    expect(slack.mention("taker")).toBe("<@U4104>");
+  });
 });

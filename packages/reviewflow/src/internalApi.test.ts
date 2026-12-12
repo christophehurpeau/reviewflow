@@ -469,12 +469,11 @@ describe("POST /slack/member-linked", () => {
         orgId: 1,
         orgLogin: "reviewflow",
         userId: 42,
-        userLogin: "someone",
       },
     });
 
     expect(response.status).toBe(204);
-    expect(updateSlackMember).toHaveBeenCalledWith(42, "someone");
+    expect(updateSlackMember).toHaveBeenCalledWith(42);
   });
 
   it("rejects a body missing the user", async () => {

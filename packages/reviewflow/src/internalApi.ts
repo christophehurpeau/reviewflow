@@ -209,8 +209,7 @@ export default function internalApiRouter(
     const orgId = readNumber(req.body?.orgId);
     const orgLogin = readString(req.body?.orgLogin);
     const userId = readNumber(req.body?.userId);
-    const userLogin = readString(req.body?.userLogin);
-    if (!orgId || !orgLogin || !userId || !userLogin) {
+    if (!orgId || !orgLogin || !userId) {
       res.status(400).json({ error: "Invalid org or user" });
       return;
     }
@@ -221,7 +220,7 @@ export default function internalApiRouter(
         id: orgId,
         login: orgLogin,
       });
-      await accountContext?.slack.updateSlackMember(userId, userLogin);
+      await accountContext?.slack.updateSlackMember(userId);
       res.status(204).end();
     })().catch(next);
   });
