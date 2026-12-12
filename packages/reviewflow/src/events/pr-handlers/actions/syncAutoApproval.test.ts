@@ -26,6 +26,7 @@ const createContext = (
   reviews: FakeReview[],
   commitAuthors: unknown[],
   headRefActivities: unknown[] | Error = [],
+  permissionsByLogin: Record<string, string> = { human: "write" },
 ) => {
   const listReviews = vi.fn();
   const listCommits = vi.fn();
@@ -42,7 +43,17 @@ const createContext = (
     octokit: {
       rest: {
         pulls: { listReviews, listCommits, createReview },
-        repos: { listActivities },
+        repos: {
+          listActivities,
+          getCollaboratorPermissionLevel: ({
+            username,
+          }: {
+            username: string;
+          }) =>
+            Promise.resolve({
+              data: { permission: permissionsByLogin[username] ?? "none" },
+            }),
+        },
       },
       paginate: (
         method: unknown,
@@ -146,6 +157,27 @@ describe("syncAutoApproval", () => {
       }),
     ).resolves.toBe("APPROVE");
     expect(createReview).toHaveBeenCalledWith({ event: "APPROVE" });
+  });
+
+  test("keeps waiting when a member without write access approves", async () => {
+    const { context, createReview } = createContext(
+      [
+        { user: botUser, state: "CHANGES_REQUESTED" },
+        { user: humanUser, state: "APPROVED", author_association: "MEMBER" },
+      ],
+      [],
+      [],
+      { human: "read" },
+    );
+    await expect(
+      syncAutoApproval({
+        pullRequest: createPullRequest([]),
+        context,
+        ...createPersistence(),
+        repoContext,
+      }),
+    ).resolves.toBe(null);
+    expect(createReview).not.toHaveBeenCalled();
   });
 
   test("keeps waiting when someone who cannot write to the repository approves", async () => {

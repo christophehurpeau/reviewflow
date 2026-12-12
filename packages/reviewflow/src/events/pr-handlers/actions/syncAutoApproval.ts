@@ -9,10 +9,8 @@ import {
   checkIfIsThisBot,
   checkIfUserIsBot,
 } from "../../../utils/github/isBotUser.ts";
-import {
-  getReviewsState,
-  isTrustedAuthorAssociation,
-} from "../../../utils/github/pullRequest/reviews.ts";
+import { readCountedApproverIds } from "../../../utils/github/pullRequest/countedApprovals.ts";
+import { getReviewsState } from "../../../utils/github/pullRequest/reviews.ts";
 import type { ProbotEvent } from "../../probot-types";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData";
 import type { ReviewflowPrContext } from "../utils/createPullRequestContext.ts";
@@ -223,20 +221,26 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
     pullRequest.head.repo?.full_name !== pullRequest.base.repo.full_name;
   if (pullRequest.state !== "open" || isFromFork) return null;
 
-  const { reviewersWithState } = await getReviewsState(context, pullRequest);
-  const reviewers = reviewersWithState.map(({ type, ...reviewer }) => ({
-    ...reviewer,
-    type: type ?? undefined,
-  }));
+  const reviewsState = await getReviewsState(context, pullRequest);
+  const reviewers = reviewsState.reviewersWithState.map(
+    ({ type, ...reviewer }) => ({
+      ...reviewer,
+      type: type ?? undefined,
+    }),
+  );
   const botState = reviewers.find((reviewer) => checkIfIsThisBot(reviewer))
     ?.state as BotReviewState | undefined;
 
   if (botState === undefined && !canStartApproving) return null;
 
+  const countedApproverIds = await readCountedApproverIds({
+    context,
+    repoContext,
+    reviewsState,
+  });
   const hasHumanApproval = reviewers.some(
     (reviewer) =>
-      reviewer.state === "APPROVED" &&
-      isTrustedAuthorAssociation(reviewer.authorAssociation) &&
+      countedApproverIds.has(reviewer.id) &&
       !checkIfUserIsBot(repoContext, reviewer),
   );
 

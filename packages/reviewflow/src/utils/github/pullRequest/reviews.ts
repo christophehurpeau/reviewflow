@@ -30,18 +30,6 @@ export interface ReviewsState {
   requestedTeam: TeamInfo[];
 }
 
-const TRUSTED_AUTHOR_ASSOCIATIONS = new Set([
-  "OWNER",
-  "MEMBER",
-  "COLLABORATOR",
-]);
-
-export const isTrustedAuthorAssociation = (
-  authorAssociation: string | undefined,
-): boolean =>
-  authorAssociation !== undefined &&
-  TRUSTED_AUTHOR_ASSOCIATIONS.has(authorAssociation);
-
 export const getReviewsState = async <EventName extends EventsWithRepository>(
   context: ProbotEvent<EventName>,
   pullRequest: PullRequestWithDecentData,

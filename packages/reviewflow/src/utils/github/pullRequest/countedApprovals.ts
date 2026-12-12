@@ -5,9 +5,20 @@ import type {
 import type { ProbotEvent } from "../../../events/probot-types.ts";
 import { isThisBotLogin } from "../isBotUser.ts";
 import type { ReviewerWithState, ReviewsState } from "./reviews.ts";
-import { isTrustedAuthorAssociation } from "./reviews.ts";
 
 const WRITE_PERMISSIONS = new Set(["admin", "write"]);
+
+const TRUSTED_AUTHOR_ASSOCIATIONS = new Set([
+  "OWNER",
+  "MEMBER",
+  "COLLABORATOR",
+]);
+
+const isTrustedAuthorAssociation = (
+  authorAssociation: string | undefined,
+): boolean =>
+  authorAssociation !== undefined &&
+  TRUSTED_AUTHOR_ASSOCIATIONS.has(authorAssociation);
 
 const isNotFound = (error: unknown): boolean =>
   typeof error === "object" &&
