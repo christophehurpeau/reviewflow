@@ -26,17 +26,18 @@ export default function labelChanged(
         description: label.description ?? null,
       });
 
-      const previousName =
-        context.payload.action === "edited"
-          ? context.payload.changes?.name?.from
-          : undefined;
-
-      if (previousName !== undefined && previousName !== label.name) {
-        // pull requests embed the label name to be displayed without reading this collection
+      if (context.payload.action === "edited") {
+        // pull requests embed the label to be displayed without reading this collection
         await appContext.mongoStores.prs.partialUpdateMany(
           { "repo.id": repo.id, "labels.id": label.id },
-          { $set: { "labels.$.name": label.name } },
-          // a label rename is not pull request activity
+          {
+            $set: {
+              "labels.$.name": label.name,
+              "labels.$.color": label.color,
+              "labels.$.description": label.description ?? null,
+            },
+          },
+          // a label edit is not pull request activity
           { touchUpdated: false },
         );
       }

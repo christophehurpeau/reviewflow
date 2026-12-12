@@ -44,16 +44,19 @@ const createExistingLabel = (
 const createMongoStores = (existingLabels: Label[]) => {
   const upsertOne = vi.fn(() => Promise.resolve());
   const deleteMany = vi.fn(() => Promise.resolve());
+  const partialUpdateManyPrs = vi.fn(() => Promise.resolve());
 
   return {
     upsertOne,
     deleteMany,
+    partialUpdateManyPrs,
     mongoStores: {
       labels: {
         findAll: vi.fn(() => Promise.resolve(existingLabels)),
         upsertOne,
         deleteMany,
       },
+      prs: { partialUpdateMany: partialUpdateManyPrs },
     } as unknown as MongoStores,
   };
 };
@@ -100,8 +103,8 @@ describe("syncRepositoryLabels", () => {
     expect(deleteMany).not.toHaveBeenCalled();
   });
 
-  test("updates a recolored label", async () => {
-    const { mongoStores, upsertOne } = createMongoStores([
+  test("updates a recolored label and the copy embedded in the pull requests", async () => {
+    const { mongoStores, upsertOne, partialUpdateManyPrs } = createMongoStores([
       createExistingLabel(automergeLabel, { color: "ffffff" }),
     ]);
 
@@ -114,6 +117,17 @@ describe("syncRepositoryLabels", () => {
 
     expect(upsertOne).toHaveBeenCalledWith(
       expect.objectContaining({ _id: 1, color: "238636" }),
+    );
+    expect(partialUpdateManyPrs).toHaveBeenCalledWith(
+      { "repo.id": 42, "labels.id": 1 },
+      {
+        $set: {
+          "labels.$.name": "automerge",
+          "labels.$.color": "238636",
+          "labels.$.description": null,
+        },
+      },
+      { touchUpdated: false },
     );
   });
 

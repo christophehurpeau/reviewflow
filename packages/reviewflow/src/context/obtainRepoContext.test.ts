@@ -60,7 +60,7 @@ const appContext = {
       deleteMany: () => Promise.resolve(),
       partialUpdateMany: () => Promise.resolve(),
     },
-    prs: { findAll: findPrs },
+    prs: { findAll: findPrs, partialUpdateMany: () => Promise.resolve() },
   },
 } as unknown as AppContext;
 

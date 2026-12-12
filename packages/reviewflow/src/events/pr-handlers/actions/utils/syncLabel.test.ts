@@ -71,8 +71,13 @@ describe("syncLabels", () => {
     expect(partialUpdateOne).toHaveBeenCalledWith(expect.any(Object), {
       $set: {
         labels: [
-          { id: 1, name: "automerge" },
-          { id: 2, name: "code/needs-review" },
+          { id: 1, name: "automerge", color: "238636", description: null },
+          {
+            id: 2,
+            name: "code/needs-review",
+            color: "238636",
+            description: null,
+          },
         ],
       },
     });

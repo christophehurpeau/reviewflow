@@ -35,13 +35,23 @@ describe("formatPrChanges", () => {
   /** a `·` here would read as one more segment of the line it sits on */
   it("keeps the diff inside a single segment", () => {
     expect(
-      formatPrChanges({ changedFiles: 5, additions: 120, deletions: 8 }),
+      formatPrChanges({
+        changedFiles: 5,
+        additions: 120,
+        deletions: 8,
+        commits: 3,
+      }),
     ).toBe("5 files (+120 −8)");
   });
 
   it("singularises a one file change", () => {
     expect(
-      formatPrChanges({ changedFiles: 1, additions: 2, deletions: 0 }),
+      formatPrChanges({
+        changedFiles: 1,
+        additions: 2,
+        deletions: 0,
+        commits: null,
+      }),
     ).toBe("1 file (+2 −0)");
   });
 });

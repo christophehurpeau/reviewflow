@@ -129,11 +129,37 @@ describe("identity and branches", () => {
 });
 
 describe("labels", () => {
-  it("keeps the id and name of each stored label", () => {
+  it("keeps the id, name, color and description of each stored label", () => {
+    expect(
+      toPrDetail(
+        buildPr({
+          labels: [
+            {
+              id: 7,
+              name: "merge/automerge",
+              color: "238636",
+              description: "merged by reviewflow",
+            },
+          ],
+        }),
+      ).labels,
+    ).toEqual([
+      {
+        id: 7,
+        name: "merge/automerge",
+        color: "238636",
+        description: "merged by reviewflow",
+      },
+    ]);
+  });
+
+  it("answers null for the color of a label stored before it", () => {
     expect(
       toPrDetail(buildPr({ labels: [{ id: 7, name: "merge/automerge" }] }))
         .labels,
-    ).toEqual([{ id: 7, name: "merge/automerge" }]);
+    ).toEqual([
+      { id: 7, name: "merge/automerge", color: null, description: null },
+    ]);
   });
 
   it("is empty for a document stored before labels were", () => {
@@ -200,7 +226,13 @@ describe("reviewers", () => {
             },
             { id: 11, login: "again" },
           ],
-          approved: [{ id: 12, login: "approver" }],
+          approved: [
+            {
+              id: 12,
+              login: "approver",
+              avatar_url: "https://avatars.githubusercontent.com/u/12?v=4",
+            },
+          ],
           changesRequested: [{ id: 13, login: "blocker" }],
           commented: [
             { id: 14, login: "commenter" },
@@ -232,6 +264,7 @@ describe("reviewers", () => {
       {
         id: 10,
         login: "first",
+        avatarUrl: null,
         state: "requested",
         submittedAt: null,
         requestedAt: "2026-10-02T08:00:00.000Z",
@@ -239,6 +272,7 @@ describe("reviewers", () => {
       {
         id: 11,
         login: "again",
+        avatarUrl: null,
         state: "reRequested",
         submittedAt: "2026-10-01T12:00:00.000Z",
         requestedAt: null,
@@ -246,6 +280,7 @@ describe("reviewers", () => {
       {
         id: 12,
         login: "approver",
+        avatarUrl: "https://avatars.githubusercontent.com/u/12?v=4",
         state: "approved",
         submittedAt: "2026-10-02T09:00:00.000Z",
         requestedAt: null,
@@ -253,6 +288,7 @@ describe("reviewers", () => {
       {
         id: 13,
         login: "blocker",
+        avatarUrl: null,
         state: "changesRequested",
         submittedAt: null,
         requestedAt: null,
@@ -260,6 +296,7 @@ describe("reviewers", () => {
       {
         id: 14,
         login: "commenter",
+        avatarUrl: null,
         state: "commented",
         submittedAt: null,
         requestedAt: null,
@@ -267,6 +304,7 @@ describe("reviewers", () => {
       {
         id: 15,
         login: "dismissed",
+        avatarUrl: null,
         state: "dismissed",
         submittedAt: null,
         requestedAt: null,

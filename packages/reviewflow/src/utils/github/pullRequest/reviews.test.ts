@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getReviewsState } from "./reviews.ts";
 
 interface FakeReview {
-  user: { id: number; login: string; type?: string };
+  user: { id: number; login: string; type?: string; avatar_url?: string };
   state: string;
   submitted_at: string;
 }
@@ -28,7 +28,7 @@ const buildContext = (reviews: FakeReview[]): any => ({
 });
 
 const pullRequest = (
-  requestedReviewers: { id: number; login: string }[] = [],
+  requestedReviewers: { id: number; login: string; avatar_url?: string }[] = [],
 ): any => ({
   number: 1,
   requested_reviewers: requestedReviewers,
@@ -171,6 +171,40 @@ describe("getReviewsState reviewed", () => {
           submittedAt: new Date("2026-03-01T09:00:00Z"),
         },
       },
+    ]);
+  });
+});
+
+describe("getReviewsState avatars", () => {
+  it("keeps GitHub's avatar of a reviewer and of a requested reviewer", async () => {
+    const state = await getReviewsState(
+      buildContext([
+        {
+          user: {
+            id: 42,
+            login: "chris",
+            avatar_url: "https://avatars.githubusercontent.com/u/42?v=4",
+          },
+          state: "APPROVED",
+          submitted_at: "2026-03-01T09:00:00Z",
+        },
+      ]),
+      pullRequest([
+        {
+          id: 7,
+          login: "asked",
+          avatar_url: "https://avatars.githubusercontent.com/u/7?v=4",
+        },
+      ]),
+    );
+    expect(
+      state.reviewersWithState.map(({ id, avatar_url: avatarUrl }) => ({
+        id,
+        avatarUrl,
+      })),
+    ).toEqual([
+      { id: 42, avatarUrl: "https://avatars.githubusercontent.com/u/42?v=4" },
+      { id: 7, avatarUrl: "https://avatars.githubusercontent.com/u/7?v=4" },
     ]);
   });
 });

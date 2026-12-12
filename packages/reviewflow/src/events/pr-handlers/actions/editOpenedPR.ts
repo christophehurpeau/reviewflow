@@ -298,6 +298,7 @@ export const editOpenedPR = async <
       changedFiles: pullRequest.changed_files!,
       additions: pullRequest.additions!,
       deletions: pullRequest.deletions!,
+      commits: pullRequest.commits!,
     };
   }
 

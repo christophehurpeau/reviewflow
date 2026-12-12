@@ -9,6 +9,7 @@ import { accountConfigs } from "../accountConfigs/index.ts";
 import { buildPullRequestUrl } from "../buildPullRequestUrl.ts";
 import type { FailedOrWaitingChecksAndStatuses } from "../checksAndStatuses/getFailedOrWaitingChecksAndStatuses.ts";
 import { getFailedOrWaitingChecksAndStatuses } from "../checksAndStatuses/getFailedOrWaitingChecksAndStatuses.ts";
+import type { AccountInfo } from "../models/AccountInfo.ts";
 import type { ChecksAndStatuses } from "../models/ChecksAndStatuses.ts";
 import type { ReviewflowStatus } from "../models/ReviewflowStatus.ts";
 import type { ReviewflowPr } from "../mongo.ts";
@@ -103,9 +104,10 @@ const toStatusLinks = ({ lintStatuses }: ReviewflowPr): PrStatusLink[] =>
   ) ?? [];
 
 /** documents written before a field existed reach this without it */
-const toUserSummaries = (
-  users: { id: number; login: string }[] | undefined,
-): PrUserSummary[] => users?.map(({ id, login }) => ({ id, login })) ?? [];
+const toUserSummaries = (users: AccountInfo[] | undefined): PrUserSummary[] =>
+  users?.map(({ id, login, avatar_url: avatarUrl }) =>
+    avatarUrl === undefined ? { id, login } : { id, login, avatarUrl },
+  ) ?? [];
 
 /**
  * A review asked of someone who already reviewed this pull request is a
@@ -115,7 +117,7 @@ const toUserSummaries = (
 const selectRequestedReviewers = (
   { reviews }: ReviewflowPr,
   reviewedBefore: boolean,
-): { id: number; login: string }[] =>
+): AccountInfo[] =>
   (reviews?.reviewRequested ?? []).filter(
     ({ id }) =>
       (reviews?.reviewed?.some((review) => review.id === id) ?? false) ===
@@ -150,7 +152,13 @@ export const toPrSummary = (pr: ReviewflowPr): PrSummary => ({
   checks: toChecksSummary(readPrChecksAndStatuses(pr)),
   lintFailed: hasLintFailure(pr),
   statusLinks: toStatusLinks(pr),
-  labels: pr.labels?.map(({ id, name }) => ({ id, name })) ?? [],
+  labels:
+    pr.labels?.map(({ id, name, color, description }) => ({
+      id,
+      name,
+      color: color ?? null,
+      description: description ?? null,
+    })) ?? [],
   reviewState: pr.reviewState ?? null,
   approvedBy: toUserSummaries(pr.reviews?.approved),
   changesRequestedBy: toUserSummaries(pr.reviews?.changesRequested),
@@ -171,7 +179,12 @@ export const toPrSummary = (pr: ReviewflowPr): PrSummary => ({
         avatarUrl: pr.creator.avatar_url,
       }
     : undefined,
-  changes: pr.changesInformation,
+  changes: pr.changesInformation && {
+    changedFiles: pr.changesInformation.changedFiles,
+    additions: pr.changesInformation.additions,
+    deletions: pr.changesInformation.deletions,
+    commits: pr.changesInformation.commits ?? null,
+  },
   unresolvedThreads: pr.unresolvedThreads?.length ?? null,
   openedAt: pr.flowDates?.openedAt,
   approvedAt: pr.flowDates?.approvedAt,

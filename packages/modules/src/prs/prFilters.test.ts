@@ -22,7 +22,7 @@ const pr = (overrides: Partial<PrSummary> = {}): PrSummary => ({
   checks: { conclusion: "passed", runningCount: 0, failedNames: [] },
   lintFailed: false,
   statusLinks: [],
-  labels: [{ id: 1, name: "bug" }],
+  labels: [{ id: 1, name: "bug", color: "d73a4a", description: null }],
   reviewState: "requested",
   approvedBy: [],
   changesRequestedBy: [],

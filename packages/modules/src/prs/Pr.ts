@@ -21,6 +21,9 @@ export type PrReviewState =
 export interface PrLabel {
   id: number;
   name: string;
+  /** GitHub's hex without `#`; `null` until reviewflow stored it */
+  color: string | null;
+  description: string | null;
 }
 
 export interface PrUserSummary {
@@ -40,6 +43,8 @@ export interface PrChangesSummary {
   changedFiles: number;
   additions: number;
   deletions: number;
+  /** `null` until reviewflow stored it */
+  commits: number | null;
 }
 
 /**

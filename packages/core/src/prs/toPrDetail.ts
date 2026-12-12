@@ -82,12 +82,13 @@ const toReviewers = ({ reviews, creator }: ReviewflowPr): PrReviewer[] => {
   );
 
   const toReviewer = (
-    { id, login }: AccountInfo,
+    { id, login, avatar_url: avatarUrl }: AccountInfo,
     state: PrReviewerState,
     requestedAt?: ReviewerRequest["requestedAt"],
   ): PrReviewer => ({
     id,
     login,
+    avatarUrl: avatarUrl ?? null,
     state,
     submittedAt: toIso(reviewedById.get(id)?.submittedAt),
     requestedAt: toIso(requestedAt),

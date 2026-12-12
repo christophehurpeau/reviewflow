@@ -130,6 +130,7 @@ describe("edited", (): void => {
           additions: 2,
           changedFiles: 1,
           deletions: 0,
+          commits: 1,
         },
         flowDates: {
           closedAt: undefined,
@@ -161,7 +162,14 @@ describe("edited", (): void => {
     });
     expect(partialUpdateOnePr).toHaveBeenCalledWith(expect.any(Object), {
       $set: {
-        labels: [{ id: 1_210_432_920, name: ":ok_hand: code/needs-review" }],
+        labels: [
+          {
+            id: 1_210_432_920,
+            name: ":ok_hand: code/needs-review",
+            color: "9e6a03",
+            description: null,
+          },
+        ],
       },
     });
 

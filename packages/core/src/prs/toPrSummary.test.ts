@@ -164,14 +164,28 @@ describe("toPrSummary lint", () => {
 describe("toPrSummary changes", () => {
   it("forwards the changes information when reviewflow computed it", () => {
     const pr = buildPr({
-      changesInformation: { changedFiles: 4, additions: 120, deletions: 30 },
+      changesInformation: {
+        changedFiles: 4,
+        additions: 120,
+        deletions: 30,
+        commits: 3,
+      },
     });
 
     expect(toPrSummary(pr).changes).toEqual({
       changedFiles: 4,
       additions: 120,
       deletions: 30,
+      commits: 3,
     });
+  });
+
+  it("answers null for the commits of a document stored before them", () => {
+    const pr = buildPr({
+      changesInformation: { changedFiles: 4, additions: 120, deletions: 30 },
+    });
+
+    expect(toPrSummary(pr).changes?.commits).toBeNull();
   });
 });
 

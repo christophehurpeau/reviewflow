@@ -114,9 +114,12 @@ export interface Label extends MongoBaseModel<number> {
   description?: string | null;
 }
 
+/** color and description are absent on documents written before they were embedded */
 export interface LabelEmbed {
   id: Label["_id"];
   name: Label["name"];
+  color?: Label["color"];
+  description?: Label["description"];
 }
 
 export interface OrgTeam extends MongoBaseModel<number> {
@@ -200,6 +203,8 @@ interface ReviewflowPrChangesInformation {
   changedFiles: number;
   additions: number;
   deletions: number;
+  /** absent on documents written before it was stored */
+  commits?: number;
 }
 
 export interface UnresolvedReviewThread {

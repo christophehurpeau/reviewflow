@@ -190,6 +190,7 @@ export const getReviewflowPrContext = async <T extends EventsWithRepository>(
             changedFiles: pullRequest.changed_files!,
             additions: pullRequest.additions!,
             deletions: pullRequest.deletions!,
+            commits: pullRequest.commits!,
           }
         : undefined,
     commentId,

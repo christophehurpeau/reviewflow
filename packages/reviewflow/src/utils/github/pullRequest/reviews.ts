@@ -51,6 +51,7 @@ export const getReviewsState = async <EventName extends EventsWithRepository>(
             id: userId,
             login: review.user.login,
             type: review.user.type,
+            avatar_url: review.user.avatar_url,
           };
           reviewersById.set(userId, reviewer);
         }
@@ -88,6 +89,7 @@ export const getReviewsState = async <EventName extends EventsWithRepository>(
         id: reviewerId,
         login: (rr as any).login,
         type: (rr as any).type,
+        avatar_url: (rr as any).avatar_url,
         state: "REVIEW_REQUESTED",
       });
     }

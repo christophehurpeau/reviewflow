@@ -24,7 +24,7 @@ const basePr: PrSummary = {
   reRequestedReviewers: [],
   assignees: [],
   creator: { id: 9, login: "frank" },
-  changes: { changedFiles: 5, additions: 120, deletions: 8 },
+  changes: { changedFiles: 5, additions: 120, deletions: 8, commits: 3 },
   unresolvedThreads: null,
   canEnableAutoMerge: false,
   openedAt: new Date("2026-01-05T15:04:00Z"),

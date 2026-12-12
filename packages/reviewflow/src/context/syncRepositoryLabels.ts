@@ -50,6 +50,18 @@ export const syncRepositoryLabels = async ({
       color: label.color,
       description: label.description ?? null,
     });
+    // pull requests embed the label: an edit missed by the webhooks reaches them here
+    await mongoStores.prs.partialUpdateMany(
+      { "repo.id": repo.id, "labels.id": label.id },
+      {
+        $set: {
+          "labels.$.name": label.name,
+          "labels.$.color": label.color,
+          "labels.$.description": label.description ?? null,
+        },
+      },
+      { touchUpdated: false },
+    );
   }
 
   const currentIds = new Set(labels.map((label) => label.id));

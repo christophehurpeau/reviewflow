@@ -76,7 +76,7 @@ describe("label changed", (): void => {
     expect(partialUpdateManyPrs).not.toHaveBeenCalled();
   });
 
-  test("updates an edited label without touching pull requests when the name did not change", async (): Promise<void> => {
+  test("updates a recolored label and the copy embedded in the pull requests", async (): Promise<void> => {
     await probot.receive({
       id: "1",
       name: "label",
@@ -86,7 +86,17 @@ describe("label changed", (): void => {
     expect(upsertOneLabel).toHaveBeenCalledWith(
       expect.objectContaining({ _id: label.id, color: label.color }),
     );
-    expect(partialUpdateManyPrs).not.toHaveBeenCalled();
+    expect(partialUpdateManyPrs).toHaveBeenCalledWith(
+      { "repo.id": 42, "labels.id": label.id },
+      {
+        $set: {
+          "labels.$.name": label.name,
+          "labels.$.color": label.color,
+          "labels.$.description": label.description ?? null,
+        },
+      },
+      { touchUpdated: false },
+    );
   });
 
   test("updates the label name embedded in the pull requests when it was renamed", async (): Promise<void> => {
@@ -100,7 +110,9 @@ describe("label changed", (): void => {
 
     expect(partialUpdateManyPrs).toHaveBeenCalledWith(
       { "repo.id": 42, "labels.id": label.id },
-      { $set: { "labels.$.name": label.name } },
+      {
+        $set: expect.objectContaining({ "labels.$.name": label.name }),
+      },
       { touchUpdated: false },
     );
   });

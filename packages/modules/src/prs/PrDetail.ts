@@ -17,6 +17,8 @@ export type PrReviewerState =
 export interface PrReviewer {
   id: number;
   login: string;
+  /** GitHub's, `null` until reviewflow stored it */
+  avatarUrl: string | null;
   state: PrReviewerState;
   /** their last review of any kind */
   submittedAt: string | null;
