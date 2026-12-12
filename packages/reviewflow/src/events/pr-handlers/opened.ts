@@ -14,6 +14,7 @@ import { calcStepsState } from "./actions/utils/steps/calcStepsState.ts";
 import { syncLabels } from "./actions/utils/syncLabel.ts";
 import { updateSlackHomeForPr } from "./actions/utils/updateSlackHome.ts";
 import type { PullRequestLabels } from "./utils/PullRequestData.ts";
+import { checkIfBotRequestsAutoMergeOnOpen } from "./utils/checkIfBotRequestsAutoMergeOnOpen.ts";
 import { createPullRequestHandler } from "./utils/createPullRequestHandler.ts";
 // import { createReviewflowComment } from './utils/reviewflowComment';
 
@@ -29,11 +30,15 @@ export default function opened(app: Probot, appContext: AppContext): void {
     async (pullRequest, context, repoContext, reviewflowPrContext) => {
       if (reviewflowPrContext === null) return;
       const isFromBot = checkIfUserIsBot(repoContext, pullRequest.user!);
+      const requestsAutoMerge = checkIfBotRequestsAutoMergeOnOpen(
+        repoContext,
+        pullRequest,
+      );
       const autoMergeLabel = repoContext.labels["merge/automerge"];
       const autoApproveLabel = repoContext.labels["review/auto-approve"];
       let pullRequestLabels: PullRequestLabels = pullRequest.labels;
 
-      if (isFromBot) {
+      if (requestsAutoMerge) {
         // sync labels before `editOpenedPR` to make sure comment has automerge selected
         pullRequestLabels = await syncLabels(
           pullRequest,
@@ -75,7 +80,7 @@ export default function opened(app: Probot, appContext: AppContext): void {
                 stepsState,
                 reviewflowPrContext,
               ),
-              isFromBot &&
+              requestsAutoMerge &&
                 mergeOrEnableGithubAutoMerge(
                   pullRequest,
                   context,
