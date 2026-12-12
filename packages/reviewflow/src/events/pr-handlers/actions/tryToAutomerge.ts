@@ -77,6 +77,7 @@ interface TryToAutomergeFromRescheduleOptions<
   context: ProbotEvent<EventName>;
   repoContext: RepoContext<TeamNames>;
   reviewflowPrContext: ReviewflowPrContext;
+  stepsState?: StepsState;
   user?: BasicUser;
   fromRescheduleTime: RescheduleTime;
   fromRescheduleAttempt: number;
@@ -85,10 +86,9 @@ interface TryToAutomergeFromRescheduleOptions<
 /*
  * A reschedule can be created without knowing the labels of the pull request
  * (`rescheduleOnChecksUpdated` from a check suite), and the automerge label can be removed while
- * a reschedule is pending. The opt-in is therefore checked again here, on the freshly fetched
- * pull request, as this is the path that actually merges.
- * `skipCheckMergeableState` is intentionally false: rescheduling again when the pull request is
- * already mergeable would only loop.
+ * a reschedule is pending. The opt-in and the steps are therefore checked again here, on the
+ * freshly fetched pull request, as this is the path that actually merges: without a branch
+ * protection, github would merge whatever reviewflow asks.
  */
 export async function tryToAutomergeFromReschedule<
   EventName extends EventsWithRepository,
@@ -98,6 +98,7 @@ export async function tryToAutomergeFromReschedule<
   context,
   repoContext,
   reviewflowPrContext,
+  stepsState,
   user,
   fromRescheduleTime,
   fromRescheduleAttempt,
@@ -125,7 +126,10 @@ export async function tryToAutomergeFromReschedule<
     repoContext,
     reviewflowPrContext,
     user,
-    false,
+    !isAllStepsExceptMergePassed(
+      stepsState ??
+        calcStepsState({ pullRequest, repoContext, reviewflowPrContext }),
+    ),
     fromRescheduleTime,
     fromRescheduleAttempt,
   );

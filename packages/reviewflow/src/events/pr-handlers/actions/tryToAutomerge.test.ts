@@ -232,6 +232,7 @@ describe("tryToAutomergeFromReschedule", (): void => {
       context: createContext(),
       repoContext: createRepoContext(),
       reviewflowPrContext,
+      stepsState: createStepsState(true),
       fromRescheduleTime: "short",
       fromRescheduleAttempt: 0,
     });
@@ -259,6 +260,7 @@ describe("tryToAutomergeFromReschedule", (): void => {
       context: createContext(),
       repoContext: createRepoContext(),
       reviewflowPrContext: coAuthoredPrContext,
+      stepsState: createStepsState(true),
       fromRescheduleTime: "short",
       fromRescheduleAttempt: 0,
     });
@@ -284,6 +286,7 @@ describe("tryToAutomergeFromReschedule", (): void => {
       context: createContext(),
       repoContext: createRepoContext(),
       reviewflowPrContext,
+      stepsState: createStepsState(true),
       fromRescheduleTime: "short",
       fromRescheduleAttempt: 0,
     });
@@ -322,6 +325,7 @@ describe("tryToAutomergeFromReschedule", (): void => {
       context: createContext(),
       repoContext: createRepoContext(),
       reviewflowPrContext,
+      stepsState: createStepsState(true),
       fromRescheduleTime: "short",
       fromRescheduleAttempt: 0,
     });
@@ -343,6 +347,7 @@ describe("tryToAutomergeFromReschedule", (): void => {
       context: createContext(),
       repoContext: createRepoContext(),
       reviewflowPrContext,
+      stepsState: createStepsState(true),
       fromRescheduleTime: "short",
       fromRescheduleAttempt: 0,
     });
@@ -385,6 +390,75 @@ describe("tryToAutomergeFromReschedule", (): void => {
     expect(graphql).not.toHaveBeenCalled();
     expect(reschedule).not.toHaveBeenCalled();
     expect(result).toEqual({ wasMerged: false });
+  });
+
+  test("neither merges nor reschedules a mergeable pull request whose steps are not passed", async (): Promise<void> => {
+    const result = await tryToAutomergeFromReschedule({
+      pullRequest: createPullRequest([autoMergeLabel]),
+      context: createContext(),
+      repoContext: createRepoContext(),
+      reviewflowPrContext,
+      stepsState: createStepsState(false),
+      fromRescheduleTime: "short",
+      fromRescheduleAttempt: 0,
+    });
+
+    expect(merge).not.toHaveBeenCalled();
+    expect(graphql).not.toHaveBeenCalled();
+    expect(reschedule).not.toHaveBeenCalled();
+    expect(result).toEqual({ wasMerged: false });
+  });
+
+  test("does not merge when github reports clean status on enabling auto merge and the steps are not passed", async (): Promise<void> => {
+    graphql.mockRejectedValueOnce(
+      createGraphQLError(
+        "enablePullRequestAutoMerge",
+        "Pull request Pull request is in clean status",
+      ),
+    );
+
+    const result = await tryToAutomergeFromReschedule({
+      pullRequest: {
+        ...createPullRequest([autoMergeLabel]),
+        mergeable_state: "blocked",
+      },
+      context: createContext(),
+      repoContext: createRepoContext(),
+      reviewflowPrContext,
+      stepsState: createStepsState(false),
+      fromRescheduleTime: "short",
+      fromRescheduleAttempt: 0,
+    });
+
+    expect(merge).not.toHaveBeenCalled();
+    expect(reschedule).not.toHaveBeenCalled();
+    expect(result).toEqual({ wasMerged: false });
+  });
+
+  test("enables auto merge on a blocked pull request whose steps are not passed, github enforcing the protection", async (): Promise<void> => {
+    const autoMergeRequest = { enabledBy: { login: "reviewflow-dev[bot]" } };
+    graphql.mockResolvedValueOnce({
+      enablePullRequestAutoMerge: { pullRequest: { autoMergeRequest } },
+    });
+
+    const result = await tryToAutomergeFromReschedule({
+      pullRequest: {
+        ...createPullRequest([autoMergeLabel]),
+        mergeable_state: "blocked",
+      },
+      context: createContext(),
+      repoContext: createRepoContext(),
+      reviewflowPrContext,
+      stepsState: createStepsState(false),
+      fromRescheduleTime: "short",
+      fromRescheduleAttempt: 0,
+    });
+
+    expect(merge).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      wasMerged: false,
+      mergedRequest: autoMergeRequest,
+    });
   });
 
   test("re-fetches the checks when the stored conclusions have no commit", async (): Promise<void> => {
@@ -498,6 +572,7 @@ describe("tryToAutomerge", (): void => {
       context: createContext(),
       repoContext: createRepoContext(),
       reviewflowPrContext,
+      stepsState: createStepsState(true),
       fromRescheduleTime: "short",
       fromRescheduleAttempt: 0,
     });

@@ -480,10 +480,13 @@ export const mergeOrEnableGithubAutoMerge = async <
     // github refuses to enable auto merge when the pull request can already be merged,
     // so when reviewflow steps are not all passed there is nothing to do but wait
     if (skipCheckMergeableState) {
+      // rescheduling from a reschedule would loop: the event completing the
+      // steps (a review, a check) tries again
+      if (fromRescheduleTime) return { wasMerged: false };
       await repoContext.reschedule(
         context,
         createPrMinimumDataFromPr(pullRequest),
-        fromRescheduleTime === "long+timeout" ? "long+timeout" : "short",
+        "short",
         user,
       );
       return {
