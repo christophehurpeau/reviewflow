@@ -7,7 +7,12 @@ import { pluralOf } from "@reviewflow/sdk";
 
 type ReviewflowBlockers = Pick<
   ReviewflowPrDetail,
-  "checks" | "conversationResolutionRequired" | "unresolvedThreads"
+  | "checks"
+  | "conversationResolutionRequired"
+  | "reRequestedReviewers"
+  | "requestedReviewers"
+  | "requestedTeams"
+  | "unresolvedThreads"
 >;
 
 /** past this many failing checks, the rest are counted */
@@ -55,6 +60,26 @@ const reviewBlocker = ({
   return requesters.length === 0
     ? "changes are requested"
     : `changes requested by ${requesters.join(", ")}`;
+};
+
+/**
+ * reviewflow's own required check waits on the requested reviews, even when
+ * the branch protection requires none and GitHub states no review decision.
+ */
+const awaitedReviewsBlocker = ({
+  requestedReviewers,
+  reRequestedReviewers,
+  requestedTeams,
+}: ReviewflowBlockers): string | null => {
+  const awaited = [
+    ...[...requestedReviewers, ...reRequestedReviewers].map(
+      (login) => `@${login}`,
+    ),
+    ...requestedTeams.map((team) => `the ${team} team`),
+  ];
+  return awaited.length === 0
+    ? null
+    : `a review is awaited from ${awaited.join(", ")}`;
 };
 
 const failingChecksBlocker = (names: readonly string[]): string => {
@@ -105,7 +130,8 @@ const blockedFragments = ({
   reviewflowPr,
 }: MergeBlockersParams): string[] => {
   const known = [
-    reviewBlocker(pullRequest),
+    reviewBlocker(pullRequest) ??
+      (reviewflowPr === null ? null : awaitedReviewsBlocker(reviewflowPr)),
     ...(reviewflowPr === null ? [] : checksBlockers(reviewflowPr)),
     reviewflowPr === null ? null : conversationsBlocker(reviewflowPr),
   ].filter((blocker) => blocker !== null);

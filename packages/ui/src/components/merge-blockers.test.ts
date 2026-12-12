@@ -17,6 +17,9 @@ const reviewflowPr = (
     checkRuns: null,
     statuses: null,
   },
+  requestedReviewers: [],
+  reRequestedReviewers: [],
+  requestedTeams: [],
   unresolvedThreads: 0,
   conversationResolutionRequired: false,
   ...overrides,
@@ -64,6 +67,28 @@ describe("mergeBlockReason", () => {
         reviewflowPr: null,
       }),
     ).toBe("Blocked: changes requested by @alice.");
+  });
+
+  it("names the reviews reviewflow awaits when GitHub states no decision", () => {
+    expect(
+      mergeBlockReason({
+        pullRequest: blocked({ reviewDecision: null }),
+        reviewflowPr: reviewflowPr({
+          requestedReviewers: ["alice"],
+          reRequestedReviewers: ["bob"],
+          requestedTeams: ["Core"],
+        }),
+      }),
+    ).toBe("Blocked: a review is awaited from @alice, @bob, the Core team.");
+  });
+
+  it("keeps GitHub's review decision over the awaited reviews", () => {
+    expect(
+      mergeBlockReason({
+        pullRequest: blocked({ reviewDecision: "reviewRequired" }),
+        reviewflowPr: reviewflowPr({ requestedReviewers: ["alice"] }),
+      }),
+    ).toBe("Blocked: an approving review is required.");
   });
 
   it("names the failing checks, the rest counted", () => {
