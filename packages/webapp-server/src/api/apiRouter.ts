@@ -5,7 +5,7 @@ import {
   healthHttpStatus,
   resolveMergeBy,
 } from "@reviewflow/core";
-import type { RequestHandler, Response } from "express";
+import type { Request, RequestHandler, Response } from "express";
 import express, { Router } from "express";
 import type { ResourcesContext } from "../ResourcesContext.ts";
 import type { SubscriptionSlots } from "../resources/subscriptionLimits.ts";
@@ -44,7 +44,8 @@ const tokenLimits = { capacity: 60, refillPerSecond: 1 };
 
 /**
  * Taken before the token lookup and given back once the token is valid, so
- * guessing and floods, parallel ones included, cost no query
+ * guessing and floods, parallel ones with distinct tokens included, cost no
+ * query
  */
 const failedAuthLimits = { capacity: 10, refillPerSecond: 10 / 60 };
 
@@ -94,18 +95,42 @@ export default function apiRouter(
   const healthChecker = createHealthChecker(mongoStores);
   const openStreams = new Map<string, number>();
 
-  const authenticate: RequestHandler = async (req, res, next) => {
-    const ip = req.ip ?? "unknown";
-    const blockedFor = failedAuthLimiter.consume(ip);
-    if (blockedFor !== undefined) throw rateLimitedError(blockedFor);
+  const pendingAuths = new Map<string, Promise<ApiAuth>>();
 
-    const auth = await authenticatePersonalToken(mongoStores, req).catch(
-      (error: unknown) => {
-        if (!isUnauthenticated(error)) failedAuthLimiter.refund(ip);
-        throw error;
-      },
-    );
-    failedAuthLimiter.refund(ip);
+  /**
+   * Requests sent in parallel with the same token from the same ip, such as a
+   * client loading its board, share one lookup and one failed-auth attempt:
+   * reserving one each would refuse a valid client past the failed-auth
+   * capacity.
+   */
+  const authenticateOnce = (req: Request, ip: string): Promise<ApiAuth> => {
+    const key = `${ip}\n${req.headers.authorization ?? ""}`;
+    const pending = pendingAuths.get(key);
+    if (pending) return pending;
+
+    const blockedFor = failedAuthLimiter.consume(ip);
+    if (blockedFor !== undefined) {
+      return Promise.reject(rateLimitedError(blockedFor));
+    }
+
+    const lookup = authenticatePersonalToken(mongoStores, req)
+      .then(
+        (auth) => {
+          failedAuthLimiter.refund(ip);
+          return auth;
+        },
+        (error: unknown) => {
+          if (!isUnauthenticated(error)) failedAuthLimiter.refund(ip);
+          throw error;
+        },
+      )
+      .finally(() => pendingAuths.delete(key));
+    pendingAuths.set(key, lookup);
+    return lookup;
+  };
+
+  const authenticate: RequestHandler = async (req, res, next) => {
+    const auth = await authenticateOnce(req, req.ip ?? "unknown");
 
     const waitFor = tokenLimiter.consume(auth.token._id);
     if (waitFor !== undefined) throw rateLimitedError(waitFor);

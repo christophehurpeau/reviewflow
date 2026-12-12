@@ -298,12 +298,27 @@ describe("rate limits", () => {
     const { app, findOne } = createApp(undefined);
 
     const responses = await Promise.all(
-      Array.from({ length: 20 }, () => getMe(app, `Bearer ${plainToken}`)),
+      Array.from({ length: 20 }, (_, index) =>
+        getMe(app, `Bearer ${plainToken}-${index}`),
+      ),
     );
 
     expect(responses.filter(({ status }) => status === 401)).toHaveLength(10);
     expect(responses.filter(({ status }) => status === 429)).toHaveLength(10);
     expect(findOne).toHaveBeenCalledTimes(10);
+  });
+
+  it("shares one lookup between parallel requests with the same token", async () => {
+    const { app, findOne } = createApp(createToken("t-parallel"));
+
+    const responses = await Promise.all(
+      Array.from({ length: 20 }, () => getMe(app, `Bearer ${plainToken}`)),
+    );
+
+    expect(responses.map(({ status }) => status)).toEqual(
+      Array.from({ length: 20 }, () => 200),
+    );
+    expect(findOne).toHaveBeenCalledTimes(1);
   });
 
   it("counts a missing token as a failed attempt too", async () => {
