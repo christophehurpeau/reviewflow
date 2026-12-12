@@ -7,6 +7,10 @@ export interface MembershipScopes {
    * `onChange` runs after a membership of the user was inserted, updated or
    * deleted, whoever wrote it, and after a resync: the accounts cached for the
    * user are forgotten first, so it reads the new memberships.
+   *
+   * The first watcher of a connection forgets its cached accounts too: they
+   * were read while no listener could forget them, so a removal since then
+   * would never reach the watcher.
    */
   watch: (user: AuthenticatedWsUser, onChange: () => void) => () => void;
 }
@@ -74,6 +78,10 @@ export const createMembershipScopes = (
     watch: (user, onChange) => {
       const watcher: Watcher = { user, onChange };
       const watchers = watchersByUserId.get(user.id) ?? new Set<Watcher>();
+      const isConnectionWatched = [...watchers].some(
+        (existing) => existing.user === user,
+      );
+      if (!isConnectionWatched) forgetAccounts(user);
       watchers.add(watcher);
       watchersByUserId.set(user.id, watchers);
       unsubscribe ??= orgMembers.subscribe(onAction);

@@ -55,6 +55,8 @@ interface Harness {
     accountId: number | null;
     bucket: PrBucket;
     userKey?: string;
+    /** between the creation of the query and its subscription */
+    beforeSubscribe?: () => void;
   }) => Promise<{ subscription: QuerySubscription; query: Query<any, any> }>;
   lastCriteria: () => string;
 }
@@ -146,11 +148,12 @@ const createHarness = (members: OrgMember[]): Harness => {
     slots,
     received,
     lastCriteria: () => JSON.stringify(queries.at(-1)?.criteria),
-    open: async ({ accountId, bucket, userKey = "42" }) => {
+    open: async ({ accountId, bucket, userKey = "42", beforeSubscribe }) => {
       const query = await service.queries.queryMyPrs(
         { accountId, bucket },
         user,
       );
+      beforeSubscribe?.();
       const limited = limitQuerySubscriptions(
         query as Query<any, any>,
         () => slots.acquire(userKey),
@@ -333,6 +336,22 @@ describe("a prs subscription following the memberships of its user", () => {
 
     expect(JSON.stringify(reopened)).toContain('"account.id":{"$in":[42,1]}');
     expect(JSON.stringify(reopened)).not.toContain("[42,1,2]");
+  });
+
+  it("subscribes on the memberships read once watched, not on those cached before a removal nothing watched", async () => {
+    const harness = createHarness([orgMember(1), orgMember(2)]);
+
+    await harness.open({
+      accountId: 2,
+      bucket: "ready-to-merge",
+      // the query cached the membership; its removal reaches no listener
+      beforeSubscribe: () => {
+        harness.members = [orgMember(1)];
+        emit(harness, { type: "changed", keys: ["2_42"], next: [] });
+      },
+    });
+
+    expect(harness.lastCriteria()).toBe(JSON.stringify({ _id: { $in: [] } }));
   });
 
   it("does not watch a query on the user's own account", async () => {
