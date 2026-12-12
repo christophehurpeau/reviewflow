@@ -262,12 +262,35 @@ export const updateCommentBodyCommitsNotes = (
   );
 };
 
+const DEPRECATED_START_MARKER = /<!---? do not edit after this -?-->/gi;
+const DEPRECATED_END_MARKER =
+  /<!---? end - don't add anything after this -?-->/gi;
+
+const findLastMatch = (
+  text: string,
+  pattern: RegExp,
+  endsBefore = text.length,
+): RegExpExecArray | undefined => {
+  let last: RegExpExecArray | undefined;
+  for (const match of text.matchAll(pattern)) {
+    if (match.index + match[0].length > endsBefore) break;
+    last = match;
+  }
+  return last;
+};
+
+/**
+ * Removes from the last start marker followed by an end marker to the last end
+ * marker. The markers are searched one at a time: a single pattern holding
+ * both backtracks over the whole body for each start marker.
+ */
 export const removeDeprecatedReviewflowInPrBody = (
   prBody: string | null,
 ): string => {
   if (!prBody) return "";
-  return prBody.replace(
-    /^(.*)<!---? do not edit after this -?-->(.*)<!---? end - don't add anything after this -?-->(.*)$/is,
-    "$1$3",
-  );
+  const end = findLastMatch(prBody, DEPRECATED_END_MARKER);
+  if (!end) return prBody;
+  const start = findLastMatch(prBody, DEPRECATED_START_MARKER, end.index);
+  if (!start) return prBody;
+  return prBody.slice(0, start.index) + prBody.slice(end.index + end[0].length);
 };

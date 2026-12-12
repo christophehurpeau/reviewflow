@@ -7,6 +7,7 @@ import initialAfterEditSimpleV2 from "./mocks/commentBody-v2-initialAfterEdit-si
 import initialAfterEditSimpleWithInfosV2 from "./mocks/commentBody-v2-initialAfterEdit-simpleWithInfos.ts";
 import { parseCommitNotes, parseOptions } from "./parseBody.ts";
 import {
+  removeDeprecatedReviewflowInPrBody,
   updateCommentBodyCommitsNotes,
   updateCommentBodyInfos,
   updateCommentOptions,
@@ -251,5 +252,42 @@ describe("Commits notes written from the commits", () => {
         "Breaking Changes:\n- drop",
       ),
     );
+  });
+});
+
+describe("removeDeprecatedReviewflowInPrBody", () => {
+  const start = "<!-- do not edit after this -->";
+  const end = "<!-- end - don't add anything after this -->";
+
+  it.each([
+    ["no marker", "body", "body"],
+    ["a start marker only", `a${start}b`, `a${start}b`],
+    ["an end marker only", `a${end}b`, `a${end}b`],
+    ["an end before the start", `a${end}b${start}c`, `a${end}b${start}c`],
+    ["one block", `a${start}b${end}c`, "ac"],
+    [
+      "the marker variants",
+      "a<!--- DO NOT EDIT AFTER THIS --->b<!--- end - don't add anything after this --->c",
+      "ac",
+    ],
+    [
+      "several blocks",
+      `a${start}b${end}c${start}d${end}e`,
+      `a${start}b${end}ce`,
+    ],
+    ["two starts", `a${start}b${start}c${end}d`, `a${start}bd`],
+    ["two ends", `a${start}b${end}c${end}d`, "ad"],
+    ["a start after the last end", `a${start}b${end}c${start}d`, `ac${start}d`],
+  ])("with %s", (_name, body, expected) => {
+    expect(removeDeprecatedReviewflowInPrBody(body)).toBe(expected);
+  });
+
+  it("returns an empty string without a body", () => {
+    expect(removeDeprecatedReviewflowInPrBody(null)).toBe("");
+  });
+
+  it("goes through a body of start markers without an end marker", () => {
+    const body = `${start}${"x".repeat(30)}`.repeat(2000);
+    expect(removeDeprecatedReviewflowInPrBody(body)).toBe(body);
   });
 });
