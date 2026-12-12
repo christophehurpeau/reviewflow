@@ -7,8 +7,14 @@ import {
   obtainAccountContext,
 } from "./accountContext.ts";
 
+const storedOrgLogins = new Map<number, string>();
+
 const findOrg = vi.fn((id: number) =>
-  Promise.resolve({ _id: id, login: "org", installationId: 1 }),
+  Promise.resolve({
+    _id: id,
+    login: storedOrgLogins.get(id) ?? "org",
+    installationId: 1,
+  }),
 );
 
 const findOrgMembers = vi.fn((_query: unknown): Promise<OrgMember[]> =>
@@ -24,7 +30,21 @@ const appContext = {
       findOne: () => Promise.resolve(undefined),
       partialUpdateByKey: updateOrg,
     },
-    orgMembers: { findAll: findOrgMembers },
+    ...Object.fromEntries(
+      ["repositories", "labels", "prs", "slackSentMessages", "orgTeams"].map(
+        (name) => [
+          name,
+          {
+            findAll: () => Promise.resolve([]),
+            partialUpdateMany: () => Promise.resolve(),
+          },
+        ],
+      ),
+    ),
+    orgMembers: {
+      findAll: findOrgMembers,
+      partialUpdateMany: () => Promise.resolve(),
+    },
   },
 } as unknown as AppContext;
 
@@ -33,12 +53,14 @@ const context = {
   log: { info: vi.fn() },
 } as any;
 
-const obtain = (id: number, login: string) =>
-  obtainAccountContext(appContext, context, defaultConfig, {
+const obtain = (id: number, login: string) => {
+  if (!storedOrgLogins.has(id)) storedOrgLogins.set(id, login);
+  return obtainAccountContext(appContext, context, defaultConfig, {
     id,
     login,
     type: "Organization",
   });
+};
 
 describe("obtainAccountContext", () => {
   test("does not reuse the context of another account that held the same login", async () => {
