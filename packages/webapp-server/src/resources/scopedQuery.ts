@@ -51,7 +51,8 @@ const toSubscription = (
  * gets them back with the membership.
  *
  * The swap happens inside the query, so a slot held around it by
- * `withSubscriptionLimits` is neither released nor taken again.
+ * `withSubscriptionLimits` is neither released nor taken again. A `fetch`
+ * resolves the scope again, so it never reads a scope the user has lost.
  */
 export const createScopedQuery = <Scope>({
   user,
@@ -116,7 +117,8 @@ export const createScopedQuery = <Scope>({
     changePartialParams: (params) => {
       initialQuery.changePartialParams(params);
     },
-    fetch: (onFulfilled) => initialQuery.fetch(onFulfilled),
+    fetch: async (onFulfilled) =>
+      createQuery(await resolveScope()).fetch(onFulfilled),
     fetchAndSubscribe: (callback) => open(callback, "fetchAndSubscribe"),
     subscribe: (callback) => open(callback, "subscribe"),
   };

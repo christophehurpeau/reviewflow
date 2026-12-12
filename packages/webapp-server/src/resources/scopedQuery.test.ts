@@ -53,7 +53,7 @@ interface Harness {
     accountId: number | null;
     bucket: PrBucket;
     userKey?: string;
-  }) => Promise<{ subscription: QuerySubscription }>;
+  }) => Promise<{ subscription: QuerySubscription; query: Query<any, any> }>;
   lastCriteria: () => string;
 }
 
@@ -150,6 +150,7 @@ const createHarness = (members: OrgMember[]): Harness => {
         vi.fn(),
       );
       return {
+        query: limited,
         subscription: limited.fetchAndSubscribe((error, changes) => {
           received.push([error, changes]);
         }),
@@ -286,6 +287,20 @@ describe("a prs subscription following the memberships of its user", () => {
     expect(harness.queries.map(({ liveCount }) => liveCount)).toEqual([
       0, 0, 1,
     ]);
+  });
+
+  it("fetches on the current scope, not on the one it was opened with", async () => {
+    const harness = createHarness([orgMember(1), orgMember(2)]);
+    const { query } = await harness.open({
+      accountId: 2,
+      bucket: "ready-to-merge",
+    });
+
+    harness.members = [orgMember(1)];
+    emit(harness, { type: "changed", keys: ["2_42"], next: [] });
+    await query.fetch(() => undefined);
+
+    expect(harness.lastCriteria()).toBe(JSON.stringify({ _id: { $in: [] } }));
   });
 
   it("does not watch a query on the user's own account", async () => {
