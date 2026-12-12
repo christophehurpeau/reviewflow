@@ -248,7 +248,12 @@ describe("reviewflowPrFlowDate", () => {
 describe("formatPrChanges", () => {
   it("counts files and lines", () => {
     expect(
-      formatPrChanges({ changedFiles: 1, additions: 12, deletions: 3 }),
+      formatPrChanges({
+        changedFiles: 1,
+        additions: 12,
+        deletions: 3,
+        commits: 2,
+      }),
     ).toBe("1 file +12 −3");
   });
 });

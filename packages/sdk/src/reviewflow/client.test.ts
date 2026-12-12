@@ -86,6 +86,7 @@ describe("readPrDetail", () => {
       state: "open",
       reviewState: "approved",
       author: "christophehurpeau",
+      authorPerson: { login: "christophehurpeau", avatarUrl: null },
       checks: {
         conclusion: "passed",
         passed: 11,
@@ -103,9 +104,13 @@ describe("readPrDetail", () => {
       reRequestedReviewers: [],
       requestedTeams: [],
       assignees: [],
+      assigneePeople: [],
+      reviewers: [],
       labels: [],
+      labelDetails: [],
       statusLinks: [],
       changes: null,
+      createdAt: null,
       openedAt: null,
       approvedAt: null,
       unresolvedThreads: null,
@@ -121,6 +126,65 @@ describe("readPrDetail", () => {
       bodyEditedAt: null,
       updatedAt: "2026-10-16T09:00:00.000Z",
     });
+  });
+
+  it("reads the people with their avatar, the reviewers, the labels' colors and the commit count", () => {
+    const read = readPrDetail(
+      prDetail({
+        creator: {
+          id: 1,
+          login: "christophehurpeau",
+          avatarUrl: "https://avatars.githubusercontent.com/u/1?v=4",
+        },
+        assignees: [{ id: 2, login: "ada" }],
+        reviewers: [
+          {
+            id: 3,
+            login: "linus",
+            avatarUrl: "https://avatars.githubusercontent.com/u/3?v=4",
+            state: "approved",
+            submittedAt: "2026-10-16T08:00:00.000Z",
+            requestedAt: null,
+          },
+          { id: 4, login: "later", state: "aStateAddedLater" },
+        ],
+        labels: [
+          { id: 5, name: "bug", color: "d73a4a", description: "broken" },
+          { id: 6, name: "old" },
+        ],
+        changes: { changedFiles: 2, additions: 3, deletions: 4, commits: 5 },
+        flowDates: { createdAt: "2026-10-15T08:00:00.000Z" },
+      }),
+    );
+    expect(read).toMatchObject({
+      authorPerson: {
+        login: "christophehurpeau",
+        avatarUrl: "https://avatars.githubusercontent.com/u/1?v=4",
+      },
+      assigneePeople: [{ login: "ada", avatarUrl: null }],
+      reviewers: [
+        {
+          login: "linus",
+          avatarUrl: "https://avatars.githubusercontent.com/u/3?v=4",
+          state: "approved",
+          submittedAt: "2026-10-16T08:00:00.000Z",
+        },
+      ],
+      labelDetails: [
+        { name: "bug", color: "d73a4a", description: "broken" },
+        { name: "old", color: null, description: null },
+      ],
+      changes: { changedFiles: 2, additions: 3, deletions: 4, commits: 5 },
+      createdAt: "2026-10-15T08:00:00.000Z",
+    });
+  });
+
+  it("reads no commit count from an older reviewflow", () => {
+    expect(
+      readPrDetail(
+        prDetail({ changes: { changedFiles: 2, additions: 3, deletions: 4 } }),
+      ).changes,
+    ).toEqual({ changedFiles: 2, additions: 3, deletions: 4, commits: null });
   });
 
   it("reads the label names and the activity dates, absent from an older reviewflow", () => {

@@ -20,6 +20,7 @@ import {
   findBoardPullRequest,
   isPullRequestOnBoard,
   isPullRequestPart,
+  provisionalDetailOf,
   reviewflowChecksOfHead,
   summaryOfBoardPr,
   withFileViewed,
@@ -156,38 +157,57 @@ const stateOf = <T,>(query: {
  * Otherwise (no live events, no stream, a pull request off the board, a part
  * invalidated by an event, a reload or an edit) it is.
  */
+/** the reviewflow login, which names the viewer of reviewflow's copy */
+const useReviewflowLogin = (): string | null =>
+  useQuery({
+    queryKey: statusQueryKey,
+    queryFn: readStatus,
+    staleTime: Infinity,
+  }).data?.login ?? null;
+
+const isoOf = (epochMs: number): string => new Date(epochMs).toISOString();
+
+/**
+ * reviewflow's copy stands in for two parts: the checks, which it holds for
+ * the head GitHub reports, so GitHub is not asked for them; and the detail,
+ * shown as a cached read until GitHub answers, so the screen opens on the
+ * pull request rather than on a loader.
+ */
 const usePart = <Part extends PullRequestPart>(
   ref: PullRequestRef,
   part: Part,
 ): PullRequestReadState<PullRequestPartResponse<Part>> => {
   const options = partQuery(ref, part);
   const isChecks = part === "checks";
+  const isDetail = part === "detail";
   const reviewflowRead = useQuery({
     ...reviewflowPrQuery(ref),
-    enabled: isChecks,
+    enabled: isChecks || isDetail,
   });
+  const reviewflowPr = reviewflowRead.data?.pr ?? null;
   const githubHeadSha =
     useQuery({ ...partQuery(ref, "detail"), enabled: false }).data?.pullRequest
       .headSha ?? null;
-  const fromReviewflow = isChecks
+  const reviewflowLogin = useReviewflowLogin();
+  const reviewflowChecks = isChecks
     ? reviewflowChecksOfHead(
-        reviewflowRead.data?.pr ?? null,
+        reviewflowPr,
         githubHeadSha,
-        new Date(reviewflowRead.dataUpdatedAt).toISOString(),
+        isoOf(reviewflowRead.dataUpdatedAt),
       )
     : null;
   const announced = useAnnouncedByReviewflow(ref);
   const client = useQueryClient();
-  // GitHub is asked for the checks only when reviewflow has none for the head
   const query = useQuery({
     ...options,
     enabled:
       !isChecks ||
-      (reviewflowRead.status !== "pending" && fromReviewflow === null),
+      (reviewflowRead.status !== "pending" && reviewflowChecks === null),
   });
-  if (fromReviewflow !== null) {
+
+  if (reviewflowChecks !== null) {
     const state: PullRequestReadState<PullRequestPartResponse<"checks">> = {
-      value: fromReviewflow,
+      value: reviewflowChecks,
       cached: false,
       reading: reviewflowRead.isFetching,
       error: null,
@@ -195,6 +215,17 @@ const usePart = <Part extends PullRequestPart>(
     return state as PullRequestReadState<PullRequestPartResponse<Part>>;
   }
   const state = stateOf(query);
+  if (isDetail && query.data === undefined && reviewflowPr !== null) {
+    const provisional = provisionalDetailOf(reviewflowPr, reviewflowLogin);
+    if (provisional !== null) {
+      const provisionalState: PullRequestReadState<
+        PullRequestPartResponse<"detail">
+      > = { ...state, value: provisional, cached: true };
+      return provisionalState as PullRequestReadState<
+        PullRequestPartResponse<Part>
+      >;
+    }
+  }
   if (isChecks && reviewflowRead.isFetching) {
     return { ...state, reading: true };
   }

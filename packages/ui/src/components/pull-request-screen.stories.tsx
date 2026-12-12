@@ -401,3 +401,17 @@ export const SummaryWhileLoadingStory: Story = {
     <ScreenCase loading summary={fixtures.summary} initialTab="timeline" />
   ),
 };
+
+export const ReviewflowCopyWhileReadingStory: Story = {
+  name: "PullRequestScreen reviewflow's copy while GitHub is read",
+  render: () => (
+    <ScreenCase
+      detail={{
+        ...fixtures.detail,
+        source: "reviewflow",
+        pullRequest: { ...fixtures.detail.pullRequest, body: "" },
+      }}
+      initialTab="review"
+    />
+  ),
+};

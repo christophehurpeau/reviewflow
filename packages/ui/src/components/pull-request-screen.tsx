@@ -46,10 +46,11 @@ import { RepositoryAttachmentBanner } from "./repository-attachment-banner.tsx";
 
 /** How old what the header shows is: GitHub's answer, or the last read shown meanwhile. */
 const readTimeText = (
-  read: Pick<PullRequestRead, "fetchedAt"> | null,
+  read: Pick<PullRequestRead, "fetchedAt" | "source"> | null,
   cached: boolean,
 ): string => {
   if (read === null) return "";
+  if (read.source === "reviewflow") return "reviewflow's copy, reading GitHub…";
   const at = formatDataAge(read.fetchedAt);
   return cached
     ? `last read at ${at}, reading GitHub…`

@@ -600,6 +600,8 @@ function TimelineTab({
 /** Beside the tabs, so the merge and the reopen are in reach from every tab. */
 function PullRequestActions({ detail, onEdited }: EditableProps): ReactNode {
   const onEdit = useEditAndRefresh({ detail, onEdited });
+  // what GitHub allows the viewer is not in reviewflow's copy
+  if (detail.source === "reviewflow") return null;
   return (
     <View className="flex-row flex-wrap items-center gap-xs">
       <PullRequestReopen detail={detail} onEdit={onEdit} />

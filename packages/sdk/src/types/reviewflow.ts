@@ -30,6 +30,35 @@ export interface ReviewflowPrChanges {
   changedFiles: number;
   additions: number;
   deletions: number;
+  /** null from a reviewflow that predates it, or for a pull request it stored before */
+  commits: number | null;
+}
+
+export interface ReviewflowPerson {
+  login: string;
+  /** GitHub's, null until reviewflow received it */
+  avatarUrl: string | null;
+}
+
+export type ReviewflowReviewerState =
+  | "approved"
+  | "changesRequested"
+  | "commented"
+  | "dismissed"
+  | "reRequested"
+  | "requested";
+
+export interface ReviewflowReviewer extends ReviewflowPerson {
+  state: ReviewflowReviewerState;
+  /** their last review of any kind */
+  submittedAt: string | null;
+}
+
+export interface ReviewflowLabel {
+  name: string;
+  /** GitHub's hex without `#`, null until reviewflow stored it */
+  color: string | null;
+  description: string | null;
 }
 
 export interface ReviewflowAccount {

@@ -36,7 +36,7 @@ const pr = (
   requestedTeams: [],
   assignees: [],
   statusLinks: [],
-  changes: { changedFiles: 4, additions: 120, deletions: 18 },
+  changes: { changedFiles: 4, additions: 120, deletions: 18, commits: 3 },
   openedAt: "2026-11-04T10:00:00.000Z",
   approvedAt: null,
   closedAt: null,

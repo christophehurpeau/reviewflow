@@ -3,10 +3,14 @@ import type { PrState } from "../types/entities.ts";
 import type {
   ReviewflowAccount,
   ReviewflowChecksConclusion,
+  ReviewflowLabel,
   ReviewflowMergeBy,
   ReviewflowMergeable,
+  ReviewflowPerson,
   ReviewflowPrChanges,
   ReviewflowReviewState,
+  ReviewflowReviewer,
+  ReviewflowReviewerState,
   ReviewflowStatusLink,
 } from "../types/reviewflow.ts";
 
@@ -54,6 +58,7 @@ export interface ReviewflowPrDetail {
   state: PrState | null;
   reviewState: ReviewflowReviewState | null;
   author: string | null;
+  authorPerson: ReviewflowPerson | null;
   checks: {
     conclusion: ReviewflowChecksConclusion;
     passed: number;
@@ -75,9 +80,15 @@ export interface ReviewflowPrDetail {
   reRequestedReviewers: string[];
   requestedTeams: string[];
   assignees: string[];
+  assigneePeople: ReviewflowPerson[];
+  /** everyone asked or having reviewed, the author left out */
+  reviewers: ReviewflowReviewer[];
   /** label names, in reviewflow's order */
   labels: string[];
+  /** the same labels, with their color and description */
+  labelDetails: ReviewflowLabel[];
   statusLinks: ReviewflowStatusLink[];
+  createdAt: string | null;
   openedAt: string | null;
   approvedAt: string | null;
   changes: ReviewflowPrChanges | null;
@@ -306,6 +317,57 @@ const readLabels = (value: unknown): string[] =>
       )
     : [];
 
+const readLabelDetails = (value: unknown): ReviewflowLabel[] =>
+  Array.isArray(value)
+    ? value.flatMap((label: unknown) =>
+        isRecord(label) && typeof label.name === "string"
+          ? [
+              {
+                name: label.name,
+                color: stringOrNull(label.color),
+                description: stringOrNull(label.description),
+              },
+            ]
+          : [],
+      )
+    : [];
+
+const readPerson = (value: unknown): ReviewflowPerson | null =>
+  isRecord(value) && typeof value.login === "string"
+    ? { login: value.login, avatarUrl: stringOrNull(value.avatarUrl) }
+    : null;
+
+const readPeople = (value: unknown): ReviewflowPerson[] =>
+  Array.isArray(value)
+    ? value.flatMap((person: unknown) => {
+        const read = readPerson(person);
+        return read === null ? [] : [read];
+      })
+    : [];
+
+const reviewerStates = new Set<ReviewflowReviewerState>([
+  "approved",
+  "changesRequested",
+  "commented",
+  "dismissed",
+  "reRequested",
+  "requested",
+]);
+
+const readReviewers = (value: unknown): ReviewflowReviewer[] =>
+  Array.isArray(value)
+    ? value.flatMap((reviewer: unknown) => {
+        const person = readPerson(reviewer);
+        const state = isRecord(reviewer)
+          ? enumOrNull<ReviewflowReviewerState>(reviewer.state, reviewerStates)
+          : null;
+        if (person === null || state === null || !isRecord(reviewer)) return [];
+        return [
+          { ...person, state, submittedAt: stringOrNull(reviewer.submittedAt) },
+        ];
+      })
+    : [];
+
 /** reviewflow leaves `changes` out of the json when it does not know them */
 const readChanges = (value: unknown): ReviewflowPrChanges | null =>
   isRecord(value) &&
@@ -316,6 +378,7 @@ const readChanges = (value: unknown): ReviewflowPrChanges | null =>
         changedFiles: value.changedFiles,
         additions: value.additions,
         deletions: value.deletions,
+        commits: typeof value.commits === "number" ? value.commits : null,
       }
     : null;
 
@@ -361,6 +424,7 @@ export const readPrDetail = (value: unknown): ReviewflowPrDetail => {
       reviewStates,
     ),
     author: stringOrNull(creator?.login),
+    authorPerson: readPerson(creator),
     checks: {
       conclusion:
         typeof checks.conclusion === "string"
@@ -381,8 +445,12 @@ export const readPrDetail = (value: unknown): ReviewflowPrDetail => {
     reRequestedReviewers: logins(value.reRequestedReviewers),
     requestedTeams: strings(value.requestedTeams),
     assignees: logins(value.assignees),
+    assigneePeople: readPeople(value.assignees),
+    reviewers: readReviewers(value.reviewers),
     labels: readLabels(value.labels),
+    labelDetails: readLabelDetails(value.labels),
     statusLinks: readStatusLinks(value.statusLinks),
+    createdAt: stringOrNull(flowDates.createdAt),
     openedAt: stringOrNull(flowDates.openedAt),
     approvedAt: stringOrNull(flowDates.approvedAt),
     changes: readChanges(value.changes),

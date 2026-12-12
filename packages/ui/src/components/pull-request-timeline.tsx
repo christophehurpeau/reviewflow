@@ -162,12 +162,18 @@ export interface PullRequestTimelineProps {
   onEdited: (edit: PullRequestEdit) => Promise<void>;
 }
 
-/** The description, as GitHub's first comment. */
+/**
+ * The description, as GitHub's first comment. reviewflow's copy, shown until
+ * GitHub answers, has none: it waits rather than saying there is none.
+ */
 export function PullRequestDescription({
   detail,
   onEdited,
 }: PullRequestTimelineProps): ReactNode {
   const { pullRequest } = detail;
+  if (detail.source === "reviewflow") {
+    return <PullRequestPartPending error={null} what="the description" />;
+  }
   return (
     <CommentCard
       editing={{ pullRequest, onEdited }}
