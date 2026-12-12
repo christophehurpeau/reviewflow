@@ -1,6 +1,6 @@
 {
   "name": "@reviewflow/ui",
-  "version": "7.10.0",
+  "version": "7.11.0",
   "description": "react-native pull request screen components. Consumed as SOURCES (no build): exports resolve `default` to ./src/index.ts, which metro transforms like the app's own files; the consuming app's css must @source this package's src so tailwind keeps its classes.",
   "keywords": [
     "alouette",
@@ -83,7 +83,7 @@
     "@lezer/common": "1.5.7",
     "@lezer/highlight": "1.2.5",
     "@lezer/markdown": "1.8.3",
-    "@pierre/diffs": "1.7.2",
+    "@pierre/diffs": "1.7.3",
     "@pierre/trees": "1.1.1",
     "@reviewflow/sdk": "workspace:*",
     "@tanstack/markdown": "1.2.1",

@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.11.0](https://github.com/christophehurpeau/reviewflow/compare/v7.10.0...v7.11.0) (2026-12-12)
+
+### Features
+
+* **deps:** update dependency @pierre/trees to v1.1.1 ([#1327](https://github.com/christophehurpeau/reviewflow/issues/1327))
+* **deps:** update dependency @tanstack/markdown to v1 ([#1311](https://github.com/christophehurpeau/reviewflow/issues/1311))
+
+Version bump for dependency: @reviewflow/sdk
+
+
 ## [7.10.0](https://github.com/christophehurpeau/reviewflow/compare/v7.9.0...v7.10.0) (2026-12-11)
 
 Version bump for dependency: @reviewflow/sdk

@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.11.0](https://github.com/christophehurpeau/reviewflow/compare/v7.10.0...v7.11.0) (2026-12-12)
+
+### Features
+
+* **deps:** update dependency oxc-parser to v0.162.0 ([#1307](https://github.com/christophehurpeau/reviewflow/issues/1307))
+
 ## [7.10.0](https://github.com/christophehurpeau/reviewflow/compare/v7.9.0...v7.10.0) (2026-12-11)
 
 ### Features

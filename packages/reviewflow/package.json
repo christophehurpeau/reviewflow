@@ -1,6 +1,6 @@
 {
   "name": "@reviewflow/reviewflow",
-  "version": "7.10.0",
+  "version": "7.11.0",
   "private": true,
   "description": "🚦 Open Source GitHub bot that improves PR flow from opening to merging.",
   "homepage": "https://github.com/christophehurpeau/reviewflow",
@@ -61,7 +61,7 @@
     "varlock": "1.25.0"
   },
   "devDependencies": {
-    "@pob/rollup-esbuild": "12.0.0",
+    "@pob/rollup-esbuild": "12.2.0",
     "@types/express": "5.0.6",
     "@types/issue-parser": "3.0.5",
     "@types/node": "24.12.4",
