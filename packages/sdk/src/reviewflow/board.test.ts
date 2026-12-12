@@ -4,6 +4,7 @@ import type { ReviewflowBoardSnapshot } from "./board.ts";
 import {
   applyStreamEvent,
   assembleBoard,
+  firstRequestedReviews,
   isPullRequestOnBoard,
   isReviewRequestOnBoard,
   readAccountBoards,
@@ -225,6 +226,18 @@ describe("answered review requests", () => {
       ],
       [{ key: "ready-to-merge", total: 1, numbers: [1] }],
     ]);
+  });
+
+  it("takes the first requested reviews in the board's order, not the re-requested ones", () => {
+    const { board } = requesting();
+    expect(firstRequestedReviews(board, 1)).toEqual([
+      { ownerRepo: "owner/repo", number: 1 },
+    ]);
+    expect(firstRequestedReviews(board, 5)).toEqual([
+      { ownerRepo: "owner/repo", number: 1 },
+      { ownerRepo: "owner/repo", number: 2 },
+    ]);
+    expect(firstRequestedReviews(null, 2)).toEqual([]);
   });
 
   it("answers the board as is when nothing was answered", () => {

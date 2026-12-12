@@ -33,6 +33,7 @@ import type {
 import { errorToMessage } from "@reviewflow/ui";
 import {
   keepPreviousData,
+  queryOptions,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -62,6 +63,48 @@ const refQuery = ({
 });
 
 const partStaleTimeMs = 60_000;
+
+export const partQuery = <Part extends PullRequestPart>(
+  ref: PullRequestRef,
+  part: Part,
+) =>
+  queryOptions({
+    queryKey: [...partsKey(ref), part],
+    queryFn: () =>
+      getJson<PullRequestPartResponse<Part>>("/api/prs/detail", {
+        ...refQuery(ref),
+        part,
+      }),
+    staleTime: partStaleTimeMs,
+  });
+
+export const candidatesQuery = (ref: PullRequestRef) =>
+  queryOptions({
+    queryKey: [...pullRequestKey(ref), "candidates"],
+    queryFn: () =>
+      getJson<PullRequestCandidatesResponse>(
+        "/api/prs/candidates",
+        refQuery(ref),
+      ),
+    staleTime: Infinity,
+  });
+
+export const repositoryAttachmentQuery = (ref: PullRequestRef) =>
+  queryOptions({
+    queryKey: repoAttachmentKey(ref.ownerRepo),
+    queryFn: () =>
+      getJson<RepositoryAttachment>("/api/config/repo", {
+        repo: ref.ownerRepo,
+      }),
+  });
+
+export const reviewflowPrQuery = (ref: PullRequestRef) =>
+  queryOptions({
+    queryKey: reviewflowPrKey(ref),
+    queryFn: () =>
+      getJson<ReviewflowPrResponse>("/api/reviewflow/pr", refQuery(ref)),
+    staleTime: partStaleTimeMs,
+  });
 
 /**
  * Whether reviewflow would announce a change to this pull request: this page's
@@ -113,40 +156,22 @@ const usePart = <Part extends PullRequestPart>(
   ref: PullRequestRef,
   part: Part,
 ): PullRequestReadState<PullRequestPartResponse<Part>> => {
-  const queryKey = [...partsKey(ref), part];
+  const options = partQuery(ref, part);
   const announced = useAnnouncedByReviewflow(ref);
   const client = useQueryClient();
-  const query = useQuery({
-    queryKey,
-    queryFn: () =>
-      getJson<PullRequestPartResponse<Part>>("/api/prs/detail", {
-        ...refQuery(ref),
-        part,
-      }),
-    staleTime: partStaleTimeMs,
-  });
+  const query = useQuery(options);
   const state = stateOf(query);
   const confirming =
     announced &&
     query.data !== undefined &&
-    client.getQueryState(queryKey)?.isInvalidated !== true;
+    client.getQueryState(options.queryKey)?.isInvalidated !== true;
   return confirming ? { ...state, reading: false } : state;
 };
 
 const useCandidates = (
   ref: PullRequestRef,
 ): PullRequestReadState<PullRequestCandidatesResponse> =>
-  stateOf(
-    useQuery({
-      queryKey: [...pullRequestKey(ref), "candidates"],
-      queryFn: () =>
-        getJson<PullRequestCandidatesResponse>(
-          "/api/prs/candidates",
-          refQuery(ref),
-        ),
-      staleTime: Infinity,
-    }),
-  );
+  stateOf(useQuery(candidatesQuery(ref)));
 
 const useRevisions = (
   ref: PullRequestRef,
@@ -203,28 +228,13 @@ const readDiff = async (
 /** Unknown (no banner) until the server answers, and when it cannot: the diff says why itself. */
 const useRepositoryAttachment = (
   ref: PullRequestRef,
-): RepositoryAttachment | null => {
-  const { data } = useQuery({
-    queryKey: repoAttachmentKey(ref.ownerRepo),
-    queryFn: () =>
-      getJson<RepositoryAttachment>("/api/config/repo", {
-        repo: ref.ownerRepo,
-      }),
-  });
-  return data ?? null;
-};
+): RepositoryAttachment | null =>
+  useQuery(repositoryAttachmentQuery(ref)).data ?? null;
 
 const useReviewflowPr = (
   ref: PullRequestRef,
 ): PullRequestReadState<ReviewflowPrResponse> =>
-  stateOf(
-    useQuery({
-      queryKey: reviewflowPrKey(ref),
-      queryFn: () =>
-        getJson<ReviewflowPrResponse>("/api/reviewflow/pr", refQuery(ref)),
-      staleTime: partStaleTimeMs,
-    }),
-  );
+  stateOf(useQuery(reviewflowPrQuery(ref)));
 
 const diffKey = (
   ref: PullRequestRef,

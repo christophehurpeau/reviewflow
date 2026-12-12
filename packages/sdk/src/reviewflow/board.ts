@@ -162,11 +162,24 @@ export const isPullRequestOnBoard = (
     ),
   ) ?? false;
 
+const requestedReviewsBucket = "requested-reviews";
 /** reviewflow's buckets of a review asked of the viewer, for the first time or again */
 const reviewRequestBuckets = new Set([
-  "requested-reviews",
+  requestedReviewsBucket,
   "re-requested-reviews",
 ]);
+
+/** the first reviews asked of the viewer for the first time, in the board's order */
+export const firstRequestedReviews = (
+  board: ReviewflowBoardResponse["board"],
+  count: number,
+): PullRequestRef[] =>
+  (
+    board?.groups
+      .flatMap(({ buckets }) => buckets)
+      .find(({ key }) => key === requestedReviewsBucket)
+      ?.prs.slice(0, count) ?? []
+  ).map(({ ownerRepo, number }) => ({ ownerRepo, number }));
 
 export const isReviewRequestOnBoard = (
   board: ReviewflowBoardResponse["board"],

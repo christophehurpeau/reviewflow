@@ -21,10 +21,12 @@ import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { OpenPullRequestModal } from "#/services/OpenPullRequestModal.tsx";
 import { createBoardDataSource } from "#/services/boardDataSource.tsx";
+import { prefetchPullRequest } from "#/services/prefetchPullRequest.ts";
 import {
   readRecentPullRequests,
   rememberPullRequest,
 } from "#/services/recentPullRequests.ts";
+import { usePrefetchRequestedReviews } from "#/services/usePrefetchRequestedReviews.ts";
 
 /** `setParams` merges into the url: a filter no longer set has to be unset. */
 const noBoardFilterParams: Record<string, undefined> = Object.fromEntries(
@@ -90,8 +92,11 @@ export default function HomePage(): ReactNode {
   const client = useQueryClient();
   const boardSource = useMemo(() => createBoardDataSource(client), [client]);
   const [recent, setRecent] = useState(readRecentPullRequests);
+  usePrefetchRequestedReviews();
 
   const open = (ref: PullRequestRef): void => {
+    // started before the screen mounts, which asks for the same queries
+    prefetchPullRequest(client, ref).catch(() => undefined);
     setRecent(rememberPullRequest(ref));
     router.push({
       pathname: "/pull-request",
