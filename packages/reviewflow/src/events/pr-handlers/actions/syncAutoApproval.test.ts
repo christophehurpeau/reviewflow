@@ -16,15 +16,34 @@ interface FakeReview {
   author_association?: string;
 }
 
-const createContext = (reviews: FakeReview[], commitAuthors: unknown[]) => {
+const createHeadRefActivity = (
+  activityType: string,
+  actor: typeof botUser,
+  after = "head",
+) => ({ activity_type: activityType, actor, after });
+
+const createContext = (
+  reviews: FakeReview[],
+  commitAuthors: unknown[],
+  headRefActivities: unknown[] | Error = [],
+) => {
   const listReviews = vi.fn();
   const listCommits = vi.fn();
   const createReview = vi.fn();
+  const listActivities = vi.fn(() =>
+    headRefActivities instanceof Error
+      ? Promise.reject(headRefActivities)
+      : Promise.resolve({ data: headRefActivities }),
+  );
   const context = {
     repo: <T>(params: T) => params,
     pullRequest: <T>(params: T) => params,
+    log: { error: vi.fn() },
     octokit: {
-      rest: { pulls: { listReviews, listCommits, createReview } },
+      rest: {
+        pulls: { listReviews, listCommits, createReview },
+        repos: { listActivities },
+      },
       paginate: (
         method: unknown,
         params: unknown,
@@ -57,12 +76,17 @@ const repoContext = {
   labels: { "review/auto-approve": autoApproveLabel },
 } as unknown as RepoContext;
 
-const createPullRequest = (labelNames: string[]) =>
+const createPullRequest = (labelNames: string[], user = renovateUser) =>
   ({
     number: 1,
     state: "open",
+    user,
     labels: labelNames.map((name) => ({ name })),
-    head: { repo: { full_name: "org/aquastats" } },
+    head: {
+      sha: "head",
+      ref: "feature",
+      repo: { full_name: "org/aquastats" },
+    },
     base: { repo: { full_name: "org/aquastats" } },
     requested_reviewers: [],
     requested_teams: [],
@@ -202,6 +226,11 @@ describe("syncAutoApproval", () => {
       const { context, createReview } = createContext(
         [],
         [devUser, opsUser, botUser],
+        [
+          createHeadRefActivity("push", botUser),
+          createHeadRefActivity("push", opsUser, "previous"),
+          createHeadRefActivity("branch_creation", devUser, "previous"),
+        ],
       );
       await expect(
         syncAutoApproval({
@@ -248,6 +277,47 @@ describe("syncAutoApproval", () => {
       });
     });
 
+    test("requests changes once someone outside the team pushes commits authored as a member", async () => {
+      const { context, createReview } = createContext(
+        reviews,
+        [devUser],
+        [
+          createHeadRefActivity("push", humanUser),
+          createHeadRefActivity("branch_creation", devUser, "previous"),
+        ],
+      );
+      await expect(
+        syncAutoApproval({
+          pullRequest: createPullRequest(["risk: low"], devUser),
+          context,
+          ...createPersistence(),
+          repoContext: repoContextWithTeam,
+        }),
+      ).resolves.toBe("REQUEST_CHANGES");
+      expect(createReview).toHaveBeenCalledWith({
+        event: "REQUEST_CHANGES",
+        body: "Waiting for another human review: the branch was pushed by someone other than a member of the `devs` or `ops` team.",
+      });
+    });
+
+    test("does not approve on label a branch created by someone outside the team", async () => {
+      const { context, createReview } = createContext(
+        [],
+        [devUser],
+        [createHeadRefActivity("branch_creation", humanUser)],
+      );
+      await expect(
+        syncAutoApproval({
+          pullRequest: createPullRequest(["risk: low"], devUser),
+          context,
+          ...createPersistence(),
+          repoContext: repoContextWithTeam,
+          canStartApproving: true,
+        }),
+      ).resolves.toBe(null);
+      expect(createReview).not.toHaveBeenCalled();
+    });
+
     test("requests changes once a commit without a GitHub author is pushed", async () => {
       const { context } = createContext(reviews, [devUser, null]);
       await expect(
@@ -265,6 +335,7 @@ describe("syncAutoApproval", () => {
     const { context } = createContext(
       [{ user: botUser, state: "DISMISSED" }],
       [renovateUser],
+      [createHeadRefActivity("force_push", renovateUser)],
     );
     await expect(
       syncAutoApproval({
@@ -275,6 +346,58 @@ describe("syncAutoApproval", () => {
       }),
     ).resolves.toBe("APPROVE");
   });
+
+  test.each([
+    {
+      name: "pushed by another bot, such as a workflow of a writer",
+      pullRequestUser: renovateUser,
+      headRefActivities: [
+        createHeadRefActivity("push", {
+          id: 7,
+          login: "github-actions[bot]",
+          type: "Bot",
+        }),
+        createHeadRefActivity("branch_creation", renovateUser, "previous"),
+      ],
+      reason: "the branch was pushed by someone other than `renovate[bot]`",
+    },
+    {
+      name: "opened by a person",
+      pullRequestUser: humanUser,
+      headRefActivities: [createHeadRefActivity("force_push", renovateUser)],
+      reason: "the pull request was not opened by a bot",
+    },
+    {
+      name: "whose pushes cannot be read",
+      pullRequestUser: renovateUser,
+      headRefActivities: new Error("api down"),
+      reason: "the pushes to the branch could not be checked",
+    },
+  ])(
+    "requests changes on a pull request of commits authored as renovate $name",
+    async ({ pullRequestUser, headRefActivities, reason }) => {
+      const { context, createReview } = createContext(
+        reviews,
+        [renovateUser],
+        headRefActivities,
+      );
+      await expect(
+        syncAutoApproval({
+          pullRequest: createPullRequest(
+            [autoApproveLabel.name],
+            pullRequestUser,
+          ),
+          context,
+          ...createPersistence(),
+          repoContext,
+        }),
+      ).resolves.toBe("REQUEST_CHANGES");
+      expect(createReview).toHaveBeenCalledWith({
+        event: "REQUEST_CHANGES",
+        body: `Waiting for another human review: ${reason}.`,
+      });
+    },
+  );
 
   describe("with the autoApproveLabel config", () => {
     const repoContextWithConfig = {
@@ -302,11 +425,6 @@ describe("syncAutoApproval", () => {
       headPackageJson?: Record<string, unknown>;
       headRefActivities?: unknown[];
     }
-
-    const createHeadRefActivity = (
-      activityType: string,
-      actor: typeof botUser,
-    ) => ({ activity_type: activityType, actor, after: "head" });
 
     const createCheckedContext = ({
       reviews: contextReviews = [],

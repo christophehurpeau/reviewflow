@@ -1,4 +1,5 @@
 import type { ApproveOnLabel } from "@reviewflow/core";
+import { formatNames } from "./autoApproveLabelChanges.ts";
 
 /**
  * Starts the body of the review requesting changes once an automatic approval
@@ -14,44 +15,43 @@ export const isAwaitingHumanReviewBody = (
 export const createAwaitingHumanReviewBody = (reason: string): string =>
   `${AWAITING_HUMAN_REVIEW}: ${reason}.`;
 
-const formatNames = (names: string[]): string =>
-  names.map((name) => `\`${name}\``).join(" or ");
-
 interface GetAwaitingHumanReviewReasonParams {
   approveOnLabel: ApproveOnLabel | undefined;
   repositoryName: string;
   labelNames: string[];
   autoApproveLabelName: string | undefined;
-  /** read only when the pull request carries `autoApproveLabelName` */
-  areCommitsAllMadeByBots: boolean;
+  /**
+   * read only when the pull request carries `autoApproveLabelName` without the
+   * `autoApproveLabel` config
+   */
+  botPullRequestIneligibilityReason: string | null;
   /**
    * read only when the pull request carries `autoApproveLabelName`; set under
-   * the `autoApproveLabel` config, it replaces `areCommitsAllMadeByBots`
+   * the `autoApproveLabel` config, it replaces `botPullRequestIneligibilityReason`
    */
   autoApproveLabelIneligibilityReason?: string | null;
   /**
    * read only when the pull request carries an `approveOnLabel` label and
    * `approveOnLabel.commitAuthorsTeams` is set
    */
-  areCommitsAllMadeByCommitAuthorsTeams: boolean;
+  commitAuthorsTeamsIneligibilityReason: string | null;
 }
 
 /**
  * Why the bot cannot approve on its own anymore, or `null` while what made it
  * approve still holds: one of the `approveOnLabel` labels, on a pull request
- * whose commits all come from `commitAuthorsTeams` when it is set, or the
- * auto-approve label on a pull request whose commits all come from bots
- * (renovate rebasing its branch keeps it so, a person pushing a commit does
- * not).
+ * made and pushed by `commitAuthorsTeams` when it is set, or the auto-approve
+ * label on a pull request of a bot that only it pushed to (renovate rebasing
+ * its branch keeps it so, a person pushing a commit does not).
  */
 export const getAwaitingHumanReviewReason = ({
   approveOnLabel,
   repositoryName,
   labelNames,
   autoApproveLabelName,
-  areCommitsAllMadeByBots,
+  botPullRequestIneligibilityReason,
   autoApproveLabelIneligibilityReason,
-  areCommitsAllMadeByCommitAuthorsTeams,
+  commitAuthorsTeamsIneligibilityReason,
 }: GetAwaitingHumanReviewReasonParams): string | null => {
   const approveOnLabelNames =
     approveOnLabel?.repositoryNames.includes(repositoryName) === true
@@ -59,20 +59,15 @@ export const getAwaitingHumanReviewReason = ({
       : [];
 
   if (approveOnLabelNames.some((name) => labelNames.includes(name))) {
-    const commitAuthorsTeams = approveOnLabel?.commitAuthorsTeams;
-    if (!commitAuthorsTeams || areCommitsAllMadeByCommitAuthorsTeams) {
-      return null;
-    }
-    return `commits not made by a member of the ${formatNames(commitAuthorsTeams)} team were pushed`;
+    if (!approveOnLabel?.commitAuthorsTeams) return null;
+    return commitAuthorsTeamsIneligibilityReason;
   }
 
   if (autoApproveLabelName && labelNames.includes(autoApproveLabelName)) {
     if (autoApproveLabelIneligibilityReason !== undefined) {
       return autoApproveLabelIneligibilityReason;
     }
-    return areCommitsAllMadeByBots
-      ? null
-      : "commits not made by a bot were pushed";
+    return botPullRequestIneligibilityReason;
   }
 
   if (approveOnLabelNames.length > 0) {

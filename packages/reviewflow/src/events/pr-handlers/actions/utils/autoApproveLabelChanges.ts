@@ -22,7 +22,7 @@ const RUNTIME_DEPENDENCY_FIELDS = [
 
 export type PackageJson = Record<string, unknown>;
 
-const formatNames = (names: string[]): string =>
+export const formatNames = (names: string[]): string =>
   names.map((name) => `\`${name}\``).join(" or ");
 
 interface PullRequestBase {
@@ -86,31 +86,39 @@ export const getCommitsIneligibilityReason = ({
 export interface HeadRefActivity {
   activityType: string;
   actorLogin: string | undefined;
+  actorType: string | undefined;
   after: string;
+}
+
+export interface Pusher {
+  login: string;
+  type: string | undefined;
 }
 
 interface GetHeadRefActivitiesIneligibilityReasonParams {
   /** newest first, as GitHub lists them */
   activities: HeadRefActivity[];
   headSha: string;
-  authors: string[];
-  isThisBotLogin: (login: string) => boolean;
+  isAllowedPusher: (pusher: Pusher) => boolean;
+  /** completes "the branch was pushed by someone other than" */
+  allowedPushers: string;
 }
 
 /** they replace what the branch held, instead of adding to it */
 const BRANCH_RESET_ACTIVITY_TYPES = new Set(["branch_creation", "force_push"]);
 
 /**
- * A commit authored by one of `authors` and signed by GitHub is also what the
- * squash merge of one of their pull requests gives, whatever was pushed on it.
- * Who pushed to the branch since it was last reset is what ties its head to
- * them.
+ * The author GitHub links to a commit comes from the email written in it, which
+ * whoever creates the commit chooses, and a commit signed by GitHub is also
+ * what the squash merge of a pull request gives, whatever was pushed on it.
+ * Who pushed to the branch since it was last reset is what GitHub
+ * authenticated, and what ties its head to the allowed pushers.
  */
 export const getHeadRefActivitiesIneligibilityReason = ({
   activities,
   headSha,
-  authors,
-  isThisBotLogin,
+  isAllowedPusher,
+  allowedPushers,
 }: GetHeadRefActivitiesIneligibilityReasonParams): string | null => {
   if (activities[0]?.after !== headSha) {
     return "the pushes to the branch could not be matched to its head";
@@ -124,12 +132,11 @@ export const getHeadRefActivitiesIneligibilityReason = ({
   const isPushedBySomeoneElse = activities
     .slice(0, lastResetIndex + 1)
     .some(
-      ({ actorLogin }) =>
-        !actorLogin ||
-        (!authors.includes(actorLogin) && !isThisBotLogin(actorLogin)),
+      ({ actorLogin, actorType }) =>
+        !actorLogin || !isAllowedPusher({ login: actorLogin, type: actorType }),
     );
   return isPushedBySomeoneElse
-    ? `the branch was pushed by someone other than ${formatNames(authors)}`
+    ? `the branch was pushed by someone other than ${allowedPushers}`
     : null;
 };
 

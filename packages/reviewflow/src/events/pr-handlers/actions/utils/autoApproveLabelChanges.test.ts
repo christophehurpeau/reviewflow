@@ -85,11 +85,13 @@ describe("getHeadRefActivitiesIneligibilityReason", () => {
       activities: activities.map(([activityType, actorLogin, after]) => ({
         activityType,
         actorLogin,
+        actorType: "Bot",
         after: after ?? "previous",
       })),
       headSha: "head",
-      authors: ["renovate[bot]"],
-      isThisBotLogin: (login) => login === "reviewflow[bot]",
+      isAllowedPusher: ({ login }) =>
+        login === "renovate[bot]" || login === "reviewflow[bot]",
+      allowedPushers: "`renovate[bot]`",
     });
 
   test.each<{ name: string; activities: Activity[] }>([

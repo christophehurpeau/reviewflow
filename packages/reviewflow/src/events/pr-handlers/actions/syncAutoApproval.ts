@@ -24,11 +24,26 @@ import {
   getAwaitingHumanReviewReason,
 } from "./utils/autoApproval.ts";
 import { isApproveOnLabel } from "./utils/autoApproveLabel.ts";
-import { isTargetingDefaultBranch } from "./utils/autoApproveLabelChanges.ts";
+import type { Pusher } from "./utils/autoApproveLabelChanges.ts";
+import {
+  formatNames,
+  getHeadRefActivitiesIneligibilityReason,
+  isTargetingDefaultBranch,
+} from "./utils/autoApproveLabelChanges.ts";
+import { readHeadRefActivities } from "./utils/readHeadRefActivities.ts";
 import { readPullRequestCommits } from "./utils/readPullRequestCommits.ts";
 
 type PullRequestCommits =
   RestEndpointMethodTypes["pulls"]["listCommits"]["response"]["data"];
+
+const isTeamMember = (
+  repoContext: RepoContext,
+  login: string,
+  teamNames: string[],
+): boolean =>
+  repoContext
+    .getTeamsForLogin(login)
+    .some((teamName) => teamNames.includes(teamName));
 
 // this bot's commits are the merges of the base branch it makes on
 // `merge/update-branch`
@@ -42,11 +57,122 @@ const areCommitsAllMadeByTeamMembers = (
     if (!login) return false;
     return (
       checkIfIsThisBot({ login, type: author.type }) ||
-      repoContext
-        .getTeamsForLogin(login)
-        .some((teamName) => teamNames.includes(teamName))
+      isTeamMember(repoContext, login, teamNames)
     );
   });
+
+interface ReadPushersIneligibilityReasonParams<
+  Name extends EventsWithRepository,
+> {
+  context: ProbotEvent<Name>;
+  pullRequest: PullRequestWithDecentData;
+  isAllowedPusher: (pusher: Pusher) => boolean;
+  allowedPushers: string;
+}
+
+/**
+ * A failure to read the pushes is a reason: the bot then waits for a human
+ * review until the next event checks them again.
+ */
+const readPushersIneligibilityReason = async <
+  Name extends EventsWithRepository,
+>({
+  context,
+  pullRequest,
+  isAllowedPusher,
+  allowedPushers,
+}: ReadPushersIneligibilityReasonParams<Name>): Promise<string | null> => {
+  try {
+    return getHeadRefActivitiesIneligibilityReason({
+      activities: await readHeadRefActivities(context, pullRequest.head.ref),
+      headSha: pullRequest.head.sha,
+      isAllowedPusher,
+      allowedPushers,
+    });
+  } catch (error) {
+    context.log.error(
+      { ...context.repo({ issue_number: pullRequest.number }), err: error },
+      "syncAutoApproval: could not check the pushes to the branch",
+    );
+    return "the pushes to the branch could not be checked";
+  }
+};
+
+interface ReadCommitAuthorsTeamsIneligibilityReasonParams<
+  Name extends EventsWithRepository,
+> {
+  context: ProbotEvent<Name>;
+  pullRequest: PullRequestWithDecentData;
+  repoContext: RepoContext;
+  commits: PullRequestCommits;
+  commitAuthorsTeams: string[];
+}
+
+const readCommitAuthorsTeamsIneligibilityReason = async <
+  Name extends EventsWithRepository,
+>({
+  context,
+  pullRequest,
+  repoContext,
+  commits,
+  commitAuthorsTeams,
+}: ReadCommitAuthorsTeamsIneligibilityReasonParams<Name>): Promise<
+  string | null
+> => {
+  const teams = formatNames(commitAuthorsTeams);
+  if (
+    !areCommitsAllMadeByTeamMembers(repoContext, commits, commitAuthorsTeams)
+  ) {
+    return `commits not made by a member of the ${teams} team were pushed`;
+  }
+  return readPushersIneligibilityReason({
+    context,
+    pullRequest,
+    isAllowedPusher: (pusher) =>
+      checkIfIsThisBot(pusher) ||
+      isTeamMember(repoContext, pusher.login, commitAuthorsTeams),
+    allowedPushers: `a member of the ${teams} team`,
+  });
+};
+
+interface ReadBotPullRequestIneligibilityReasonParams<
+  Name extends EventsWithRepository,
+> {
+  context: ProbotEvent<Name>;
+  pullRequest: PullRequestWithDecentData;
+  repoContext: RepoContext;
+  commits: PullRequestCommits;
+}
+
+/**
+ * Any bot is not trusted to push: a writer can push through one, such as
+ * `github-actions[bot]` from a workflow of their own branch.
+ */
+const readBotPullRequestIneligibilityReason = async <
+  Name extends EventsWithRepository,
+>({
+  context,
+  pullRequest,
+  repoContext,
+  commits,
+}: ReadBotPullRequestIneligibilityReasonParams<Name>): Promise<
+  string | null
+> => {
+  if (!areCommitsAllMadeByBots(repoContext, commits)) {
+    return "commits not made by a bot were pushed";
+  }
+  const author = pullRequest.user;
+  if (!author || !checkIfUserIsBot(repoContext, author)) {
+    return "the pull request was not opened by a bot";
+  }
+  return readPushersIneligibilityReason({
+    context,
+    pullRequest,
+    isAllowedPusher: (pusher) =>
+      pusher.login === author.login || checkIfIsThisBot(pusher),
+    allowedPushers: formatNames([author.login]),
+  });
+};
 
 interface SyncAutoApprovalParams<Name extends EventsWithRepository> {
   pullRequest: PullRequestWithDecentData;
@@ -123,18 +249,19 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
   const { approveOnLabel } = repoContext.config;
   const repositoryName = repoContext.repoEmbed.name;
   const commitAuthorsTeams = approveOnLabel?.commitAuthorsTeams;
+  const hasApproveOnLabel = labelNames.some((labelName) =>
+    isApproveOnLabel({ approveOnLabel, labelName, repositoryName }),
+  );
   const hasRestrictedApproveOnLabel =
-    commitAuthorsTeams !== undefined &&
-    labelNames.some((labelName) =>
-      isApproveOnLabel({ approveOnLabel, labelName, repositoryName }),
-    );
+    commitAuthorsTeams !== undefined && hasApproveOnLabel;
 
   const autoApproveLabelConfig = repoContext.config.autoApproveLabel;
   const isAutoApproveLabelChecked =
     hasAutoApproveLabel && autoApproveLabelConfig !== undefined;
+  const isBotPullRequestChecked =
+    hasAutoApproveLabel && !isAutoApproveLabelChecked && !hasApproveOnLabel;
   const commits =
-    (hasAutoApproveLabel && !isAutoApproveLabelChecked) ||
-    hasRestrictedApproveOnLabel
+    isBotPullRequestChecked || hasRestrictedApproveOnLabel
       ? await readPullRequestCommits(context, pullRequest)
       : [];
 
@@ -154,17 +281,33 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
     });
   })();
 
+  const commitAuthorsTeamsIneligibilityReason =
+    hasRestrictedApproveOnLabel && commitAuthorsTeams
+      ? await readCommitAuthorsTeamsIneligibilityReason({
+          context,
+          pullRequest,
+          repoContext,
+          commits,
+          commitAuthorsTeams,
+        })
+      : null;
+  const botPullRequestIneligibilityReason = isBotPullRequestChecked
+    ? await readBotPullRequestIneligibilityReason({
+        context,
+        pullRequest,
+        repoContext,
+        commits,
+      })
+    : null;
+
   const awaitingHumanReviewReason = getAwaitingHumanReviewReason({
     approveOnLabel,
     repositoryName,
     labelNames,
     autoApproveLabelName,
-    areCommitsAllMadeByBots:
-      hasAutoApproveLabel && areCommitsAllMadeByBots(repoContext, commits),
+    botPullRequestIneligibilityReason,
     autoApproveLabelIneligibilityReason,
-    areCommitsAllMadeByCommitAuthorsTeams:
-      hasRestrictedApproveOnLabel &&
-      areCommitsAllMadeByTeamMembers(repoContext, commits, commitAuthorsTeams),
+    commitAuthorsTeamsIneligibilityReason,
   });
 
   const event = decideBotReview({

@@ -86,9 +86,10 @@ export interface ApproveOnLabel<TeamNames extends string = any> {
   repositoryNames: string[];
   /**
    * When set, the label approves only while every commit is authored by a
-   * member of one of these teams (or by this bot, updating the branch): a
-   * commit pushed by anyone else makes the bot request changes, as removing
-   * the label does.
+   * member of one of these teams (or by this bot, updating the branch), and
+   * only they pushed to the branch since it was last created or force-pushed:
+   * a commit or a push by anyone else makes the bot request changes, as
+   * removing the label does.
    */
   commitAuthorsTeams?: TeamNames[];
 }
