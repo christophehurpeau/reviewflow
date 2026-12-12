@@ -18,8 +18,8 @@ export interface RateLimiterOptions {
 export interface RateLimiter {
   /** takes one request; the seconds to wait when the bucket is empty */
   consume: (key: string) => number | undefined;
-  /** the seconds to wait if the bucket is empty, without taking a request */
-  retryAfter: (key: string) => number | undefined;
+  /** gives back a request taken by `consume`, up to the capacity */
+  refund: (key: string) => void;
 }
 
 const sweepIntervalMs = 60_000;
@@ -66,6 +66,13 @@ export const createRateLimiter = ({
       buckets.set(key, { tokens: tokens - 1, updatedAt: at });
       return undefined;
     },
-    retryAfter: (key) => waitFor(currentTokens(key, now())),
+    refund: (key) => {
+      const bucket = buckets.get(key);
+      if (!bucket) return;
+      const at = now();
+      const tokens = refilled(bucket, at) + 1;
+      if (tokens >= capacity) buckets.delete(key);
+      else buckets.set(key, { tokens, updatedAt: at });
+    },
   };
 };

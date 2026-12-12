@@ -51,7 +51,7 @@ describe("createRateLimiter", () => {
     expect(limiter.consume("b")).toBeUndefined();
   });
 
-  it("reports the wait without taking a request", () => {
+  it("gives a refunded request back", () => {
     const clock = createClock();
     const limiter = createRateLimiter({
       capacity: 1,
@@ -59,9 +59,20 @@ describe("createRateLimiter", () => {
       now: clock.now,
     });
 
-    expect(limiter.retryAfter("a")).toBeUndefined();
-    expect(limiter.retryAfter("a")).toBeUndefined();
     limiter.consume("a");
-    expect(limiter.retryAfter("a")).toBe(1);
+    limiter.refund("a");
+
+    expect(limiter.consume("a")).toBeUndefined();
+    expect(limiter.consume("a")).toBe(1);
+  });
+
+  it("never refunds above the capacity", () => {
+    const limiter = createRateLimiter({ capacity: 1, refillPerSecond: 1 });
+
+    limiter.refund("a");
+    limiter.refund("a");
+
+    expect(limiter.consume("a")).toBeUndefined();
+    expect(limiter.consume("a")).toBe(1);
   });
 });

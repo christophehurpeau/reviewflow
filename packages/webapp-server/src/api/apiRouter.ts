@@ -42,7 +42,10 @@ import { resolveTokenAccounts } from "./tokenAccounts.ts";
 /** 60 requests at once, then one a second: a poll every few seconds fits */
 const tokenLimits = { capacity: 60, refillPerSecond: 1 };
 
-/** checked before the token lookup, so guessing and floods cost no query */
+/**
+ * Taken before the token lookup and given back once the token is valid, so
+ * guessing and floods, parallel ones included, cost no query
+ */
 const failedAuthLimits = { capacity: 10, refillPerSecond: 10 / 60 };
 
 /** 200 targets of a repository and a branch name stay far below it */
@@ -93,15 +96,16 @@ export default function apiRouter(
 
   const authenticate: RequestHandler = async (req, res, next) => {
     const ip = req.ip ?? "unknown";
-    const blockedFor = failedAuthLimiter.retryAfter(ip);
+    const blockedFor = failedAuthLimiter.consume(ip);
     if (blockedFor !== undefined) throw rateLimitedError(blockedFor);
 
     const auth = await authenticatePersonalToken(mongoStores, req).catch(
       (error: unknown) => {
-        if (isUnauthenticated(error)) failedAuthLimiter.consume(ip);
+        if (!isUnauthenticated(error)) failedAuthLimiter.refund(ip);
         throw error;
       },
     );
+    failedAuthLimiter.refund(ip);
 
     const waitFor = tokenLimiter.consume(auth.token._id);
     if (waitFor !== undefined) throw rateLimitedError(waitFor);

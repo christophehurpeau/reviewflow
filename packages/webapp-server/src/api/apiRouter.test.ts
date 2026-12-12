@@ -294,6 +294,18 @@ describe("rate limits", () => {
     expect(findOne).toHaveBeenCalledTimes(10);
   });
 
+  it("bounds the lookups of failed attempts sent in parallel", async () => {
+    const { app, findOne } = createApp(undefined);
+
+    const responses = await Promise.all(
+      Array.from({ length: 20 }, () => getMe(app, `Bearer ${plainToken}`)),
+    );
+
+    expect(responses.filter(({ status }) => status === 401)).toHaveLength(10);
+    expect(responses.filter(({ status }) => status === 429)).toHaveLength(10);
+    expect(findOne).toHaveBeenCalledTimes(10);
+  });
+
   it("counts a missing token as a failed attempt too", async () => {
     const { app } = createApp(undefined);
 
