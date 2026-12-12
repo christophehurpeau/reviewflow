@@ -154,17 +154,19 @@ const initAccountContext = async <
   };
 };
 
-const accountContextsPromise = new Map();
-const accountContexts = new Map();
+// keyed by the immutable account id: a login can be renamed, then registered
+// by another account
+const accountContextsPromise = new Map<number, Promise<AccountContext>>();
+const accountContexts = new Map<number, AccountContext>();
 
 export const getExistingAccountContext = (
   accountInfo: AccountInfo,
 ): Promise<AccountContext> | null => {
-  const existingAccountContext = accountContexts.get(accountInfo.login);
+  const existingAccountContext = accountContexts.get(accountInfo.id);
   if (existingAccountContext) return Promise.resolve(existingAccountContext);
 
-  const existingPromise = accountContextsPromise.get(accountInfo.login);
-  if (existingPromise) return Promise.resolve(existingPromise);
+  const existingPromise = accountContextsPromise.get(accountInfo.id);
+  if (existingPromise) return existingPromise;
 
   return null;
 };
@@ -177,15 +179,35 @@ export const obtainAccountContext = <
   config: Config,
   accountInfo: AccountInfo,
 ): Promise<AccountContext> => {
-  const existingAccountContextPromise = getExistingAccountContext(accountInfo);
-  if (existingAccountContextPromise) return existingAccountContextPromise;
+  const existingAccountContext = accountContexts.get(accountInfo.id);
+  if (existingAccountContext) {
+    // follows a rename: the embed is shared by the account's repo contexts and
+    // copied into the documents they write
+    existingAccountContext.accountEmbed.login = accountInfo.login;
+    return Promise.resolve(existingAccountContext);
+  }
 
-  const promise = initAccountContext(appContext, context, config, accountInfo);
-  accountContextsPromise.set(accountInfo.login, promise);
+  const existingPromise = accountContextsPromise.get(accountInfo.id);
+  if (existingPromise) return existingPromise;
 
-  return promise.then((accountContext) => {
-    accountContextsPromise.delete(accountInfo.login);
-    accountContexts.set(accountInfo.login, accountContext);
-    return accountContext;
-  });
+  const promise = initAccountContext(
+    appContext,
+    context,
+    config,
+    accountInfo,
+  ).then(
+    (accountContext) => {
+      accountContextsPromise.delete(accountInfo.id);
+      accountContexts.set(accountInfo.id, accountContext);
+      return accountContext;
+    },
+    (error: unknown) => {
+      // otherwise every next event of this account replays the same error
+      accountContextsPromise.delete(accountInfo.id);
+      throw error;
+    },
+  );
+  accountContextsPromise.set(accountInfo.id, promise);
+
+  return promise;
 };
