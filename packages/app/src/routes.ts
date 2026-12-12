@@ -215,12 +215,12 @@ export interface PullRequestOperations {
   }) => Promise<BranchPullRequest[]>;
   readWorktreeRemovalStatus: (params: {
     worktree: string;
-    keptShas: string[];
+    pullRequestHeads: { number: number; sha: string }[];
   }) => Promise<WorktreeRemovalStatus>;
   /** throws the first refusal; resolves with what `completeWorktreeRemoval` runs */
   prepareWorktreeRemoval: (params: {
     worktree: string;
-    keptShas: string[];
+    pullRequestHeads: { number: number; sha: string }[];
     deleteBranch: boolean;
   }) => Promise<WorktreeRemovalPlan>;
   completeWorktreeRemoval: (
@@ -849,7 +849,7 @@ const handleWorktreeStatus: Handler = async (deps, request) => {
     const [status, pullRequests] = await Promise.all([
       deps.operations.readWorktreeRemovalStatus({
         worktree: checkout,
-        keptShas: heads.map(({ sha }) => sha),
+        pullRequestHeads: heads,
       }),
       branch === null
         ? []
@@ -889,7 +889,7 @@ const handleWorktreeRemove: Handler = async (deps, request) => {
     );
     const plan = await deps.operations.prepareWorktreeRemoval({
       worktree: checkout,
-      keptShas: heads.map(({ sha }) => sha),
+      pullRequestHeads: heads,
       deleteBranch,
     });
     return deps.operations.completeWorktreeRemoval(plan);

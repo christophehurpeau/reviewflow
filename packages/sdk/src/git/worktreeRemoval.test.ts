@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -7,6 +7,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { env } from "node:process";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { GitRepoFixture } from "./test/gitRepo.ts";
 import { createGitRepo } from "./test/gitRepo.ts";
@@ -120,6 +121,50 @@ describe("readWorktreeRemovalStatus", () => {
     repo.git(["update-ref", "refs/remotes/origin/elsewhere", "feat"]);
     await expect(
       readWorktreeRemovalStatus({ worktree }),
+    ).resolves.toMatchObject({ unpushedCommits: 0 });
+  });
+
+  it("fetches a pull request head GitHub has and the worktree lacks, and counts what it holds as pushed", async () => {
+    const worktree = addWorktree("linked", "feat");
+    repo.commit(worktree);
+    const head = repo.git(["rev-parse", "HEAD"], worktree).trim();
+    // GitHub's copy: the branch pushed, then "Update branch" ran on it
+    const origin = join(repo.path, "..", "origin.git");
+    repo.git(["init", "--quiet", "--bare", origin]);
+    repo.git(["remote", "set-url", "origin", origin]);
+    repo.git(["push", "--quiet", origin, `${head}:refs/heads/feat`]);
+    const updated = execFileSync(
+      "git",
+      ["commit-tree", `${head}^{tree}`, "-p", head, "-m", "update branch"],
+      {
+        cwd: origin,
+        encoding: "utf8",
+        env: {
+          ...env,
+          GIT_AUTHOR_NAME: "github",
+          GIT_AUTHOR_EMAIL: "github@reviewflow.invalid",
+          GIT_COMMITTER_NAME: "github",
+          GIT_COMMITTER_EMAIL: "github@reviewflow.invalid",
+        },
+      },
+    ).trim();
+    execFileSync("git", ["update-ref", "refs/pull/7/head", updated], {
+      cwd: origin,
+    });
+    execFileSync("git", ["update-ref", "-d", "refs/heads/feat"], {
+      cwd: origin,
+    });
+    // the head branch deleted, and pruned here
+    repo.git(["update-ref", "-d", "refs/remotes/origin/feat"]);
+
+    await expect(
+      readWorktreeRemovalStatus({ worktree, keptShas: [updated] }),
+    ).resolves.toMatchObject({ unpushedCommits: 1 });
+    await expect(
+      readWorktreeRemovalStatus({
+        worktree,
+        pullRequestHeads: [{ number: 7, sha: updated }],
+      }),
     ).resolves.toMatchObject({ unpushedCommits: 0 });
   });
 

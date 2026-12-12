@@ -611,7 +611,10 @@ describe("repos", () => {
     });
     expect(deps.operations.readWorktreeRemovalStatus).toHaveBeenCalledWith({
       worktree: "/elsewhere/widgets-fix",
-      keptShas: [other, older],
+      pullRequestHeads: [
+        expect.objectContaining({ sha: other }),
+        expect.objectContaining({ sha: older }),
+      ],
     });
     expect(deps.operations.linkBranchPullRequests).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -635,7 +638,7 @@ describe("repos", () => {
     expect(answer?.body).toMatchObject({ pullRequestsError: "offline" });
     expect(deps.operations.readWorktreeRemovalStatus).toHaveBeenCalledWith({
       worktree: "/elsewhere/widgets-fix",
-      keptShas: [],
+      pullRequestHeads: [],
     });
   });
 
@@ -651,7 +654,10 @@ describe("repos", () => {
     ).toEqual({ status: 200, body: { branchError: null } });
     expect(deps.operations.prepareWorktreeRemoval).toHaveBeenCalledWith({
       worktree: "/elsewhere/widgets-fix",
-      keptShas: [other, older],
+      pullRequestHeads: [
+        expect.objectContaining({ sha: other }),
+        expect.objectContaining({ sha: older }),
+      ],
       deleteBranch: true,
     });
     expect(deps.operations.completeWorktreeRemoval).toHaveBeenCalledWith({

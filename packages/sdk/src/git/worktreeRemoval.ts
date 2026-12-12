@@ -77,6 +77,41 @@ const hasCommit = async (worktree: string, sha: string): Promise<boolean> =>
   (await gitOrNull(worktree, ["cat-file", "-e", `${sha}^{commit}`])) !== null;
 
 /**
+ * The pull request heads present in the object store, fetching the ones that
+ * are not. GitHub keeps `refs/pull/<n>/head` after the head branch is deleted,
+ * so this is how a squash-merged branch whose remote-tracking ref
+ * `fetch --prune` removed is still proven pushed. A head missing locally means
+ * GitHub has commits the worktree does not: someone pushed after the local
+ * tip, or "Update branch" ran. A head that cannot be fetched is left out,
+ * which only counts more commits as unpushed.
+ */
+const readPullRequestHeads = async (
+  worktree: string,
+  heads: { number: number; sha: string }[],
+): Promise<string[]> => {
+  const present = await Promise.all(
+    heads
+      .filter(({ sha }) => /^[\da-f]{7,64}$/i.test(sha))
+      .map(async ({ number, sha }) => {
+        if (await hasCommit(worktree, sha)) return sha;
+        await gitOrNull(
+          worktree,
+          [
+            "fetch",
+            "--quiet",
+            "--no-write-fetch-head",
+            "origin",
+            `refs/pull/${String(number)}/head`,
+          ],
+          { network: true },
+        );
+        return (await hasCommit(worktree, sha)) ? sha : null;
+      }),
+  );
+  return present.filter((sha): sha is string => sha !== null);
+};
+
+/**
  * Commits on HEAD reachable from no remote-tracking ref and from no kept sha.
  * Not `@{u}..HEAD`: that has no answer once the upstream is gone, the normal
  * state of a merged branch after `fetch --prune`, and it ignores a commit
@@ -435,9 +470,14 @@ export interface ReadWorktreeRemovalStatusParams {
   worktree: string;
   /**
    * Commits known to be safe elsewhere although no remote-tracking ref holds
-   * them: the pull request heads GitHub keeps after deleting a head branch.
+   * them, already in the object store.
    */
   keptShas?: string[];
+  /**
+   * The pull requests of the worktree's branch: their heads count as pushed,
+   * fetched from GitHub (`refs/pull/<n>/head`) when missing locally.
+   */
+  pullRequestHeads?: { number: number; sha: string }[];
 }
 
 /**
@@ -447,6 +487,7 @@ export interface ReadWorktreeRemovalStatusParams {
 export const readWorktreeRemovalStatus = async ({
   worktree,
   keptShas = [],
+  pullRequestHeads = [],
 }: ReadWorktreeRemovalStatusParams): Promise<WorktreeRemovalStatus> => {
   const [gitDirectory, commonDirectory] = await Promise.all([
     readGitDirectory(worktree, "--git-dir"),
@@ -455,7 +496,9 @@ export const readWorktreeRemovalStatus = async ({
   const [branch, changes, unpushedCommits, lock, ignored] = await Promise.all([
     readBranch(worktree),
     countChanges(worktree),
-    countUnpushedCommits(worktree, keptShas),
+    readPullRequestHeads(worktree, pullRequestHeads).then(async (heads) =>
+      countUnpushedCommits(worktree, [...keptShas, ...heads]),
+    ),
     readLock(worktree),
     listLocalOnlyIgnored(worktree, dirname(commonDirectory)),
   ]);
