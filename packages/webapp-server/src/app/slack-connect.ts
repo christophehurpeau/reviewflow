@@ -3,6 +3,8 @@ import { WebClient } from "@slack/web-api";
 import type { Request, Response, Router } from "express";
 import type { MongoInsertType } from "liwi-mongo";
 import type { SetRequired } from "type-fest";
+import type { OAuthNonceCookie } from "../auth/oauthNonce.ts";
+import { consumeOAuthNonce, createOAuthNonce } from "../auth/oauthNonce.ts";
 import { slackOAuth2, slackOAuth2Version2 } from "../auth/slack.ts";
 import { callBotApiBestEffort } from "../botApi.ts";
 import { webappUrl } from "../webappUrl.ts";
@@ -48,6 +50,11 @@ const isOrgMember = async (
 const notAMemberUrl = (): string =>
   webappUrl("/", { error: "You are not a member of this organization." });
 
+export const slackOAuthNonceCookie: OAuthNonceCookie = {
+  name: "slack_oauth_nonce",
+  path: "/app/slack-connect-response",
+};
+
 export default function slackConnect(
   router: Router,
   mongoStores: MongoStores,
@@ -83,7 +90,11 @@ export default function slackConnect(
       const redirectUri = slackOAuth2.authorizeURL({
         redirect_uri: createRedirectUri(req),
         scope: slackConnectUserScope,
-        state: JSON.stringify({ orgId, orgLogin }),
+        state: JSON.stringify({
+          orgId,
+          orgLogin,
+          nonce: createOAuthNonce(res, slackOAuthNonceCookie),
+        }),
         team: org.slackTeamId,
       } as any);
 
@@ -117,7 +128,12 @@ export default function slackConnect(
       const redirectUri = slackOAuth2Version2.authorizeURL({
         redirect_uri: createRedirectUri(req),
         scope: slackInstallAppScopes,
-        state: JSON.stringify({ orgId, orgLogin, isInstall: true }),
+        state: JSON.stringify({
+          orgId,
+          orgLogin,
+          isInstall: true,
+          nonce: createOAuthNonce(res, slackOAuthNonceCookie),
+        }),
       });
 
       res.redirect(redirectUri);
@@ -130,6 +146,22 @@ export default function slackConnect(
     try {
       const user = await getUser(req, res);
       if (!user) return;
+
+      const code: string = req.query.code as string;
+      const state: string = req.query.state as string;
+      const {
+        orgId: stateOrgId,
+        orgLogin,
+        isInstall,
+        nonce,
+      } = parseJSONSafe(state) || {};
+      const orgId = Number(stateOrgId);
+      const isStartedHere = consumeOAuthNonce(
+        req,
+        res,
+        slackOAuthNonceCookie,
+        nonce,
+      );
 
       if (req.query.error) {
         res.redirect(
@@ -144,14 +176,14 @@ export default function slackConnect(
         return;
       }
 
-      const code: string = req.query.code as string;
-      const state: string = req.query.state as string;
-      const {
-        orgId: stateOrgId,
-        orgLogin,
-        isInstall,
-      } = parseJSONSafe(state) || {};
-      const orgId = Number(stateOrgId);
+      if (!isStartedHere) {
+        res.redirect(
+          webappUrl("/", {
+            error: "Slack authorization expired or was not started here.",
+          }),
+        );
+        return;
+      }
 
       if (
         !orgId ||

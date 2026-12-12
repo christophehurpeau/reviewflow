@@ -3,8 +3,9 @@ import type { MongoStores, OrgMember } from "@reviewflow/core";
 import cookieParser from "cookie-parser";
 import express from "express";
 import { authCookieName, signAuthCookie } from "../auth/authCookie.ts";
+import { slackOAuth2Version2 } from "../auth/slack.ts";
 import { callApp } from "../tests/callRouter.ts";
-import slackConnect from "./slack-connect.ts";
+import slackConnect, { slackOAuthNonceCookie } from "./slack-connect.ts";
 
 vi.mock("../botApi.ts", () => ({
   callBotApi: vi.fn(() => Promise.resolve()),
@@ -43,21 +44,38 @@ const createApp = ({
   return app;
 };
 
-const authenticatedHeaders = async (): Promise<Record<string, string>> => {
+const authenticatedHeaders = async (
+  extraCookies = "",
+): Promise<Record<string, string>> => {
   const token = await signAuthCookie(
     { id: userId, login: "someone", accessToken: "gh-token", time: 0 },
     userAgent,
   );
   return {
     "user-agent": userAgent,
-    cookie: `${authCookieName}=${token}`,
+    cookie: `${authCookieName}=${token}${extraCookies ? `; ${extraCookies}` : ""}`,
     host: "localhost:3000",
   };
+};
+
+const nonceCookie = (nonce: string): string =>
+  `${slackOAuthNonceCookie.name}=${nonce}`;
+
+const installCallbackUrl = (nonce?: string): string =>
+  `/app/slack-connect-response?code=attacker-code&state=${encodeURIComponent(
+    JSON.stringify({ orgId, orgLogin: "reviewflow", isInstall: true, nonce }),
+  )}`;
+
+const setCookies = (headers: Record<string, unknown>): string[] => {
+  const setCookie = headers["set-cookie"];
+  if (Array.isArray(setCookie)) return setCookie as string[];
+  return typeof setCookie === "string" ? [setCookie] : [];
 };
 
 const notAMember = "You+are+not+a+member+of+this+organization.";
 
 beforeEach(() => {
+  vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
@@ -104,14 +122,11 @@ describe("membership", () => {
 
   it("never links a slack workspace to an org the state points at without membership", async () => {
     const app = createApp({ orgMember: undefined });
-    const state = encodeURIComponent(
-      JSON.stringify({ orgId, orgLogin: "reviewflow", isInstall: true }),
-    );
 
     const response = await callApp(app, {
       method: "GET",
-      url: `/app/slack-connect-response?code=oauth-code&state=${state}`,
-      headers: await authenticatedHeaders(),
+      url: installCallbackUrl("nonce-1"),
+      headers: await authenticatedHeaders(nonceCookie("nonce-1")),
     });
 
     expect(response.location).toBe(
@@ -130,5 +145,101 @@ describe("membership", () => {
     });
 
     expect(response.location).toBe("/app/login");
+  });
+});
+
+describe("state binding", () => {
+  const notStartedHere = "Slack+authorization+expired+or+was+not+started+here.";
+
+  it("stores the nonce sent in the state in an httpOnly cookie", async () => {
+    const app = createApp({ orgMember: { _id: `${orgId}_${userId}` } });
+
+    const response = await callApp(app, {
+      method: "GET",
+      url: `/app/slack-install?orgId=${orgId}&orgLogin=reviewflow`,
+      headers: await authenticatedHeaders(),
+    });
+
+    const state = JSON.parse(
+      new URL(response.location!).searchParams.get("state")!,
+    ) as { nonce: string };
+    const [cookie] = setCookies(response.headers);
+    expect(state.nonce).toMatch(/^[\w-]{43}$/);
+    expect(cookie).toContain(`${slackOAuthNonceCookie.name}=${state.nonce}`);
+    expect(cookie).toContain("HttpOnly");
+    expect(cookie).toContain("SameSite=Lax");
+    expect(cookie).toContain("Path=/app/slack-connect-response");
+  });
+
+  it("refuses a callback whose browser did not start the flow", async () => {
+    const app = createApp({ orgMember: { _id: `${orgId}_${userId}` } });
+    const getToken = vi.spyOn(slackOAuth2Version2, "getToken");
+
+    const response = await callApp(app, {
+      method: "GET",
+      url: installCallbackUrl("attacker-nonce"),
+      headers: await authenticatedHeaders(),
+    });
+
+    expect(response.location).toBe(
+      `http://localhost:8081/?error=${notStartedHere}`,
+    );
+    expect(getToken).not.toHaveBeenCalled();
+    expect(partialUpdateOne).not.toHaveBeenCalled();
+  });
+
+  it("refuses a callback whose state nonce differs from the cookie", async () => {
+    const app = createApp({ orgMember: { _id: `${orgId}_${userId}` } });
+    const getToken = vi.spyOn(slackOAuth2Version2, "getToken");
+
+    const response = await callApp(app, {
+      method: "GET",
+      url: installCallbackUrl("attacker-nonce"),
+      headers: await authenticatedHeaders(nonceCookie("victim-nonce")),
+    });
+
+    expect(response.location).toBe(
+      `http://localhost:8081/?error=${notStartedHere}`,
+    );
+    expect(getToken).not.toHaveBeenCalled();
+  });
+
+  it("refuses a state without nonce", async () => {
+    const app = createApp({ orgMember: { _id: `${orgId}_${userId}` } });
+
+    const response = await callApp(app, {
+      method: "GET",
+      url: installCallbackUrl(),
+      headers: await authenticatedHeaders(nonceCookie("victim-nonce")),
+    });
+
+    expect(response.location).toBe(
+      `http://localhost:8081/?error=${notStartedHere}`,
+    );
+  });
+
+  it("exchanges the code when the nonce matches, and clears the cookie", async () => {
+    const app = createApp({ orgMember: { _id: `${orgId}_${userId}` } });
+    const getToken = vi
+      .spyOn(slackOAuth2Version2, "getToken")
+      .mockResolvedValue({
+        token: { ok: false, error: "invalid_code" },
+      } as any);
+
+    const response = await callApp(app, {
+      method: "GET",
+      url: installCallbackUrl("nonce-1"),
+      headers: await authenticatedHeaders(nonceCookie("nonce-1")),
+    });
+
+    expect(getToken).toHaveBeenCalledOnce();
+    expect(response.location).toContain("invalid_code");
+    expect(
+      setCookies(response.headers).some(
+        (cookie) =>
+          cookie.startsWith(`${slackOAuthNonceCookie.name}=;`) &&
+          cookie.includes("Path=/app/slack-connect-response"),
+      ),
+    ).toBe(true);
   });
 });
