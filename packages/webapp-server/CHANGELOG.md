@@ -3,6 +3,38 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.12.0](https://github.com/christophehurpeau/reviewflow/compare/v7.11.0...v7.12.0) (2026-12-12)
+
+### Features
+
+* list and sign out sessions, require a recent sign in to mint tokens
+
+### Bug Fixes
+
+* grant the org owner role only to the account id that passed membership
+* key account configs and dm settings cache by account id instead of login
+* **reviewflow:** key a relinked slack member by its stored login, not the session's
+* stop authorizing org members removed while the app was suspended or uninstalled
+* **webapp-server:** back auth tokens with revocable server-side sessions
+* **webapp-server:** bind github login state to the browser that started it
+* **webapp-server:** bind slack oauth state to the browser that started it
+* **webapp-server:** close the sockets of ended sessions
+* **webapp-server:** fetch a scoped query on the current scope of the user
+* **webapp-server:** forget the cached memberships of a connection when it starts watching them
+* **webapp-server:** rate limit and dedupe force syncs
+* **webapp-server:** refuse mongo operators in websocket params
+* **webapp-server:** reserve a failed-auth attempt before the token lookup
+* **webapp-server:** share the token lookup of parallel api requests with the same token
+* **webapp-server:** subscribe a scoped query on the current scope of the user
+* **webapp-server:** sweep expired entries of the token accounts cache
+* **webapp-server:** take back personal tokens created past the limit
+* **webapp:** confirm before starting a review from a link
+* **webapp:** show only known error codes on the landing page
+
+Version bump for dependency: @reviewflow/core
+Version bump for dependency: @reviewflow/modules
+
+
 ## [7.11.0](https://github.com/christophehurpeau/reviewflow/compare/v7.10.0...v7.11.0) (2026-12-12)
 
 ### Features

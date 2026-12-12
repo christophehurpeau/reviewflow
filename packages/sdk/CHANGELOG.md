@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.12.0](https://github.com/christophehurpeau/reviewflow/compare/v7.11.0...v7.12.0) (2026-12-12)
+
+### Bug Fixes
+
+* **app:** require the app header on api requests naming no site
+* **sdk:** only accept web urls for walkthrough sources and ticket
+* **sdk:** read diff file headers only before the first hunk
+* **sdk:** refuse to commit a suggestion edited since the screen read it
+* **sdk:** refuse to commit a suggestion other than the one shown
+
 ## [7.11.0](https://github.com/christophehurpeau/reviewflow/compare/v7.10.0...v7.11.0) (2026-12-12)
 
 ### Features

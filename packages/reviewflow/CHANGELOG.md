@@ -3,6 +3,49 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.12.0](https://github.com/christophehurpeau/reviewflow/compare/v7.11.0...v7.12.0) (2026-12-12)
+
+### Bug Fixes
+
+* grant the org owner role only to the account id that passed membership
+* ignore bypass label on repos where bypass is disabled
+* key account configs and dm settings cache by account id instead of login
+* **reviewflow:** approve again only after an approval that counts
+* **reviewflow:** approve on the auto-approve label only pull requests of GitHub Apps or listed bot users
+* **reviewflow:** approve on the renovate auto-approve label only after checking the pull request
+* **reviewflow:** check the steps again before a rescheduled automerge merges
+* **reviewflow:** count approvals only from reviewers with access to the repository
+* **reviewflow:** count approvals only from writers and trusted apps
+* **reviewflow:** count no app approval but reviewflow's own
+* **reviewflow:** dismiss its own review instead of approving again after a human approval
+* **reviewflow:** end the automerge request when someone without write access changes a fork pull request
+* **reviewflow:** escape check names in the slack home
+* **reviewflow:** escape pr titles and review bodies in slack messages
+* **reviewflow:** follow account renames and release logins held by stale accounts
+* **reviewflow:** keep auto approval only while trusted actors pushed the branch
+* **reviewflow:** keep check names and comment link urls from opening Slack control sequences
+* **reviewflow:** key a relinked slack member by its stored login, not the session's
+* **reviewflow:** key account contexts by account id instead of login
+* **reviewflow:** key cached team members by user id and drop removed members
+* **reviewflow:** leave a head whose push is not handled yet to the event of that push
+* **reviewflow:** process a head whose push was missed when the pull request is edited
+* **reviewflow:** propagate account renames to the documents embedding the login
+* **reviewflow:** read the pushes to a branch again until they reach its head
+* **reviewflow:** rebuild the repo context cached for the previous owner of a transferred repository
+* **reviewflow:** request automerge on open only for a bot pull request from the repository
+* **reviewflow:** stop messaging members removed from the org on slack
+* **reviewflow:** stop reading options injected through breaking-change notes
+* stop authorizing org members removed while the app was suspended or uninstalled
+* **webapp:** confirm before starting a review from a link
+
+### Performance Improvements
+
+* **reviewflow:** find the deprecated body markers without backtracking over the body
+
+Version bump for dependency: @reviewflow/core
+Version bump for dependency: @reviewflow/modules
+
+
 ## [7.11.0](https://github.com/christophehurpeau/reviewflow/compare/v7.10.0...v7.11.0) (2026-12-12)
 
 ### Features

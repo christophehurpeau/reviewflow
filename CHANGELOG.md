@@ -3,6 +3,77 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.12.0](https://github.com/christophehurpeau/reviewflow/compare/v7.11.0...v7.12.0) (2026-12-12)
+
+### Features
+
+* **core:** check the content of pull requests the auto-approve label approves for Elax-Energie and ornikar
+* **deps:** update dependency @sentry/node to v11.24.0 ([#1328](https://github.com/christophehurpeau/reviewflow/issues/1328))
+* list and sign out sessions, require a recent sign in to mint tokens
+
+### Bug Fixes
+
+* **app:** accept only checkouts with their own .git when searching repoPaths
+* **app:** forbid framing of the local app
+* **app:** require the app header on api requests naming no site
+* **core:** make ornikar body title stripping linear
+* **deps:** update dependency @pierre/diffs to v1.7.3 ([#1329](https://github.com/christophehurpeau/reviewflow/issues/1329))
+* **deps:** update dependency @tanstack/react-query to v5.108.7 ([#1332](https://github.com/christophehurpeau/reviewflow/issues/1332))
+* grant the org owner role only to the account id that passed membership
+* ignore bypass label on repos where bypass is disabled
+* key account configs and dm settings cache by account id instead of login
+* **reviewflow:** approve again only after an approval that counts
+* **reviewflow:** approve on the auto-approve label only pull requests of GitHub Apps or listed bot users
+* **reviewflow:** approve on the renovate auto-approve label only after checking the pull request
+* **reviewflow:** check the steps again before a rescheduled automerge merges
+* **reviewflow:** count approvals only from reviewers with access to the repository
+* **reviewflow:** count approvals only from writers and trusted apps
+* **reviewflow:** count no app approval but reviewflow's own
+* **reviewflow:** dismiss its own review instead of approving again after a human approval
+* **reviewflow:** end the automerge request when someone without write access changes a fork pull request
+* **reviewflow:** escape check names in the slack home
+* **reviewflow:** escape pr titles and review bodies in slack messages
+* **reviewflow:** follow account renames and release logins held by stale accounts
+* **reviewflow:** keep auto approval only while trusted actors pushed the branch
+* **reviewflow:** keep check names and comment link urls from opening Slack control sequences
+* **reviewflow:** key a relinked slack member by its stored login, not the session's
+* **reviewflow:** key account contexts by account id instead of login
+* **reviewflow:** key cached team members by user id and drop removed members
+* **reviewflow:** leave a head whose push is not handled yet to the event of that push
+* **reviewflow:** process a head whose push was missed when the pull request is edited
+* **reviewflow:** propagate account renames to the documents embedding the login
+* **reviewflow:** read the pushes to a branch again until they reach its head
+* **reviewflow:** rebuild the repo context cached for the previous owner of a transferred repository
+* **reviewflow:** request automerge on open only for a bot pull request from the repository
+* **reviewflow:** stop messaging members removed from the org on slack
+* **reviewflow:** stop reading options injected through breaking-change notes
+* **sdk:** only accept web urls for walkthrough sources and ticket
+* **sdk:** read diff file headers only before the first hunk
+* **sdk:** refuse to commit a suggestion edited since the screen read it
+* **sdk:** refuse to commit a suggestion other than the one shown
+* stop authorizing org members removed while the app was suspended or uninstalled
+* **ui:** link a check only when its url is http or https
+* **webapp-server:** back auth tokens with revocable server-side sessions
+* **webapp-server:** bind github login state to the browser that started it
+* **webapp-server:** bind slack oauth state to the browser that started it
+* **webapp-server:** close the sockets of ended sessions
+* **webapp-server:** fetch a scoped query on the current scope of the user
+* **webapp-server:** forget the cached memberships of a connection when it starts watching them
+* **webapp-server:** rate limit and dedupe force syncs
+* **webapp-server:** refuse mongo operators in websocket params
+* **webapp-server:** reserve a failed-auth attempt before the token lookup
+* **webapp-server:** share the token lookup of parallel api requests with the same token
+* **webapp-server:** subscribe a scoped query on the current scope of the user
+* **webapp-server:** sweep expired entries of the token accounts cache
+* **webapp-server:** take back personal tokens created past the limit
+* **webapp:** confirm before starting a review from a link
+* **webapp:** show only known error codes on the landing page
+
+### Performance Improvements
+
+* **reviewflow:** find the deprecated body markers without backtracking over the body
+* **ui:** cap the open html tags paired in markdown at 100 deep
+
 ## [7.11.0](https://github.com/christophehurpeau/reviewflow/compare/v7.10.0...v7.11.0) (2026-12-12)
 
 ### Features

@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.12.0](https://github.com/christophehurpeau/reviewflow/compare/v7.11.0...v7.12.0) (2026-12-12)
+
+### Bug Fixes
+
+* **app:** accept only checkouts with their own .git when searching repoPaths
+* **app:** forbid framing of the local app
+* **app:** require the app header on api requests naming no site
+
+Version bump for dependency: @reviewflow/sdk
+
+
 ## [7.11.0](https://github.com/christophehurpeau/reviewflow/compare/v7.10.0...v7.11.0) (2026-12-12)
 
 Version bump for dependency: @reviewflow/sdk

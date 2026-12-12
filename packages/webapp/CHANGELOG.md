@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.12.0](https://github.com/christophehurpeau/reviewflow/compare/v7.11.0...v7.12.0) (2026-12-12)
+
+### Features
+
+* list and sign out sessions, require a recent sign in to mint tokens
+
+### Bug Fixes
+
+* **webapp:** confirm before starting a review from a link
+* **webapp:** show only known error codes on the landing page
+
+Version bump for dependency: @reviewflow/modules
+
+
 ## [7.10.0](https://github.com/christophehurpeau/reviewflow/compare/v7.9.0...v7.10.0) (2026-12-11)
 
 ### Features

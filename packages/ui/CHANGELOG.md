@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.12.0](https://github.com/christophehurpeau/reviewflow/compare/v7.11.0...v7.12.0) (2026-12-12)
+
+### Bug Fixes
+
+* **deps:** update dependency @pierre/diffs to v1.7.3 ([#1329](https://github.com/christophehurpeau/reviewflow/issues/1329))
+* **sdk:** only accept web urls for walkthrough sources and ticket
+* **sdk:** refuse to commit a suggestion edited since the screen read it
+* **sdk:** refuse to commit a suggestion other than the one shown
+* **ui:** link a check only when its url is http or https
+
+### Performance Improvements
+
+* **ui:** cap the open html tags paired in markdown at 100 deep
+
+Version bump for dependency: @reviewflow/sdk
+
+
 ## [7.11.0](https://github.com/christophehurpeau/reviewflow/compare/v7.10.0...v7.11.0) (2026-12-12)
 
 ### Features

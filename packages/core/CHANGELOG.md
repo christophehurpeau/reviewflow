@@ -3,6 +3,28 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.12.0](https://github.com/christophehurpeau/reviewflow/compare/v7.11.0...v7.12.0) (2026-12-12)
+
+### Features
+
+* **core:** check the content of pull requests the auto-approve label approves for Elax-Energie and ornikar
+* **deps:** update dependency @sentry/node to v11.24.0 ([#1328](https://github.com/christophehurpeau/reviewflow/issues/1328))
+* list and sign out sessions, require a recent sign in to mint tokens
+
+### Bug Fixes
+
+* **core:** make ornikar body title stripping linear
+* key account configs and dm settings cache by account id instead of login
+* **reviewflow:** approve on the auto-approve label only pull requests of GitHub Apps or listed bot users
+* **reviewflow:** count approvals only from writers and trusted apps
+* **reviewflow:** dismiss its own review instead of approving again after a human approval
+* **reviewflow:** keep auto approval only while trusted actors pushed the branch
+* stop authorizing org members removed while the app was suspended or uninstalled
+* **webapp-server:** back auth tokens with revocable server-side sessions
+
+Version bump for dependency: @reviewflow/modules
+
+
 ## [7.11.0](https://github.com/christophehurpeau/reviewflow/compare/v7.10.0...v7.11.0) (2026-12-12)
 
 ### Features
