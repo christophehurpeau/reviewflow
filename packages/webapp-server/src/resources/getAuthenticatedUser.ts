@@ -1,4 +1,5 @@
 import type http from "node:http";
+import type { MongoStores } from "@reviewflow/core";
 import type { AuthenticatedUser } from "@reviewflow/modules";
 import * as cookie from "cookie";
 import type { AuthInfo } from "../auth/authCookie.ts";
@@ -31,6 +32,7 @@ export interface AuthenticatedWsUser extends AuthenticatedUser {
 }
 
 export const getAuthenticatedUser = async (
+  mongoStores: MongoStores,
   request: http.IncomingMessage,
 ): Promise<AuthenticatedWsUser | null> => {
   const { host, origin, cookie: cookieHeader } = request.headers;
@@ -40,7 +42,11 @@ export const getAuthenticatedUser = async (
   const token = cookie.parse(cookieHeader)[authCookieName];
   if (!token) return null;
 
-  const authInfo = await verifyAuthCookie(token, request.headers["user-agent"]);
+  const authInfo = await verifyAuthCookie(
+    mongoStores,
+    token,
+    request.headers["user-agent"],
+  );
   if (!authInfo) return null;
 
   return {

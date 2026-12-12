@@ -1,3 +1,4 @@
+import type { MongoStores } from "@reviewflow/core";
 import type { Request, Response, Router } from "express";
 import { authCookieName, verifyAuthCookie } from "../auth/authCookie.ts";
 import { webappUrl } from "../webappUrl.ts";
@@ -19,12 +20,13 @@ interface RepositoryParams {
  * which one, so the redirect is not a permanent one.
  */
 const repositoryPath = async (
+  mongoStores: MongoStores,
   req: Request<RepositoryParams>,
 ): Promise<string> => {
   const { owner, repository } = req.params;
   const cookie: string | undefined = req.cookies[authCookieName];
   const authInfo = cookie
-    ? await verifyAuthCookie(cookie, req.headers["user-agent"])
+    ? await verifyAuthCookie(mongoStores, cookie, req.headers["user-agent"])
     : undefined;
 
   return authInfo?.login.toLowerCase() === owner.toLowerCase()
@@ -37,7 +39,10 @@ const repositoryPath = async (
  * the webapp, at the root. Links pointing at the old paths are still out there —
  * bookmarks, and the pull request bodies and slack messages written back then.
  */
-export default function legacyRedirects(router: Router): void {
+export default function legacyRedirects(
+  router: Router,
+  mongoStores: MongoStores,
+): void {
   router.get("/", (req, res) => {
     movedPermanently(res, "/");
   });
@@ -64,7 +69,7 @@ export default function legacyRedirects(router: Router): void {
 
   router.get("/repository/:owner/:repository", async (req, res, next) => {
     try {
-      res.redirect(webappUrl(await repositoryPath(req)));
+      res.redirect(webappUrl(await repositoryPath(mongoStores, req)));
     } catch (error) {
       next(error);
     }

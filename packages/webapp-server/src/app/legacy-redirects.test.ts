@@ -1,18 +1,21 @@
 import { describe, expect, it } from "vitest";
+import type { MongoStores } from "@reviewflow/core";
 import cookieParser from "cookie-parser";
 import express from "express";
 import { authCookieName, signAuthCookie } from "../auth/authCookie.ts";
 import { callApp } from "../tests/callRouter.ts";
+import { createFakeAuthSessions } from "../tests/fakeAuthSessions.ts";
 import legacyRedirects from "./legacy-redirects.ts";
 
 const userAgent = "vitest";
 const webappUrl = "http://localhost:8081";
+const mongoStores = createFakeAuthSessions().mongoStores as MongoStores;
 
 const createApp = (): express.Express => {
   const app = express();
   app.use(cookieParser());
   const router = express.Router();
-  legacyRedirects(router);
+  legacyRedirects(router, mongoStores);
   app.use("/app", router);
   return app;
 };
@@ -21,6 +24,7 @@ const authenticatedHeaders = async (
   login: string,
 ): Promise<Record<string, string>> => {
   const token = await signAuthCookie(
+    mongoStores,
     { id: 42, login, accessToken: "gh-token", time: 0 },
     userAgent,
   );

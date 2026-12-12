@@ -1,18 +1,32 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { MongoStores } from "@reviewflow/core";
 import cookieParser from "cookie-parser";
 import express from "express";
+import {
+  authCookieName,
+  signAuthCookie,
+  verifyAuthCookie,
+} from "../auth/authCookie.ts";
 import * as githubAuth from "../auth/github.ts";
+import { revokeGithubToken } from "../auth/githubToken.ts";
 import { callApp } from "../tests/callRouter.ts";
+import { createFakeAuthSessions } from "../tests/fakeAuthSessions.ts";
 import auth, { githubOAuthNonceCookie } from "./auth.ts";
 
 const userAgent = "vitest";
 const notStartedHere = "GitHub+sign+in+expired+or+was+not+started+here.";
+const mongoStores = createFakeAuthSessions().mongoStores as MongoStores;
+
+vi.mock("../auth/githubToken.ts", () => ({
+  isGithubTokenGranted: vi.fn(),
+  revokeGithubToken: vi.fn(() => Promise.resolve()),
+}));
 
 const createApp = (): express.Express => {
   const app = express();
   app.use(cookieParser());
   const router = express.Router();
-  auth(router);
+  auth(router, mongoStores);
   app.use("/app", router);
   return app;
 };
@@ -48,6 +62,7 @@ const stateOf = (location: string | undefined): Record<string, unknown> =>
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  vi.mocked(revokeGithubToken).mockClear();
 });
 
 describe("login", () => {
@@ -176,5 +191,43 @@ describe("login-response", () => {
           cookie.includes("Path=/app/login-response"),
       ),
     ).toBe(true);
+  });
+});
+
+describe("logout", () => {
+  it("ends the session, so a copy of the cookie stops working", async () => {
+    const token = await signAuthCookie(
+      mongoStores,
+      { id: 42, login: "someone", accessToken: "gh-token", time: 0 },
+      userAgent,
+    );
+
+    const response = await callApp(createApp(), {
+      method: "GET",
+      url: "/app/logout",
+      headers: { ...headers(), cookie: `${authCookieName}=${token}` },
+    });
+
+    expect(response.location).toBe("http://localhost:8081/?loggedOut=1");
+    expect(
+      setCookies(response.headers).some((cookie) =>
+        cookie.startsWith(`${authCookieName}=;`),
+      ),
+    ).toBe(true);
+    await expect(
+      verifyAuthCookie(mongoStores, token, userAgent),
+    ).resolves.toBeUndefined();
+    expect(revokeGithubToken).toHaveBeenCalledWith("gh-token");
+  });
+
+  it("signs out without a cookie", async () => {
+    const response = await callApp(createApp(), {
+      method: "GET",
+      url: "/app/logout",
+      headers: headers(),
+    });
+
+    expect(response.location).toBe("http://localhost:8081/?loggedOut=1");
+    expect(revokeGithubToken).not.toHaveBeenCalled();
   });
 });

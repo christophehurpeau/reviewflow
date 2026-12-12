@@ -316,6 +316,20 @@ export interface PersonalToken extends MongoBaseModel {
   revokedAt?: Date;
 }
 
+/**
+ * A signed in browser or editor. Its id is the `jti` of the `auth_gh` jwt (or
+ * of the editor token), and a jwt whose session is gone is refused: deleting
+ * the session ends every copy of the token, which the signature alone cannot.
+ */
+export interface AuthSession extends MongoBaseModel {
+  userId: number;
+  client: "browser" | "editor";
+  /** when the jwt expires: the ttl index drops the session then */
+  expiresAt: Date;
+  /** last time github confirmed the access token in the jwt is still granted */
+  githubTokenCheckedAt: Date;
+}
+
 export interface InstallationEvent extends MongoBaseModel {
   installationId: number;
   account: AccountEmbed;
@@ -347,6 +361,7 @@ export interface MongoStores {
   prs: MongoSubscribeStore<ReviewflowPr>;
   installationsEvents: MongoStore<InstallationEvent>;
   personalTokens: MongoSubscribeStore<PersonalToken>;
+  authSessions: MongoStore<AuthSession>;
   // prEvents: MongoStore<PrEventsModel>;
 }
 
@@ -550,6 +565,12 @@ export default function init(): InitializedMongoStores {
     await coll.createIndex({ userId: 1, created: -1 });
   });
 
+  const authSessions = new MongoStore<AuthSession>(connection, "authSessions");
+  const authSessionsReady = authSessions.collection.then(async (coll) => {
+    await coll.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+    await coll.createIndex({ userId: 1 });
+  });
+
   const ready = Promise.all([
     userDmSettingsReady,
     usersReady,
@@ -562,6 +583,7 @@ export default function init(): InitializedMongoStores {
     labelsReady,
     installationsEventsReady,
     personalTokensReady,
+    authSessionsReady,
   ]).then(() => undefined);
 
   // return { connection, prEvents };
@@ -581,5 +603,6 @@ export default function init(): InitializedMongoStores {
     prs: createMongoSubscribeStore(prs),
     installationsEvents,
     personalTokens: createMongoSubscribeStore(personalTokens),
+    authSessions,
   };
 }

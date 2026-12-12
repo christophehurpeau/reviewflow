@@ -63,7 +63,7 @@ export default function slackConnect(
 
   router.get("/slack-connect", async (req: Request, res: Response, next) => {
     try {
-      const user = await getUser(req, res);
+      const user = await getUser(mongoStores, req, res);
       if (!user) return;
 
       const orgId = Number(req.query.orgId);
@@ -110,7 +110,7 @@ export default function slackConnect(
 
   router.get("/slack-install", async (req: Request, res: Response, next) => {
     try {
-      const user = await getUser(req, res);
+      const user = await getUser(mongoStores, req, res);
       if (!user) return;
 
       const orgId = Number(req.query.orgId);
@@ -144,7 +144,7 @@ export default function slackConnect(
 
   router.get("/slack-connect-response", async (req, res, next) => {
     try {
-      const user = await getUser(req, res);
+      const user = await getUser(mongoStores, req, res);
       if (!user) return;
 
       const code: string = req.query.code as string;

@@ -5,6 +5,7 @@ import express from "express";
 import { authCookieName, signAuthCookie } from "../auth/authCookie.ts";
 import { slackOAuth2Version2 } from "../auth/slack.ts";
 import { callApp } from "../tests/callRouter.ts";
+import { createFakeAuthSessions } from "../tests/fakeAuthSessions.ts";
 import slackConnect, { slackOAuthNonceCookie } from "./slack-connect.ts";
 
 vi.mock("../botApi.ts", () => ({
@@ -17,6 +18,7 @@ const userId = 42;
 const orgId = 7;
 
 const partialUpdateOne = vi.fn(() => Promise.resolve());
+const fakeAuthSessions = createFakeAuthSessions();
 
 const createApp = ({
   orgMember,
@@ -24,6 +26,7 @@ const createApp = ({
   orgMember?: Partial<OrgMember>;
 }): express.Express => {
   const mongoStores = {
+    ...fakeAuthSessions.mongoStores,
     orgs: {
       findByKey: () =>
         Promise.resolve({ _id: orgId, login: "reviewflow", slackTeamId: "T1" }),
@@ -48,6 +51,7 @@ const authenticatedHeaders = async (
   extraCookies = "",
 ): Promise<Record<string, string>> => {
   const token = await signAuthCookie(
+    fakeAuthSessions.mongoStores as MongoStores,
     { id: userId, login: "someone", accessToken: "gh-token", time: 0 },
     userAgent,
   );

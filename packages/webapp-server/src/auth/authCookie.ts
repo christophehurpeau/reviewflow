@@ -1,5 +1,7 @@
 import { promisify } from "node:util";
+import type { AuthSession, MongoStores } from "@reviewflow/core";
 import jsonwebtoken from "jsonwebtoken";
+import { isGithubTokenGranted, revokeGithubToken } from "./githubToken.ts";
 
 if (!process.env.AUTH_SECRET_KEY) {
   throw new Error("Missing env variable: AUTH_SECRET_KEY");
@@ -15,11 +17,24 @@ export const authCookieName = "auth_gh";
 export const secureCookie =
   !!process.env.SECURE_COOKIE && process.env.SECURE_COOKIE !== "false";
 
+const tokenTtlSeconds = 10 * 24 * 60 * 60;
+
+/**
+ * How long github's answer on the access token is trusted: revoking the
+ * reviewflow grant on github ends the session within this delay.
+ */
+export const githubTokenCheckIntervalMs = 60 * 60 * 1000;
+
 export interface AuthInfo {
   id: number;
   login: string;
   accessToken: string;
   time: number;
+}
+
+export interface SessionAuthInfo extends AuthInfo {
+  /** the `jti` of the token, which is the key of its `authSessions` document */
+  sessionId: string;
 }
 
 /**
@@ -39,32 +54,132 @@ const audienceFor = (userAgent: string | undefined): string =>
  */
 export const vscodeUserAgent = "reviewflow:vscode";
 
-export const signAuthToken = (
+/**
+ * Every token is backed by a session: the signature proves who issued it, the
+ * session that it was not ended since (sign out, grant revoked on github).
+ */
+export const signAuthToken = async (
+  mongoStores: MongoStores,
   authInfo: AuthInfo,
   audience: string,
-): Promise<string> =>
-  signPromisified(authInfo, authSecretKey, {
-    algorithm: "HS512",
-    audience,
-    expiresIn: "10 days",
+): Promise<string> => {
+  const now = Date.now();
+  const session = await mongoStores.authSessions.insertOne({
+    userId: authInfo.id,
+    client: audience === vscodeUserAgent ? "editor" : "browser",
+    expiresAt: new Date(now + tokenTtlSeconds * 1000),
+    githubTokenCheckedAt: new Date(now),
   });
+  return signPromisified(
+    {
+      id: authInfo.id,
+      login: authInfo.login,
+      accessToken: authInfo.accessToken,
+      time: authInfo.time,
+    } satisfies AuthInfo,
+    authSecretKey,
+    {
+      algorithm: "HS512",
+      audience,
+      expiresIn: tokenTtlSeconds,
+      jwtid: session._id,
+    },
+  );
+};
 
 export const signAuthCookie = (
+  mongoStores: MongoStores,
   authInfo: AuthInfo,
   userAgent: string | undefined,
-): Promise<string> => signAuthToken(authInfo, audienceFor(userAgent));
+): Promise<string> =>
+  signAuthToken(mongoStores, authInfo, audienceFor(userAgent));
 
-export const verifyAuthCookie = async (
+/** signature, audience and expiry only: whether its session still exists is not checked */
+const readAuthToken = async (
   token: string,
   userAgent: string | undefined,
-): Promise<AuthInfo | undefined> => {
+): Promise<SessionAuthInfo | undefined> => {
   try {
-    const authInfo: AuthInfo = await verifyPromisified(token, authSecretKey, {
+    const payload = (await verifyPromisified(token, authSecretKey, {
       algorithm: "HS512",
       audience: audienceFor(userAgent),
-    });
-    return authInfo.id ? authInfo : undefined;
+    })) as AuthInfo & { jti?: unknown };
+    // a token signed before sessions existed has no jti, and cannot be ended
+    if (!payload.id || typeof payload.jti !== "string") return undefined;
+    return {
+      id: payload.id,
+      login: payload.login,
+      accessToken: payload.accessToken,
+      time: payload.time,
+      sessionId: payload.jti,
+    };
   } catch {
     return undefined;
   }
+};
+
+const isGrantStillValid = async (
+  mongoStores: MongoStores,
+  session: AuthSession,
+  accessToken: string,
+): Promise<boolean> => {
+  const now = Date.now();
+  if (
+    now - session.githubTokenCheckedAt.getTime() <
+    githubTokenCheckIntervalMs
+  ) {
+    return true;
+  }
+
+  const granted = await isGithubTokenGranted(accessToken);
+  if (granted === false) {
+    await mongoStores.authSessions.deleteByKey(session._id);
+    return false;
+  }
+  // github could not tell: asked again on the next use rather than signing
+  // everyone out while it is down
+  if (granted) {
+    await mongoStores.authSessions.partialUpdateByKey(session._id, {
+      $set: { githubTokenCheckedAt: new Date(now) },
+    });
+  }
+  return true;
+};
+
+export const verifyAuthCookie = async (
+  mongoStores: MongoStores,
+  token: string,
+  userAgent: string | undefined,
+): Promise<SessionAuthInfo | undefined> => {
+  const authInfo = await readAuthToken(token, userAgent);
+  if (!authInfo) return undefined;
+
+  const session = await mongoStores.authSessions.findByKey(authInfo.sessionId, {
+    userId: authInfo.id,
+  });
+  if (!session) return undefined;
+
+  if (!(await isGrantStillValid(mongoStores, session, authInfo.accessToken))) {
+    return undefined;
+  }
+  return authInfo;
+};
+
+/**
+ * Ends the session of this token for every copy of it, and revokes the github
+ * access token it carries, which would otherwise stay usable by whoever read
+ * it out of the jwt.
+ */
+export const endAuthSession = async (
+  mongoStores: MongoStores,
+  token: string,
+  userAgent: string | undefined,
+): Promise<void> => {
+  const authInfo = await readAuthToken(token, userAgent);
+  if (!authInfo) return;
+
+  await mongoStores.authSessions.deleteByKey(authInfo.sessionId, {
+    userId: authInfo.id,
+  });
+  await revokeGithubToken(authInfo.accessToken);
 };

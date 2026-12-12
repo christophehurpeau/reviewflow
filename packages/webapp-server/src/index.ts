@@ -95,7 +95,7 @@ const wsServer = createWsServer(
   "/ws",
   createResourcesServerService(resourcesContext, subscriptionSlots),
   async (request) => {
-    const user = await getAuthenticatedUser(request);
+    const user = await getAuthenticatedUser(mongoStores, request);
     // when the user opens the app, so a revoked slack sign-in asks to sign in again
     if (user) {
       checkSlackUserTokens(user.id).catch((error: unknown) => {

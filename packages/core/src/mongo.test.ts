@@ -70,6 +70,16 @@ describe("mongo stores on a real mongod", () => {
     );
   });
 
+  it("expires auth sessions on their expiresAt and indexes them on their owner", async () => {
+    const indexes = await stores.db.collection("authSessions").indexes();
+    expect(indexes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "expiresAt_1", expireAfterSeconds: 0 }),
+        expect.objectContaining({ name: "userId_1" }),
+      ]),
+    );
+  });
+
   it("rejects a second personal token with the same hash", async () => {
     const token = {
       userId: 42,

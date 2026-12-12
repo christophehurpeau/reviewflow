@@ -1,8 +1,10 @@
 import { Octokit } from "@octokit/rest";
+import type { MongoStores } from "@reviewflow/core";
 import type { Request, Response, Router } from "express";
-import type { AuthInfo } from "../auth/authCookie.ts";
+import type { SessionAuthInfo } from "../auth/authCookie.ts";
 import {
   authCookieName,
+  endAuthSession,
   secureCookie,
   signAuthCookie,
   verifyAuthCookie,
@@ -55,21 +57,30 @@ const createRedirectUri = (req: Request): string => {
   return `${host}/app/login-response`;
 };
 
-const getAuthInfoFromCookie = async (
-  req: Request,
-  res: Response,
-): Promise<AuthInfo | undefined> => {
-  const cookie: string | undefined = req.cookies[authCookieName];
-  if (cookie) {
-    const authInfo = await verifyAuthCookie(cookie, req.headers["user-agent"]);
-    if (authInfo) return authInfo;
-  }
-
+const clearAuthCookie = (res: Response): void => {
   res.clearCookie(authCookieName, {
     httpOnly: true,
     secure: secureCookie,
     sameSite: "lax",
   });
+};
+
+const getAuthInfoFromCookie = async (
+  mongoStores: MongoStores,
+  req: Request,
+  res: Response,
+): Promise<SessionAuthInfo | undefined> => {
+  const cookie: string | undefined = req.cookies[authCookieName];
+  if (cookie) {
+    const authInfo = await verifyAuthCookie(
+      mongoStores,
+      cookie,
+      req.headers["user-agent"],
+    );
+    if (authInfo) return authInfo;
+  }
+
+  clearAuthCookie(res);
   return undefined;
 };
 
@@ -78,13 +89,14 @@ function createApi(accessToken: string): Octokit {
 }
 
 export const getUser = async (
+  mongoStores: MongoStores,
   req: Request,
   res: Response,
 ): Promise<{
-  authInfo: AuthInfo;
+  authInfo: SessionAuthInfo;
   api: Octokit;
 } | null> => {
-  const authInfo = await getAuthInfoFromCookie(req, res);
+  const authInfo = await getAuthInfoFromCookie(mongoStores, req, res);
   if (!authInfo) {
     res.redirect("/app/login");
     return null;
@@ -110,7 +122,7 @@ const sendLoginError = (
   res.redirect(webappUrl("/", { error }));
 };
 
-export default function auth(router: Router): void {
+export default function auth(router: Router, mongoStores: MongoStores): void {
   router.get("/login", async (req: Request, res: Response, next) => {
     try {
       // the editor holds no cookie, so a session this browser happens to have
@@ -120,7 +132,10 @@ export default function auth(router: Router): void {
           ? req.query.state
           : undefined;
 
-      if (!vscodeState && (await getAuthInfoFromCookie(req, res))) {
+      if (
+        !vscodeState &&
+        (await getAuthInfoFromCookie(mongoStores, req, res))
+      ) {
         res.redirect(webappUrl("/"));
         return;
       }
@@ -148,13 +163,14 @@ export default function auth(router: Router): void {
     }
   });
 
-  router.get("/logout", (req, res, next) => {
+  // clearing the cookie alone would leave any copy of it valid until it expires
+  router.get("/logout", async (req, res, next) => {
     try {
-      res.clearCookie(authCookieName, {
-        httpOnly: true,
-        secure: secureCookie,
-        sameSite: "lax",
-      });
+      const cookie: string | undefined = req.cookies[authCookieName];
+      if (cookie) {
+        await endAuthSession(mongoStores, cookie, req.headers["user-agent"]);
+      }
+      clearAuthCookie(res);
       res.redirect(webappUrl("/", { loggedOut: "1" }));
     } catch (error) {
       next(error);
@@ -212,13 +228,17 @@ export default function auth(router: Router): void {
       if (vscodeState) {
         res.send(
           renderEditorHandoffPage(
-            await createVscodeRedirect(authInfo, vscodeState),
+            await createVscodeRedirect(mongoStores, authInfo, vscodeState),
           ),
         );
         return;
       }
 
-      const token = await signAuthCookie(authInfo, req.headers["user-agent"]);
+      const token = await signAuthCookie(
+        mongoStores,
+        authInfo,
+        req.headers["user-agent"],
+      );
 
       res.cookie(authCookieName, token, {
         httpOnly: true,

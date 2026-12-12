@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { MongoStores } from "@reviewflow/core";
 import type { AuthInfo } from "../auth/authCookie.ts";
 import { verifyAuthCookie, vscodeUserAgent } from "../auth/authCookie.ts";
+import { createFakeAuthSessions } from "../tests/fakeAuthSessions.ts";
 import type { VscodeAuthState } from "./vscode-auth.ts";
 import {
   buildVscodeAuthState,
@@ -17,6 +19,9 @@ const authInfo: AuthInfo = {
   accessToken: "gh-token",
   time: 0,
 };
+
+const fakeAuthSessions = createFakeAuthSessions();
+const mongoStores = fakeAuthSessions.mongoStores as MongoStores;
 
 const authState = (scheme = "vscode"): VscodeAuthState => ({
   client: "vscode",
@@ -67,7 +72,9 @@ describe("parseVscodeAuthState", () => {
 
 describe("createVscodeRedirect", () => {
   it("addresses the extension by its published id", async () => {
-    const url = new URL(await createVscodeRedirect(authInfo, authState()));
+    const url = new URL(
+      await createVscodeRedirect(mongoStores, authInfo, authState()),
+    );
 
     expect(url.protocol).toBe("vscode:");
     expect(url.host).toBe("christophehurpeau.reviewflow-vscode");
@@ -76,7 +83,11 @@ describe("createVscodeRedirect", () => {
 
   it("answers on the editor build that asked", async () => {
     const url = new URL(
-      await createVscodeRedirect(authInfo, authState("vscode-insiders")),
+      await createVscodeRedirect(
+        mongoStores,
+        authInfo,
+        authState("vscode-insiders"),
+      ),
     );
 
     expect(url.protocol).toBe("vscode-insiders:");
@@ -84,7 +95,11 @@ describe("createVscodeRedirect", () => {
   });
 
   it("hands back a code and the editor's own nonce, never the token", async () => {
-    const redirect = await createVscodeRedirect(authInfo, authState());
+    const redirect = await createVscodeRedirect(
+      mongoStores,
+      authInfo,
+      authState(),
+    );
     const url = new URL(redirect);
 
     expect(url.searchParams.get("state")).toBe("nonce");
@@ -93,16 +108,43 @@ describe("createVscodeRedirect", () => {
   });
 
   it("signs a token the websocket handshake accepts", async () => {
-    const redirect = await createVscodeRedirect(authInfo, authState());
+    const redirect = await createVscodeRedirect(
+      mongoStores,
+      authInfo,
+      authState(),
+    );
     const token = redeemCode(codeOf(redirect));
 
     await expect(
-      verifyAuthCookie(token!, vscodeUserAgent),
+      verifyAuthCookie(mongoStores, token!, vscodeUserAgent),
     ).resolves.toMatchObject({ id: 42, login: "someone" });
   });
 
+  it("records the token as an editor session", async () => {
+    const redirect = await createVscodeRedirect(
+      mongoStores,
+      authInfo,
+      authState(),
+    );
+    const token = redeemCode(codeOf(redirect));
+    const verified = await verifyAuthCookie(
+      mongoStores,
+      token!,
+      vscodeUserAgent,
+    );
+
+    expect(fakeAuthSessions.sessions.get(verified!.sessionId)).toMatchObject({
+      userId: 42,
+      client: "editor",
+    });
+  });
+
   it("burns the code after one use", async () => {
-    const redirect = await createVscodeRedirect(authInfo, authState());
+    const redirect = await createVscodeRedirect(
+      mongoStores,
+      authInfo,
+      authState(),
+    );
     const code = codeOf(redirect);
 
     expect(redeemCode(code)).toBeTruthy();

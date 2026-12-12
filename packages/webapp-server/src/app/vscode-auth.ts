@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { MongoStores } from "@reviewflow/core";
 import type { Request, Response, Router } from "express";
 import type { AuthInfo } from "../auth/authCookie.ts";
 import { signAuthToken, vscodeUserAgent } from "../auth/authCookie.ts";
@@ -106,13 +107,14 @@ const buildEditorUrl = (
 };
 
 export const createVscodeRedirect = async (
+  mongoStores: MongoStores,
   authInfo: AuthInfo,
   authState: VscodeAuthState,
 ): Promise<string> => {
   const now = Date.now();
   dropExpiredTokens(now);
 
-  const token = await signAuthToken(authInfo, vscodeUserAgent);
+  const token = await signAuthToken(mongoStores, authInfo, vscodeUserAgent);
   const code = randomUUID();
   pendingTokens.set(code, { token, expiresAt: now + codeTtlMs });
 

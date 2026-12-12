@@ -12,9 +12,9 @@ import vscodeAuth from "./app/vscode-auth.ts";
  */
 export default function appRouter({ mongoStores }: ResourcesContext): Router {
   const router = Router();
-  auth(router);
+  auth(router, mongoStores);
   vscodeAuth(router);
   slackConnect(router, mongoStores);
-  legacyRedirects(router);
+  legacyRedirects(router, mongoStores);
   return router;
 }
