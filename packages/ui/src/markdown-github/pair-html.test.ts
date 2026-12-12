@@ -158,6 +158,25 @@ describe("pairGithubHtml", () => {
     ]);
   });
 
+  it("drops the tags opened past 100 deep and keeps their text", () => {
+    const paragraph = first(pair(`x ${"<span>a".repeat(5000)}`).children);
+    if (paragraph.type !== "paragraph") throw new Error("not a paragraph");
+    let depth = 0;
+    let children: GhBlockNode[] = paragraph.children;
+    for (
+      let last = children.at(-1);
+      last?.type === "element";
+      last = children.at(-1)
+    ) {
+      depth++;
+      children = last.children;
+    }
+    expect(depth).toBe(100);
+    expect(
+      children.map((node) => (node.type === "text" ? node.value : "")).join(""),
+    ).toBe("a".repeat(4901));
+  });
+
   it("still pairs a tag that follows a leading comment", () => {
     const { children } = pair("<!-- c --><details>\n\nbody\n\n</details>");
     expect(children).toMatchObject([{ type: "element", tag: "details" }]);

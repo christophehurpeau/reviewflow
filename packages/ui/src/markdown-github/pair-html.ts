@@ -162,6 +162,14 @@ const trimEdges = (children: GhBlockNode[]): void => {
   if (last?.type === "text") last.value = last.value.trimEnd();
 };
 
+/**
+ * The open tags are replayed into a new parser for every html node of the run,
+ * so a body of thousands of unclosed tags would cost the square of their count
+ * and render as a tree too deep to walk. A tag opened past this depth is
+ * dropped, its content kept in the deepest element.
+ */
+const maxOpenTags = 100;
+
 /** A stack of open tags over one run of siblings. */
 const createBuilder = (blockContext: boolean, options: PairHtmlOptions) => {
   const root: Frame = { tag: "", attrs: {}, children: [] };
@@ -206,6 +214,7 @@ const createBuilder = (blockContext: boolean, options: PairHtmlOptions) => {
         if (token.kind === "text") {
           addText(token.value);
         } else if (token.kind === "open") {
+          if (stack.length > maxOpenTags) return;
           stack.push({ tag: token.tag, attrs: token.attrs, children: [] });
         } else {
           // A stray close has no open tag to match and is ignored; one that
