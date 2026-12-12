@@ -3,6 +3,7 @@ import {
   DEFAULT_AUTO_APPROVE_LABEL_ALLOWED_FILES,
   collectRuntimeDependencyNames,
   getFilesIneligibilityReason,
+  getHeadRefActivitiesIneligibilityReason,
   getPackageJsonIneligibilityReason,
   getTypedPackageName,
 } from "./autoApproveLabelChanges.ts";
@@ -38,6 +39,94 @@ describe("getFilesIneligibilityReason", () => {
         DEFAULT_AUTO_APPROVE_LABEL_ALLOWED_FILES,
       ),
     ).toBe("`scripts/x.json` is not among the files allowed to change");
+  });
+});
+
+describe("getHeadRefActivitiesIneligibilityReason", () => {
+  type Activity = [type: string, actor?: string, after?: string];
+
+  const check = (activities: Activity[]) =>
+    getHeadRefActivitiesIneligibilityReason({
+      activities: activities.map(([activityType, actorLogin, after]) => ({
+        activityType,
+        actorLogin,
+        after: after ?? "previous",
+      })),
+      headSha: "head",
+      authors: ["renovate[bot]"],
+      isThisBotLogin: (login) => login === "reviewflow[bot]",
+    });
+
+  test.each<{ name: string; activities: Activity[] }>([
+    {
+      name: "a branch renovate created",
+      activities: [["branch_creation", "renovate[bot]", "head"]],
+    },
+    {
+      name: "a branch this bot updated after renovate force-pushed it",
+      activities: [
+        ["push", "reviewflow[bot]", "head"],
+        ["force_push", "renovate[bot]"],
+      ],
+    },
+    {
+      name: "a branch renovate force-pushed after someone pushed to it",
+      activities: [
+        ["force_push", "renovate[bot]", "head"],
+        ["push", "human"],
+        ["branch_creation", "renovate[bot]"],
+      ],
+    },
+  ])("accepts $name", ({ activities }) => {
+    expect(check(activities)).toBe(null);
+  });
+
+  test.each<{ name: string; activities: Activity[]; reason: string }>([
+    {
+      name: "a head someone else force-pushed",
+      activities: [
+        ["force_push", "human", "head"],
+        ["branch_creation", "renovate[bot]"],
+      ],
+      reason: "the branch was pushed by someone other than `renovate[bot]`",
+    },
+    {
+      name: "a branch someone pushed to before this bot updated it",
+      activities: [
+        ["push", "reviewflow[bot]", "head"],
+        ["push", "human"],
+        ["branch_creation", "renovate[bot]"],
+      ],
+      reason: "the branch was pushed by someone other than `renovate[bot]`",
+    },
+    {
+      name: "a push without an actor",
+      activities: [
+        ["push", undefined, "head"],
+        ["branch_creation", "renovate[bot]"],
+      ],
+      reason: "the branch was pushed by someone other than `renovate[bot]`",
+    },
+    {
+      name: "a head the last push does not lead to",
+      activities: [["branch_creation", "renovate[bot]", "another-head"]],
+      reason: "the pushes to the branch could not be matched to its head",
+    },
+    {
+      name: "a branch without any activity",
+      activities: [],
+      reason: "the pushes to the branch could not be matched to its head",
+    },
+    {
+      name: "pushes that do not go back to the last reset of the branch",
+      activities: [
+        ["push", "reviewflow[bot]", "head"],
+        ["push", "reviewflow[bot]"],
+      ],
+      reason: "too many pushes to the branch to check them",
+    },
+  ])("refuses $name", ({ activities, reason }) => {
+    expect(check(activities)).toBe(reason);
   });
 });
 

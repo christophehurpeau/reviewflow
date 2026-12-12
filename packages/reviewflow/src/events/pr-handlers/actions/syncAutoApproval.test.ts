@@ -299,7 +299,13 @@ describe("syncAutoApproval", () => {
       commits?: unknown[];
       files?: { filename: string; status: string }[];
       headPackageJson?: Record<string, unknown>;
+      headRefActivities?: unknown[];
     }
+
+    const createHeadRefActivity = (
+      activityType: string,
+      actor: typeof botUser,
+    ) => ({ activity_type: activityType, actor, after: "head" });
 
     const createCheckedContext = ({
       reviews: contextReviews = [],
@@ -312,6 +318,9 @@ describe("syncAutoApproval", () => {
         ...basePackageJson,
         devDependencies: { react: "^19.0.0", vitest: "^4.1.1" },
       },
+      headRefActivities = [
+        createHeadRefActivity("branch_creation", renovateUser),
+      ],
     }: CheckedContextOptions) => {
       const listReviews = vi.fn();
       const createReview = vi.fn();
@@ -338,6 +347,8 @@ describe("syncAutoApproval", () => {
             pulls: { listReviews, createReview },
             repos: {
               compareCommitsWithBasehead,
+              listActivities: () =>
+                Promise.resolve({ data: headRefActivities }),
               getContent: ({ ref }: { ref: string }) =>
                 Promise.resolve({
                   data: {
@@ -447,6 +458,13 @@ describe("syncAutoApproval", () => {
           ],
         },
         reason: "a commit not signed by GitHub was pushed",
+      },
+      {
+        name: "a squash commit of renovate someone else force-pushed",
+        options: {
+          headRefActivities: [createHeadRefActivity("force_push", humanUser)],
+        },
+        reason: "the branch was pushed by someone other than `renovate[bot]`",
       },
       {
         name: "a file outside the allowed ones",

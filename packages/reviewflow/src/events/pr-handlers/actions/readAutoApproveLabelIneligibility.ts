@@ -4,17 +4,41 @@ import type { EventsWithRepository } from "../../../context/repoContext";
 import { isThisBotLogin } from "../../../utils/github/isBotUser.ts";
 import type { ProbotEvent } from "../../probot-types";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData";
-import type { PackageJson } from "./utils/autoApproveLabelChanges.ts";
+import type {
+  HeadRefActivity,
+  PackageJson,
+} from "./utils/autoApproveLabelChanges.ts";
 import {
   DEFAULT_AUTO_APPROVE_LABEL_ALLOWED_FILES,
   collectRuntimeDependencyNames,
   getCommitsIneligibilityReason,
   getFilesIneligibilityReason,
+  getHeadRefActivitiesIneligibilityReason,
   getPackageJsonIneligibilityReason,
 } from "./utils/autoApproveLabelChanges.ts";
 
 /** the compare api returns at most this many files, without paginating them */
 const COMPARE_MAX_FILES = 300;
+
+/** renovate resets its branch on every update, which ends the pushes to read */
+const HEAD_REF_MAX_ACTIVITIES = 100;
+
+const readHeadRefActivities = async <Name extends EventsWithRepository>(
+  context: ProbotEvent<Name>,
+  headRef: string,
+): Promise<HeadRefActivity[]> => {
+  const { data: activities } = await context.octokit.rest.repos.listActivities(
+    context.repo({
+      ref: `refs/heads/${headRef}`,
+      per_page: HEAD_REF_MAX_ACTIVITIES,
+    }),
+  );
+  return activities.map((activity) => ({
+    activityType: activity.activity_type,
+    actorLogin: activity.actor?.login,
+    after: activity.after,
+  }));
+};
 
 const isPackageJsonPath = (path: string): boolean =>
   posix.basename(path) === "package.json" &&
@@ -100,6 +124,14 @@ const readIneligibilityReason = async <Name extends EventsWithRepository>({
     isThisBotLogin,
   });
   if (commitsReason) return commitsReason;
+
+  const headRefActivitiesReason = getHeadRefActivitiesIneligibilityReason({
+    activities: await readHeadRefActivities(context, pullRequest.head.ref),
+    headSha: pullRequest.head.sha,
+    authors,
+    isThisBotLogin,
+  });
+  if (headRefActivitiesReason) return headRefActivitiesReason;
 
   const filesReason = getFilesIneligibilityReason(
     files.map((file) => ({

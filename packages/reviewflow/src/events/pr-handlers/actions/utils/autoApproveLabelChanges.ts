@@ -56,6 +56,56 @@ export const getCommitsIneligibilityReason = ({
   return null;
 };
 
+export interface HeadRefActivity {
+  activityType: string;
+  actorLogin: string | undefined;
+  after: string;
+}
+
+interface GetHeadRefActivitiesIneligibilityReasonParams {
+  /** newest first, as GitHub lists them */
+  activities: HeadRefActivity[];
+  headSha: string;
+  authors: string[];
+  isThisBotLogin: (login: string) => boolean;
+}
+
+/** they replace what the branch held, instead of adding to it */
+const BRANCH_RESET_ACTIVITY_TYPES = new Set(["branch_creation", "force_push"]);
+
+/**
+ * A commit authored by one of `authors` and signed by GitHub is also what the
+ * squash merge of one of their pull requests gives, whatever was pushed on it.
+ * Who pushed to the branch since it was last reset is what ties its head to
+ * them.
+ */
+export const getHeadRefActivitiesIneligibilityReason = ({
+  activities,
+  headSha,
+  authors,
+  isThisBotLogin,
+}: GetHeadRefActivitiesIneligibilityReasonParams): string | null => {
+  if (activities[0]?.after !== headSha) {
+    return "the pushes to the branch could not be matched to its head";
+  }
+  const lastResetIndex = activities.findIndex(({ activityType }) =>
+    BRANCH_RESET_ACTIVITY_TYPES.has(activityType),
+  );
+  if (lastResetIndex === -1) {
+    return "too many pushes to the branch to check them";
+  }
+  const isPushedBySomeoneElse = activities
+    .slice(0, lastResetIndex + 1)
+    .some(
+      ({ actorLogin }) =>
+        !actorLogin ||
+        (!authors.includes(actorLogin) && !isThisBotLogin(actorLogin)),
+    );
+  return isPushedBySomeoneElse
+    ? `the branch was pushed by someone other than ${formatNames(authors)}`
+    : null;
+};
+
 export interface ChangedFile {
   filename: string;
   previousFilename?: string;
