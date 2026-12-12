@@ -219,13 +219,13 @@ describe("answered review requests", () => {
   });
 
   it("is not a review request in any other bucket", () => {
-    const { board } = withoutAnsweredReviewRequests(requesting(), [reviewed]);
+    const board = withoutAnsweredReviewRequests(requesting().board, [reviewed]);
     expect(isReviewRequestOnBoard(board, reviewed)).toBe(false);
     expect(isPullRequestOnBoard(board, reviewed)).toBe(true);
   });
 
   it("drops answered pull requests from the review request buckets only, totals with them", () => {
-    const { board } = withoutAnsweredReviewRequests(requesting(), [reviewed]);
+    const board = withoutAnsweredReviewRequests(requesting().board, [reviewed]);
     expect(
       board?.groups.map((g) =>
         g.buckets.map((bucket) => ({
@@ -256,10 +256,38 @@ describe("answered review requests", () => {
   });
 
   it("answers the board as is when nothing was answered", () => {
-    const response = requesting();
-    expect(withoutAnsweredReviewRequests(response, [])).toBe(response);
-    const empty = { board: null, viewer: "me" };
-    expect(withoutAnsweredReviewRequests(empty, [reviewed])).toBe(empty);
+    const { board } = requesting();
+    expect(withoutAnsweredReviewRequests(board, [])).toBe(board);
+    expect(withoutAnsweredReviewRequests(null, [reviewed])).toBeNull();
+  });
+
+  it("keeps the fields a host adds to its board, its rows and its buckets", () => {
+    const hostBoard = {
+      fetchedAt: "2026-10-18T10:00:00.000Z",
+      groups: [
+        {
+          key: "requesting-attention",
+          buckets: [
+            {
+              key: "requested-reviews",
+              total: 2,
+              prs: [
+                { ownerRepo: "owner/repo", number: 1, taskId: "t1" },
+                { ownerRepo: "owner/repo", number: 2, taskId: null },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const filtered = withoutAnsweredReviewRequests(hostBoard, [reviewed]);
+    expect(filtered?.fetchedAt).toBe(hostBoard.fetchedAt);
+    expect(filtered?.groups[0]?.key).toBe("requesting-attention");
+    expect(filtered?.groups[0]?.buckets[0]).toEqual({
+      key: "requested-reviews",
+      total: 1,
+      prs: [{ ownerRepo: "owner/repo", number: 2, taskId: null }],
+    });
   });
 });
 

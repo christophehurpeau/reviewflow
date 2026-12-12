@@ -9,14 +9,16 @@ import type {
   ReviewflowPrDetail,
   ReviewflowStreamEvent,
 } from "@reviewflow/sdk";
-import { boardReadDelayMs, fail, lingerMs } from "@reviewflow/sdk";
+import {
+  answeredReviewHoldMs,
+  boardReadDelayMs,
+  fail,
+  lingerMs,
+} from "@reviewflow/sdk";
 import { createMemoryCredentialKey } from "./credentials/memoryKey.test-utils.ts";
 import { createFileCredentialStore } from "./credentials/store.ts";
 import { heartbeatMs } from "./eventStream.ts";
-import {
-  answeredReviewHoldMs,
-  createReviewflowService,
-} from "./reviewflowService.ts";
+import { createReviewflowService } from "./reviewflowService.ts";
 import { routeApiRequest } from "./routes.ts";
 import type { PullRequestOperations, RouteDeps } from "./routes.ts";
 

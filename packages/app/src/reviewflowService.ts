@@ -15,6 +15,7 @@ import type {
 import {
   applyStreamEvent,
   assembleBoard,
+  createAnsweredReviewHolds,
   createReviewflowClient,
   createReviewflowFollower,
   isReviewRequestOnBoard,
@@ -49,15 +50,6 @@ export interface SetReviewflowTokenRequest {
 }
 
 export const tokenRefusedCode = "ERR_REVIEWFLOW_TOKEN_REFUSED";
-
-/** how long a review request answered here stays off the board when reviewflow never drops it */
-export const answeredReviewHoldMs = 2 * 60_000;
-
-interface AnsweredReview {
-  ref: PullRequestRef;
-  /** epoch ms */
-  heldUntil: number;
-}
 
 export interface ReviewflowService {
   status: () => ReviewflowConnectionStatus;
@@ -120,7 +112,6 @@ export const createReviewflowService = ({
   now = () => new Date(),
 }: ReviewflowServiceOptions = {}): ReviewflowService => {
   let snapshot: ReviewflowBoardSnapshot = {};
-  let answeredReviews: AnsweredReview[] = [];
   let streamError: string | null = null;
   /** bumped when the token changes: a read started before belongs to the old one */
   let generation = 0;
@@ -156,22 +147,22 @@ export const createReviewflowService = ({
     return assembleBoard(snapshot, stored?.login ?? null, stored?.accounts);
   };
 
-  const boardResponse = (): ReviewflowBoardResponse => {
-    const time = now().getTime();
-    answeredReviews = answeredReviews.filter(
-      ({ heldUntil }) => heldUntil > time,
-    );
-    return withoutAnsweredReviewRequests(
-      readBoardResponse(),
-      answeredReviews.map(({ ref }) => ref),
-    );
-  };
+  const answeredReviews = createAnsweredReviewHolds({
+    viewer: () => connection().stored?.login ?? null,
+    isReviewRequested: (ref) =>
+      isReviewRequestOnBoard(readBoardResponse().board, ref),
+    now: () => now().getTime(),
+  });
 
-  const forgetReviewsReviewflowCaughtUpWith = (): void => {
-    const { board } = readBoardResponse();
-    answeredReviews = answeredReviews.filter(({ ref }) =>
-      isReviewRequestOnBoard(board, ref),
-    );
+  const boardResponse = (): ReviewflowBoardResponse => {
+    const response = readBoardResponse();
+    return {
+      ...response,
+      board: withoutAnsweredReviewRequests(
+        response.board,
+        answeredReviews.held(),
+      ),
+    };
   };
 
   const hub = createEventHub({
@@ -213,7 +204,7 @@ export const createReviewflowService = ({
         groups,
         fetchedAt: now().toISOString(),
       });
-      forgetReviewsReviewflowCaughtUpWith();
+      answeredReviews.forgetCaughtUp();
       emitBoard();
     },
     onBoardError: (account, message) => {
@@ -244,7 +235,7 @@ export const createReviewflowService = ({
     for (const { account, groups } of read.boards) {
       snapshot = withAccountBoard(snapshot, account, { groups, fetchedAt });
     }
-    forgetReviewsReviewflowCaughtUpWith();
+    answeredReviews.forgetCaughtUp();
     if (read.boards.length === 0 && read.errors.length > 0) {
       throw new Error(
         withoutToken(
@@ -288,7 +279,7 @@ export const createReviewflowService = ({
         store,
       );
       snapshot = {};
-      answeredReviews = [];
+      answeredReviews.clear();
       streamError = null;
       follower.restart();
       emitStatus();
@@ -300,7 +291,7 @@ export const createReviewflowService = ({
       generation++;
       writeReviewflowConnection(null, store);
       snapshot = {};
-      answeredReviews = [];
+      answeredReviews.clear();
       streamError = null;
       follower.restart();
       emitStatus();
@@ -328,15 +319,8 @@ export const createReviewflowService = ({
       return boardResponse();
     },
 
-    reviewSubmitted: ({ reviewer, ...ref }) => {
-      const { stored } = connection();
-      if (stored?.login?.toLowerCase() !== reviewer.toLowerCase()) return;
-      if (!isReviewRequestOnBoard(readBoardResponse().board, ref)) return;
-      answeredReviews.push({
-        ref,
-        heldUntil: now().getTime() + answeredReviewHoldMs,
-      });
-      emitBoard();
+    reviewSubmitted: (review) => {
+      if (answeredReviews.reviewSubmitted(review)) emitBoard();
     },
 
     closedPullRequests: async (account) => {

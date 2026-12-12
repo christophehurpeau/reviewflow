@@ -191,11 +191,16 @@ export const isPullRequestOnBoard = (
 ): boolean => findBoardPullRequest(board, ref) !== null;
 
 const requestedReviewsBucket = "requested-reviews";
-/** reviewflow's buckets of a review asked of the viewer, for the first time or again */
-const reviewRequestBuckets = new Set([
+/**
+ * reviewflow's buckets of a review asked of the viewer, for the first time or
+ * again: for a host that keeps the board where these helpers cannot read it
+ * (a database).
+ */
+export const reviewRequestBucketKeys: readonly string[] = [
   requestedReviewsBucket,
   "re-requested-reviews",
-]);
+];
+const reviewRequestBuckets = new Set(reviewRequestBucketKeys);
 
 /** the first reviews asked of the viewer for the first time, in the board's order */
 export const firstRequestedReviews = (
@@ -221,32 +226,44 @@ export const isReviewRequestOnBoard = (
     ),
   ) ?? false;
 
+/** what `withoutAnsweredReviewRequests` reads: a host's board may carry more */
+export interface ReviewflowBoardShape {
+  groups: {
+    buckets: {
+      key: string;
+      total: number;
+      prs: Pick<ReviewflowBoardPr, "number" | "ownerRepo">[];
+    }[];
+  }[];
+}
+
 /**
  * The board without the review requests the viewer answered after it was
- * read: reviewflow learns of a review from its webhook, seconds later.
+ * read (`createAnsweredReviewHolds`), totals lowered with them; every other
+ * bucket, and every field a host adds, is kept as is.
  */
-export const withoutAnsweredReviewRequests = (
-  response: ReviewflowBoardResponse,
+export const withoutAnsweredReviewRequests = <
+  Board extends ReviewflowBoardShape,
+>(
+  board: Board | null,
   answered: PullRequestRef[],
-): ReviewflowBoardResponse => {
-  if (response.board === null || answered.length === 0) return response;
-  const isAnswered = (pr: ReviewflowBoardPr): boolean =>
-    answered.some((ref) => isPullRequest(pr, ref));
+): Board | null => {
+  if (board === null || answered.length === 0) return board;
+  const isAnswered = (
+    pr: Pick<ReviewflowBoardPr, "number" | "ownerRepo">,
+  ): boolean => answered.some((ref) => isPullRequest(pr, ref));
   return {
-    ...response,
-    board: {
-      ...response.board,
-      groups: response.board.groups.map((group) => ({
-        ...group,
-        buckets: group.buckets.map((bucket) => {
-          if (!reviewRequestBuckets.has(bucket.key)) return bucket;
-          const prs = bucket.prs.filter((pr) => !isAnswered(pr));
-          const removed = bucket.prs.length - prs.length;
-          if (removed === 0) return bucket;
-          return { ...bucket, total: Math.max(0, bucket.total - removed), prs };
-        }),
-      })),
-    },
+    ...board,
+    groups: board.groups.map((group) => ({
+      ...group,
+      buckets: group.buckets.map((bucket) => {
+        if (!reviewRequestBuckets.has(bucket.key)) return bucket;
+        const prs = bucket.prs.filter((pr) => !isAnswered(pr));
+        const removed = bucket.prs.length - prs.length;
+        if (removed === 0) return bucket;
+        return { ...bucket, total: Math.max(0, bucket.total - removed), prs };
+      }),
+    })),
   };
 };
 
