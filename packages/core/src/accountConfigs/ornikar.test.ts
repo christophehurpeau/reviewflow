@@ -89,4 +89,38 @@ describe("parsePR.body", () => {
       ),
     ).toEqual(null);
   });
+  it("should keep the line following an empty title", () => {
+    expect(
+      ornikarConfig.parsePR?.body?.[0]?.createStatusInfo(
+        ["", "##\nThis is the context"],
+        {} as any,
+        false,
+        "repositoryName",
+      ),
+    ).toEqual(null);
+  });
+  it("should fail on a body made of empty titles", () => {
+    expect(
+      ornikarConfig.parsePR?.body?.[0]?.createStatusInfo(
+        ["", "##\n  ###\n# Title"],
+        {} as any,
+        false,
+        "repositoryName",
+      ),
+    ).toEqual({
+      type: "failure",
+      title: "Body has no meaningful content",
+      summary: "The PR body should not contains only titles and comments",
+    });
+  });
+  it("should run in linear time on a body of many blank lines", () => {
+    const start = performance.now();
+    ornikarConfig.parsePR?.body?.[0]?.createStatusInfo(
+      ["", `x${" \n".repeat(32_768)}`],
+      {} as any,
+      false,
+      "repositoryName",
+    );
+    expect(performance.now() - start).toBeLessThan(100);
+  });
 });

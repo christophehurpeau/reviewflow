@@ -139,7 +139,7 @@ const config: Config<"backends" | "frontends" | "ops"> = {
             };
           }
           const descriptionStripTitlesAndComments = description
-            .replace(/^\s*#+\s+.*/gm, "")
+            .replace(/^[ \t]*#+(?:[ \t].*)?$/gm, "")
             .replace(/<!--.*?-->|<!--[\s\S]*$/gs, "");
 
           if (!descriptionStripTitlesAndComments.trim()) {
