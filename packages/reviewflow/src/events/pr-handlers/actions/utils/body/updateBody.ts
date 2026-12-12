@@ -252,9 +252,13 @@ export const updateCommentBodyCommitsNotes = (
   commentBody: string,
   commitNotes?: string,
 ): string => {
+  // a function, so that a "$" in the notes is not read as a replacement pattern
   return commentBody.replace(
-    /(?:####? Commits Notes:.*?)?(####? Options:)/s,
-    !commitNotes ? "$1" : `### Commits Notes:\n\n${commitNotes}\n\n$1`,
+    /(?:^####? Commits Notes:.*?)?(^####? Options:)/ms,
+    (_match, optionsHeading: string) =>
+      !commitNotes
+        ? optionsHeading
+        : `### Commits Notes:\n\n${commitNotes}\n\n${optionsHeading}`,
   );
 };
 

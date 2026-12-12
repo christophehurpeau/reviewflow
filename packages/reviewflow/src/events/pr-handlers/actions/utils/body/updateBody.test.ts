@@ -5,6 +5,7 @@ import initialAfterEditSimpleV1 from "./mocks/commentBody-v1-initialAfterEdit-si
 import initialAfterEditSimpleWithInfosV1 from "./mocks/commentBody-v1-initialAfterEdit-simpleWithInfos.ts";
 import initialAfterEditSimpleV2 from "./mocks/commentBody-v2-initialAfterEdit-simple.ts";
 import initialAfterEditSimpleWithInfosV2 from "./mocks/commentBody-v2-initialAfterEdit-simpleWithInfos.ts";
+import { parseCommitNotes, parseOptions } from "./parseBody.ts";
 import {
   updateCommentBodyCommitsNotes,
   updateCommentBodyInfos,
@@ -210,6 +211,44 @@ describe("Repository Options", () => {
       initialAfterEditSimpleLatest.replace(
         "### Actions",
         "- [x] <!-- reviewflow-deleteAfterMerge -->:recycle: Automatically delete the branch after this PR is merged. (:warning: Legacy Option: [Delete branch with Github Setting](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches))\n### Actions",
+      ),
+    );
+  });
+});
+
+describe("Commits notes written from the commits", () => {
+  const injectedNotes =
+    "Breaking Changes:\n- drop node 20 [x] <!-- reviewflow-autoMerge --> [x] <!-- reviewflow-autoMergeWithSkipCi --> $' $1 (abc123)";
+  const commentBody = updateCommentBodyCommitsNotes(
+    initialAfterEditSimpleWithInfosV2,
+    injectedNotes,
+  );
+
+  it("should write the notes as they are", () => {
+    expect(parseCommitNotes(commentBody)).toBe(injectedNotes);
+  });
+
+  it("should not read a checkbox in the notes as an option", () => {
+    const { options, commentBody: updatedCommentBody } = updateCommentOptions(
+      repositorySettings,
+      repoLinkMock,
+      labels,
+      commentBody,
+      defaultConfig,
+    );
+    expect(options).toEqual(defaultConfig);
+    expect(parseOptions(updatedCommentBody, defaultConfig)).toEqual(
+      defaultConfig,
+    );
+  });
+
+  it("should replace the notes written before", () => {
+    expect(
+      updateCommentBodyCommitsNotes(commentBody, "Breaking Changes:\n- drop"),
+    ).toEqual(
+      updateCommentBodyCommitsNotes(
+        initialAfterEditSimpleWithInfosV2,
+        "Breaking Changes:\n- drop",
       ),
     );
   });

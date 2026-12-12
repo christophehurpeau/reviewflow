@@ -91,9 +91,12 @@ export const readCommitsAndUpdateInfos = async <
     breakingChangesCommits.length === 0
       ? ""
       : `Breaking Changes:\n${breakingChangesCommits
-          .map(({ commit, breakingChangesNotes }) =>
+          .flatMap(({ commit, breakingChangesNotes }) =>
             breakingChangesNotes.map(
-              (note) => `- ${note.text.replace("\n", " ")} (${commit.sha})`,
+              // one line per note, so that a note cannot start a heading
+              // or an option line of the comment
+              (note) =>
+                `- ${note.text.trim().replaceAll(/\s+/g, " ")} (${commit.sha})`,
             ),
           )
           .join("\n")}`,
