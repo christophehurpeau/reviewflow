@@ -139,6 +139,11 @@ export interface Config<TeamNames extends string = any> {
   prDefaultOptions: Options;
 
   botUsers?: string[];
+  /**
+   * Logins (`<app-slug>[bot]`) of the GitHub apps the maintainers installed
+   * whose approval counts. No other app's approval does, except reviewflow's.
+   */
+  trustedApprovalApps?: string[];
   teams: Record<TeamNames, Team>;
 
   labels: LabelsConfig;

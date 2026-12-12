@@ -3,7 +3,6 @@ import type {
   ReviewerWithState,
   ReviewsState,
 } from "../../../utils/github/pullRequest/reviews";
-import { isApprovalCounted } from "../../../utils/github/pullRequest/reviews.ts";
 
 const getKeyFromState = (
   state: ReviewerWithState["state"],
@@ -39,11 +38,14 @@ export function createEmptyReviews(): ReviewersGroupedByState {
 
 /**
  * `previous` carries over what github cannot return: when a pending request
- * was received. `requestedNow` is the request the event being handled is about.
+ * was received. `countedApproverIds` are the approvals that count, from
+ * `readCountedApproverIds`: any other approval is grouped as a comment.
+ * `requestedNow` is the request the event being handled is about.
  */
 export function groupReviewsState(
   reviewsState: ReviewsState,
   previous: ReviewersGroupedByState | undefined,
+  countedApproverIds: ReadonlySet<number>,
   requestedNow?: { reviewerId: number; at: Date },
 ): ReviewersGroupedByState {
   const reviews: ReviewersGroupedByState = createEmptyReviews();
@@ -59,10 +61,7 @@ export function groupReviewsState(
         reviews.reviewRequested.push(
           requestedAt ? { ...reviewer, requestedAt } : reviewer,
         );
-      } else if (
-        state === "APPROVED" &&
-        !isApprovalCounted({ ...reviewer, authorAssociation })
-      ) {
+      } else if (state === "APPROVED" && !countedApproverIds.has(reviewer.id)) {
         reviews.commented.push(reviewer);
       } else {
         reviews[getKeyFromState(state)].push(reviewer);

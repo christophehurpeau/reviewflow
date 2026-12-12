@@ -1,5 +1,6 @@
 import type { AppContext } from "../../../context/AppContext.ts";
 import type { RepoContext } from "../../../context/repoContext.ts";
+import { readCountedApproverIds } from "../../../utils/github/pullRequest/countedApprovals.ts";
 import type { ReviewsState } from "../../../utils/github/pullRequest/reviews.ts";
 import type { ProbotEvent } from "../../probot-types.ts";
 import type { PullRequestFromRestEndpoint } from "../utils/PullRequestData.ts";
@@ -36,6 +37,7 @@ export async function updateAfterReviewChange<
   reviewflowPrContext.reviewflowPr.reviews = groupReviewsState(
     reviewsState,
     reviewflowPrContext.reviewflowPr.reviews,
+    await readCountedApproverIds({ context, repoContext, reviewsState }),
     requestedNow,
   );
 

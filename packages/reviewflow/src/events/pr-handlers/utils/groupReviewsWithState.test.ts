@@ -8,6 +8,7 @@ const chris = { id: 42, login: "chris", type: "User" };
 const dan = { id: 7, login: "dan", type: "User" };
 const requestedAt = new Date("2026-03-01T09:00:00Z");
 const now = new Date("2026-03-02T09:00:00Z");
+const noApprover = new Set<number>();
 
 const requestedState = (...reviewers: (typeof chris)[]) => ({
   reviewersWithState: reviewers.map((reviewer) => ({
@@ -23,6 +24,7 @@ describe("groupReviewsState requestedAt", () => {
     const reviews = groupReviewsState(
       requestedState(chris),
       createEmptyReviews(),
+      noApprover,
       { reviewerId: chris.id, at: now },
     );
 
@@ -35,10 +37,12 @@ describe("groupReviewsState requestedAt", () => {
       reviewRequested: [{ ...dan, requestedAt }],
     };
 
-    const reviews = groupReviewsState(requestedState(dan, chris), previous, {
-      reviewerId: chris.id,
-      at: now,
-    });
+    const reviews = groupReviewsState(
+      requestedState(dan, chris),
+      previous,
+      noApprover,
+      { reviewerId: chris.id, at: now },
+    );
 
     expect(reviews.reviewRequested).toEqual([
       { ...dan, requestedAt },
@@ -47,7 +51,11 @@ describe("groupReviewsState requestedAt", () => {
   });
 
   it("never invents a date for a request it did not see", () => {
-    const reviews = groupReviewsState(requestedState(chris), undefined);
+    const reviews = groupReviewsState(
+      requestedState(chris),
+      undefined,
+      noApprover,
+    );
 
     expect(reviews.reviewRequested).toEqual([chris]);
     expect(reviews.reviewRequested[0]).not.toHaveProperty("requestedAt");
@@ -68,6 +76,7 @@ describe("groupReviewsState requestedAt", () => {
         requestedTeam: [],
       },
       previous,
+      new Set([chris.id]),
     );
 
     expect(reviews.reviewRequested).toEqual([]);
@@ -89,6 +98,7 @@ describe("groupReviewsState requestedAt", () => {
         requestedTeam: [],
       },
       undefined,
+      noApprover,
       { reviewerId: chris.id, at: now },
     );
 
@@ -100,76 +110,21 @@ describe("groupReviewsState requestedAt", () => {
 });
 
 describe("groupReviewsState approvals", () => {
-  const approvalsBy = (
-    ...reviewers: { authorAssociation?: string; type: string }[]
-  ) =>
-    groupReviewsState(
-      {
-        reviewersWithState: reviewers.map((reviewer, index) => ({
-          id: index,
-          login: `reviewer-${index}`,
-          state: "APPROVED" as const,
-          ...reviewer,
-        })),
-        requestedReviewers: [],
-        requestedTeam: [],
-      },
-      undefined,
-    );
-
-  it("counts approvals from users with access to the repository", () => {
-    const reviews = approvalsBy(
-      { type: "User", authorAssociation: "OWNER" },
-      { type: "User", authorAssociation: "MEMBER" },
-      { type: "User", authorAssociation: "COLLABORATOR" },
-    );
-
-    expect(reviews.approved.map(({ login }) => login)).toEqual([
-      "reviewer-0",
-      "reviewer-1",
-      "reviewer-2",
-    ]);
-  });
-
-  it("does not count an approval from an outsider", () => {
-    const reviews = approvalsBy(
-      { type: "User", authorAssociation: "NONE" },
-      { type: "User", authorAssociation: "CONTRIBUTOR" },
-      { type: "User", authorAssociation: "FIRST_TIME_CONTRIBUTOR" },
-      { type: "User" },
-    );
-
-    expect(reviews.approved).toEqual([]);
-    expect(reviews.commented).toHaveLength(4);
-  });
-
-  it("counts the approval of reviewflow", () => {
+  it("groups an approval that does not count as a comment", () => {
     const reviews = groupReviewsState(
       {
         reviewersWithState: [
-          {
-            id: 1,
-            login: "reviewflow-dev[bot]",
-            type: "Bot",
-            state: "APPROVED",
-            authorAssociation: "NONE",
-          },
+          { ...chris, state: "APPROVED" },
+          { ...dan, state: "APPROVED" },
         ],
         requestedReviewers: [],
         requestedTeam: [],
       },
       undefined,
+      new Set([chris.id]),
     );
 
-    expect(reviews.approved).toHaveLength(1);
-  });
-
-  it("does not count an approval from another app", () => {
-    const reviews = approvalsBy(
-      { type: "Bot", authorAssociation: "NONE" },
-      { type: "Bot", authorAssociation: "MEMBER" },
-    );
-
-    expect(reviews.approved).toEqual([]);
+    expect(reviews.approved).toEqual([chris]);
+    expect(reviews.commented).toEqual([dan]);
   });
 });

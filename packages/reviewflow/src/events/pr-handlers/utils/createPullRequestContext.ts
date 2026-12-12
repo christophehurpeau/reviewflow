@@ -6,6 +6,7 @@ import type {
   RepoContext,
 } from "../../../context/repoContext.ts";
 import { ExcludesFalsy } from "../../../utils/Excludes.ts";
+import { readCountedApproverIds } from "../../../utils/github/pullRequest/countedApprovals.ts";
 import { getReviewsState } from "../../../utils/github/pullRequest/reviews.ts";
 import type { ProbotEvent } from "../../probot-types.ts";
 import { defaultCommentBody } from "../actions/utils/body/updateBody.ts";
@@ -170,6 +171,10 @@ export const getReviewflowPrContext = async <T extends EventsWithRepository>(
         ),
       ]);
 
+  const countedApproverIds = reviewsState
+    ? await readCountedApproverIds({ context, repoContext, reviewsState })
+    : new Set<number>();
+
   const createReviewflowPr = (
     commentId: number,
   ): MongoInsertType<ReviewflowPr> => ({
@@ -188,7 +193,7 @@ export const getReviewflowPrContext = async <T extends EventsWithRepository>(
           }
         : undefined,
     commentId,
-    reviews: groupReviewsState(reviewsState!, undefined),
+    reviews: groupReviewsState(reviewsState!, undefined, countedApproverIds),
     ...getBranchesFromPullRequest(pullRequest),
     ...getMergeableFromPullRequest(pullRequest),
     creator: getCreatorFromPullRequest(pullRequest),

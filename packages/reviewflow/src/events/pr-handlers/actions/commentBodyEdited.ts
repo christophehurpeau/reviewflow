@@ -4,6 +4,7 @@ import type {
   RepoContext,
 } from "../../../context/repoContext.ts";
 import { getChecksAndStatusesForPullRequest } from "../../../utils/github/pullRequest/checksAndStatuses.ts";
+import { readCountedApproverIds } from "../../../utils/github/pullRequest/countedApprovals.ts";
 import { getReviewsState } from "../../../utils/github/pullRequest/reviews.ts";
 import type { ProbotEvent } from "../../probot-types";
 import type { PullRequestFromRestEndpoint } from "../utils/PullRequestData";
@@ -193,6 +194,7 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
       reviewflowPrContext.reviewflowPr.reviews = groupReviewsState(
         reviewsState,
         reviewflowPrContext.reviewflowPr.reviews,
+        await readCountedApproverIds({ context, repoContext, reviewsState }),
       );
       reviewflowPrContext.reviewflowPr.checksConclusion =
         checksAndStatuses.checksConclusionRecord;
