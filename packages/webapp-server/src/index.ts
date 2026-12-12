@@ -15,6 +15,7 @@ import type { ResourcesContext } from "./ResourcesContext.ts";
 import apiRouter from "./api/apiRouter.ts";
 import appRouter from "./appRouter.ts";
 import { getBotInternalUrl } from "./botApi.ts";
+import { closeEndedSessionSockets } from "./resources/endedSessionSockets.ts";
 import { getAuthenticatedUser } from "./resources/getAuthenticatedUser.ts";
 import { createResourcesServerService } from "./resources/index.ts";
 import { createSlackUserTokensCheck } from "./resources/slackUserToken.ts";
@@ -106,7 +107,10 @@ const wsServer = createWsServer(
   },
 );
 
+const endedSessionSockets = closeEndedSessionSockets(wsServer.wss, mongoStores);
+
 const gracefulExit = function gracefulExit(): void {
+  endedSessionSockets.stop();
   storeRelay?.close();
   wsServer.close();
   server.close();
