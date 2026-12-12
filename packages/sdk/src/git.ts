@@ -4,6 +4,8 @@
  */
 export { git, gitFailedCode, gitOrNull, reasonLine } from "./git/run.ts";
 export type { GitOptions } from "./git/run.ts";
+export { ownerRepoOfRemote, readOriginUrl } from "./git/originRemote.ts";
+export type { OriginUrl } from "./git/originRemote.ts";
 export {
   defaultDiffLimits,
   parseNumstat,

@@ -15,7 +15,6 @@ import {
   describeRepoAttachment,
   expandHome,
   findCheckoutUnder,
-  ownerRepoOfRemote,
   readConfig,
   resolveCheckout,
   validateConfigSource,
@@ -66,25 +65,6 @@ const writeConfig = (repos: Record<string, string>): void => {
     JSON.stringify({ repoPaths: [join(root, "empty"), reposBase], repos }),
   );
 };
-
-describe("ownerRepoOfRemote", () => {
-  test.each([
-    ["git@github.com:o/r.git", "o/r"],
-    ["git@github.com:o/r", "o/r"],
-    ["ssh://git@github.com/o/r.git", "o/r"],
-    ["https://github.com/o/r", "o/r"],
-    ["https://github.com/o/r.git", "o/r"],
-    ["https://user:tok@github.com/o/r.git/", "o/r"],
-    ["https://www.github.com/o/r", "o/r"],
-  ])("%s", (url, expected) => {
-    expect(ownerRepoOfRemote(url)).toBe(expected);
-  });
-
-  test("not a github remote", () => {
-    expect(ownerRepoOfRemote("git@gitlab.com:o/r.git")).toBeNull();
-    expect(ownerRepoOfRemote("/some/path")).toBeNull();
-  });
-});
 
 describe("expandHome", () => {
   test.each([
@@ -273,9 +253,7 @@ describe("checkCheckout", () => {
     chmodSync(config, 0o000);
     try {
       const problem = await checkCheckout("christophehurpeau/widgets", path);
-      expect(problem).toContain(
-        `git config --get remote.origin.url failed in ${path}`,
-      );
+      expect(problem).toContain(`git remote get-url origin failed in ${path}`);
     } finally {
       chmodSync(config, 0o644);
     }

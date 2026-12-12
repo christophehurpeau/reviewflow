@@ -7,7 +7,7 @@ import { env } from "node:process";
 import type { DiffRefusal } from "@reviewflow/sdk";
 import { defaultRepoPaths } from "@reviewflow/sdk";
 import type { FileValidation } from "@reviewflow/sdk/files";
-import { git } from "@reviewflow/sdk/git";
+import { ownerRepoOfRemote, readOriginUrl } from "@reviewflow/sdk/git";
 
 export const configHome = (): string => {
   const override = env.REVIEWFLOW_APP_HOME;
@@ -108,39 +108,6 @@ export const readConfig = (configPath: string): AppConfig => {
     repos: readRepos(configPath, object.repos),
     repoPaths: readRepoPaths(configPath, object),
   };
-};
-
-/**
- * The `owner/repo` a remote url names: `git@github.com:o/r(.git)`,
- * `ssh://git@github.com/o/r`, `https://github.com/o/r(.git)`, with or without
- * credentials, a trailing slash or a `www.`.
- */
-export const ownerRepoOfRemote = (url: string): string | null => {
-  const match =
-    /^(?:[\w+.-]+:\/\/)?(?:[^@/]+@)?(?:www\.)?github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(
-      url.trim(),
-    );
-  return match === null ? null : `${match[1]}/${match[2]}`;
-};
-
-type OriginUrl = { url: string | null } | { failure: string };
-
-/** `git config --get` exits 1 when the key is unset: any other failure is git's, not the checkout's. */
-const isUnsetKey = (error: unknown): boolean =>
-  error instanceof Error &&
-  typeof error.cause === "object" &&
-  error.cause !== null &&
-  "code" in error.cause &&
-  error.cause.code === 1;
-
-const readOriginUrl = async (path: string): Promise<OriginUrl> => {
-  try {
-    const stdout = await git(path, ["config", "--get", "remote.origin.url"]);
-    return { url: stdout.trim() || null };
-  } catch (error) {
-    if (isUnsetKey(error)) return { url: null };
-    return { failure: error instanceof Error ? error.message : String(error) };
-  }
 };
 
 /** Why a configured path cannot be used, or null when it can. */
