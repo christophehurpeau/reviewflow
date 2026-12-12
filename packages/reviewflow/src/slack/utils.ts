@@ -15,19 +15,31 @@ export const escapeText = (text: string): string => {
     .replace(/>/g, "&gt;");
 };
 
+/** Code span: a backtick in `text` would end it early. */
+export const createInlineCode = (text: string): string =>
+  `\`${escapeText(text.replaceAll("`", "'"))}\``;
+
+// a private-use character, which markdown reads as a letter and never decodes
+const LESS_THAN_PLACEHOLDER = "";
+const ENCODED_LESS_THAN_PLACEHOLDER = encodeURI(LESS_THAN_PLACEHOLDER);
+// the named references are the only ones whose character includes `<`
+const LESS_THAN_IN_MARKDOWN = /<|&(?:lt|LT|nvlt|#0*60|#[xX]0*3[cC]);/g;
+
 /**
- * slackify-markdown copies raw html and code as is, and keeps `<@U…>` and
- * `<#C…>` in text on purpose, so `<!here>`, a mention or `<url|label>` in a
- * GitHub body would reach Slack as a live mention or link. Written as an
- * entity, `<` is read back by markdown as text, which slackify escapes except
- * for mentions; the links slackify writes start with a url, never `@` or `#`.
- * A markdown autolink (`<https://…>`) is then shown as plain text.
+ * Slack reads any `<` as the start of a mention, `<!here>` or a link.
+ * slackify-markdown copies raw html and code as is, keeps `<@U…>` and `<#C…>`
+ * in text on purpose, and writes a link url holding a `%xx` without encoding
+ * it, after markdown decoded its `&lt;` into `<`. So every way to write `<` in
+ * the body becomes a character markdown never decodes, written back as
+ * `&lt;`: the only `<` left are the ones opening the links slackify writes.
+ * A markdown autolink (`<https://…>`) is shown as plain text.
  */
 export const slackifyUntrustedMarkdown = (markdown: string): string =>
-  slackifyMarkdown(markdown.replaceAll("<", "&lt;")).replace(
-    /<(?=[@#])/g,
-    "&lt;",
-  );
+  slackifyMarkdown(
+    markdown.replace(LESS_THAN_IN_MARKDOWN, LESS_THAN_PLACEHOLDER),
+  )
+    .replaceAll(ENCODED_LESS_THAN_PLACEHOLDER, "%3C")
+    .replaceAll(LESS_THAN_PLACEHOLDER, "&lt;");
 
 export const createLink = (url: string, text: string): string => {
   return `<${url}|${escapeText(text || "")}>`;

@@ -4,7 +4,11 @@ import type {
   RepoContext,
 } from "../../../context/repoContext.ts";
 import type { CreateOwnerPartOptions } from "../../../slack/utils.ts";
-import { createOwnerPart, createPrLink } from "../../../slack/utils.ts";
+import {
+  createInlineCode,
+  createOwnerPart,
+  createPrLink,
+} from "../../../slack/utils.ts";
 import type { ProbotEvent } from "../../probot-types.ts";
 import type {
   PullRequestFromRestEndpoint,
@@ -75,7 +79,7 @@ async function checksAndStatusesSlackMessageAddOrUpdate<
           ...failedOrWaitingChecksAndStatuses.failedStatuses,
         ];
         const failedChecksAndStatusesString = failedChecksAndStatuses
-          .map((failedCheckOrStatusName) => `\`${failedCheckOrStatusName}\``)
+          .map(createInlineCode)
           .join(", ");
 
         return `:red_circle: Check${
