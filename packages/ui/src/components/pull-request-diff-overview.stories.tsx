@@ -335,6 +335,26 @@ export const VariantsStory: StoryObj<typeof PullRequestDiffOverview> = {
           onFilePress={noop}
         />
       </Story.Section>
+      <Story.Section title="impacts: no changed file is TypeScript">
+        <PullRequestDiffOverview
+          groups={fixtures.readingOrderDiff.groups}
+          omitted={[]}
+          readingOrder={fixtures.readingOrder}
+          readingOrderStatus="ready"
+          displayOrder={null}
+          aside={false}
+          impacts={{
+            tooLarge: false,
+            files: [],
+            notAnalyzed: fixtures.readingOrderDiff.groups.flatMap(
+              ({ paths }) => paths,
+            ),
+            unresolvedIn: [],
+          }}
+          impactsStatus="ready"
+          onFilePress={noop}
+        />
+      </Story.Section>
       <Story.Section title="impacts: repository too large">
         <PullRequestDiffOverview
           groups={fixtures.readingOrderDiff.groups}

@@ -4,13 +4,18 @@ import { AccentScope, Icon, Text, View } from "alouette";
 import { InfoRegularIcon } from "alouette-icons/phosphor-icons/Info";
 import { ShareNetworkDuotoneIcon } from "alouette-icons/phosphor-icons/ShareNetwork";
 import type { ReactNode } from "react";
-import type { ImpactsStatus } from "./pull-request-diff-impacts.ts";
+import type {
+  ImpactCounts,
+  ImpactsStatus,
+} from "./pull-request-diff-impacts.ts";
 import { countImpacts } from "./pull-request-diff-impacts.ts";
 
 interface PullRequestDiffImpactsSummaryProps {
   /** null until read, or when it could not be */
   impacts: DiffImpactsResponse | null;
   status: ImpactsStatus;
+  /** every path of the range shown, its omitted files included */
+  changedPaths: readonly string[];
 }
 
 /** Past this many, the files not analyzed are counted rather than named. */
@@ -21,34 +26,65 @@ const notAnalyzedFilesLine = (paths: readonly string[]): string =>
     ? `${pluralOf(paths.length, "file")} not analyzed (not TypeScript, or deleted).`
     : `Not analyzed (not TypeScript, or deleted): ${paths.join(", ")}.`;
 
-const notAnalyzedLines = (impacts: DiffImpactsResponse): string[] => {
-  if (impacts.tooLarge) {
-    return [
-      impacts.reason === "files"
-        ? "Impacts not analyzed: the repository is too large."
-        : "Impacts not analyzed yet: reading the repository is taking long, trying again…",
-    ];
-  }
-  return [
-    ...(impacts.notAnalyzed.length === 0
-      ? []
-      : [notAnalyzedFilesLine(impacts.notAnalyzed)]),
-    ...(impacts.unresolvedIn.length === 0
-      ? []
-      : [
-          `Importers in ${impacts.unresolvedIn.join(", ")} not analyzed: some imports resolve to no file.`,
-        ]),
-  ];
+const isNothingAnalyzed = (
+  notAnalyzed: readonly string[],
+  changedPaths: readonly string[],
+): boolean => {
+  const notAnalyzedSet = new Set(notAnalyzed);
+  return (
+    changedPaths.length > 0 &&
+    changedPaths.every((path) => notAnalyzedSet.has(path))
+  );
 };
 
+const notAnalyzedLines = (
+  impacts: Extract<DiffImpactsResponse, { tooLarge: false }>,
+): string[] => [
+  ...(impacts.notAnalyzed.length === 0
+    ? []
+    : [notAnalyzedFilesLine(impacts.notAnalyzed)]),
+  ...(impacts.unresolvedIn.length === 0
+    ? []
+    : [
+        `Importers in ${impacts.unresolvedIn.join(", ")} not analyzed: some imports resolve to no file.`,
+      ]),
+];
+
+const summaryOf = (
+  impacts: DiffImpactsResponse,
+  changedPaths: readonly string[],
+): { counts: ImpactCounts | null; lines: string[] } => {
+  if (impacts.tooLarge) {
+    return {
+      counts: null,
+      lines: [
+        impacts.reason === "files"
+          ? "Impacts not analyzed: the repository is too large."
+          : "Impacts not analyzed yet: reading the repository is taking long, trying again…",
+      ],
+    };
+  }
+  if (isNothingAnalyzed(impacts.notAnalyzed, changedPaths)) {
+    return {
+      counts: null,
+      lines: ["Impacts not analyzed: no changed file is TypeScript at head."],
+    };
+  }
+  return {
+    counts: countImpacts(impacts.files),
+    lines: notAnalyzedLines(impacts),
+  };
+};
 /**
  * What the change's touched exports are used by outside the diff, and what
- * could not be analyzed. While reading or after a failure it says so: never a
+ * could not be analyzed: nothing at all when no changed file is TypeScript
+ * at head. While reading or after a failure it says so: never a
  * count it does not know.
  */
 export function PullRequestDiffImpactsSummary({
   impacts,
   status,
+  changedPaths,
 }: PullRequestDiffImpactsSummaryProps): ReactNode {
   if (impacts === null) {
     if (status === "reading") {
@@ -63,8 +99,7 @@ export function PullRequestDiffImpactsSummary({
     }
     return null;
   }
-  const lines = notAnalyzedLines(impacts);
-  const counts = impacts.tooLarge ? null : countImpacts(impacts.files);
+  const { counts, lines } = summaryOf(impacts, changedPaths);
   return (
     <View className="gap-xs">
       {counts === null ? null : (

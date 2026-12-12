@@ -798,7 +798,14 @@ export function PullRequestDiffOverview({
       {note === null ? null : (
         <Text className="text-xs text-muted">{note}</Text>
       )}
-      <PullRequestDiffImpactsSummary impacts={impacts} status={impactsStatus} />
+      <PullRequestDiffImpactsSummary
+        impacts={impacts}
+        status={impactsStatus}
+        changedPaths={[
+          ...groups.flatMap(({ paths }) => paths),
+          ...omitted.map(({ path }) => path),
+        ]}
+      />
     </View>
   );
 }
