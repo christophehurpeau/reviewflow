@@ -172,12 +172,12 @@ interface AutoMergeStatusProps extends AutoMergeProps {
   blockReason: string | null;
 }
 
-const enabledDetails = ({
+const enabledText = ({
   autoMerge,
 }: Extract<AutoMergeOffer, { kind: "enabled" }>): string =>
   autoMerge.enabledBy === null
-    ? `GitHub merges with a ${methodNames[autoMerge.method]} once nothing blocks.`
-    : `Enabled by @${autoMerge.enabledBy}: GitHub merges with a ${methodNames[autoMerge.method]} once nothing blocks.`;
+    ? "Auto-merge enabled"
+    : `Auto-merge enabled by @${autoMerge.enabledBy}`;
 
 /** the bot waits silently on failing checks and on a restricted approval, trying again on each push, review or check */
 const reviewflowMergesWhen =
@@ -187,8 +187,8 @@ const reviewflowMergesWhen =
  * In place of the merge button while an auto-merge is set or asked for:
  * GitHub merges by itself, so there is nothing to press but the cancel, and,
  * while only reviewflow's label asks for it, taking it over in one's name.
- * One short line, to fit beside the tabs: who enabled it and how, or what
- * reviewflow waits for, is the info button's tooltip.
+ * One short line, to fit beside the tabs: what reviewflow waits for is the
+ * info button's tooltip.
  */
 export function AutoMergeStatus({
   pullRequest,
@@ -205,30 +205,28 @@ export function AutoMergeStatus({
     <View className="flex-row flex-wrap items-center gap-xs">
       <Text className="text-sm font-body-bold text-success">
         {offer.kind === "enabled"
-          ? "Auto-merge enabled"
+          ? enabledText(offer)
           : "Auto-merge by reviewflow"}
       </Text>
-      <Tooltip
-        content={(() => {
-          if (offer.kind === "enabled") return enabledDetails(offer);
-          if (blockReason === null) return reviewflowMergesWhen;
-          return `${reviewflowMergesWhen} ${blockReason}`;
-        })()}
-        render={(triggerProps) => (
-          <IconButton
-            {...triggerProps}
-            icon={<InfoRegularIcon />}
-            aria-label={
-              offer.kind === "enabled"
-                ? "Auto-merge details"
-                : "When reviewflow merges"
-            }
-            accent="neutral"
-            variant="soft"
-            size="sm"
-          />
-        )}
-      />
+      {offer.kind === "requested" ? (
+        <Tooltip
+          content={
+            blockReason === null
+              ? reviewflowMergesWhen
+              : `${reviewflowMergesWhen} ${blockReason}`
+          }
+          render={(triggerProps) => (
+            <IconButton
+              {...triggerProps}
+              icon={<InfoRegularIcon />}
+              aria-label="When reviewflow merges"
+              accent="neutral"
+              variant="soft"
+              size="sm"
+            />
+          )}
+        />
+      ) : null}
       {offer.kind === "requested" && offer.via !== null ? (
         <RequestAutoMergeButton
           pullRequest={pullRequest}
