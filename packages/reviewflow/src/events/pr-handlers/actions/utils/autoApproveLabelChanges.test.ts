@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   DEFAULT_AUTO_APPROVE_LABEL_ALLOWED_FILES,
   collectRuntimeDependencyNames,
+  getCommitsIneligibilityReason,
   getFilesIneligibilityReason,
   getHeadRefActivitiesIneligibilityReason,
   getPackageJsonIneligibilityReason,
@@ -39,6 +40,33 @@ describe("getFilesIneligibilityReason", () => {
         DEFAULT_AUTO_APPROVE_LABEL_ALLOWED_FILES,
       ),
     ).toBe("`scripts/x.json` is not among the files allowed to change");
+  });
+});
+
+describe("getCommitsIneligibilityReason", () => {
+  const signedCommit = (authorLogin: string) => ({
+    authorLogin,
+    committerLogin: "web-flow",
+    isVerified: true,
+  });
+
+  const check = (authorLogins: string[]) =>
+    getCommitsIneligibilityReason({
+      commits: authorLogins.map(signedCommit),
+      authors: ["renovate[bot]"],
+      isThisBotLogin: (login) => login === "reviewflow[bot]",
+    });
+
+  test("accepts the commit of renovate and the merges of this bot", () => {
+    expect(check(["renovate[bot]", "reviewflow[bot]", "reviewflow[bot]"])).toBe(
+      null,
+    );
+  });
+
+  test("refuses a second commit of renovate, brought in by a merge of this bot", () => {
+    expect(check(["renovate[bot]", "renovate[bot]", "reviewflow[bot]"])).toBe(
+      "more than one commit authored by `renovate[bot]` was pushed",
+    );
   });
 });
 

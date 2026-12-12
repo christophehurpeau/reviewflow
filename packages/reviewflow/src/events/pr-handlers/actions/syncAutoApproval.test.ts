@@ -394,12 +394,16 @@ describe("syncAutoApproval", () => {
       };
     };
 
-    const createRenovatePullRequest = (user = renovateUser) =>
+    const createRenovatePullRequest = (user = renovateUser, baseRef = "main") =>
       ({
         ...createPullRequest([autoApproveLabel.name]),
         user,
         head: { sha: "head", repo: { full_name: "org/aquastats" } },
-        base: { sha: "base", repo: { full_name: "org/aquastats" } },
+        base: {
+          sha: "base",
+          ref: baseRef,
+          repo: { full_name: "org/aquastats", default_branch: "main" },
+        },
       }) as unknown as PullRequestWithDecentData;
 
     test("approves a devDependency bumped within its major and records the head it checked", async () => {
@@ -460,6 +464,11 @@ describe("syncAutoApproval", () => {
         reason: "a commit not signed by GitHub was pushed",
       },
       {
+        name: "a second commit of renovate",
+        options: { commits: [renovateCommit, renovateCommit] },
+        reason: "more than one commit authored by `renovate[bot]` was pushed",
+      },
+      {
         name: "a squash commit of renovate someone else force-pushed",
         options: {
           headRefActivities: [createHeadRefActivity("force_push", humanUser)],
@@ -512,6 +521,27 @@ describe("syncAutoApproval", () => {
       expect(createReview).toHaveBeenCalledWith({
         event: "REQUEST_CHANGES",
         body: `Waiting for another human review: ${reason}.`,
+      });
+      expect(persistence.partialUpdateOne).toHaveBeenCalledWith(
+        persistence.reviewflowPrContext.reviewflowPr,
+        { $unset: { autoApprovedHeadSha: true } },
+      );
+    });
+
+    test("requests changes on the head it approved once the pull request targets another branch", async () => {
+      const { context, createReview } = createCheckedContext({ reviews });
+      const persistence = createPersistence("head");
+      await expect(
+        syncAutoApproval({
+          pullRequest: createRenovatePullRequest(renovateUser, "release"),
+          context,
+          ...persistence,
+          repoContext: repoContextWithConfig,
+        }),
+      ).resolves.toBe("REQUEST_CHANGES");
+      expect(createReview).toHaveBeenCalledWith({
+        event: "REQUEST_CHANGES",
+        body: "Waiting for another human review: the pull request does not target the default branch.",
       });
       expect(persistence.partialUpdateOne).toHaveBeenCalledWith(
         persistence.reviewflowPrContext.reviewflowPr,

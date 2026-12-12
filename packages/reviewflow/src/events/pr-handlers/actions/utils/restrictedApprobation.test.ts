@@ -110,6 +110,7 @@ describe("checkIsAutoApprovedForHead", () => {
   const options = {
     hasAutoApproveLabelConfig: true,
     hasAutoApproveLabel: true,
+    isTargetingDefaultBranch: true,
     autoApprovedHeadSha: "abc",
     headSha: "abc",
     approvedLogins: ["reviewflow[bot]"],
@@ -134,6 +135,15 @@ describe("checkIsAutoApprovedForHead", () => {
   test("does not hold once the label is removed", () => {
     expect(
       checkIsAutoApprovedForHead({ ...options, hasAutoApproveLabel: false }),
+    ).toBe(false);
+  });
+
+  test("does not hold once the pull request targets another branch", () => {
+    expect(
+      checkIsAutoApprovedForHead({
+        ...options,
+        isTargetingDefaultBranch: false,
+      }),
     ).toBe(false);
   });
 

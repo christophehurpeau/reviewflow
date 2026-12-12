@@ -25,6 +25,19 @@ export type PackageJson = Record<string, unknown>;
 const formatNames = (names: string[]): string =>
   names.map((name) => `\`${name}\``).join(" or ");
 
+interface PullRequestBase {
+  ref: string;
+  repo: { default_branch: string };
+}
+
+/**
+ * The status this bot sets is read by GitHub for the commit, whatever branch
+ * the pull request targets: a head checked against another base would keep it
+ * once retargeted, with the commits of that base this bot merged into it.
+ */
+export const isTargetingDefaultBranch = (base: PullRequestBase): boolean =>
+  base.ref === base.repo.default_branch;
+
 export interface CommitToCheck {
   authorLogin: string | undefined;
   committerLogin: string | undefined;
@@ -52,6 +65,15 @@ export const getCommitsIneligibilityReason = ({
     if (!isVerified || committerLogin !== GITHUB_WEB_FLOW_LOGIN) {
       return "a commit not signed by GitHub was pushed";
     }
+  }
+  // the squash merge of another of their pull requests, brought in by a merge
+  // of this bot, is theirs and signed by GitHub too
+  const authorsCommits = commits.filter(
+    ({ authorLogin }) =>
+      authorLogin !== undefined && authors.includes(authorLogin),
+  );
+  if (authorsCommits.length > 1) {
+    return `more than one commit authored by ${formatNames(authors)} was pushed`;
   }
   return null;
 };

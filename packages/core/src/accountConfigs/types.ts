@@ -97,10 +97,10 @@ export interface ApproveOnLabel<TeamNames extends string = any> {
  * Restricts what the auto-approve label (`review/auto-approve`) approves, and
  * lets that approval satisfy `restrictAutoMergeTo`, for the head commit it was
  * given on only. The bot approves only a pull request opened by one of
- * `authors`, whose commits are all authored by one of them (or by this bot,
- * updating the branch) and signed by GitHub, whose branch only they pushed to
- * since it was last created or force-pushed, and whose changes stay within
- * `allowedFiles`. A changed `package.json` may only move existing
+ * `authors` on the default branch, made of a single commit of theirs (and of
+ * the commits of this bot, updating the branch), all signed by GitHub, whose
+ * branch only they pushed to since it was last created or force-pushed, and
+ * whose changes stay within `allowedFiles`. A changed `package.json` may only move existing
  * `devDependencies` within their major (0.x: within their minor), and none of
  * them may be a runtime or peer dependency of a `package.json` of the
  * repository, nor the `@types` package of one. Once that no longer holds, the

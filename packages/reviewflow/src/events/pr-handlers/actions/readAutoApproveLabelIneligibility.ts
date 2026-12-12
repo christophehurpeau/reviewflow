@@ -15,6 +15,7 @@ import {
   getFilesIneligibilityReason,
   getHeadRefActivitiesIneligibilityReason,
   getPackageJsonIneligibilityReason,
+  isTargetingDefaultBranch,
 } from "./utils/autoApproveLabelChanges.ts";
 
 /** the compare api returns at most this many files, without paginating them */
@@ -97,6 +98,9 @@ const readIneligibilityReason = async <Name extends EventsWithRepository>({
   const authorLogin = pullRequest.user?.login;
   if (!authorLogin || !authors.includes(authorLogin)) {
     return "the pull request was not opened by an author the label approves";
+  }
+  if (!isTargetingDefaultBranch(pullRequest.base)) {
+    return "the pull request does not target the default branch";
   }
 
   const { data: comparison } =

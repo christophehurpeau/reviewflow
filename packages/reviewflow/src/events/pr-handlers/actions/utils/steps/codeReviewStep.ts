@@ -1,3 +1,4 @@
+import { isTargetingDefaultBranch } from "../autoApproveLabelChanges.ts";
 import hasLabelInPR from "../labels/hasLabelInPR.ts";
 import {
   checkIsAutoApprovedForHead,
@@ -49,6 +50,7 @@ export function calcCodeReviewStep<TeamNames extends string>({
         pullRequest.labels,
         repoContext.labels["review/auto-approve"],
       ),
+      isTargetingDefaultBranch: isTargetingDefaultBranch(pullRequest.base),
       autoApprovedHeadSha: reviewflowPrContext.reviewflowPr.autoApprovedHeadSha,
       headSha: pullRequest.head.sha,
       approvedLogins,

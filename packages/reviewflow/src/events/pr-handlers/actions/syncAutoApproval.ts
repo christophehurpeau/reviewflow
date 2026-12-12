@@ -21,6 +21,7 @@ import {
   getAwaitingHumanReviewReason,
 } from "./utils/autoApproval.ts";
 import { isApproveOnLabel } from "./utils/autoApproveLabel.ts";
+import { isTargetingDefaultBranch } from "./utils/autoApproveLabelChanges.ts";
 import { readPullRequestCommits } from "./utils/readPullRequestCommits.ts";
 
 type PullRequestCommits =
@@ -151,7 +152,10 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
   const headSha = pullRequest.head.sha;
   const autoApproveLabelIneligibilityReason = await (async () => {
     if (!isAutoApproveLabelChecked) return undefined;
-    if (reviewflowPrContext.reviewflowPr.autoApprovedHeadSha === headSha) {
+    if (
+      reviewflowPrContext.reviewflowPr.autoApprovedHeadSha === headSha &&
+      isTargetingDefaultBranch(pullRequest.base)
+    ) {
       return null;
     }
     return readAutoApproveLabelIneligibilityReason({

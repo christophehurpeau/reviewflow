@@ -22,6 +22,7 @@ import { createCommitMessageFromCommentBody } from "./createCommitMessage.ts";
 import type { MergeBySelfRefusal } from "./refuseAutoMergeRequest.ts";
 import { refuseAutoMergeRequest } from "./refuseAutoMergeRequest.ts";
 import { requestRestrictedApprovalReviewers } from "./requestRestrictedApprovalReviewers.ts";
+import { isTargetingDefaultBranch } from "./utils/autoApproveLabelChanges.ts";
 import {
   formatCoAuthorTrailers,
   getSquashCoAuthors,
@@ -251,6 +252,7 @@ export const mergeOrEnableGithubAutoMerge = async <
           pullRequest.labels,
           repoContext.labels["review/auto-approve"],
         ),
+        isTargetingDefaultBranch: isTargetingDefaultBranch(pullRequest.base),
         autoApprovedHeadSha:
           reviewflowPrContext.reviewflowPr.autoApprovedHeadSha,
         headSha: pullRequest.head.sha,
