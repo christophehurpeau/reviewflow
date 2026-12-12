@@ -3,6 +3,7 @@ import type {
   PullRequestEdit,
   PullRequestReviewEvent,
 } from "@reviewflow/sdk";
+import { verdictRefusal } from "@reviewflow/sdk";
 import type { AccentOrNeutral, ButtonState } from "alouette";
 import {
   ActionButton,
@@ -63,14 +64,17 @@ const submitBlocker = (
 
 /** Why Approve cannot skip the dialog: what is pending goes with the review. */
 const quickApproveBlocker = ({
+  stateRefusal,
   headMoved,
   body,
   commentCount,
 }: {
+  stateRefusal: string | null;
   headMoved: boolean;
   body: string;
   commentCount: number;
 }): string | null => {
+  if (stateRefusal !== null) return stateRefusal;
   if (headMoved) {
     return "New commits were pushed since this review started: approve from the latest changes.";
   }
@@ -81,6 +85,38 @@ const quickApproveBlocker = ({
 };
 
 const settledDisplayDurationMs = 4000;
+
+interface CommentOnlyReasonProps {
+  stateRefusal: string | null;
+  headMoved: boolean;
+  /** the diff shows a range the pull request has left, and can show the latest */
+  following: boolean;
+}
+
+function CommentOnlyReason({
+  stateRefusal,
+  headMoved,
+  following,
+}: CommentOnlyReasonProps): ReactNode {
+  if (stateRefusal !== null) {
+    return <Text className="text-sm text-muted">{stateRefusal}</Text>;
+  }
+  if (!headMoved) return null;
+  if (following) {
+    return (
+      <Text className="text-sm text-muted">
+        New commits were pushed since this diff was shown: this review can only
+        comment. Show the latest changes to approve or request changes.
+      </Text>
+    );
+  }
+  return (
+    <Text className="text-sm text-muted">
+      New commits were pushed since this review started: it can only comment.
+      Approve or request changes once it is sent, on the latest version.
+    </Text>
+  );
+}
 
 interface ReviewButtonGroupProps {
   label: string;
@@ -168,7 +204,8 @@ function ReviewButtonGroup({
  * dialog turns danger while requesting changes. Never offered to the author,
  * whom GitHub lets comment but not review. A review
  * pinned to a head since replaced only comments: a verdict is given on the
- * code as it stands, which the server checks too. Approving a bot's pull
+ * code as it stands, which the server checks too. So does a review of a
+ * closed or merged pull request, as on GitHub's web ui. Approving a bot's pull
  * request waiting on reviewflow's automerge label enables GitHub's auto-merge
  * in the reviewer's name first. Its caret approves without the dialog when
  * nothing is pending.
@@ -187,7 +224,9 @@ export function PullRequestReviewButton({
   const body = summary.text;
   const headMoved =
     shas !== null && latest !== null && shas.head !== latest.head;
-  const event = headMoved ? "comment" : chosen;
+  const stateRefusal = verdictRefusal(pullRequest.state);
+  const commentOnly = headMoved || stateRefusal !== null;
+  const event = commentOnly ? "comment" : chosen;
   const blocker = submitBlocker(event, body, comments.length);
   const verdictAccent = event === "requestChanges" ? "danger" : "brand";
   const reviewflowPr = useReviewflowPrRead(pullRequest)?.value?.pr ?? null;
@@ -198,6 +237,7 @@ export function PullRequestReviewButton({
   const autoMergeCommitMessage =
     event === "approve" ? approvalCommitMessage : null;
   const approveBlocker = quickApproveBlocker({
+    stateRefusal,
     headMoved,
     body,
     commentCount: comments.length,
@@ -299,27 +339,18 @@ export function PullRequestReviewButton({
             }}
           >
             <Radio value="comment" label="Comment" />
-            <Radio value="approve" label="Approve" disabled={headMoved} />
+            <Radio value="approve" label="Approve" disabled={commentOnly} />
             <Radio
               value="requestChanges"
               label="Request changes"
-              disabled={headMoved}
+              disabled={commentOnly}
             />
           </RadioGroup>
-          {headMoved && follow === null ? (
-            <Text className="text-sm text-muted">
-              New commits were pushed since this review started: it can only
-              comment. Approve or request changes once it is sent, on the latest
-              version.
-            </Text>
-          ) : null}
-          {headMoved && follow !== null ? (
-            <Text className="text-sm text-muted">
-              New commits were pushed since this diff was shown: this review can
-              only comment. Show the latest changes to approve or request
-              changes.
-            </Text>
-          ) : null}
+          <CommentOnlyReason
+            stateRefusal={stateRefusal}
+            headMoved={headMoved}
+            following={follow !== null}
+          />
           {blocker === null ? null : (
             <Text className="text-sm text-muted">{blocker}</Text>
           )}

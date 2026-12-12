@@ -10,8 +10,11 @@ import type {
   PullRequestSuggestionRef,
 } from "../api/pullRequest.ts";
 import { isPullRequestReactionContent } from "../utils/pullRequestReaction.ts";
+import { verdictRefusal } from "../utils/pullRequestReview.ts";
 import { commitSuggestions } from "./applySuggestions.ts";
 import { splitOwnerRepo } from "./prQuery.ts";
+import type { GhPullRequestState } from "./pullRequestHead.ts";
+import { headStates } from "./pullRequestHead.ts";
 import type { GitHubTransport } from "./transport.ts";
 
 const isStringArray = (value: unknown): value is string[] =>
@@ -490,16 +493,16 @@ const lookupPullRequestId = async (
 };
 
 const pullRequestHeadQuery = `query PullRequestHead($owner: String!, $name: String!, $number: Int!) {
-  repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid } }
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) { state headRefOid } }
 }`;
 
 /**
  * GitHub takes a verdict on any commit of the pull request, so an approval
  * sent on a head since replaced would approve code the reviewer never saw. A
  * comment review stays possible: its comments are anchored on the commit they
- * were written on.
+ * were written on. The screen that sent it may also predate a close or a merge.
  */
-const assertVerdictOnHead = async (
+const assertVerdictAllowed = async (
   transport: GitHubTransport,
   {
     owner,
@@ -509,14 +512,19 @@ const assertVerdictOnHead = async (
   }: RepoRef & { number: number; commitId: string },
 ): Promise<void> => {
   const lookup = await transport.graphql<{
-    repository: { pullRequest: { headRefOid: string } | null } | null;
+    repository: {
+      pullRequest: { state: GhPullRequestState; headRefOid: string } | null;
+    } | null;
   }>(pullRequestHeadQuery, { owner, name, number });
-  const head = lookup.data?.repository?.pullRequest?.headRefOid;
-  if (head === undefined) {
+  const pullRequest = lookup.data?.repository?.pullRequest ?? null;
+  if (pullRequest === null) {
     throw new Error(
       `no pull request #${String(number)} in ${owner}/${name}: ${lookup.errors.join("; ") || "not found"}`,
     );
   }
+  const refusal = verdictRefusal(headStates[pullRequest.state]);
+  if (refusal !== null) throw new Error(refusal);
+  const head = pullRequest.headRefOid;
   if (head !== commitId) {
     throw new Error(
       `the pull request moved on to ${head.slice(0, 7)} since ${commitId.slice(0, 7)}, the commit reviewed: only a comment review can be sent on it`,
@@ -849,7 +857,7 @@ export const editPullRequest = async (
     }
     case "review": {
       if (edit.event !== "comment") {
-        await assertVerdictOnHead(transport, {
+        await assertVerdictAllowed(transport, {
           ...split,
           number,
           commitId: edit.commitId,

@@ -23,7 +23,7 @@ export interface PullRequestHeadData {
   } | null;
 }
 
-type GhPullRequestState = NonNullable<
+export type GhPullRequestState = NonNullable<
   NonNullable<PullRequestHeadData["repository"]>["pullRequest"]
 >["state"];
 
@@ -34,11 +34,12 @@ export interface PullRequestHead {
   fork: string | null;
 }
 
-const headStates: Record<GhPullRequestState, PullRequestHead["state"]> = {
-  CLOSED: "closed",
-  MERGED: "merged",
-  OPEN: "open",
-};
+export const headStates: Record<GhPullRequestState, PullRequestHead["state"]> =
+  {
+    CLOSED: "closed",
+    MERGED: "merged",
+    OPEN: "open",
+  };
 
 /** Raises with GitHub's reason when the pull request is not one the token can read. */
 export const fetchPullRequestHead = async (

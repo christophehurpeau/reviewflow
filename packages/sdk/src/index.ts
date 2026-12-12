@@ -35,6 +35,7 @@ export * from "./utils/prStatus.ts";
 export * from "./utils/pullRequestEdit.ts";
 export * from "./utils/pullRequestPart.ts";
 export * from "./utils/pullRequestReaction.ts";
+export * from "./utils/pullRequestReview.ts";
 export * from "./utils/pullRequestSuggestion.ts";
 export * from "./utils/relativeDate.ts";
 export * from "./reviewflow/changedParts.ts";

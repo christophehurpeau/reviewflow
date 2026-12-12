@@ -516,7 +516,7 @@ function WalkthroughControls({
  * Review changes is the one place a review is sent from, so it ends the diff's
  * toolbar, which sticks to the top of the scroll container. The author gets
  * neither it nor Start a review — GitHub lets them comment, one comment at a
- * time, not review.
+ * time, not review. On a closed or merged pull request, it only comments.
  *
  * The range is the draft's: a push is announced, not shown, until the reader
  * asks for it, which a review in progress withholds.

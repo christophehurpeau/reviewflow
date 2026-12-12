@@ -650,9 +650,12 @@ describe("editPullRequest", () => {
     ]);
   });
 
-  const headIs = (headRefOid: string) => {
+  const headIs = (
+    headRefOid: string,
+    state: "CLOSED" | "MERGED" | "OPEN" = "OPEN",
+  ) => {
     ghGraphql.mockResolvedValue({
-      data: { repository: { pullRequest: { headRefOid } } },
+      data: { repository: { pullRequest: { state, headRefOid } } },
       errors: [],
     });
   };
@@ -746,6 +749,22 @@ describe("editPullRequest", () => {
       /moved on to bbbbbbb since aaaaaaa/,
     );
     await expect(review("requestChanges")).rejects.toThrow(/moved on/);
+    expect(ghRest).not.toHaveBeenCalled();
+
+    expect(await review("comment")).toMatchObject([
+      { body: { event: "COMMENT" } },
+    ]);
+  });
+
+  it("refuses a verdict on a closed or merged pull request, not a comment review", async () => {
+    const review = (event: "approve" | "comment" | "requestChanges") =>
+      sent({ kind: "review", event, body: "x", commitId: sha, comments: [] });
+
+    headIs(sha, "CLOSED");
+    await expect(review("approve")).rejects.toThrow(/is closed/);
+    headIs(sha, "MERGED");
+    await expect(review("approve")).rejects.toThrow(/is merged/);
+    await expect(review("requestChanges")).rejects.toThrow(/is merged/);
     expect(ghRest).not.toHaveBeenCalled();
 
     expect(await review("comment")).toMatchObject([
