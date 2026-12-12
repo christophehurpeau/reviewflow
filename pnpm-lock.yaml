@@ -169,12 +169,6 @@ importers:
       '@react-native/metro-config':
         specifier: 0.88.1
         version: 0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0)
-      '@storybook/addon-ondevice-actions':
-        specifier: 11.0.1
-        version: 11.0.1
-      '@storybook/addon-ondevice-controls':
-        specifier: 11.0.1
-        version: 11.0.1
       '@storybook/addon-vitest':
         specifier: 11.0.3
         version: 11.0.3(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(react@19.3.0)(storybook@11.0.3(@types/react@19.3.3)(react@19.3.0))(vitest@5.1.2)
@@ -649,12 +643,6 @@ importers:
       '@react-native/metro-config':
         specifier: 0.88.1
         version: 0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0)
-      '@storybook/addon-ondevice-actions':
-        specifier: 11.0.1
-        version: 11.0.1
-      '@storybook/addon-ondevice-controls':
-        specifier: 11.0.1
-        version: 11.0.1
       '@storybook/addon-vitest':
         specifier: 11.0.3
         version: 11.0.3(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(react@19.3.0)(storybook@11.0.3(@types/react@19.3.3)(react@19.3.0))(vitest@5.1.2)
@@ -3502,12 +3490,6 @@ packages:
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
-
-  '@storybook/addon-ondevice-actions@11.0.1':
-    resolution: {integrity: sha512-tvfpRZKgWTMeEoyc32AFK6whesX2wsW4PRa2RU/P1zD1Da+LD1WDr7pcVUFFJyftGcVZ4DnI6EhjlE0XBmIobg==}
-
-  '@storybook/addon-ondevice-controls@11.0.1':
-    resolution: {integrity: sha512-JOMtagnqrqQ9zQ6TKt5sYmwj5LPenuItbAlIWgxCVSjnoUHjZCxYz4P14J3xSZLYGsnQUXnyjYqoULFXEREYtA==}
 
   '@storybook/addon-vitest@11.0.3':
     resolution: {integrity: sha512-5DK8e6TyLspquHsDfx7FqIxn4nN+z0AcyRM7+Xjs8Y57E8h628Y0gKEfkY/EUk+OgVbDksogCWsuQNaxeEdSEQ==}
@@ -10739,10 +10721,6 @@ snapshots:
       retry: 0.13.1
 
   '@standard-schema/spec@1.1.0': {}
-
-  '@storybook/addon-ondevice-actions@11.0.1': {}
-
-  '@storybook/addon-ondevice-controls@11.0.1': {}
 
   '@storybook/addon-vitest@11.0.3(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(react@19.3.0)(storybook@11.0.3(@types/react@19.3.3)(react@19.3.0))(vitest@5.1.2)':
     dependencies:
