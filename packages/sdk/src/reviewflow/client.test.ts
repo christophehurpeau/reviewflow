@@ -358,6 +358,26 @@ describe("createReviewflowClient", () => {
     );
   });
 
+  it("never puts the token in a failure, even when the server echoes it", async () => {
+    const { fetch } = fakeFetch(() =>
+      json(
+        { error: { code: "unauthorized", message: "bad token rfp_x" } },
+        401,
+      ),
+    );
+    await expect(client(fetch).me()).rejects.toThrow(
+      "reviewflow answered 401 unauthorized: bad token [token]",
+    );
+
+    const unreachable = (() =>
+      Promise.reject(
+        new Error("connect failed for Bearer rfp_x"),
+      )) as typeof globalThis.fetch;
+    await expect(client(unreachable).me()).rejects.toThrow(
+      "reviewflow could not be reached at https://rf.example: connect failed for Bearer [token]",
+    );
+  });
+
   it("sends the token as a bearer", async () => {
     const { fetch, calls } = fakeFetch(() =>
       json({

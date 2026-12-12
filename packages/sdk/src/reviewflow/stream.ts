@@ -5,6 +5,7 @@ import {
   readPrDetail,
   responseFailure,
 } from "./client.ts";
+import { withoutToken } from "./connection.ts";
 
 /**
  * `GET /api/stream/v1` (`reviewflow/docs/api.md`): every pull request in the
@@ -157,7 +158,7 @@ export async function* readReviewflowStream({
       },
       signal: controller.signal,
     });
-    if (!response.ok) throw await responseFailure(response);
+    if (!response.ok) throw await responseFailure(response, token);
     if (response.body === null) {
       throw fail("reviewflow answered the stream with no body");
     }
@@ -190,7 +191,12 @@ export async function* readReviewflowStream({
     if (silent) throw silence();
     if (isReviewflowFailure(error)) throw error;
     const cause = error instanceof Error ? error.message : String(error);
-    throw fail(`reviewflow's stream could not be read at ${url}: ${cause}`);
+    throw fail(
+      withoutToken(
+        `reviewflow's stream could not be read at ${url}: ${cause}`,
+        token,
+      ),
+    );
   } finally {
     clearTimeout(idle);
     signal.removeEventListener("abort", cancel);

@@ -19,20 +19,21 @@ import {
   createReviewflowClient,
   createReviewflowFollower,
   isReviewRequestOnBoard,
+  normaliseReviewflowToken,
+  normaliseReviewflowUrl,
   readAccountBoards,
   readReviewflowStream,
   toBoardPr,
   withAccountBoard,
   withoutAnsweredReviewRequests,
+  withoutToken,
 } from "@reviewflow/sdk";
 import { appLogger } from "nightingale-app-console";
 import type { CredentialStore } from "./credentials/store.ts";
 import { errorMessage } from "./errorMessage.ts";
 import { createEventHub, formatEvent } from "./eventStream.ts";
 import {
-  normaliseReviewflowUrl,
   readReviewflowConnection,
-  withoutToken,
   writeReviewflowConnection,
 } from "./reviewflowConnection.ts";
 
@@ -251,14 +252,16 @@ export const createReviewflowService = ({
     status,
 
     setToken: async ({ url, token }) => {
-      const origin = (() => {
+      const { origin, trimmed } = (() => {
         try {
-          return normaliseReviewflowUrl(url);
+          return {
+            origin: normaliseReviewflowUrl(url),
+            trimmed: normaliseReviewflowToken(token),
+          };
         } catch (error) {
           throw refused(errorMessage(error));
         }
       })();
-      const trimmed = token.trim();
       // a token that saves cleanly can still be revoked or belong to another server
       const me = await createClient({ url: origin, token: trimmed })
         .me()

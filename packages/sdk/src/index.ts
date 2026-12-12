@@ -42,6 +42,7 @@ export * from "./utils/relativeDate.ts";
 export * from "./reviewflow/changedParts.ts";
 export * from "./reviewflow/checksFromReviewflow.ts";
 export * from "./reviewflow/client.ts";
+export * from "./reviewflow/connection.ts";
 export * from "./reviewflow/stream.ts";
 export * from "./reviewflow/answeredReviews.ts";
 export * from "./reviewflow/board.ts";

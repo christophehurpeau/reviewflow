@@ -22,7 +22,7 @@ import { createReviewflowService } from "./reviewflowService.ts";
 import { routeApiRequest } from "./routes.ts";
 import type { PullRequestOperations, RouteDeps } from "./routes.ts";
 
-const token = "tok-very-secret-123";
+const token = "rfp_tok-very-secret-123";
 const url = "https://reviewflow.example.com";
 
 let home: string;
@@ -342,7 +342,7 @@ describe("board", () => {
     service.board(true).catch(() => undefined);
     await flush();
     expect(board).toHaveBeenCalledTimes(2);
-    await service.setToken({ url, token: "another-token" });
+    await service.setToken({ url, token: "rfp_another-token" });
     service.board(true).catch(() => undefined);
     await flush();
     expect(client.board).toHaveBeenCalledTimes(4);

@@ -13,6 +13,7 @@ import type {
   ReviewflowReviewerState,
   ReviewflowStatusLink,
 } from "../types/reviewflow.ts";
+import { withoutToken } from "./connection.ts";
 
 /**
  * The read api of reviewflow (`reviewflow/docs/api.md`), the read endpoints
@@ -556,9 +557,13 @@ const readRetryAfterMs = (response: Response): number | undefined => {
   return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
 };
 
-/** The api's own envelope when there is one, the status otherwise. */
+/**
+ * The api's own envelope when there is one, the status otherwise. A server
+ * echoing the request back never puts the `token` in the message.
+ */
 export const responseFailure = async (
   response: Response,
+  token = "",
 ): Promise<ReviewflowFailure> => {
   const body: unknown = await response.json().catch(() => null);
   const error = isRecord(body) && isRecord(body.error) ? body.error : null;
@@ -569,7 +574,10 @@ export const responseFailure = async (
   const retryAfter = response.headers.get("retry-after");
   const retry = retryAfter === null ? "" : ` (retry after ${retryAfter}s)`;
   return fail(
-    `reviewflow answered ${String(response.status)}${detail}${retry}`,
+    withoutToken(
+      `reviewflow answered ${String(response.status)}${detail}${retry}`,
+      token,
+    ),
     { status: response.status, retryAfterMs: readRetryAfterMs(response) },
   );
 };
@@ -608,10 +616,15 @@ export const createReviewflowClient = ({
       signal: AbortSignal.timeout(timeoutMs),
     }).catch((error: unknown) => {
       const cause = error instanceof Error ? error.message : String(error);
-      throw fail(`reviewflow could not be reached at ${url}: ${cause}`);
+      throw fail(
+        withoutToken(
+          `reviewflow could not be reached at ${url}: ${cause}`,
+          token,
+        ),
+      );
     });
 
-    if (!response.ok) throw await responseFailure(response);
+    if (!response.ok) throw await responseFailure(response, token);
     return response.json().catch(() => {
       throw fail("reviewflow answered with a body that is not json");
     });

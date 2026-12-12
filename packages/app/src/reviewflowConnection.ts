@@ -50,38 +50,3 @@ export const writeReviewflowConnection = (
   const { reviewflow: _previous, ...document } = target.read();
   target.write(next === null ? document : { ...document, reviewflow: next });
 };
-
-/**
- * The server is its origin: reviewflow serves the api at the root, and a url
- * copied from the tokens page carries a path that is not part of it.
- */
-const loopbackHostnames = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
-export const normaliseReviewflowUrl = (url: string): string => {
-  const parsed = ((): URL | null => {
-    try {
-      return new URL(url.trim());
-    } catch {
-      return null;
-    }
-  })();
-  if (
-    parsed === null ||
-    (parsed.protocol !== "https:" && parsed.protocol !== "http:")
-  ) {
-    throw new Error(
-      "the reviewflow url is the server's address, e.g. https://reviewflow.example.com",
-    );
-  }
-  // the token goes along with every request: in clear text only to this machine
-  if (parsed.protocol === "http:" && !loopbackHostnames.has(parsed.hostname)) {
-    throw new Error(
-      `the reviewflow url must be https: the token would travel in clear text to ${parsed.hostname}`,
-    );
-  }
-  return parsed.origin;
-};
-
-/** A message safe to log or answer with: the token never survives it. */
-export const withoutToken = (message: string, token: string): string =>
-  token === "" ? message : message.split(token).join("[token]");
