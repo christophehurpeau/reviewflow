@@ -11,6 +11,7 @@ import { ClockRegularIcon } from "alouette-icons/phosphor-icons/Clock";
 import { XCircleRegularIcon } from "alouette-icons/phosphor-icons/XCircle";
 import type { ReactNode } from "react";
 import type { PullRequestReadState } from "../dataSource.ts";
+import { isSafeUrl } from "../markdown-github/safe-url.ts";
 import { PullRequestPartPending } from "./pull-request-part-notice.tsx";
 
 const checkAccent = (outcome: PullRequestCheck["outcome"]): Accent => {
@@ -71,7 +72,7 @@ export function CheckLine({ check }: { check: PullRequestCheck }): ReactNode {
         </View>
       </AccentScope>
       <View className="min-w-0 flex-1">
-        {check.url === null ? (
+        {check.url === null || !isSafeUrl(check.url, ["http:", "https:"]) ? (
           <Text className="text-sm">{check.name}</Text>
         ) : (
           <ExternalLinkText
