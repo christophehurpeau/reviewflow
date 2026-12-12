@@ -1,4 +1,5 @@
 import type { EmitterWebhookEventName } from "@octokit/webhooks";
+import { isOrgInstallationActive } from "@reviewflow/core";
 import type { AccountInfo, Org, User } from "@reviewflow/core";
 import { syncOrg } from "../events/account-handlers/actions/syncOrg.ts";
 import { syncTeamsAndTeamMembers } from "../events/account-handlers/actions/syncTeams.ts";
@@ -17,6 +18,18 @@ const followRename = async <T extends Org | User>(
   return { ...account, login: accountInfo.login };
 };
 
+/**
+ * An account reinstalled gets a new installation id, and the events missed while
+ * it was uninstalled (a member removed) must be caught up: a stored id that is
+ * not the event's means the account was not resynced since.
+ */
+const isSyncedWithInstallation = (
+  account: Org | User,
+  installationId: number | undefined,
+): boolean =>
+  !!account.installationId &&
+  (installationId === undefined || account.installationId === installationId);
+
 export const getOrCreateAccount = async <T extends EmitterWebhookEventName>(
   { mongoStores }: AppContext,
   github: ProbotEvent<T>["octokit"],
@@ -26,7 +39,11 @@ export const getOrCreateAccount = async <T extends EmitterWebhookEventName>(
   switch (accountInfo.type!) {
     case "Organization": {
       let org = await mongoStores.orgs.findByKey(accountInfo.id);
-      if (org?.installationId) {
+      if (
+        org &&
+        isSyncedWithInstallation(org, installationId) &&
+        isOrgInstallationActive(org)
+      ) {
         return followRename(mongoStores, org, accountInfo);
       }
 
@@ -49,7 +66,7 @@ export const getOrCreateAccount = async <T extends EmitterWebhookEventName>(
 
     case "User": {
       let user = await mongoStores.users.findByKey(accountInfo.id);
-      if (user?.installationId) {
+      if (user && isSyncedWithInstallation(user, installationId)) {
         return followRename(mongoStores, user, accountInfo);
       }
 

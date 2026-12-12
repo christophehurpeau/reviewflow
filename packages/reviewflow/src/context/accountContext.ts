@@ -173,6 +173,15 @@ export const getExistingAccountContext = (
   return null;
 };
 
+/**
+ * The next event of the account then rebuilds it through `getOrCreateAccount`,
+ * which resyncs an account reinstalled meanwhile.
+ */
+export const deleteAccountContext = (accountId: number): void => {
+  accountContextsPromise.delete(accountId);
+  accountContexts.delete(accountId);
+};
+
 export const obtainAccountContext = <
   EventName extends EventsWithOrganisation | EventsWithRepository,
 >(

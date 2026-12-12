@@ -1,7 +1,11 @@
-import type { AccountType, MongoStores } from "@reviewflow/core";
+import type { AccountInfo, AccountType, MongoStores } from "@reviewflow/core";
 import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext";
+import { deleteAccountContext } from "../../context/accountContext.ts";
 import { deleteRepoContext } from "../../context/repoContext.ts";
+import { resyncOrg } from "../account-handlers/actions/resyncOrg.ts";
+import { syncUser } from "../account-handlers/actions/syncUser.ts";
+import type { ProbotEvent } from "../probot-types.ts";
 
 /**
  * The app no longer receives any event for this account, its pull requests
@@ -28,6 +32,54 @@ const deleteAccountRepositoriesData = async (
   ]);
 };
 
+const resyncAccount = async (
+  appContext: AppContext,
+  octokit: ProbotEvent<"installation">["octokit"],
+  installationId: number,
+  accountInfo: AccountInfo,
+): Promise<void> => {
+  if (accountInfo.type === "Organization") {
+    await resyncOrg(
+      appContext.mongoStores,
+      octokit,
+      installationId,
+      accountInfo,
+    );
+  } else {
+    await syncUser(
+      appContext.mongoStores,
+      octokit.rest,
+      installationId,
+      accountInfo,
+    );
+  }
+};
+
+/** an account installed then uninstalled before any event has no document */
+const allowNotFound = { allowNotFound: true } as const;
+
+const markAccountUninstalled = async (
+  mongoStores: MongoStores,
+  accountInfo: AccountInfo,
+): Promise<void> => {
+  if (accountInfo.type === "Organization") {
+    await mongoStores.orgs.partialUpdateByKey(
+      accountInfo.id,
+      { $set: { status: "deleted" }, $unset: { installationId: true } },
+      undefined,
+      allowNotFound,
+    );
+  } else {
+    await mongoStores.users.partialUpdateByKey(
+      accountInfo.id,
+      { $unset: { installationId: true } },
+      undefined,
+      allowNotFound,
+    );
+  }
+  deleteAccountContext(accountInfo.id);
+};
+
 export default function installation(
   app: Probot,
   appContext: AppContext,
@@ -39,12 +91,17 @@ export default function installation(
     const payload = context.payload;
     const account = payload.installation.account;
     if (!account) return;
+    const accountInfo: AccountInfo = {
+      id: account.id,
+      login: (account as any).login as string,
+      type: (account as any).type as AccountType,
+    };
     await appContext.mongoStores.installationsEvents.insertOne({
       installationId: payload.installation.id,
       account: {
-        id: account.id,
-        login: (account as any).login as string,
-        type: (account as any).type! as AccountType,
+        id: accountInfo.id,
+        login: accountInfo.login,
+        type: accountInfo.type as AccountType,
       },
       action: payload.action,
       sender: {
@@ -55,41 +112,36 @@ export default function installation(
       data: payload.installation,
     });
 
-    if (
-      payload.action === "deleted" ||
-      payload.action === "suspend" ||
-      payload.action === "unsuspend"
-    ) {
-      const org = await appContext.mongoStores.orgs.findOne({
-        installationId: payload.installation.id,
-      });
-      if (org) {
-        switch (payload.action) {
-          case "suspend":
-            await appContext.mongoStores.orgs.partialUpdateOne(org, {
-              $set: { status: "suspended" },
-            });
-            break;
-          case "unsuspend":
-            await appContext.mongoStores.orgs.partialUpdateOne(org, {
-              $set: { status: "active" },
-            });
-            break;
-          case "deleted":
-            await appContext.mongoStores.orgs.partialUpdateOne(org, {
-              $set: { status: "deleted" },
-            });
-            break;
-
-          default:
-            break;
+    // no membership event reaches a deleted or suspended installation: the
+    // members removed meanwhile are caught up as soon as events come back
+    switch (payload.action) {
+      case "created":
+      case "unsuspend":
+        await resyncAccount(
+          appContext,
+          context.octokit,
+          payload.installation.id,
+          accountInfo,
+        );
+        break;
+      case "suspend":
+        if (accountInfo.type === "Organization") {
+          await appContext.mongoStores.orgs.partialUpdateByKey(
+            accountInfo.id,
+            { $set: { status: "suspended" } },
+            undefined,
+            allowNotFound,
+          );
         }
-      }
-
-      // outside the org lookup above, an installation on a user account has no org document
-      if (payload.action === "deleted") {
+        break;
+      case "deleted":
+        await markAccountUninstalled(appContext.mongoStores, accountInfo);
         await deleteAccountRepositoriesData(appContext.mongoStores, account.id);
-      }
+        break;
+      case "new_permissions_accepted":
+        break;
+      default:
+        break;
     }
   });
 }

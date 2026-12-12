@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { MongoStores, PersonalToken } from "@reviewflow/core";
+import type { MongoStores, Org, PersonalToken } from "@reviewflow/core";
 import express from "express";
 import { hashPersonalToken } from "../auth/personalTokens.ts";
 import { callApp } from "../tests/callRouter.ts";
@@ -32,12 +32,19 @@ interface Flags {
   elax?: boolean;
   reviewflow?: boolean;
   globex?: boolean;
+  elaxStatus?: Org["status"];
 }
 
 const paid = (isEnabled: boolean | undefined) =>
   isEnabled ? { paidFeatures: { enabled: true } } : {};
 
-const createStores = ({ user, elax, reviewflow, globex }: Flags): MongoStores =>
+const createStores = ({
+  user,
+  elax,
+  reviewflow,
+  globex,
+  elaxStatus,
+}: Flags): MongoStores =>
   ({
     personalTokens: {
       findOne: (criteria: { _id: string }) =>
@@ -59,6 +66,7 @@ const createStores = ({ user, elax, reviewflow, globex }: Flags): MongoStores =>
             _id: 1,
             login: "elax",
             config: { allowPersonalTokens: true },
+            status: elaxStatus,
             ...paid(elax),
           },
           { _id: 2, login: "reviewflow", config: {}, ...paid(reviewflow) },
@@ -117,6 +125,15 @@ describe("resolveTokenAccounts", () => {
       "jane-doe",
     ]);
   });
+
+  it.each(["suspended", "deleted"] as const)(
+    "does not read an org whose installation is %s",
+    async (elaxStatus) => {
+      expect(
+        await loginsOf({ elax: true, elaxStatus }, `t-${elaxStatus}`),
+      ).toEqual([]);
+    },
+  );
 });
 
 describe("the board", () => {

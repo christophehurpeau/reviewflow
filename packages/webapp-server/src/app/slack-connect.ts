@@ -1,3 +1,4 @@
+import { isOrgInstallationActive } from "@reviewflow/core";
 import type { MongoStores, SlackTeam } from "@reviewflow/core";
 import { WebClient } from "@slack/web-api";
 import type { Request, Response, Router } from "express";
@@ -41,11 +42,13 @@ const isOrgMember = async (
   mongoStores: MongoStores,
   orgId: number,
   userId: number,
-): Promise<boolean> =>
-  !!(await mongoStores.orgMembers.findOne({
-    "org.id": orgId,
-    "user.id": userId,
-  }));
+): Promise<boolean> => {
+  const [orgMember, org] = await Promise.all([
+    mongoStores.orgMembers.findOne({ "org.id": orgId, "user.id": userId }),
+    mongoStores.orgs.findByKey(orgId),
+  ]);
+  return !!orgMember && !!org && isOrgInstallationActive(org);
+};
 
 const notAMemberUrl = (): string =>
   webappUrl("/", { error: "You are not a member of this organization." });

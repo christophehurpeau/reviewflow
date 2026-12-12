@@ -5,29 +5,48 @@ import type { ProbotEvent } from "../probot-types.ts";
 
 nock.disableNetConnect();
 
+const newInstallationId = 7;
+
 const account = { id: 64_312_233, login: "reviewflow", type: "Organization" };
+const userAccount = { id: 42, login: "jane-doe", type: "User" };
 
-const deletedPayload = {
-  action: "deleted",
-  installation: { id: 1, account },
-  sender: { id: 1, login: "reviewflow", type: "User" },
-} as unknown as ProbotEvent<"installation.deleted">["payload"];
+const createPayload = (
+  action: string,
+  installationAccount = account,
+  installationId = 1,
+) =>
+  ({
+    action,
+    installation: { id: installationId, account: installationAccount },
+    sender: { id: 1, login: "reviewflow", type: "User" },
+  }) as unknown as ProbotEvent<"installation">["payload"];
 
-describe("installation deleted", (): void => {
+const allowNotFound = { allowNotFound: true };
+
+describe("installation", (): void => {
   let probot: Probot;
-  const org = { _id: account.id, login: account.login, installationId: 1 };
-  const partialUpdateOneOrg = vi.fn(() => Promise.resolve());
+  const updateOrg = vi.fn(() => Promise.resolve());
+  const updateUser = vi.fn(() => Promise.resolve());
   const findAllRepositories = vi.fn(() => Promise.resolve([{ _id: 42 }]));
   const deleteManyRepositories = vi.fn(() => Promise.resolve());
   const deleteManyPrs = vi.fn(() => Promise.resolve());
   const deleteManyLabels = vi.fn(() => Promise.resolve());
+  const upsertOrg = vi.fn(() => Promise.resolve({ _id: account.id }));
+  const upsertUser = vi.fn(() => Promise.resolve({ _id: userAccount.id }));
+  const deleteManyOrgMembers = vi.fn(() => Promise.resolve());
+
+  const receive = (payload: ProbotEvent<"installation">["payload"]) =>
+    probot.receive({ id: "1", name: "installation", payload });
 
   beforeEach(async () => {
     vi.clearAllMocks();
     probot = await initializeProbotApp({
-      orgs: {
-        findOne: () => Promise.resolve(org),
-        partialUpdateOne: partialUpdateOneOrg,
+      orgs: { partialUpdateByKey: updateOrg, upsertOne: upsertOrg },
+      users: { partialUpdateByKey: updateUser, upsertOne: upsertUser },
+      orgMembers: {
+        upsertOne: () => Promise.resolve(),
+        deleteMany: deleteManyOrgMembers,
+        partialUpdateMany: () => Promise.resolve(),
       },
       repositories: {
         findAll: findAllRepositories,
@@ -38,16 +57,15 @@ describe("installation deleted", (): void => {
     });
   });
 
-  test("marks the org deleted and removes everything mirrored for its repositories", async (): Promise<void> => {
-    await probot.receive({
-      id: "1",
-      name: "installation",
-      payload: deletedPayload,
-    });
+  test("deleted marks the org deleted, forgets its installation and removes everything mirrored for its repositories", async (): Promise<void> => {
+    await receive(createPayload("deleted"));
 
-    expect(partialUpdateOneOrg).toHaveBeenCalledWith(org, {
-      $set: { status: "deleted" },
-    });
+    expect(updateOrg).toHaveBeenCalledWith(
+      account.id,
+      { $set: { status: "deleted" }, $unset: { installationId: true } },
+      undefined,
+      allowNotFound,
+    );
     expect(findAllRepositories).toHaveBeenCalledWith({
       "account.id": account.id,
     });
@@ -56,5 +74,69 @@ describe("installation deleted", (): void => {
     expect(deleteManyRepositories).toHaveBeenCalledWith({
       "account.id": account.id,
     });
+  });
+
+  test("deleted forgets the installation of a user account", async (): Promise<void> => {
+    await receive(createPayload("deleted", userAccount));
+
+    expect(updateUser).toHaveBeenCalledWith(
+      userAccount.id,
+      { $unset: { installationId: true } },
+      undefined,
+      allowNotFound,
+    );
+    expect(updateOrg).not.toHaveBeenCalled();
+  });
+
+  test("suspend marks the org suspended", async (): Promise<void> => {
+    await receive(createPayload("suspend"));
+
+    expect(updateOrg).toHaveBeenCalledWith(
+      account.id,
+      { $set: { status: "suspended" } },
+      undefined,
+      allowNotFound,
+    );
+    expect(upsertOrg).not.toHaveBeenCalled();
+  });
+
+  test.each(["created", "unsuspend"])(
+    "%s resyncs the org members with the installation id of the event",
+    async (action): Promise<void> => {
+      nock("https://api.github.com")
+        .get(`/orgs/${account.login}/members`)
+        .query(true)
+        .reply(200, [{ id: 10, login: "dev", type: "User" }])
+        .get(`/orgs/${account.login}/teams`)
+        .query(true)
+        .reply(200, []);
+
+      await receive(createPayload(action, account, newInstallationId));
+
+      expect(upsertOrg).toHaveBeenCalledWith({
+        _id: account.id,
+        login: account.login,
+        installationId: newInstallationId,
+        status: "active",
+      });
+      expect(deleteManyOrgMembers).toHaveBeenCalledWith({
+        "org.id": account.id,
+        "user.id": { $not: { $in: [10] } },
+      });
+      expect(deleteManyPrs).not.toHaveBeenCalled();
+      expect(nock.pendingMocks()).toEqual([]);
+    },
+  );
+
+  test("created resyncs a user account with the installation id of the event", async (): Promise<void> => {
+    await receive(createPayload("created", userAccount, newInstallationId));
+
+    expect(upsertUser).toHaveBeenCalledWith({
+      _id: userAccount.id,
+      login: userAccount.login,
+      type: "User",
+      installationId: newInstallationId,
+    });
+    expect(upsertOrg).not.toHaveBeenCalled();
   });
 });

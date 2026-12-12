@@ -15,10 +15,13 @@ export const syncOrg = async (
   org: OrgInfo,
 ): Promise<Org> => {
   await releaseStaleLogin(mongoStores.orgs, org);
+  // run from an event or with an installation token, both of which GitHub
+  // refuses to a suspended or deleted installation
   const orgInStore = await mongoStores.orgs.upsertOne({
     _id: org.id,
     login: org.login,
     installationId,
+    status: "active",
   });
 
   const orgEmbed = { id: org.id, login: org.login };

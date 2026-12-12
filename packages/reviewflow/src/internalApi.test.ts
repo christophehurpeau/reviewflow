@@ -9,7 +9,6 @@ import { syncTeamsAndTeamMembers } from "./events/account-handlers/actions/syncT
 import { syncUser } from "./events/account-handlers/actions/syncUser.ts";
 import { syncRepository } from "./events/repository-handlers/actions/syncRepository.ts";
 import { deleteRepositoryData } from "./events/repository-handlers/utils/deleteRepositoryData.ts";
-import internalApiRouter from "./internalApi.ts";
 import { callApp } from "./tests/callRouter.ts";
 
 vi.mock("./context/accountContext.ts", () => ({
@@ -30,6 +29,11 @@ vi.mock("./events/repository-handlers/utils/deleteRepositoryData.ts", () => ({
 vi.mock("./events/repository-handlers/actions/syncRepository.ts", () => ({
   syncRepository: vi.fn(() => Promise.resolve("synced")),
 }));
+
+// the test setup loads the app, which already evaluated resyncOrg with the real
+// syncs: only a fresh copy of the router imports the mocks
+vi.resetModules();
+const { default: internalApiRouter } = await import("./internalApi.ts");
 
 const secret = "internal-secret";
 const authorized = { authorization: `Bearer ${secret}` };
@@ -184,8 +188,12 @@ describe("POST /sync/org", () => {
 
   it("refreshes the cached teams of the account context", async () => {
     const updateGithubTeamMembers = vi.fn(() => Promise.resolve());
+    const pruneRemovedMembers = vi.fn(() => Promise.resolve());
     vi.mocked(getExistingAccountContext).mockReturnValue(
-      Promise.resolve({ updateGithubTeamMembers }) as any,
+      Promise.resolve({
+        updateGithubTeamMembers,
+        slack: { pruneRemovedMembers },
+      }) as any,
     );
     const { app } = createApp({
       org: { _id: 1, login: "reviewflow", installationId: 77 },
@@ -200,6 +208,7 @@ describe("POST /sync/org", () => {
 
     expect(response.status).toBe(204);
     expect(updateGithubTeamMembers).toHaveBeenCalled();
+    expect(pruneRemovedMembers).toHaveBeenCalled();
   });
 
   it("succeeds when the org has no cached account context", async () => {

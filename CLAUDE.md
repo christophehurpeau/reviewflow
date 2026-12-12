@@ -83,6 +83,11 @@ editing the pull request is the way to trigger that by hand. For example:
   decided on another head, and `edited` processes the head it finds as a push.
   Who pushed it is then unknown, so on a fork the automerge request ends as
   after a push without write access.
+- installation: no webhook reaches a suspended or uninstalled installation,
+  so its stored org members may include people removed meanwhile. Readers
+  refuse an org whose `status` is `suspended` or `deleted`
+  (`isOrgInstallationActive`); `created` and `unsuspend` resync the members,
+  and so does the next event whose installation id is not the stored one.
 
 ## Bot: identifying GitHub accounts
 

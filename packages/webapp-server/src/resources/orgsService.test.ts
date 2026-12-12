@@ -328,6 +328,7 @@ describe("queryOrgSettings", () => {
       orgs: {
         findOne: () =>
           Promise.resolve({ _id: 1, login: "reviewflow", slackTeamId: "T1" }),
+        findByKey: () => Promise.resolve({ _id: 1, login: "reviewflow" }),
       },
       slackTeams: {
         findByKey: () => Promise.resolve({ teamName: "reviewflow" }),

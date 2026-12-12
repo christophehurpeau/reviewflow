@@ -3,8 +3,7 @@ import express from "express";
 import type { Probot } from "probot";
 import type { AppContext } from "./context/AppContext.ts";
 import { getExistingAccountContext } from "./context/accountContext.ts";
-import { syncOrg } from "./events/account-handlers/actions/syncOrg.ts";
-import { syncTeamsAndTeamMembers } from "./events/account-handlers/actions/syncTeams.ts";
+import { resyncOrg } from "./events/account-handlers/actions/resyncOrg.ts";
 import { syncUser } from "./events/account-handlers/actions/syncUser.ts";
 import { syncRepository } from "./events/repository-handlers/actions/syncRepository.ts";
 import { deleteRepositoryData } from "./events/repository-handlers/utils/deleteRepositoryData.ts";
@@ -63,37 +62,18 @@ export default function internalApiRouter(
 
     (async () => {
       const org = await mongoStores.orgs.findByKey(orgId);
-      if (!org) {
-        res.status(404).json({ error: "Unknown organization" });
+      if (!org?.installationId) {
+        res
+          .status(404)
+          .json({ error: "Reviewflow is not installed on this organization" });
         return;
       }
 
       const octokit = await probot.auth(org.installationId);
-      const orgInfo = { id: org._id, login: org.login };
-
-      await syncOrg(
-        mongoStores,
-        octokit.rest,
-        octokit.paginate,
-        org.installationId,
-        orgInfo,
-      );
-      await syncTeamsAndTeamMembers(
-        mongoStores,
-        octokit.rest,
-        octokit.paginate,
-        orgInfo,
-      );
-
-      // the teams the sync just rewrote are cached per account context, and
-      // only the membership webhooks refresh them otherwise
-      const accountContext = await getExistingAccountContext({
-        type: "Organization",
+      await resyncOrg(mongoStores, octokit, org.installationId, {
         id: org._id,
         login: org.login,
       });
-      await accountContext?.updateGithubTeamMembers();
-      await accountContext?.slack.pruneRemovedMembers();
 
       res.status(204).end();
     })().catch(next);

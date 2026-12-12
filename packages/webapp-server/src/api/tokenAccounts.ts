@@ -1,4 +1,4 @@
-import { isPaidEnabled } from "@reviewflow/core";
+import { isOrgInstallationActive, isPaidEnabled } from "@reviewflow/core";
 import type { AccountType, MongoStores, OrgTeamEmbed } from "@reviewflow/core";
 import { orgAllowsPersonalTokens } from "../orgAllowsPersonalTokens.ts";
 import type { ApiAuth } from "./authenticatePersonalToken.ts";
@@ -36,7 +36,12 @@ const lookupAccounts = async (
   });
   const allowedOrgIds = new Set(
     orgs
-      .filter((org) => isPaidEnabled(org) && orgAllowsPersonalTokens(org))
+      .filter(
+        (org) =>
+          isOrgInstallationActive(org) &&
+          isPaidEnabled(org) &&
+          orgAllowsPersonalTokens(org),
+      )
       .map(({ _id }) => _id),
   );
   const ownAccount = await mongoStores.users.findByKey(user.id);

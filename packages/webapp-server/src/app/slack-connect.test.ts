@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { MongoStores, OrgMember } from "@reviewflow/core";
+import type { MongoStores, Org, OrgMember } from "@reviewflow/core";
 import cookieParser from "cookie-parser";
 import express from "express";
 import { authCookieName, signAuthCookie } from "../auth/authCookie.ts";
@@ -22,14 +22,21 @@ const fakeAuthSessions = createFakeAuthSessions();
 
 const createApp = ({
   orgMember,
+  orgStatus,
 }: {
   orgMember?: Partial<OrgMember>;
+  orgStatus?: Org["status"];
 }): express.Express => {
   const mongoStores = {
     ...fakeAuthSessions.mongoStores,
     orgs: {
       findByKey: () =>
-        Promise.resolve({ _id: orgId, login: "reviewflow", slackTeamId: "T1" }),
+        Promise.resolve({
+          _id: orgId,
+          login: "reviewflow",
+          slackTeamId: "T1",
+          status: orgStatus,
+        }),
       partialUpdateOne,
     },
     orgMembers: {
@@ -111,6 +118,26 @@ describe("membership", () => {
       `http://localhost:8081/?error=${notAMember}`,
     );
   });
+
+  it.each(["suspended", "deleted"] as const)(
+    "refuses to start the slack install for an org whose installation is %s",
+    async (orgStatus) => {
+      const app = createApp({
+        orgMember: { _id: `${orgId}_${userId}` },
+        orgStatus,
+      });
+
+      const response = await callApp(app, {
+        method: "GET",
+        url: `/app/slack-install?orgId=${orgId}&orgLogin=reviewflow`,
+        headers: await authenticatedHeaders(),
+      });
+
+      expect(response.location).toBe(
+        `http://localhost:8081/?error=${notAMember}`,
+      );
+    },
+  );
 
   it("redirects to slack when the user belongs to the org", async () => {
     const app = createApp({ orgMember: { _id: `${orgId}_${userId}` } });

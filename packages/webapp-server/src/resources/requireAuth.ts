@@ -1,3 +1,4 @@
+import { isOrgInstallationActive } from "@reviewflow/core";
 import type { MongoStores, OrgMember, PrBucketAccount } from "@reviewflow/core";
 import { ResourcesServerError } from "liwi-resources-server";
 import { callBotApiForJson } from "../botApi.ts";
@@ -22,15 +23,25 @@ export const requireOrgMember = async (
   loggedInUser: AuthenticatedWsUser | undefined,
 ): Promise<{ user: AuthenticatedWsUser; orgMember: OrgMember }> => {
   const user = requireAuthenticatedUser(loggedInUser);
-  const orgMember = await mongoStores.orgMembers.findOne({
-    "org.id": orgId,
-    "user.id": user.id,
-  });
+  const [orgMember, org] = await Promise.all([
+    mongoStores.orgMembers.findOne({
+      "org.id": orgId,
+      "user.id": user.id,
+    }),
+    mongoStores.orgs.findByKey(orgId),
+  ]);
 
   if (!orgMember) {
     throw new ResourcesServerError(
       "FORBIDDEN",
       "You are not a member of this organization",
+    );
+  }
+
+  if (org && !isOrgInstallationActive(org)) {
+    throw new ResourcesServerError(
+      "FORBIDDEN",
+      "Reviewflow is suspended or uninstalled on this organization",
     );
   }
 
@@ -168,6 +179,16 @@ const cachedAccounts = (
   return accounts;
 };
 
+const findInactiveOrgIds = async (
+  mongoStores: MongoStores,
+  orgIds: number[],
+): Promise<Set<number>> => {
+  const orgs = await mongoStores.orgs.findAll({ _id: { $in: orgIds } });
+  return new Set(
+    orgs.filter((org) => !isOrgInstallationActive(org)).map(({ _id }) => _id),
+  );
+};
+
 /**
  * `accountId: null` spans the user's own account and every org they belong to.
  * Identity and memberships stay the only things bounding the query, so an
@@ -204,7 +225,16 @@ export const requireAccounts = async (
       const orgMembers = await mongoStores.orgMembers.findAll({
         "user.id": user.id,
       });
-      return [ownAccount(user), ...orgMembers.map(toPrBucketAccount)];
+      const inactiveOrgIds = await findInactiveOrgIds(
+        mongoStores,
+        orgMembers.map(({ org }) => org.id),
+      );
+      return [
+        ownAccount(user),
+        ...orgMembers
+          .filter(({ org }) => !inactiveOrgIds.has(org.id))
+          .map(toPrBucketAccount),
+      ];
     }),
   };
 };

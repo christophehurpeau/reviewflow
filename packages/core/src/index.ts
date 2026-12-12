@@ -19,6 +19,7 @@ export type * from "./models/SlackMessage.ts";
 export type * from "./models/TeamInfo.ts";
 export * from "./mergeBy.ts";
 export * from "./mongo.ts";
+export * from "./orgInstallation.ts";
 export * from "./paidFeatures.ts";
 export * from "./prBucketCriteria.ts";
 export * from "./prs/recordPrActivity.ts";

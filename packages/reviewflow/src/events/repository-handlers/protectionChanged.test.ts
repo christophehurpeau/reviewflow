@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Probot } from "probot";
 import {
+  fixturesInstallationId,
   initializeProbotApp,
   mockAccessToken,
   mockLabels,
@@ -42,7 +43,7 @@ describe("protection changed", (): void => {
         payload: {
           action,
           repository,
-          installation: { id: 1 },
+          installation: { id: fixturesInstallationId },
           ...extra,
         } as any,
       });
@@ -67,7 +68,7 @@ describe("protection changed", (): void => {
       payload: {
         action: "edited",
         organization: { login: "reviewflow", id: 64_312_233 },
-        installation: { id: 1 },
+        installation: { id: fixturesInstallationId },
         repository_ruleset: { id: 1 },
       } as any,
     });

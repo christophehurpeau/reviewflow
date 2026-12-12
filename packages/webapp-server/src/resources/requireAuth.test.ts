@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { MongoStores, OrgMember } from "@reviewflow/core";
+import type { MongoStores, Org, OrgMember } from "@reviewflow/core";
 import { callBotApiForJson } from "../botApi.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import {
@@ -31,7 +31,12 @@ const orgMember = (orgId: number, teams: OrgMember["teams"]): OrgMember => ({
 const createStores = (
   orgMembers: OrgMember[],
   knownOrgIds = orgMembers.map(({ org }) => org.id),
+  orgStatuses: Record<number, Org["status"]> = {},
 ): MongoStores => {
+  const findOrg = (orgId: number) =>
+    knownOrgIds.includes(orgId)
+      ? { _id: orgId, login: `org-${orgId}`, status: orgStatuses[orgId] }
+      : undefined;
   const mongoStores: any = {
     orgMembers: {
       findAll: () => Promise.resolve(orgMembers),
@@ -41,12 +46,9 @@ const createStores = (
         ),
     },
     orgs: {
-      findByKey: (orgId: number) =>
-        Promise.resolve(
-          knownOrgIds.includes(orgId)
-            ? { _id: orgId, login: `org-${orgId}` }
-            : undefined,
-        ),
+      findByKey: (orgId: number) => Promise.resolve(findOrg(orgId)),
+      findAll: ({ _id }: { _id: { $in: number[] } }) =>
+        Promise.resolve(_id.$in.map(findOrg).filter(Boolean)),
     },
   };
 
@@ -121,6 +123,34 @@ describe("requireAccounts", () => {
     await expect(
       requireAccounts(createStores([]), null, undefined),
     ).rejects.toThrow("Not authenticated");
+  });
+
+  it.each(["suspended", "deleted"] as const)(
+    "rejects a member of an org whose installation is %s",
+    async (status) => {
+      await expect(
+        requireAccounts(
+          createStores([orgMember(1, [])], [1], { 1: status }),
+          1,
+          createLoggedInUser(),
+        ),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    },
+  );
+
+  it("leaves out of the unscoped read an org whose installation is suspended", async () => {
+    const { accounts } = await requireAccounts(
+      createStores([orgMember(1, [team]), orgMember(2, [])], [1, 2], {
+        2: "suspended",
+      }),
+      null,
+      createLoggedInUser(),
+    );
+
+    expect(accounts).toEqual([
+      { accountId: 42, teams: [] },
+      { accountId: 1, teams: [team] },
+    ]);
   });
 
   it("looks the memberships up once for the queries of one connection", async () => {

@@ -8,6 +8,8 @@ export { default as nock } from "nock";
 
 process.env.REVIEWFLOW_NAME = "reviewflow-dev";
 const APP_ID = 1;
+/** the installation the fixtures' events come from */
+export const fixturesInstallationId = 621_300;
 
 nock.disableNetConnect();
 
@@ -27,6 +29,8 @@ export const initializeProbotApp = async ({
   repositories,
   installationsEvents,
   slackSentMessages,
+  orgTeams,
+  userDmSettings,
 }: Partial<any> = {}): Promise<Probot> => {
   const probot = new Probot({
     appId: APP_ID,
@@ -42,7 +46,11 @@ export const initializeProbotApp = async ({
     orgs: {
       // the login of the fixtures' owner: another one reads as a rename
       findByKey: () =>
-        Promise.resolve({ _id: 1, login: "reviewflow", installationId: 1 }),
+        Promise.resolve({
+          _id: 1,
+          login: "reviewflow",
+          installationId: fixturesInstallationId,
+        }),
       findOne: () => Promise.resolve(undefined),
       partialUpdateByKey: () => Promise.resolve(),
       ...orgs,
@@ -81,7 +89,8 @@ export const initializeProbotApp = async ({
       ...orgMembers,
     },
     users: {
-      findByKey: () => Promise.resolve({ _id: 1, installationId: 1 }),
+      findByKey: () =>
+        Promise.resolve({ _id: 1, installationId: fixturesInstallationId }),
       findOne: () => Promise.resolve(undefined),
       partialUpdateByKey: () => Promise.resolve(),
       ...users,
@@ -118,6 +127,15 @@ export const initializeProbotApp = async ({
       insertOne: () => Promise.resolve(),
       deleteOne: () => Promise.resolve(),
       ...slackSentMessages,
+    },
+    orgTeams: {
+      upsertOne: () => Promise.resolve(),
+      deleteMany: () => Promise.resolve(),
+      ...orgTeams,
+    },
+    userDmSettings: {
+      partialUpdateMany: () => Promise.resolve(),
+      ...userDmSettings,
     },
   };
 
