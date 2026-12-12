@@ -40,7 +40,9 @@ export const initializeProbotApp = async ({
   });
   const mockStores = {
     orgs: {
-      findByKey: () => Promise.resolve({ _id: 1, installationId: 1 }),
+      // the login of the fixtures' owner: another one reads as a rename
+      findByKey: () =>
+        Promise.resolve({ _id: 1, login: "reviewflow", installationId: 1 }),
       findOne: () => Promise.resolve(undefined),
       partialUpdateByKey: () => Promise.resolve(),
       ...orgs,

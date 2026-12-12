@@ -33,6 +33,10 @@ describe("repository transferred", (): void => {
   beforeEach(async () => {
     vi.clearAllMocks();
     probot = await initializeProbotApp({
+      orgs: {
+        findByKey: () =>
+          Promise.resolve({ _id: 999, login: "new-org", installationId: 1 }),
+      },
       repositories: { partialUpdateByKey: partialUpdateByKeyRepository },
       prs: { findAll: findAllPrs, partialUpdateOne: partialUpdateOnePr },
     });

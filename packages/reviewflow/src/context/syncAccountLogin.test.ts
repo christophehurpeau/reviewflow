@@ -22,8 +22,23 @@ afterAll(async () => {
   await stores.dispose();
 });
 
+const embeddingCollections = [
+  "repositories",
+  "labels",
+  "prs",
+  "slackSentMessages",
+  "orgTeams",
+  "orgMembers",
+] as const;
+
 beforeEach(async () => {
-  await Promise.all([stores.orgs.deleteMany({}), stores.users.deleteMany({})]);
+  await Promise.all([
+    stores.orgs.deleteMany({}),
+    stores.users.deleteMany({}),
+    ...embeddingCollections.map((name) =>
+      stores.db.collection(name).deleteMany({}),
+    ),
+  ]);
 });
 
 const storeOrg = (id: number, login: string) =>
@@ -87,6 +102,116 @@ describe("syncAccountLogin", () => {
     await syncAccountLogin(stores, { id: 5, login: "dev2", type: "User" });
 
     expect(await storedUserLogin(5)).toBe("dev2");
+  });
+});
+
+describe("syncAccountLogin embeds", () => {
+  const acme = { id: 1, login: "acme", type: "Organization" };
+  const other = { id: 9, login: "other", type: "Organization" };
+
+  const insertAccountDocuments = async (
+    account: typeof acme,
+    offset: number,
+  ): Promise<void> => {
+    const { db } = stores;
+    const fullName = `${account.login}/app`;
+    await Promise.all([
+      db
+        .collection("repositories")
+        .insertOne({ _id: offset + 1, account, fullName } as never),
+      db
+        .collection("labels")
+        .insertOne({ _id: offset + 2, account, name: "bug" } as never),
+      db.collection("prs").insertMany([
+        {
+          _id: `own-${offset}`,
+          account,
+          repo: { id: offset + 1, name: "app" },
+          pr: { number: 1 },
+          headRepoFullName: fullName,
+        },
+        {
+          _id: `fork-${offset}`,
+          account,
+          repo: { id: offset + 1, name: "app" },
+          pr: { number: 2 },
+          headRepoFullName: "someone/app",
+        },
+      ] as never[]),
+      db
+        .collection("slackSentMessages")
+        .insertOne({ _id: `message-${offset}`, account } as never),
+      db.collection("orgTeams").insertOne({
+        _id: offset + 3,
+        org: { id: account.id, login: account.login },
+      } as never),
+      db.collection("orgMembers").insertOne({
+        _id: `${account.id}_7`,
+        org: { id: account.id, login: account.login },
+        user: { id: 7, login: "dev" },
+      } as never),
+    ]);
+  };
+
+  const findOne = (collection: string, id: number | string) =>
+    stores.db.collection(collection).findOne({ _id: id as never });
+
+  test("rewrites the login embedded by the documents of the renamed account only", async () => {
+    await storeOrg(1, "acme");
+    await insertAccountDocuments(acme, 100);
+    await insertAccountDocuments(other, 900);
+
+    await syncAccountLogin(stores, renamedOrg);
+
+    expect(await findOne("repositories", 101)).toMatchObject({
+      account: { id: 1, login: "acme-renamed" },
+      fullName: "acme-renamed/app",
+    });
+    expect(await findOne("labels", 102)).toMatchObject({
+      account: { login: "acme-renamed" },
+    });
+    expect(await findOne("prs", "own-100")).toMatchObject({
+      account: { login: "acme-renamed" },
+      headRepoFullName: "acme-renamed/app",
+    });
+    expect(await findOne("prs", "fork-100")).toMatchObject({
+      account: { login: "acme-renamed" },
+      headRepoFullName: "someone/app",
+    });
+    expect(await findOne("slackSentMessages", "message-100")).toMatchObject({
+      account: { login: "acme-renamed" },
+    });
+    expect(await findOne("orgTeams", 103)).toMatchObject({
+      org: { login: "acme-renamed" },
+    });
+    expect(await findOne("orgMembers", "1_7")).toMatchObject({
+      org: { login: "acme-renamed" },
+      user: { login: "dev" },
+    });
+
+    expect(await findOne("repositories", 901)).toMatchObject({
+      account: { login: "other" },
+      fullName: "other/app",
+    });
+    expect(await findOne("prs", "own-900")).toMatchObject({
+      account: { login: "other" },
+      headRepoFullName: "other/app",
+    });
+    expect(await findOne("orgMembers", "9_7")).toMatchObject({
+      org: { login: "other" },
+    });
+  });
+
+  test("rewrites the member login of a renamed user account", async () => {
+    await stores.users.insertOne({ _id: 7, login: "dev", type: "User" });
+    await insertAccountDocuments(acme, 100);
+
+    await syncAccountLogin(stores, { id: 7, login: "dev2", type: "User" });
+
+    expect(await findOne("orgMembers", "1_7")).toMatchObject({
+      org: { login: "acme" },
+      user: { login: "dev2" },
+    });
   });
 });
 
