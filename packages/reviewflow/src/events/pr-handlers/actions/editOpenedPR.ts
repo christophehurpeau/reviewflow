@@ -360,6 +360,11 @@ export const editOpenedPR = async <
       .map(toBasicUser);
   }
 
+  if (checksAndStatuses) {
+    // the merge decision of the same event compares it to the head
+    reviewflowPrContext.reviewflowPr.headSha = pullRequest.head.sha;
+  }
+
   const promises: (Promise<unknown> | undefined)[] = [
     Promise.all(updateStatusesPromises).then(() => {
       // only update reviewflowPr if all create successful

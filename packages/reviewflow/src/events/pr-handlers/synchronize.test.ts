@@ -25,6 +25,9 @@ describe("synchronize", (): void => {
   let postedStatusContexts: string[];
   let deletedPaths: string[];
   let autoMergeRequestedBy: { id: number; login: string } | undefined;
+  let storedPr: Record<string, unknown>;
+  let fetchedPr: Record<string, unknown>;
+  let mergedPaths: string[];
 
   const headSha = pullRequestOpened.payload.pull_request.head.sha;
   const autoMergeLabel = {
@@ -75,6 +78,9 @@ describe("synchronize", (): void => {
     postedStatusContexts = [];
     deletedPaths = [];
     autoMergeRequestedBy = undefined;
+    storedPr = {};
+    fetchedPr = pullRequestOpened.payload.pull_request;
+    mergedPaths = [];
     probot = await initializeProbotApp({
       prs: {
         findOne: () =>
@@ -83,6 +89,7 @@ describe("synchronize", (): void => {
             commentId: 1,
             reviews: createEmptyReviews(),
             autoMergeRequestedBy,
+            ...storedPr,
             assignees: [],
             unresolvedThreads: [],
             flowDates: {
@@ -104,7 +111,7 @@ describe("synchronize", (): void => {
       .get(/\/status/)
       .reply(200, { statuses: [] })
       .get(/\/pulls\/30$/)
-      .reply(200, pullRequestOpened.payload.pull_request)
+      .reply(200, () => fetchedPr)
       .get(/\/pulls\/30\/commits/)
       .reply(200, [])
       .get(/\/requested_reviewers/)
@@ -126,6 +133,13 @@ describe("synchronize", (): void => {
           postedStatusContexts.push(context);
         }
         return {};
+      });
+    nock("https://api.github.com")
+      .persist()
+      .put(/\/pulls\/30\/merge$/)
+      .reply(200, (request: Request) => {
+        mergedPaths.push(new URL(request.url).pathname);
+        return { merged: true };
       });
     nock("https://api.github.com")
       .persist()
@@ -228,5 +242,27 @@ describe("synchronize", (): void => {
 
       expect(deletedPaths).not.toContain(automergeLabelPath);
     });
+  });
+
+  test("merges the pushed head once its push is handled", async () => {
+    storedPr = {
+      headSha: "0".repeat(40),
+      reviews: {
+        ...createEmptyReviews(),
+        approved: [{ id: 2, login: "reviewer", type: "User" }],
+      },
+    };
+    fetchedPr = {
+      ...pullRequestOpened.payload.pull_request,
+      labels: [autoMergeLabel],
+      mergeable: true,
+      mergeable_state: "clean",
+    };
+
+    await receiveSynchronize({ labels: [autoMergeLabel] });
+
+    expect(mergedPaths).toEqual([
+      "/repos/christophehurpeau/reviewflow-test/pulls/30/merge",
+    ]);
   });
 });

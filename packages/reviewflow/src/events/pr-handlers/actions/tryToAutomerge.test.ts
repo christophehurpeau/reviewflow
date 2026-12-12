@@ -368,7 +368,26 @@ describe("tryToAutomergeFromReschedule", (): void => {
     expect(result).toEqual({ wasMerged: false, hasFailedChecks: true });
   });
 
-  test("re-fetches the checks when the stored conclusions are from another commit", async (): Promise<void> => {
+  test("leaves a head whose push is not handled yet to the event of that push", async (): Promise<void> => {
+    const reviewflowPrContextOfPreviousHead = createReviewflowPrContext();
+    reviewflowPrContextOfPreviousHead.reviewflowPr.headSha = "previous-sha";
+
+    const result = await tryToAutomergeFromReschedule({
+      pullRequest: createPullRequest([autoMergeLabel]),
+      context: createContext(),
+      repoContext: createRepoContext(),
+      reviewflowPrContext: reviewflowPrContextOfPreviousHead,
+      fromRescheduleTime: "short",
+      fromRescheduleAttempt: 0,
+    });
+
+    expect(merge).not.toHaveBeenCalled();
+    expect(graphql).not.toHaveBeenCalled();
+    expect(reschedule).not.toHaveBeenCalled();
+    expect(result).toEqual({ wasMerged: false });
+  });
+
+  test("re-fetches the checks when the stored conclusions have no commit", async (): Promise<void> => {
     listForRef.mockResolvedValueOnce({
       data: {
         check_runs: [
@@ -384,14 +403,14 @@ describe("tryToAutomergeFromReschedule", (): void => {
       },
     } as unknown as Awaited<ReturnType<typeof listForRef>>);
 
-    const reviewflowPrContextWithOtherSha = createReviewflowPrContext();
-    reviewflowPrContextWithOtherSha.reviewflowPr.headSha = "another-sha";
+    const reviewflowPrContextWithoutSha = createReviewflowPrContext();
+    delete reviewflowPrContextWithoutSha.reviewflowPr.headSha;
 
     const result = await tryToAutomergeFromReschedule({
       pullRequest: createPullRequest([autoMergeLabel]),
       context: createContext(),
       repoContext: createRepoContext(),
-      reviewflowPrContext: reviewflowPrContextWithOtherSha,
+      reviewflowPrContext: reviewflowPrContextWithoutSha,
       fromRescheduleTime: "short",
       fromRescheduleAttempt: 0,
     });

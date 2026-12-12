@@ -221,6 +221,22 @@ export const mergeOrEnableGithubAutoMerge = async <
     };
   }
 
+  // a push not handled yet (by a reschedule or another event running before
+  // it): its own event decides whether the request still holds for this head,
+  // see endAutoMergeRequestOnChangeWithoutWriteAccess
+  const storedHeadSha = reviewflowPrContext.reviewflowPr.headSha;
+  if (storedHeadSha && storedHeadSha !== pullRequest.head.sha) {
+    context.log.info(
+      {
+        ...context.repo({ issue_number: pullRequest.number }),
+        storedHeadSha,
+        headSha: pullRequest.head.sha,
+      },
+      "mergeOrEnableGithubAutomerge: push not handled yet, leaving the head to its event",
+    );
+    return { wasMerged: false };
+  }
+
   // don't enable auto merge merge for forks unless there is a login
   if (!user || checkIfUserIsBot(repoContext, user)) {
     if (
