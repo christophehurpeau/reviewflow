@@ -93,6 +93,29 @@ export interface ApproveOnLabel<TeamNames extends string = any> {
   commitAuthorsTeams?: TeamNames[];
 }
 
+/**
+ * Restricts what the auto-approve label (`review/auto-approve`) approves, and
+ * lets that approval satisfy `restrictAutoMergeTo`, for the head commit it was
+ * given on only. The bot approves only a pull request opened by one of
+ * `authors`, whose commits are all authored by one of them (or by this bot,
+ * updating the branch) and signed by GitHub, and whose changes stay within
+ * `allowedFiles`. A changed `package.json` may only move existing
+ * `devDependencies` within their major (0.x: within their minor), and none of
+ * them may be a runtime or peer dependency of a `package.json` of the
+ * repository, nor the `@types` package of one. Once that no longer holds, the
+ * bot requests changes, waiting for a human review.
+ */
+export interface AutoApproveLabel {
+  /** logins of the bots whose pull requests the label approves, such as `renovate[bot]` */
+  authors: string[];
+  /**
+   * glob patterns (`path.matchesGlob`) of the files the pull request may
+   * change; default: `package.json` files and the npm, yarn, pnpm and bun
+   * lockfiles
+   */
+  allowedFiles?: string[];
+}
+
 export interface Config<TeamNames extends string = any> {
   autoAssignToCreator?: boolean;
   autoReviewers?: string[];
@@ -101,6 +124,7 @@ export interface Config<TeamNames extends string = any> {
   ignoreRepoPattern?: string;
   requiresReviewRequest?: boolean;
   approveOnLabel?: ApproveOnLabel<TeamNames>;
+  autoApproveLabel?: AutoApproveLabel;
   autoMergeRenovateWithSkipCi?: boolean;
   disableAutoMerge?: boolean;
   restrictAutoMergeTo?: string[];

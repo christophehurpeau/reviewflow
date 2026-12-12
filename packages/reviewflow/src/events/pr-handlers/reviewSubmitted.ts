@@ -112,6 +112,8 @@ export default function reviewSubmitted(
               pullRequest: updatedPr,
               context,
               repoContext,
+              appContext,
+              reviewflowPrContext,
             });
           }
         }

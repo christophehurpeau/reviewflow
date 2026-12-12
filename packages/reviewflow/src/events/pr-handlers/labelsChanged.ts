@@ -76,6 +76,8 @@ export default function labelsChanged(
           pullRequest,
           context,
           repoContext,
+          appContext,
+          reviewflowPrContext,
           canStartApproving: context.payload.action === "labeled",
         });
         return;
@@ -129,9 +131,18 @@ export default function labelsChanged(
 
         if (context.payload.action === "labeled") {
           if (label.id === autoApproveLabel?.id) {
-            await context.octokit.rest.pulls.createReview(
-              context.pullRequest({ event: "APPROVE" }),
-            );
+            await (repoContext.config.autoApproveLabel
+              ? syncAutoApproval({
+                  pullRequest: updatedPr,
+                  context,
+                  repoContext,
+                  appContext,
+                  reviewflowPrContext,
+                  canStartApproving: true,
+                })
+              : context.octokit.rest.pulls.createReview(
+                  context.pullRequest({ event: "APPROVE" }),
+                ));
 
             let labels: PullRequestLabels = updatedPr.labels;
             const autoMergeWithSkipCi =
@@ -221,6 +232,8 @@ export default function labelsChanged(
             pullRequest: updatedPr,
             context,
             repoContext,
+            appContext,
+            reviewflowPrContext,
           });
         }
         return;
@@ -266,6 +279,8 @@ export default function labelsChanged(
           pullRequest: updatedPr,
           context,
           repoContext,
+          appContext,
+          reviewflowPrContext,
         });
       }
 

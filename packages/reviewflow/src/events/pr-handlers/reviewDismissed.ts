@@ -46,6 +46,8 @@ export default function reviewDismissed(
           pullRequest: await fetchPr(context, pullRequest.number),
           context,
           repoContext,
+          appContext,
+          reviewflowPrContext,
         });
         return;
       }
@@ -73,6 +75,8 @@ export default function reviewDismissed(
           pullRequest: updatedPr,
           context,
           repoContext,
+          appContext,
+          reviewflowPrContext,
         });
       }
 

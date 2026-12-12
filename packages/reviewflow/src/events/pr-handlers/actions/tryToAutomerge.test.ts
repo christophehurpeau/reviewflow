@@ -241,6 +241,7 @@ describe("tryToAutomergeFromReschedule", (): void => {
       owner: "reviewflow",
       repo: "reviewflow-test",
       pull_number: 30,
+      sha: "b8f2e0a6b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8",
       commit_title: "feat: update README.md (#30)",
       commit_message: "",
     });

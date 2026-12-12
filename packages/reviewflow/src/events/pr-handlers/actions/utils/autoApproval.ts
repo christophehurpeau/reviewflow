@@ -25,6 +25,11 @@ interface GetAwaitingHumanReviewReasonParams {
   /** read only when the pull request carries `autoApproveLabelName` */
   areCommitsAllMadeByBots: boolean;
   /**
+   * read only when the pull request carries `autoApproveLabelName`; set under
+   * the `autoApproveLabel` config, it replaces `areCommitsAllMadeByBots`
+   */
+  autoApproveLabelIneligibilityReason?: string | null;
+  /**
    * read only when the pull request carries an `approveOnLabel` label and
    * `approveOnLabel.commitAuthorsTeams` is set
    */
@@ -45,6 +50,7 @@ export const getAwaitingHumanReviewReason = ({
   labelNames,
   autoApproveLabelName,
   areCommitsAllMadeByBots,
+  autoApproveLabelIneligibilityReason,
   areCommitsAllMadeByCommitAuthorsTeams,
 }: GetAwaitingHumanReviewReasonParams): string | null => {
   const approveOnLabelNames =
@@ -61,6 +67,9 @@ export const getAwaitingHumanReviewReason = ({
   }
 
   if (autoApproveLabelName && labelNames.includes(autoApproveLabelName)) {
+    if (autoApproveLabelIneligibilityReason !== undefined) {
+      return autoApproveLabelIneligibilityReason;
+    }
     return areCommitsAllMadeByBots
       ? null
       : "commits not made by a bot were pushed";

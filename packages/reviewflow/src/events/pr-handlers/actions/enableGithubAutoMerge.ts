@@ -26,12 +26,16 @@ import {
   formatCoAuthorTrailers,
   getSquashCoAuthors,
 } from "./utils/commitCoAuthors.ts";
+import hasLabelInPR from "./utils/labels/hasLabelInPR.ts";
 import {
   checkIfIsHuman,
   checkIfMergedBySelf,
   findLastHumanApprover,
 } from "./utils/mergeBy.ts";
-import { checkIsMissingRestrictedApprobation } from "./utils/restrictedApprobation.ts";
+import {
+  checkIsAutoApprovedForHead,
+  checkIsMissingRestrictedApprobation,
+} from "./utils/restrictedApprobation.ts";
 import { calcCodeReviewStep } from "./utils/steps/codeReviewStep.ts";
 
 function getGraphQLErrorMessages(err: unknown): string[] {
@@ -232,13 +236,26 @@ export const mergeOrEnableGithubAutoMerge = async <
       didFailedToEnableAutoMerge: true,
     };
   }
+  const approvedLogins = reviewflowPrContext.reviewflowPr.reviews.approved.map(
+    (approval) => approval.login,
+  );
   if (
     checkIsMissingRestrictedApprobation({
       restrictAutoMergeTo: repoContext.config.restrictAutoMergeTo,
       authorLogin: pullRequest.user?.login,
-      approvedLogins: reviewflowPrContext.reviewflowPr.reviews.approved.map(
-        (approval) => approval.login,
-      ),
+      approvedLogins,
+      isAutoApprovedForHead: checkIsAutoApprovedForHead({
+        hasAutoApproveLabelConfig:
+          repoContext.config.autoApproveLabel !== undefined,
+        hasAutoApproveLabel: hasLabelInPR(
+          pullRequest.labels,
+          repoContext.labels["review/auto-approve"],
+        ),
+        autoApprovedHeadSha:
+          reviewflowPrContext.reviewflowPr.autoApprovedHeadSha,
+        headSha: pullRequest.head.sha,
+        approvedLogins,
+      }),
     })
   ) {
     await requestRestrictedApprovalReviewers(pullRequest, context, repoContext);
@@ -334,6 +351,7 @@ export const mergeOrEnableGithubAutoMerge = async <
         });
         await enableGithubAutoMergeMutation(context, {
           pullRequestId: pullRequest.node_id,
+          expectedHeadOid: pullRequest.head.sha,
           mergeMethod: "SQUASH",
           commitHeadline,
           commitBody,
@@ -453,6 +471,7 @@ export const mergeOrEnableGithubAutoMerge = async <
         owner: pullRequest.base.repo.owner!.login,
         repo: pullRequest.base.repo.name,
         pull_number: pullRequest.number,
+        sha: pullRequest.head.sha,
         commit_title: commitHeadline,
         commit_message: commitBody,
       });
@@ -487,6 +506,7 @@ The pull request must be in a state where requirements have not yet been satisfi
 */
     const response = await enableGithubAutoMergeMutation(context, {
       pullRequestId: pullRequest.node_id,
+      expectedHeadOid: pullRequest.head.sha,
       mergeMethod: "SQUASH",
       commitHeadline,
       commitBody,

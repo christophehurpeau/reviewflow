@@ -1,3 +1,4 @@
+import type { AppContext } from "../../../context/AppContext.ts";
 import type {
   EventsWithRepository,
   RepoContext,
@@ -11,6 +12,8 @@ import {
 import { getReviewsState } from "../../../utils/github/pullRequest/reviews.ts";
 import type { ProbotEvent } from "../../probot-types";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData";
+import type { ReviewflowPrContext } from "../utils/createPullRequestContext.ts";
+import { readAutoApproveLabelIneligibilityReason } from "./readAutoApproveLabelIneligibility.ts";
 import type { BotReviewEvent, BotReviewState } from "./utils/autoApproval.ts";
 import {
   createAwaitingHumanReviewBody,
@@ -59,9 +62,32 @@ interface SyncAutoApprovalParams<Name extends EventsWithRepository> {
   pullRequest: PullRequestWithDecentData;
   context: ProbotEvent<Name>;
   repoContext: RepoContext;
+  appContext: AppContext;
+  reviewflowPrContext: ReviewflowPrContext;
   /** true only for the event that makes the bot approve in the first place */
   canStartApproving?: boolean;
 }
+
+interface PersistAutoApprovedHeadShaParams {
+  appContext: AppContext;
+  reviewflowPrContext: ReviewflowPrContext;
+  autoApprovedHeadSha: string | undefined;
+}
+
+const persistAutoApprovedHeadSha = async ({
+  appContext,
+  reviewflowPrContext: { reviewflowPr },
+  autoApprovedHeadSha,
+}: PersistAutoApprovedHeadShaParams): Promise<void> => {
+  if (reviewflowPr.autoApprovedHeadSha === autoApprovedHeadSha) return;
+  reviewflowPr.autoApprovedHeadSha = autoApprovedHeadSha;
+  await appContext.mongoStores.prs.partialUpdateOne(
+    reviewflowPr,
+    autoApprovedHeadSha === undefined
+      ? { $unset: { autoApprovedHeadSha: true } }
+      : { $set: { autoApprovedHeadSha } },
+  );
+};
 
 /**
  * Keeps the bot's automatic approval in line with the pull request: once what
@@ -73,6 +99,8 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
   pullRequest,
   context,
   repoContext,
+  appContext,
+  reviewflowPrContext,
   canStartApproving = false,
 }: SyncAutoApprovalParams<Name>): Promise<BotReviewEvent | null> => {
   const isFromFork =
@@ -111,10 +139,27 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
       isApproveOnLabel({ approveOnLabel, labelName, repositoryName }),
     );
 
+  const autoApproveLabelConfig = repoContext.config.autoApproveLabel;
+  const isAutoApproveLabelChecked =
+    hasAutoApproveLabel && autoApproveLabelConfig !== undefined;
   const commits =
-    hasAutoApproveLabel || hasRestrictedApproveOnLabel
+    (hasAutoApproveLabel && !isAutoApproveLabelChecked) ||
+    hasRestrictedApproveOnLabel
       ? await readPullRequestCommits(context, pullRequest)
       : [];
+
+  const headSha = pullRequest.head.sha;
+  const autoApproveLabelIneligibilityReason = await (async () => {
+    if (!isAutoApproveLabelChecked) return undefined;
+    if (reviewflowPrContext.reviewflowPr.autoApprovedHeadSha === headSha) {
+      return null;
+    }
+    return readAutoApproveLabelIneligibilityReason({
+      context,
+      pullRequest,
+      config: autoApproveLabelConfig,
+    });
+  })();
 
   const awaitingHumanReviewReason = getAwaitingHumanReviewReason({
     approveOnLabel,
@@ -123,6 +168,7 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
     autoApproveLabelName,
     areCommitsAllMadeByBots:
       hasAutoApproveLabel && areCommitsAllMadeByBots(repoContext, commits),
+    autoApproveLabelIneligibilityReason,
     areCommitsAllMadeByCommitAuthorsTeams:
       hasRestrictedApproveOnLabel &&
       areCommitsAllMadeByTeamMembers(repoContext, commits, commitAuthorsTeams),
@@ -134,6 +180,16 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
     hasHumanApproval,
     awaitingHumanReviewReason,
   });
+
+  if (autoApproveLabelConfig !== undefined) {
+    // persisted before the review, whose event reads it to update the status
+    await persistAutoApprovedHeadSha({
+      appContext,
+      reviewflowPrContext,
+      autoApprovedHeadSha:
+        autoApproveLabelIneligibilityReason === null ? headSha : undefined,
+    });
+  }
 
   if (event === "APPROVE") {
     await context.octokit.rest.pulls.createReview(

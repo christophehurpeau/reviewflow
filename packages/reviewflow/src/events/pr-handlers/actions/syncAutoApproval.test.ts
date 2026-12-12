@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { AppContext } from "../../../context/AppContext.ts";
 import type { RepoContext } from "../../../context/repoContext.ts";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData.ts";
+import type { ReviewflowPrContext } from "../utils/createPullRequestContext.ts";
 import { syncAutoApproval } from "./syncAutoApproval.ts";
 
 const botUser = { id: 1, login: "reviewflow-dev[bot]", type: "Bot" };
@@ -66,6 +68,19 @@ const createPullRequest = (labelNames: string[]) =>
     requested_teams: [],
   }) as unknown as PullRequestWithDecentData;
 
+const createPersistence = (autoApprovedHeadSha?: string) => {
+  const partialUpdateOne = vi.fn();
+  return {
+    appContext: {
+      mongoStores: { prs: { partialUpdateOne } },
+    } as unknown as AppContext,
+    reviewflowPrContext: {
+      reviewflowPr: { autoApprovedHeadSha },
+    } as unknown as ReviewflowPrContext,
+    partialUpdateOne,
+  };
+};
+
 vi.stubEnv("REVIEWFLOW_NAME", "reviewflow-dev");
 
 describe("syncAutoApproval", () => {
@@ -80,6 +95,7 @@ describe("syncAutoApproval", () => {
       syncAutoApproval({
         pullRequest: createPullRequest([]),
         context,
+        ...createPersistence(),
         repoContext,
       }),
     ).resolves.toBe("REQUEST_CHANGES");
@@ -101,6 +117,7 @@ describe("syncAutoApproval", () => {
       syncAutoApproval({
         pullRequest: createPullRequest([]),
         context,
+        ...createPersistence(),
         repoContext,
       }),
     ).resolves.toBe("APPROVE");
@@ -123,6 +140,7 @@ describe("syncAutoApproval", () => {
       syncAutoApproval({
         pullRequest: createPullRequest([]),
         context,
+        ...createPersistence(),
         repoContext,
       }),
     ).resolves.toBe(null);
@@ -135,6 +153,7 @@ describe("syncAutoApproval", () => {
       syncAutoApproval({
         pullRequest: createPullRequest([]),
         context,
+        ...createPersistence(),
         repoContext,
       }),
     ).resolves.toBe(null);
@@ -150,6 +169,7 @@ describe("syncAutoApproval", () => {
       syncAutoApproval({
         pullRequest: createPullRequest([autoApproveLabel.name]),
         context,
+        ...createPersistence(),
         repoContext,
       }),
     ).resolves.toBe("REQUEST_CHANGES");
@@ -187,6 +207,7 @@ describe("syncAutoApproval", () => {
         syncAutoApproval({
           pullRequest: createPullRequest(["risk: low"]),
           context,
+          ...createPersistence(),
           repoContext: repoContextWithTeam,
           canStartApproving: true,
         }),
@@ -200,6 +221,7 @@ describe("syncAutoApproval", () => {
         syncAutoApproval({
           pullRequest: createPullRequest(["risk: low"]),
           context,
+          ...createPersistence(),
           repoContext: repoContextWithTeam,
           canStartApproving: true,
         }),
@@ -216,6 +238,7 @@ describe("syncAutoApproval", () => {
         syncAutoApproval({
           pullRequest: createPullRequest(["risk: low"]),
           context,
+          ...createPersistence(),
           repoContext: repoContextWithTeam,
         }),
       ).resolves.toBe("REQUEST_CHANGES");
@@ -231,6 +254,7 @@ describe("syncAutoApproval", () => {
         syncAutoApproval({
           pullRequest: createPullRequest(["risk: low"]),
           context,
+          ...createPersistence(),
           repoContext: repoContextWithTeam,
         }),
       ).resolves.toBe("REQUEST_CHANGES");
@@ -246,8 +270,249 @@ describe("syncAutoApproval", () => {
       syncAutoApproval({
         pullRequest: createPullRequest([autoApproveLabel.name]),
         context,
+        ...createPersistence(),
         repoContext,
       }),
     ).resolves.toBe("APPROVE");
+  });
+
+  describe("with the autoApproveLabel config", () => {
+    const repoContextWithConfig = {
+      ...repoContext,
+      config: { autoApproveLabel: { authors: ["renovate[bot]"] } },
+    } as unknown as RepoContext;
+
+    const renovateCommit = {
+      author: renovateUser,
+      committer: { login: "web-flow" },
+      commit: { verification: { verified: true } },
+    };
+
+    const basePackageJson = {
+      name: "lib",
+      peerDependencies: { react: "^19.0.0" },
+      devDependencies: { react: "^19.0.0", vitest: "^4.1.0" },
+    };
+
+    interface CheckedContextOptions {
+      reviews?: FakeReview[];
+      commits?: unknown[];
+      files?: { filename: string; status: string }[];
+      headPackageJson?: Record<string, unknown>;
+    }
+
+    const createCheckedContext = ({
+      reviews: contextReviews = [],
+      commits = [renovateCommit],
+      files = [
+        { filename: "package.json", status: "modified" },
+        { filename: "pnpm-lock.yaml", status: "modified" },
+      ],
+      headPackageJson = {
+        ...basePackageJson,
+        devDependencies: { react: "^19.0.0", vitest: "^4.1.1" },
+      },
+    }: CheckedContextOptions) => {
+      const listReviews = vi.fn();
+      const createReview = vi.fn();
+      const compareCommitsWithBasehead = vi.fn(() =>
+        Promise.resolve({
+          data: {
+            commits,
+            total_commits: commits.length,
+            files,
+            merge_base_commit: { sha: "merge-base" },
+          },
+        }),
+      );
+      const packageJsonsByRef: Record<string, unknown> = {
+        "merge-base": basePackageJson,
+        head: headPackageJson,
+      };
+      const context = {
+        repo: <T>(params: T) => params,
+        pullRequest: <T>(params: T) => params,
+        log: { error: vi.fn() },
+        octokit: {
+          rest: {
+            pulls: { listReviews, createReview },
+            repos: {
+              compareCommitsWithBasehead,
+              getContent: ({ ref }: { ref: string }) =>
+                Promise.resolve({
+                  data: {
+                    type: "file",
+                    content: Buffer.from(
+                      JSON.stringify(packageJsonsByRef[ref]),
+                    ).toString("base64"),
+                  },
+                }),
+            },
+            git: {
+              getTree: () =>
+                Promise.resolve({
+                  data: {
+                    truncated: false,
+                    tree: [
+                      { path: "package.json", type: "blob" },
+                      { path: "pnpm-lock.yaml", type: "blob" },
+                    ],
+                  },
+                }),
+            },
+          },
+          paginate: (
+            _method: unknown,
+            _params: unknown,
+            mapFn: (res: { data: unknown[] }) => unknown,
+          ) =>
+            Promise.resolve(
+              mapFn({
+                data: contextReviews.map((review) => ({
+                  ...review,
+                  submitted_at: "2026-12-01T00:00:00Z",
+                })),
+              }),
+            ),
+        },
+      };
+      return {
+        context: context as any,
+        createReview,
+        compareCommitsWithBasehead,
+      };
+    };
+
+    const createRenovatePullRequest = (user = renovateUser) =>
+      ({
+        ...createPullRequest([autoApproveLabel.name]),
+        user,
+        head: { sha: "head", repo: { full_name: "org/aquastats" } },
+        base: { sha: "base", repo: { full_name: "org/aquastats" } },
+      }) as unknown as PullRequestWithDecentData;
+
+    test("approves a devDependency bumped within its major and records the head it checked", async () => {
+      const { context, createReview } = createCheckedContext({});
+      const persistence = createPersistence();
+      await expect(
+        syncAutoApproval({
+          pullRequest: createRenovatePullRequest(),
+          context,
+          ...persistence,
+          repoContext: repoContextWithConfig,
+          canStartApproving: true,
+        }),
+      ).resolves.toBe("APPROVE");
+      expect(createReview).toHaveBeenCalledWith({ event: "APPROVE" });
+      expect(persistence.partialUpdateOne).toHaveBeenCalledWith(
+        persistence.reviewflowPrContext.reviewflowPr,
+        { $set: { autoApprovedHeadSha: "head" } },
+      );
+    });
+
+    test("does not check again the head it already approved", async () => {
+      const { context, compareCommitsWithBasehead } = createCheckedContext({
+        reviews,
+      });
+      await expect(
+        syncAutoApproval({
+          pullRequest: createRenovatePullRequest(),
+          context,
+          ...createPersistence("head"),
+          repoContext: repoContextWithConfig,
+        }),
+      ).resolves.toBe(null);
+      expect(compareCommitsWithBasehead).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      {
+        name: "a commit authored as another bot",
+        options: {
+          commits: [
+            renovateCommit,
+            { ...renovateCommit, author: { login: "github-actions[bot]" } },
+          ],
+        },
+        reason: "a commit not authored by `renovate[bot]` was pushed",
+      },
+      {
+        name: "an unsigned commit",
+        options: {
+          commits: [
+            {
+              ...renovateCommit,
+              commit: { verification: { verified: false } },
+            },
+          ],
+        },
+        reason: "a commit not signed by GitHub was pushed",
+      },
+      {
+        name: "a file outside the allowed ones",
+        options: {
+          files: [{ filename: ".github/workflows/ci.yml", status: "modified" }],
+        },
+        reason:
+          "`.github/workflows/ci.yml` is not among the files allowed to change",
+      },
+      {
+        name: "a peer dependency moved",
+        options: {
+          headPackageJson: {
+            ...basePackageJson,
+            peerDependencies: { react: "^19.1.0" },
+            devDependencies: { react: "^19.1.0", vitest: "^4.1.0" },
+          },
+        },
+        reason: "`package.json` changes `peerDependencies`",
+      },
+      {
+        name: "a devDependency that is also a peer dependency",
+        options: {
+          headPackageJson: {
+            ...basePackageJson,
+            devDependencies: { react: "^19.1.0", vitest: "^4.1.0" },
+          },
+        },
+        reason: "`react` is also a runtime or peer dependency",
+      },
+    ])("requests changes on $name", async ({ options, reason }) => {
+      const { context, createReview } = createCheckedContext({
+        ...options,
+        reviews,
+      });
+      const persistence = createPersistence("previous-head");
+      await expect(
+        syncAutoApproval({
+          pullRequest: createRenovatePullRequest(),
+          context,
+          ...persistence,
+          repoContext: repoContextWithConfig,
+        }),
+      ).resolves.toBe("REQUEST_CHANGES");
+      expect(createReview).toHaveBeenCalledWith({
+        event: "REQUEST_CHANGES",
+        body: `Waiting for another human review: ${reason}.`,
+      });
+      expect(persistence.partialUpdateOne).toHaveBeenCalledWith(
+        persistence.reviewflowPrContext.reviewflowPr,
+        { $unset: { autoApprovedHeadSha: true } },
+      );
+    });
+
+    test("does not approve a pull request opened by someone else", async () => {
+      const { context, createReview } = createCheckedContext({});
+      await expect(
+        syncAutoApproval({
+          pullRequest: createRenovatePullRequest(humanUser),
+          context,
+          ...createPersistence(),
+          repoContext: repoContextWithConfig,
+          canStartApproving: true,
+        }),
+      ).resolves.toBe(null);
+      expect(createReview).not.toHaveBeenCalled();
+    });
   });
 });

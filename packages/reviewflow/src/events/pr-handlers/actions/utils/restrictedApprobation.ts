@@ -1,7 +1,11 @@
+import { isThisBotLogin } from "../../../../utils/github/isBotUser.ts";
+
 interface CheckIsMissingRestrictedApprobationOptions {
   restrictAutoMergeTo: string[] | undefined;
   authorLogin: string | undefined;
   approvedLogins: string[];
+  /** the bot's approval on the auto-approve label holds for the head commit, see `checkIsAutoApprovedForHead` */
+  isAutoApprovedForHead: boolean;
 }
 
 // a restricted approver cannot approve their own pull request, opening it is their approbation
@@ -9,8 +13,10 @@ export const checkIsMissingRestrictedApprobation = ({
   restrictAutoMergeTo,
   authorLogin,
   approvedLogins,
+  isAutoApprovedForHead,
 }: CheckIsMissingRestrictedApprobationOptions): boolean => {
   if (!restrictAutoMergeTo) return false;
+  if (isAutoApprovedForHead) return false;
   if (authorLogin && restrictAutoMergeTo.includes(authorLogin)) return false;
   return !approvedLogins.some((login) => restrictAutoMergeTo.includes(login));
 };
@@ -32,3 +38,24 @@ export const getRestrictedReviewersToRequest = ({
       login !== authorLogin && !requestedReviewerLogins.includes(login),
   );
 };
+
+interface CheckIsAutoApprovedForHeadOptions {
+  hasAutoApproveLabelConfig: boolean;
+  hasAutoApproveLabel: boolean;
+  autoApprovedHeadSha: string | undefined;
+  headSha: string;
+  approvedLogins: string[];
+}
+
+/** the bot approved on the auto-approve label after checking this very head commit under the `autoApproveLabel` config */
+export const checkIsAutoApprovedForHead = ({
+  hasAutoApproveLabelConfig,
+  hasAutoApproveLabel,
+  autoApprovedHeadSha,
+  headSha,
+  approvedLogins,
+}: CheckIsAutoApprovedForHeadOptions): boolean =>
+  hasAutoApproveLabelConfig &&
+  hasAutoApproveLabel &&
+  autoApprovedHeadSha === headSha &&
+  approvedLogins.some(isThisBotLogin);
