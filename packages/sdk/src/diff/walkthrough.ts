@@ -310,6 +310,26 @@ const checkNullableText = (
   if (value !== null) checkText(value, path, errors);
 };
 
+const isWebUrl = (value: string): boolean => {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
+const checkNullableUrl = (
+  value: unknown,
+  path: string,
+  errors: Errors,
+): void => {
+  if (value === null) return;
+  if (typeof value !== "string" || !isWebUrl(value)) {
+    errors.push(`${path}: an http or https url is expected`);
+  }
+};
+
 const checkList = (
   value: unknown,
   path: string,
@@ -354,7 +374,7 @@ const checkStatement = (value: unknown, path: string, errors: Errors): void => {
       (source, sourcePath) => {
         checkObject(source, sourcePath, ["label", "url"], errors, (fields) => {
           checkText(fields.label, `${sourcePath}.label`, errors);
-          checkNullableText(fields.url, `${sourcePath}.url`, errors);
+          checkNullableUrl(fields.url, `${sourcePath}.url`, errors);
         });
       },
       { nonEmpty: true },
@@ -388,7 +408,7 @@ const checkWeakness = (
             errors,
             (fields) => {
               checkText(fields.label, `${sourcePath}.label`, errors);
-              checkNullableText(fields.url, `${sourcePath}.url`, errors);
+              checkNullableUrl(fields.url, `${sourcePath}.url`, errors);
             },
           );
         },
@@ -501,7 +521,7 @@ const draftErrors = (
           (ticket) => {
             checkText(ticket.key, "walkthrough.ticket.key", errors);
             checkNullableText(ticket.title, "walkthrough.ticket.title", errors);
-            checkNullableText(ticket.url, "walkthrough.ticket.url", errors);
+            checkNullableUrl(ticket.url, "walkthrough.ticket.url", errors);
           },
         );
       }

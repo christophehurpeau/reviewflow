@@ -312,6 +312,26 @@ describe("completeWalkthrough", () => {
     expect(complete(candidate).walkthrough?.weaknesses[0]?.decision).toBeNull();
   });
 
+  it("refuses a source or ticket url that is no web page", () => {
+    const candidate = {
+      ...draft([["src/app.ts#1"]]),
+      ticket: { key: "T-1", title: null, url: "vscode://open" },
+      problem: {
+        text: "Why",
+        sources: [
+          { label: "file", url: "file:///etc/passwd" },
+          { label: "relative", url: "/api/prs" },
+          { label: "page", url: "https://github.com/a/b/pull/1" },
+        ],
+      },
+    };
+    expect(complete(candidate).errors).toEqual([
+      "walkthrough.ticket.url: an http or https url is expected",
+      "walkthrough.problem.sources[0].url: an http or https url is expected",
+      "walkthrough.problem.sources[1].url: an http or https url is expected",
+    ]);
+  });
+
   it("refuses duplicated step ids", () => {
     const base = draft([["src/app.ts#1"], ["src/app.ts#2"]]);
     const candidate = {

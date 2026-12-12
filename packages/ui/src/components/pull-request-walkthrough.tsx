@@ -24,6 +24,7 @@ import {
 } from "alouette";
 import type { ReactNode } from "react";
 import { useMemo } from "react";
+import { isSafeUrl } from "../markdown-github/safe-url.ts";
 import type { DiffStepperLayout, DiffStepperSection } from "./diff-stepper.tsx";
 import { DiffStepper } from "./diff-stepper.tsx";
 import { MarkdownText } from "./markdown-text.tsx";
@@ -63,7 +64,7 @@ function SourceLine({
           className="flex-row items-center gap-x-xs"
         >
           {index === 0 ? null : <Text className="text-xs text-muted">·</Text>}
-          {url === null ? (
+          {url === null || !isSafeUrl(url) ? (
             <Text className="text-xs text-muted">{label}</Text>
           ) : (
             <ExternalLinkText
@@ -132,7 +133,7 @@ function WalkthroughMeta({
     <View className="flex-row flex-wrap items-center gap-x-sm gap-y-xxs">
       {ticket === null ? null : (
         <View className="flex-row flex-wrap items-center gap-xs">
-          {ticket.url === null ? (
+          {ticket.url === null || !isSafeUrl(ticket.url) ? (
             <Text className="text-sm">{ticket.key}</Text>
           ) : (
             <ExternalLinkText
