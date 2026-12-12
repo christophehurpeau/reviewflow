@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.13.0](https://github.com/christophehurpeau/reviewflow/compare/v7.12.0...v7.13.0) (2026-12-12)
+
+### Features
+
+* **app-expo:** head the pull request with reviewflow's copy and read its checks from reviewflow
+* **app-expo:** read ahead only reviewflow's copy of the first requested reviews, and head a pull request with its board row
+* **app-expo:** read the first two requested reviews ahead, and a pull request as soon as it is pressed
+* **app-expo:** show reviewflow's copy of a pull request until GitHub answers
+
+### Performance Improvements
+
+* **app-expo:** ask GitHub again only for the parts reviewflow says changed, and for candidates only on the conversation tab
+
+Version bump for dependency: @reviewflow/sdk
+Version bump for dependency: @reviewflow/ui
+
+
 ## [7.12.0](https://github.com/christophehurpeau/reviewflow/compare/v7.11.0...v7.12.0) (2026-12-12)
 
 ### Bug Fixes

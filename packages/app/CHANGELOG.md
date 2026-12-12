@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.13.0](https://github.com/christophehurpeau/reviewflow/compare/v7.12.0...v7.13.0) (2026-12-12)
+
+### Features
+
+* **app-expo:** show reviewflow's copy of a pull request until GitHub answers
+* **app:** drop a pull request from the review requests as soon as the viewer reviews it
+* **sdk:** read a pull request from a request's fields or from its GitHub url
+
+### Bug Fixes
+
+* **sdk:** fetch the pull request heads a worktree lacks before counting its unpushed commits
+* **sdk:** read the GitHub repository of origin as git fetches it
+* **sdk:** refuse a reviewflow token that is not a personal one, and keep the token out of every client failure
+
+Version bump for dependency: @reviewflow/sdk
+
+
 ## [7.12.0](https://github.com/christophehurpeau/reviewflow/compare/v7.11.0...v7.12.0) (2026-12-12)
 
 ### Bug Fixes

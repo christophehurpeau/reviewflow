@@ -3,6 +3,31 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.13.0](https://github.com/christophehurpeau/reviewflow/compare/v7.12.0...v7.13.0) (2026-12-12)
+
+### Features
+
+* **app-expo:** read ahead only reviewflow's copy of the first requested reviews, and head a pull request with its board row
+* **app-expo:** show reviewflow's copy of a pull request until GitHub answers
+* **ui:** approve now from the review changes button menu
+* **ui:** fit the auto-merge status beside the tabs, its details in a tooltip
+* **ui:** name the reviews reviewflow awaits among the merge blockers
+* **ui:** only comment when reviewing a closed or merged pull request
+* **ui:** pin a compact title and the tabs while scrolling a pull request
+* **ui:** say impacts are not analyzed when no changed file is TypeScript
+
+### Bug Fixes
+
+* **ui:** say who enabled auto-merge, not its method
+* **ui:** stop repeating the checks in the merge blockers banner
+
+### Performance Improvements
+
+* **app-expo:** ask GitHub again only for the parts reviewflow says changed, and for candidates only on the conversation tab
+
+Version bump for dependency: @reviewflow/sdk
+
+
 ## [7.12.0](https://github.com/christophehurpeau/reviewflow/compare/v7.11.0...v7.12.0) (2026-12-12)
 
 ### Bug Fixes

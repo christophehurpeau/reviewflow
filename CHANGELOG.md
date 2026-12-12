@@ -3,6 +3,38 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.13.0](https://github.com/christophehurpeau/reviewflow/compare/v7.12.0...v7.13.0) (2026-12-12)
+
+### Features
+
+* **app-expo:** head the pull request with reviewflow's copy and read its checks from reviewflow
+* **app-expo:** read ahead only reviewflow's copy of the first requested reviews, and head a pull request with its board row
+* **app-expo:** read the first two requested reviews ahead, and a pull request as soon as it is pressed
+* **app-expo:** show reviewflow's copy of a pull request until GitHub answers
+* **app:** drop a pull request from the review requests as soon as the viewer reviews it
+* **sdk:** read a pull request from a request's fields or from its GitHub url
+* serve label colors, reviewer avatars and the commit count in the api
+* **ui:** approve now from the review changes button menu
+* **ui:** fit the auto-merge status beside the tabs, its details in a tooltip
+* **ui:** name the reviews reviewflow awaits among the merge blockers
+* **ui:** only comment when reviewing a closed or merged pull request
+* **ui:** pin a compact title and the tabs while scrolling a pull request
+* **ui:** say impacts are not analyzed when no changed file is TypeScript
+
+### Bug Fixes
+
+* **sdk:** export PullRequestSummaryResponse again, which vigie's daemon answers
+* **sdk:** fetch the pull request heads a worktree lacks before counting its unpushed commits
+* **sdk:** read the GitHub repository of origin as git fetches it
+* **sdk:** refuse a reviewflow token that is not a personal one, and keep the token out of every client failure
+* **sdk:** tell a pull request's screen when it leaves reviewflow's scope
+* **ui:** say who enabled auto-merge, not its method
+* **ui:** stop repeating the checks in the merge blockers banner
+
+### Performance Improvements
+
+* **app-expo:** ask GitHub again only for the parts reviewflow says changed, and for candidates only on the conversation tab
+
 ## [7.12.0](https://github.com/christophehurpeau/reviewflow/compare/v7.11.0...v7.12.0) (2026-12-12)
 
 ### Features
