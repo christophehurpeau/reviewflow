@@ -1106,8 +1106,9 @@ describe("tryToAutomerge with the merge by setting", (): void => {
       });
 
       expect(graphql).toHaveBeenCalledWith(
-        expect.stringContaining("enablePullRequestAutoMerge"),
+        expect.stringContaining("expectedHeadOid: $expectedHeadOid"),
         expect.objectContaining({
+          expectedHeadOid: headSha,
           commitHeadline: "feat: update README.md (#30)",
         }),
       );
