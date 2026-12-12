@@ -74,6 +74,14 @@ function isPullRequestInCleanStatusGraphQLError(err: unknown): boolean {
   );
 }
 
+// the head moved between the moment the pull request was read and the mutation: the push has its
+// own event, which decides for the new head.
+function isHeadMovedGraphQLError(err: unknown): boolean {
+  return getGraphQLErrorMessages(err).some((message) =>
+    message.includes("expected head oid does not match the current head oid"),
+  );
+}
+
 const autoMergeNotAllowedCommentMarker =
   "<!-- reviewflow-auto-merge-not-allowed -->";
 
@@ -365,6 +373,7 @@ export const mergeOrEnableGithubAutoMerge = async <
             wasAlreadyMerged: true,
           };
         }
+        if (isHeadMovedGraphQLError(error)) return { wasMerged: false };
         throw error;
       }
     }
@@ -532,6 +541,8 @@ The pull request must be in a state where requirements have not yet been satisfi
         didFailedToEnableAutoMerge: true,
       };
     }
+
+    if (isHeadMovedGraphQLError(error)) return { wasMerged: false };
 
     if (!triedToMerge && isPullRequestInCleanStatusGraphQLError(error)) {
       const mergeResult = await mergeMergeablePullRequest();

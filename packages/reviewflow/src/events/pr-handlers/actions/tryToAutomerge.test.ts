@@ -463,6 +463,31 @@ describe("tryToAutomerge", (): void => {
     expect(result).toEqual({ wasMerged: true });
   });
 
+  test("leaves the new head to its own event when it moved before auto merge could be enabled", async (): Promise<void> => {
+    graphql.mockRejectedValueOnce(
+      createGraphQLError(
+        "enablePullRequestAutoMerge",
+        "Failed to add PR #30: expected head oid does not match the current head oid",
+      ),
+    );
+
+    const result = await tryToAutomergeFromReschedule({
+      pullRequest: {
+        ...createPullRequest([autoMergeLabel]),
+        mergeable_state: "blocked",
+      },
+      context: createContext(),
+      repoContext: createRepoContext(),
+      reviewflowPrContext,
+      fromRescheduleTime: "short",
+      fromRescheduleAttempt: 0,
+    });
+
+    expect(createComment).not.toHaveBeenCalled();
+    expect(reschedule).not.toHaveBeenCalled();
+    expect(result).toEqual({ wasMerged: false });
+  });
+
   test("waits instead of merging when github reports clean status but a step is not passed", async (): Promise<void> => {
     graphql.mockRejectedValueOnce(
       createGraphQLError(
@@ -1087,6 +1112,64 @@ describe("tryToAutomerge with the merge by setting", (): void => {
         });
       },
     );
+
+    describe("approved by reviewflow alone under restrictAutoMergeTo", (): void => {
+      const autoApproveLabel = createLabel(
+        1,
+        ":white_check_mark: bot approval",
+      );
+
+      const tryToAutomergeTargeting = (baseRef: string) => {
+        const repoContext = createMergeByRepoContext();
+        Object.assign(repoContext.config, {
+          restrictAutoMergeTo: ["christophehurpeau"],
+          autoApproveLabel: { authors: ["renovate[bot]"] },
+        });
+        Object.assign(repoContext.labels, {
+          "review/auto-approve": autoApproveLabel,
+        });
+        const reviewflowPrContextApprovedForHead =
+          createMergeByReviewflowPrContext({ approved: [reviewflowBot] });
+        reviewflowPrContextApprovedForHead.reviewflowPr.autoApprovedHeadSha =
+          headSha;
+        const pullRequest = {
+          ...createPullRequest([autoMergeLabel, autoApproveLabel]),
+          user: createBotPullRequest().user,
+          mergeable_state: "blocked",
+        };
+        pullRequest.base.ref = baseRef;
+        pullRequest.base.repo.default_branch = "main";
+
+        return tryToAutomergeFromReschedule({
+          pullRequest,
+          context: createMergeByContext(),
+          repoContext,
+          reviewflowPrContext: reviewflowPrContextApprovedForHead,
+          fromRescheduleTime: "short",
+          fromRescheduleAttempt: 0,
+        });
+      };
+
+      test("enables auto-merge on the head reviewflow checked for the default branch", async (): Promise<void> => {
+        const autoMergeRequest = { enabledBy: { login: reviewflowBot.login } };
+        graphql.mockResolvedValueOnce({
+          enablePullRequestAutoMerge: { pullRequest: { autoMergeRequest } },
+        });
+
+        await expect(tryToAutomergeTargeting("main")).resolves.toEqual({
+          wasMerged: false,
+          mergedRequest: autoMergeRequest,
+        });
+      });
+
+      test("waits for the restricted approval once the pull request targets another branch", async (): Promise<void> => {
+        await expect(tryToAutomergeTargeting("release")).resolves.toEqual({
+          wasMerged: false,
+          isWaitingForRestrictedApproval: true,
+        });
+        expect(graphql).not.toHaveBeenCalled();
+      });
+    });
 
     test("enables auto-merge in reviewflow's name once reviewflow approved", async (): Promise<void> => {
       const autoMergeRequest = { enabledBy: { login: reviewflowBot.login } };
