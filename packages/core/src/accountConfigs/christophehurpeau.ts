@@ -17,6 +17,7 @@ const config: Config<never> = {
     betterSlackify: true,
   },
   restrictAutoMergeTo: ["christophehurpeau"],
+  autoApproveLabel: { authors: ["renovate[bot]"] },
   teams: {},
   labels: {
     legacyToRemove: {

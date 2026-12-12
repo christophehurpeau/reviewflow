@@ -61,6 +61,19 @@ export default function synchronize(app: Probot, appContext: AppContext): void {
         previousSha,
       );
 
+      // before the status of the new head: it must not count an approval
+      // given to the previous one
+      const botReview = await syncAutoApproval({
+        pullRequest: updatedPr,
+        context,
+        repoContext,
+        appContext,
+        reviewflowPrContext,
+      });
+      // the reviews held here still count the approval just withdrawn: the
+      // event of the bot's review updates the status
+      const isAutoApprovalWithdrawn = botReview === "REQUEST_CHANGES";
+
       const stepsState = calcStepsState({
         repoContext,
         pullRequest: updatedPr,
@@ -84,6 +97,7 @@ export default function synchronize(app: Probot, appContext: AppContext): void {
         }),
         // update status check if new commit is pushed
         previousSha &&
+          !isAutoApprovalWithdrawn &&
           updateStatusCheckFromStepsState(
             stepsState,
             pullRequest,
@@ -96,14 +110,7 @@ export default function synchronize(app: Probot, appContext: AppContext): void {
           ),
       ]);
 
-      const botReview = await syncAutoApproval({
-        pullRequest: updatedPr,
-        context,
-        repoContext,
-      });
-
-      // the reviews tryToAutomerge reads still hold the approval just withdrawn
-      if (botReview === "REQUEST_CHANGES") return;
+      if (isAutoApprovalWithdrawn) return;
 
       await tryToAutomerge({
         pullRequest: updatedPr,

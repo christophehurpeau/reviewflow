@@ -28,3 +28,7 @@ overrides:
 packages:
   - packages/*
 savePrefix: ""
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  - "@pierre/theme@2.1.0"
+trustPolicyExcludePrune: true

@@ -273,6 +273,12 @@ export interface ReviewflowPr extends MongoBaseModel {
    */
   autoMergeCommitMessage?: { title: string; body: string };
   /**
+   * The head commit the bot checked when it approved on the auto-approve label
+   * under the `autoApproveLabel` config: that approval satisfies
+   * `restrictAutoMergeTo` for this commit only. Absent while it does not hold.
+   */
+  autoApprovedHeadSha?: string;
+  /**
    * The authors of the pull request's commits other than its own, credited in
    * the squash commit. Absent until the bot reads the commits.
    */
