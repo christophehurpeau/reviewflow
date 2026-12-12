@@ -5,6 +5,7 @@ import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import {
   requireAccount,
   requireAccounts,
+  requireOrgMember,
   requireOrgOwner,
 } from "./requireAuth.ts";
 
@@ -282,4 +283,23 @@ describe("requireOrgOwner", () => {
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(callBotApiForJson).not.toHaveBeenCalled();
   });
+});
+
+describe("requireOrgMember", () => {
+  it.each([{ $ne: 0 }, "1", 1.5])(
+    "refuses the org id %j before any lookup",
+    async (orgId) => {
+      const mongoStores = createStores([orgMember(1, [])]);
+      const { findOne } = spyOnLookups(mongoStores);
+
+      await expect(
+        requireOrgMember(
+          mongoStores,
+          orgId as unknown as number,
+          createLoggedInUser(),
+        ),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(findOne).not.toHaveBeenCalled();
+    },
+  );
 });

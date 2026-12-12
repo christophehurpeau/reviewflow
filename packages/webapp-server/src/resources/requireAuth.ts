@@ -23,6 +23,9 @@ export const requireOrgMember = async (
   loggedInUser: AuthenticatedWsUser | undefined,
 ): Promise<{ user: AuthenticatedWsUser; orgMember: OrgMember }> => {
   const user = requireAuthenticatedUser(loggedInUser);
+  if (!Number.isSafeInteger(orgId)) {
+    throw new ResourcesServerError("BAD_REQUEST", "Invalid organization id");
+  }
   const [orgMember, org] = await Promise.all([
     mongoStores.orgMembers.findOne({
       "org.id": orgId,

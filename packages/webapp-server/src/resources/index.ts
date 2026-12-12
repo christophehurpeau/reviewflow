@@ -13,6 +13,7 @@ import type { PaidAccounts } from "./paidAccounts.ts";
 import { createPaidAccounts } from "./paidAccounts.ts";
 import { createPersonalTokensService } from "./personalTokensService.ts";
 import { createPrsService } from "./prsService.ts";
+import { withoutQueryOperators } from "./queryOperatorsGuard.ts";
 import { createRepositoriesService } from "./repositoriesService.ts";
 import { requireAccount, requireAccounts } from "./requireAuth.ts";
 import type { SubscriptionSlots } from "./subscriptionLimits.ts";
@@ -74,7 +75,7 @@ export const createResourcesServerService = (
     serviceResources: new Map<string, ServiceResource<any, any>>(
       resources.map(([name, resource, spans]) => {
         const limited = withSubscriptionLimits(
-          withLiveSession(resource, mongoStores),
+          withLiveSession(withoutQueryOperators(resource), mongoStores),
           slots,
         );
         return [

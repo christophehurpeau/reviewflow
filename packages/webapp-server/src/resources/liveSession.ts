@@ -2,6 +2,7 @@ import type { MongoStores } from "@reviewflow/core";
 import type { ServiceResource } from "liwi-resources-server";
 import { ResourcesServerError } from "liwi-resources-server";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
+import { guardResource } from "./guardResource.ts";
 
 const requireLiveSession = async (
   mongoStores: MongoStores,
@@ -17,40 +18,21 @@ const requireLiveSession = async (
   }
 };
 
-type Handler = (
-  params: unknown,
-  loggedInUser: AuthenticatedWsUser | undefined,
-) => unknown;
-
-const guardHandlers = (
-  mongoStores: MongoStores,
-  handlers: Record<string, Handler>,
-): Record<string, Handler> =>
-  Object.fromEntries(
-    Object.entries(handlers).map(([key, handler]) => [
-      key,
-      async (params: unknown, loggedInUser?: AuthenticatedWsUser) => {
-        await requireLiveSession(mongoStores, loggedInUser);
-        return handler(params, loggedInUser);
-      },
-    ]),
-  );
-
 /**
  * The websocket is authenticated once, at the handshake: a session ended since
- * (signed out, revoked from another one, github grant revoked) would otherwise
- * keep querying and operating for as long as its socket stays open.
+ * (signed out, revoked from another one, github grant revoked, expired and
+ * dropped by the ttl index) would otherwise keep querying and operating for as
+ * long as its socket stays open.
  *
- * A subscription opened before the session ended keeps receiving its updates:
- * liwi gives no handle on the sockets to close them.
+ * A subscription opened before the session ended is not a new query: its
+ * socket is closed by `closeEndedSessionSockets`.
  */
 export const withLiveSession = <
   Resource extends ServiceResource<any, AuthenticatedWsUser>,
 >(
   resource: Resource,
   mongoStores: MongoStores,
-): Resource => ({
-  ...resource,
-  queries: guardHandlers(mongoStores, resource.queries),
-  operations: guardHandlers(mongoStores, resource.operations),
-});
+): Resource =>
+  guardResource(resource, (params, loggedInUser) =>
+    requireLiveSession(mongoStores, loggedInUser),
+  );
