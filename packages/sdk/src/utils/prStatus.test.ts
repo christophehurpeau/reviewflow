@@ -6,6 +6,7 @@ import {
   prStatus,
   prStatusLabels,
   prUrl,
+  pullRequestOfUrl,
 } from "./prStatus.ts";
 
 describe("prNumberOf", () => {
@@ -88,5 +89,40 @@ describe("prHasConflicts", () => {
       false,
     );
     expect(prHasConflicts({ state: "open", mergeable: "unknown" })).toBe(false);
+  });
+});
+
+describe("pullRequestOfUrl", () => {
+  it("reads the repository and number", () => {
+    expect(
+      pullRequestOfUrl("https://github.com/christophehurpeau/vigie/pull/42"),
+    ).toEqual({ ownerRepo: "christophehurpeau/vigie", number: 42 });
+  });
+
+  it("reads a tab, a query or an anchor of the pull request", () => {
+    for (const url of [
+      "https://github.com/owner/repo/pull/7/files",
+      "https://github.com/owner/repo/pull/7/commits/abc123",
+      "https://github.com/owner/repo/pull/7?w=1",
+      "https://github.com/owner/repo/pull/7#issuecomment-1",
+    ]) {
+      expect(pullRequestOfUrl(url)).toEqual({
+        ownerRepo: "owner/repo",
+        number: 7,
+      });
+    }
+  });
+
+  it("answers null for any other GitHub url", () => {
+    for (const url of [
+      "https://github.com/owner/repo",
+      "https://github.com/owner/repo/issues/7",
+      "https://github.com/owner/repo/pull/new/branch",
+      "https://github.com/owner/repo/pull/0",
+      "https://gist.github.com/owner/repo/pull/7",
+      "https://example.com/owner/repo/pull/7",
+    ]) {
+      expect(pullRequestOfUrl(url)).toBeNull();
+    }
   });
 });

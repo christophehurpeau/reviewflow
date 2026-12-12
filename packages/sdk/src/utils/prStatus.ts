@@ -1,3 +1,4 @@
+import type { PullRequestRef } from "../api/pullRequest.ts";
 import type { ReviewflowBoardPr } from "../reviewflow/board.ts";
 import type {
   PrMergeable,
@@ -119,6 +120,21 @@ export const prNumberOf = (
     return "a pull request number or its GitHub link is expected";
   }
   return number;
+};
+
+/**
+ * The pull request a GitHub url names, a tab of it included, whatever its
+ * repository: what a link pasted or clicked anywhere points at.
+ */
+export const pullRequestOfUrl = (url: string): PullRequestRef | null => {
+  const match = prUrlPattern.exec(url.trim());
+  if (match === null) return null;
+  const [, ownerRepo, digits] = match;
+  const number = Number(digits);
+  if (ownerRepo === undefined || !Number.isInteger(number) || number < 1) {
+    return null;
+  }
+  return { ownerRepo, number };
 };
 
 /**

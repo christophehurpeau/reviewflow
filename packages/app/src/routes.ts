@@ -53,6 +53,7 @@ import {
   isBranchDiffScope,
   isDiffWhitespace,
   isPullRequestPart,
+  pullRequestRefOf,
 } from "@reviewflow/sdk";
 import type { CheckoutRoots } from "@reviewflow/sdk/files";
 import { readEditableFile, saveEditableFile } from "@reviewflow/sdk/files";
@@ -288,20 +289,6 @@ const notAllowed = (): RouteAnswer => ({
   status: 405,
   body: { error: "method not allowed" },
 });
-
-/** `owner/repo` and a positive number, or why not. */
-const pullRequestRefOf = (
-  ownerRepo: unknown,
-  number: unknown,
-): PullRequestRef | string => {
-  if (typeof ownerRepo !== "string" || !/^[^/\s]+\/[^/\s]+$/.test(ownerRepo)) {
-    return "repo must be owner/repo";
-  }
-  if (typeof number !== "number" || !Number.isInteger(number) || number < 1) {
-    return "number must be a pull request number";
-  }
-  return { ownerRepo, number };
-};
 
 const isSha = (value: string): boolean => /^[\da-f]{40}$/i.test(value);
 
