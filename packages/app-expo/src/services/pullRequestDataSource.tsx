@@ -13,11 +13,13 @@ import type {
   PullRequestPartResponse,
   PullRequestRef,
   PullRequestRevisionsResponse,
+  PullRequestSummary,
   ReviewflowPrResponse,
 } from "@reviewflow/sdk";
 import {
   isPullRequestOnBoard,
   isPullRequestPart,
+  reviewflowChecksOfHead,
   withFileViewed,
 } from "@reviewflow/sdk";
 import type {
@@ -157,10 +159,43 @@ const usePart = <Part extends PullRequestPart>(
   part: Part,
 ): PullRequestReadState<PullRequestPartResponse<Part>> => {
   const options = partQuery(ref, part);
+  const isChecks = part === "checks";
+  const reviewflowRead = useQuery({
+    ...reviewflowPrQuery(ref),
+    enabled: isChecks,
+  });
+  const githubHeadSha =
+    useQuery({ ...partQuery(ref, "detail"), enabled: false }).data?.pullRequest
+      .headSha ?? null;
+  const fromReviewflow = isChecks
+    ? reviewflowChecksOfHead(
+        reviewflowRead.data?.pr ?? null,
+        githubHeadSha,
+        new Date(reviewflowRead.dataUpdatedAt).toISOString(),
+      )
+    : null;
   const announced = useAnnouncedByReviewflow(ref);
   const client = useQueryClient();
-  const query = useQuery(options);
+  // GitHub is asked for the checks only when reviewflow has none for the head
+  const query = useQuery({
+    ...options,
+    enabled:
+      !isChecks ||
+      (reviewflowRead.status !== "pending" && fromReviewflow === null),
+  });
+  if (fromReviewflow !== null) {
+    const state: PullRequestReadState<PullRequestPartResponse<"checks">> = {
+      value: fromReviewflow,
+      cached: false,
+      reading: reviewflowRead.isFetching,
+      error: null,
+    };
+    return state as PullRequestReadState<PullRequestPartResponse<Part>>;
+  }
   const state = stateOf(query);
+  if (isChecks && reviewflowRead.isFetching) {
+    return { ...state, reading: true };
+  }
   const confirming =
     announced &&
     query.data !== undefined &&
@@ -235,6 +270,10 @@ const useReviewflowPr = (
   ref: PullRequestRef,
 ): PullRequestReadState<ReviewflowPrResponse> =>
   stateOf(useQuery(reviewflowPrQuery(ref)));
+
+/** reviewflow's copy heads the screen while GitHub is read */
+const useSummary = (ref: PullRequestRef): PullRequestSummary | null =>
+  useQuery(reviewflowPrQuery(ref)).data?.pr ?? null;
 
 const diffKey = (
   ref: PullRequestRef,
@@ -438,6 +477,7 @@ export const createPullRequestDataSource = (
   useImpacts,
   useRepositoryAttachment,
   useReviewflowPr,
+  useSummary,
 
   readFileAtSha: async (ref, sha, path) => {
     const file = await getJson<PullRequestFileContentsResponse>(

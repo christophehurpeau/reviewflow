@@ -7,10 +7,13 @@ import {
   reviewflowPrQuery,
 } from "./pullRequestDataSource.tsx";
 
-/** what the screen reads as it opens, on the Review tab a reviewer lands on; the diff is left to the screen */
+/**
+ * What the screen reads from GitHub as it opens, on the Review tab a reviewer
+ * lands on. The checks come with reviewflow's copy when it has them; the diff
+ * is left to the screen.
+ */
 const openingParts: PullRequestPart[] = [
   "detail",
-  "checks",
   "timeline",
   "files",
   "commits",

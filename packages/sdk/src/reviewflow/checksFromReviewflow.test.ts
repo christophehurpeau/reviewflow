@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { checksFromReviewflow } from "./checksFromReviewflow.ts";
+import {
+  checksFromReviewflow,
+  reviewflowChecksOfHead,
+} from "./checksFromReviewflow.ts";
+import type { ReviewflowPrDetail } from "./client.ts";
 
 describe("checksFromReviewflow", () => {
   it("reads lowercase REST values as GitHub's checks, failures first", () => {
@@ -65,5 +69,46 @@ describe("checksFromReviewflow", () => {
     );
     expect(response.checks).toEqual([]);
     expect(response.checksTotal).toBe(0);
+  });
+});
+
+describe("reviewflowChecksOfHead", () => {
+  const at = "2026-11-06T10:00:00.000Z";
+  const pr = (checks: Partial<ReviewflowPrDetail["checks"]>) =>
+    // only the head and the checks are read
+    // oxlint-disable-next-line typescript/consistent-type-assertions
+    ({
+      headSha: "head",
+      checks: {
+        checkRuns: [
+          {
+            name: "build",
+            status: "completed",
+            conclusion: "success",
+            title: null,
+            detailsUrl: null,
+          },
+        ],
+        statuses: [],
+        ...checks,
+      },
+    }) as ReviewflowPrDetail;
+
+  it("reads reviewflow's checks of the head GitHub reports, or of its own before GitHub answers", () => {
+    expect(reviewflowChecksOfHead(pr({}), "head", at)).toMatchObject({
+      source: "reviewflow",
+      checksTotal: 1,
+    });
+    expect(reviewflowChecksOfHead(pr({}), null, at)).toMatchObject({
+      source: "reviewflow",
+    });
+  });
+
+  it("is null on another head, without the list, and without the pull request", () => {
+    expect(reviewflowChecksOfHead(pr({}), "newer", at)).toBeNull();
+    expect(
+      reviewflowChecksOfHead(pr({ checkRuns: null }), "head", at),
+    ).toBeNull();
+    expect(reviewflowChecksOfHead(null, "head", at)).toBeNull();
   });
 });

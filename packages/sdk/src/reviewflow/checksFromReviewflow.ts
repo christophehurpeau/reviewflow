@@ -1,7 +1,11 @@
 import type { PullRequestChecksResponse } from "../api/pullRequest.ts";
 import type { GhPullRequestChecks } from "../github/pullRequestDetail.ts";
 import { parsePullRequestChecks } from "../github/pullRequestDetail.ts";
-import type { ReviewflowCheckRun, ReviewflowCommitStatus } from "./client.ts";
+import type {
+  ReviewflowCheckRun,
+  ReviewflowCommitStatus,
+  ReviewflowPrDetail,
+} from "./client.ts";
 
 const upperOrNull = (value: string | null): string | null =>
   value === null ? null : value.toUpperCase();
@@ -72,4 +76,21 @@ export const checksFromReviewflow = (
     fetchedAt: at,
   });
   return { ...parsed, source: "reviewflow" };
+};
+
+/**
+ * reviewflow's copy of the checks of the head GitHub reports, or null: from a
+ * reviewflow that predates the list, or still on another head. Before GitHub
+ * reports a head, reviewflow's own is taken.
+ */
+export const reviewflowChecksOfHead = (
+  pr: ReviewflowPrDetail | null,
+  githubHeadSha: string | null,
+  at: string,
+): PullRequestChecksResponse | null => {
+  if (pr === null) return null;
+  const { checkRuns, statuses } = pr.checks;
+  if (checkRuns === null || statuses === null) return null;
+  if (githubHeadSha !== null && pr.headSha !== githubHeadSha) return null;
+  return checksFromReviewflow({ checkRuns, statuses }, at);
 };
