@@ -182,8 +182,15 @@ export const updateStatusCheckFromStepsState = <
   }
 
   // bypass
+  const isBypassDisabled = !!repoContext.config.disableBypassMergeFor?.test(
+    repoContext.repoEmbed.name,
+  );
   const bypassProgressLabel = repoContext.labels["merge/bypass-progress"];
-  if (bypassProgressLabel && hasLabelInPR(prLabels, bypassProgressLabel)) {
+  if (
+    !isBypassDisabled &&
+    bypassProgressLabel &&
+    hasLabelInPR(prLabels, bypassProgressLabel)
+  ) {
     return addStatusCheck(
       pullRequest,
       context,
