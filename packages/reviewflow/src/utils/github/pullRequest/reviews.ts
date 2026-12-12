@@ -3,6 +3,7 @@ import type { EventsWithRepository } from "../../../context/repoContext";
 import type { PullRequestWithDecentData } from "../../../events/pr-handlers/utils/PullRequestData";
 import type { ProbotEvent } from "../../../events/probot-types";
 import { ExcludesFalsy } from "../../Excludes.ts";
+import { isThisBotLogin } from "../isBotUser.ts";
 
 type ReviewState =
   | "APPROVED"
@@ -45,14 +46,14 @@ export const isTrustedAuthorAssociation = (
 /**
  * Without a branch protection requiring reviews, github merges whatever
  * reviewflow decides, so an approval from someone with no access to the
- * repository must not count. An app can only review where the owner installed
- * it, so a `Bot` approval counts whatever its association.
+ * repository must not count. Among apps, only reviewflow's own approval does.
  */
 export const isApprovalCounted = (
-  reviewer: Pick<ReviewerWithState, "type" | "authorAssociation">,
-): boolean =>
-  reviewer.type === "Bot" ||
-  isTrustedAuthorAssociation(reviewer.authorAssociation);
+  reviewer: Pick<ReviewerWithState, "login" | "type" | "authorAssociation">,
+): boolean => {
+  if (reviewer.type === "Bot") return isThisBotLogin(reviewer.login);
+  return isTrustedAuthorAssociation(reviewer.authorAssociation);
+};
 
 export const getReviewsState = async <EventName extends EventsWithRepository>(
   context: ProbotEvent<EventName>,

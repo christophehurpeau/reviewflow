@@ -143,9 +143,33 @@ describe("groupReviewsState approvals", () => {
     expect(reviews.commented).toHaveLength(4);
   });
 
-  it("counts an approval from an app installed on the repository", () => {
-    const reviews = approvalsBy({ type: "Bot", authorAssociation: "NONE" });
+  it("counts the approval of reviewflow", () => {
+    const reviews = groupReviewsState(
+      {
+        reviewersWithState: [
+          {
+            id: 1,
+            login: "reviewflow-dev[bot]",
+            type: "Bot",
+            state: "APPROVED",
+            authorAssociation: "NONE",
+          },
+        ],
+        requestedReviewers: [],
+        requestedTeam: [],
+      },
+      undefined,
+    );
 
     expect(reviews.approved).toHaveLength(1);
+  });
+
+  it("does not count an approval from another app", () => {
+    const reviews = approvalsBy(
+      { type: "Bot", authorAssociation: "NONE" },
+      { type: "Bot", authorAssociation: "MEMBER" },
+    );
+
+    expect(reviews.approved).toEqual([]);
   });
 });

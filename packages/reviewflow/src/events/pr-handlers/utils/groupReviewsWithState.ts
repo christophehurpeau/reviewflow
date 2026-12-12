@@ -61,7 +61,7 @@ export function groupReviewsState(
         );
       } else if (
         state === "APPROVED" &&
-        !isApprovalCounted({ type: reviewer.type, authorAssociation })
+        !isApprovalCounted({ ...reviewer, authorAssociation })
       ) {
         reviews.commented.push(reviewer);
       } else {
