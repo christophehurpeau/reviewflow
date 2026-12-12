@@ -24,6 +24,19 @@ interface CachedAccounts {
 
 const accountsByTokenId = new Map<string, CachedAccounts>();
 
+const sweepIntervalMs = 60_000;
+let lastSweepAt = Date.now();
+
+// a token used once, then revoked, never comes back to replace its entry:
+// dropping the expired ones bounds the map to the tokens used recently
+const sweepExpired = (now: number): void => {
+  if (now - lastSweepAt < sweepIntervalMs) return;
+  lastSweepAt = now;
+  for (const [tokenId, cached] of accountsByTokenId) {
+    if (cached.expiresAt <= now) accountsByTokenId.delete(tokenId);
+  }
+};
+
 const lookupAccounts = async (
   mongoStores: MongoStores,
   { user }: ApiAuth,
@@ -74,8 +87,10 @@ export const resolveTokenAccounts = (
   mongoStores: MongoStores,
   auth: ApiAuth,
 ): Promise<TokenAccount[]> => {
+  const now = Date.now();
+  sweepExpired(now);
   const cached = accountsByTokenId.get(auth.token._id);
-  if (cached && cached.expiresAt > Date.now()) return cached.accounts;
+  if (cached && cached.expiresAt > now) return cached.accounts;
 
   const accounts = lookupAccounts(mongoStores, auth).catch((error: unknown) => {
     accountsByTokenId.delete(auth.token._id);
