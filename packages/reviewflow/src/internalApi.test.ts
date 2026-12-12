@@ -512,10 +512,13 @@ describe("POST /org/member-role", () => {
     return getMembership;
   };
 
-  it("rejects a missing userLogin", async () => {
+  it.each([
+    ["userLogin", { orgId: 1, userId: 7 }],
+    ["userId", { orgId: 1, userLogin: "chris" }],
+  ])("rejects a missing %s", async (field, body) => {
     const { app } = createApp({ org });
 
-    const response = await callMemberRole(app, { orgId: 1 });
+    const response = await callMemberRole(app, body);
 
     expect(response.status).toBe(400);
   });
@@ -525,6 +528,7 @@ describe("POST /org/member-role", () => {
 
     const response = await callMemberRole(app, {
       orgId: 1,
+      userId: 7,
       userLogin: "chris",
     });
 
@@ -535,11 +539,14 @@ describe("POST /org/member-role", () => {
   it("reads the role of an active owner with the installation octokit", async () => {
     const { app, auth } = createApp({ org });
     const getMembership = withMembership(auth, () =>
-      Promise.resolve({ data: { state: "active", role: "admin" } }),
+      Promise.resolve({
+        data: { state: "active", role: "admin", user: { id: 7 } },
+      }),
     );
 
     const response = await callMemberRole(app, {
       orgId: 1,
+      userId: 7,
       userLogin: "chris",
     });
 
@@ -556,11 +563,12 @@ describe("POST /org/member-role", () => {
     async (role) => {
       const { app, auth } = createApp({ org });
       withMembership(auth, () =>
-        Promise.resolve({ data: { state: "active", role } }),
+        Promise.resolve({ data: { state: "active", role, user: { id: 7 } } }),
       );
 
       const response = await callMemberRole(app, {
         orgId: 1,
+        userId: 7,
         userLogin: "chris",
       });
 
@@ -571,15 +579,35 @@ describe("POST /org/member-role", () => {
   it("answers no role for a pending invitation, even as owner", async () => {
     const { app, auth } = createApp({ org });
     withMembership(auth, () =>
-      Promise.resolve({ data: { state: "pending", role: "admin" } }),
+      Promise.resolve({
+        data: { state: "pending", role: "admin", user: { id: 7 } },
+      }),
     );
 
     const response = await callMemberRole(app, {
       orgId: 1,
+      userId: 7,
       userLogin: "chris",
     });
 
     expect(response.body).toEqual({ role: null });
+  });
+
+  it("answers no role when the login now belongs to another account", async () => {
+    const { app, auth } = createApp({ org });
+    withMembership(auth, () =>
+      Promise.resolve({
+        data: { state: "active", role: "admin", user: { id: 8 } },
+      }),
+    );
+
+    const response = await callMemberRole(app, {
+      orgId: 1,
+      userId: 7,
+      userLogin: "chris",
+    });
+
+    expect(response).toEqual({ status: 200, body: { role: null } });
   });
 
   it("answers no role when github does not know the membership", async () => {
@@ -590,6 +618,7 @@ describe("POST /org/member-role", () => {
 
     const response = await callMemberRole(app, {
       orgId: 1,
+      userId: 7,
       userLogin: "chris",
     });
 
@@ -610,6 +639,7 @@ describe("POST /org/member-role", () => {
 
     const response = await callMemberRole(app, {
       orgId: 1,
+      userId: 7,
       userLogin: "chris",
     });
 

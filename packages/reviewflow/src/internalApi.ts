@@ -154,12 +154,14 @@ export default function internalApiRouter(
   });
 
   // read live from github on every call: it gates org-wide settings, and the
-  // synced members carry no role
+  // synced members carry no role. GitHub reads the membership by login, which
+  // another account can hold since: the role counts only for `userId`
   router.post("/org/member-role", (req, res, next) => {
     const orgId = readNumber(req.body?.orgId);
+    const userId = readNumber(req.body?.userId);
     const userLogin = readString(req.body?.userLogin);
-    if (!orgId || !userLogin) {
-      res.status(400).json({ error: "Invalid orgId or userLogin" });
+    if (!orgId || !userId || !userLogin) {
+      res.status(400).json({ error: "Invalid orgId, userId or userLogin" });
       return;
     }
 
@@ -175,6 +177,7 @@ export default function internalApiRouter(
         .getMembershipForUser({ org: org.login, username: userLogin })
         .then(({ data }): OrgMemberRole | null => {
           if (data.state !== "active") return null;
+          if (Number(data.user?.id) !== userId) return null;
           return data.role === "admin" ? "admin" : "member";
         })
         .catch((error: unknown) => {

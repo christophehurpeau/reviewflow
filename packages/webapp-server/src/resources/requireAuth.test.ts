@@ -254,6 +254,7 @@ describe("requireOrgOwner", () => {
     expect(user.id).toBe(42);
     expect(callBotApiForJson).toHaveBeenCalledWith("/org/member-role", {
       orgId: 1,
+      userId: 42,
       userLogin: "christophehurpeau",
     });
   });

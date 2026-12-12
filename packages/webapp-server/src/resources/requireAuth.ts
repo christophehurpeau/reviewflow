@@ -54,7 +54,10 @@ interface OrgMemberRoleResponse {
 
 /**
  * Asks github through the bot on every call: the synced members carry no
- * role, and an owner demoted on github must lose access at once.
+ * role, and an owner demoted on github must lose access at once. GitHub looks
+ * the membership up by login, the one frozen in the jwt: the bot answers only
+ * for the account holding `userId`, so a login renamed and taken since cannot
+ * lend its role.
  */
 export const isOrgOwner = async (
   orgId: number,
@@ -62,7 +65,7 @@ export const isOrgOwner = async (
 ): Promise<boolean> => {
   const { role } = await callBotApiForJson<OrgMemberRoleResponse>(
     "/org/member-role",
-    { orgId, userLogin: user.login },
+    { orgId, userId: user.id, userLogin: user.login },
   );
   return role === "admin";
 };
