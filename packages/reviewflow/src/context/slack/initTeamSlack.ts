@@ -318,6 +318,17 @@ export const initTeamSlack = async <TeamNames extends string>(
         });
       }
     },
+    pruneRemovedMembers: async (): Promise<void> => {
+      const members = await mongoStores.orgMembers.findAll({
+        "org.id": account._id,
+      });
+      const memberIds = new Set(members.map((member) => member.user.id));
+      for (const [githubLogin, user] of membersMap) {
+        if (!memberIds.has(user.member.userGithubId)) {
+          membersMap.delete(githubLogin);
+        }
+      }
+    },
     shouldShowLoginMessage: (githubLogin: string) => {
       return !membersMap.has(githubLogin);
     },

@@ -8,5 +8,6 @@ export const voidTeamSlack = (): TeamSlack => ({
   addReaction: (): Promise<undefined> => Promise.resolve(undefined),
   updateHome: (): void => undefined,
   updateSlackMember: (): Promise<undefined> => Promise.resolve(undefined),
+  pruneRemovedMembers: (): Promise<void> => Promise.resolve(),
   shouldShowLoginMessage: (): boolean => false,
 });

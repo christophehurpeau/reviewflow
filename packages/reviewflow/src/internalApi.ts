@@ -93,6 +93,7 @@ export default function internalApiRouter(
         login: org.login,
       });
       await accountContext?.updateGithubTeamMembers();
+      await accountContext?.slack.pruneRemovedMembers();
 
       res.status(204).end();
     })().catch(next);

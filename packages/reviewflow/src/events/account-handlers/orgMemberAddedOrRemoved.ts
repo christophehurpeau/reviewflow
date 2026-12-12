@@ -26,6 +26,7 @@ export default function orgMemberAddedOrRemoved(
         context.payload.organization,
       );
       await accountContext.updateGithubTeamMembers();
+      await accountContext.slack.pruneRemovedMembers();
     },
   );
 }
