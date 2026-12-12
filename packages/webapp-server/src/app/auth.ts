@@ -8,7 +8,10 @@ import {
   verifyAuthCookie,
 } from "../auth/authCookie.ts";
 import * as githubAuth from "../auth/github.ts";
+import type { OAuthNonceCookie } from "../auth/oauthNonce.ts";
+import { consumeOAuthNonce, createOAuthNonce } from "../auth/oauthNonce.ts";
 import { webappUrl } from "../webappUrl.ts";
+import type { VscodeAuthState } from "./vscode-auth.ts";
 import {
   buildVscodeAuthState,
   buildVscodeErrorRedirect,
@@ -16,6 +19,34 @@ import {
   parseVscodeAuthState,
   renderEditorHandoffPage,
 } from "./vscode-auth.ts";
+
+export const githubOAuthNonceCookie: OAuthNonceCookie = {
+  name: "github_oauth_nonce",
+  path: "/app/login-response",
+};
+
+interface LoginState {
+  nonce: string;
+  /** the state built by buildVscodeAuthState, when an editor asked for the sign in */
+  editor?: string;
+}
+
+const parseLoginState = (
+  rawState: unknown,
+): { nonce: unknown; vscodeState: VscodeAuthState | undefined } => {
+  if (typeof rawState !== "string") {
+    return { nonce: undefined, vscodeState: undefined };
+  }
+  try {
+    const parsed = JSON.parse(rawState) as Partial<LoginState> | null;
+    return {
+      nonce: parsed?.nonce,
+      vscodeState: parseVscodeAuthState(parsed?.editor),
+    };
+  } catch {
+    return { nonce: undefined, vscodeState: undefined };
+  }
+};
 
 const createRedirectUri = (req: Request): string => {
   const host = `http${secureCookie ? "s" : ""}://${req.hostname}${
@@ -65,6 +96,20 @@ export const getUser = async (
   };
 };
 
+const sendLoginError = (
+  res: Response,
+  vscodeState: VscodeAuthState | undefined,
+  error: string,
+): void => {
+  if (vscodeState) {
+    res.send(
+      renderEditorHandoffPage(buildVscodeErrorRedirect(vscodeState, error)),
+    );
+    return;
+  }
+  res.redirect(webappUrl("/", { error }));
+};
+
 export default function auth(router: Router): void {
   router.get("/login", async (req: Request, res: Response, next) => {
     try {
@@ -84,17 +129,18 @@ export default function auth(router: Router): void {
         githubAuth.oauth2.authorizeURL({
           redirect_uri: createRedirectUri(req),
           scope: "read:user,repo",
-          ...(vscodeState
-            ? {
-                state: buildVscodeAuthState(
+          state: JSON.stringify({
+            nonce: createOAuthNonce(res, githubOAuthNonceCookie),
+            editor: vscodeState
+              ? buildVscodeAuthState(
                   vscodeState,
                   // a build other than vscode stable answers to its own scheme
                   typeof req.query.scheme === "string"
                     ? req.query.scheme
                     : "vscode",
-                ),
-              }
-            : undefined),
+                )
+              : undefined,
+          } satisfies LoginState),
         }),
       );
     } catch (error) {
@@ -117,22 +163,27 @@ export default function auth(router: Router): void {
 
   router.get("/login-response", async (req, res, next) => {
     try {
-      const vscodeState = parseVscodeAuthState(req.query.state);
+      const { nonce, vscodeState } = parseLoginState(req.query.state);
+      const isStartedHere = consumeOAuthNonce(
+        req,
+        res,
+        githubOAuthNonceCookie,
+        nonce,
+      );
 
       if (req.query.error) {
         const error =
           typeof req.query.error_description === "string"
             ? req.query.error_description
             : "Authentication failed";
-        if (vscodeState) {
-          res.send(
-            renderEditorHandoffPage(
-              buildVscodeErrorRedirect(vscodeState, error),
-            ),
-          );
-          return;
-        }
-        res.redirect(webappUrl("/", { error }));
+        sendLoginError(res, vscodeState, error);
+        return;
+      }
+
+      if (!isStartedHere) {
+        const error = "GitHub sign in expired or was not started here.";
+        // an error carries no token, so the editor may hear about it either way
+        sendLoginError(res, vscodeState, error);
         return;
       }
 
@@ -143,15 +194,7 @@ export default function auth(router: Router): void {
 
       if (!accessToken) {
         const error = "Could not get access token";
-        if (vscodeState) {
-          res.send(
-            renderEditorHandoffPage(
-              buildVscodeErrorRedirect(vscodeState, error),
-            ),
-          );
-          return;
-        }
-        res.redirect(webappUrl("/", { error }));
+        sendLoginError(res, vscodeState, error);
         return;
       }
 
