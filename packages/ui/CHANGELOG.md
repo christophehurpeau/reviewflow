@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.14.0](https://github.com/christophehurpeau/reviewflow/compare/v7.13.0...v7.14.0) (2026-12-13)
+
+### Features
+
+* **app:** previous and next pull request of the board list on the pull request screen
+* **ui:** keep the loading bar visible once the header scrolls away
+* **ui:** show failing checks as the pull request status
+* **ui:** show failing checks in the side card and while the pull request loads
+
+### Bug Fixes
+
+* **ui:** color the review dialog by its verdict, neutral for a comment
+
+Version bump for dependency: @reviewflow/sdk
+
+
 ## [7.13.0](https://github.com/christophehurpeau/reviewflow/compare/v7.12.0...v7.13.0) (2026-12-12)
 
 ### Features
