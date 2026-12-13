@@ -7,6 +7,7 @@ import {
   prStatusLabels,
   prUrl,
   pullRequestOfUrl,
+  reviewflowPrStatus,
 } from "./prStatus.ts";
 
 describe("prNumberOf", () => {
@@ -62,6 +63,59 @@ describe("prStatus", () => {
   it("labels every status without leaving a camelCase one visible", () => {
     for (const label of Object.values(prStatusLabels)) {
       expect(label).toMatch(/^[a-z]+( [a-z]+)*$/u);
+    }
+  });
+});
+
+describe("reviewflowPrStatus", () => {
+  it("shows failing checks over a review awaited or given", () => {
+    for (const reviewState of [
+      "requested",
+      "approved",
+      "none",
+      null,
+    ] as const) {
+      expect(
+        reviewflowPrStatus({
+          state: "open",
+          reviewState,
+          checksConclusion: "failed",
+        }),
+      ).toBe("checksFailing");
+    }
+  });
+
+  it("keeps changes requested, and a finished pull request, over failing checks", () => {
+    expect(
+      reviewflowPrStatus({
+        state: "open",
+        reviewState: "changesRequested",
+        checksConclusion: "failed",
+      }),
+    ).toBe("changesRequested");
+    expect(
+      reviewflowPrStatus({
+        state: "merged",
+        reviewState: "approved",
+        checksConclusion: "failed",
+      }),
+    ).toBe("merged");
+  });
+
+  it("describes the review while the checks pass, run or are unknown", () => {
+    for (const checksConclusion of [
+      "passed",
+      "inProgress",
+      "unknown",
+      null,
+    ] as const) {
+      expect(
+        reviewflowPrStatus({
+          state: "open",
+          reviewState: "requested",
+          checksConclusion,
+        }),
+      ).toBe("waitingReview");
     }
   });
 });

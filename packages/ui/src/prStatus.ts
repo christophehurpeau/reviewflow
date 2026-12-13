@@ -6,6 +6,7 @@ import { usePullRequestSlots } from "./slots.tsx";
 export const prStatusAccents: Record<PrStatus, Accent | undefined> = {
   approved: "success",
   changesRequested: "danger",
+  checksFailing: "danger",
   closed: "danger",
   draft: undefined,
   merged: "brand",

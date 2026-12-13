@@ -5,7 +5,10 @@ import type {
   PrReviewDecision,
   PrState,
 } from "../types/entities.ts";
-import type { ReviewflowReviewState } from "../types/reviewflow.ts";
+import type {
+  ReviewflowChecksConclusion,
+  ReviewflowReviewState,
+} from "../types/reviewflow.ts";
 
 /**
  * What the operator is told about a pull request, in one word or two.
@@ -27,6 +30,7 @@ import type { ReviewflowReviewState } from "../types/reviewflow.ts";
 export const prStatuses = [
   "approved",
   "changesRequested",
+  "checksFailing",
   "closed",
   "draft",
   "merged",
@@ -66,6 +70,7 @@ export const prStatus = ({
 export const prStatusLabels: Record<PrStatus, string> = {
   approved: "approved",
   changesRequested: "changes requested",
+  checksFailing: "checks failing",
   closed: "closed",
   draft: "draft",
   merged: "merged",
@@ -153,13 +158,29 @@ export const reviewflowReviewDecisions: Record<
   none: null,
 };
 
-/** null when reviewflow does not know enough to say */
+interface ReviewflowPrStatusParams extends Pick<
+  ReviewflowBoardPr,
+  "reviewState" | "state"
+> {
+  /** reviewflow's verdict, after its allowed-to-fail rules; null when unknown */
+  checksConclusion: ReviewflowChecksConclusion | null;
+}
+
+/**
+ * Failing checks make it the author's turn, whatever a reviewer is asked or
+ * already said, except changes requested: also the author's turn, and the
+ * reviewer's verdict says more. null when reviewflow does not know enough to say.
+ */
 export const reviewflowPrStatus = ({
   state,
   reviewState,
-}: Pick<ReviewflowBoardPr, "reviewState" | "state">): PrStatus | null => {
+  checksConclusion,
+}: ReviewflowPrStatusParams): PrStatus | null => {
   if (state === null) return null;
   if (state !== "open") return state;
+  if (checksConclusion === "failed" && reviewState !== "changesRequested") {
+    return "checksFailing";
+  }
   if (reviewState === null) return null;
   return prStatus({
     state,

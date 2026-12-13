@@ -76,6 +76,7 @@ export function PullRequestSideCard({
           status={reviewflowPrStatus({
             state: pullRequest.state,
             reviewState: summary?.reviewState ?? null,
+            checksConclusion: null,
           })}
           author={pullRequest.author?.login ?? null}
           baseRef={pullRequest.baseRef}
