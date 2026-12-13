@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { changedPullRequestParts } from "./changedParts.ts";
+import { pullRequestParts } from "../utils/pullRequestPart.ts";
+import { changedPullRequestParts, partFingerprint } from "./changedParts.ts";
 import type { ReviewflowPrDetail } from "./client.ts";
 
 const detail = (
@@ -150,5 +151,33 @@ describe("changedPullRequestParts", () => {
         detail({ updatedAt: "2026-10-18T09:05:00.000Z" }),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("partFingerprint", () => {
+  it("keeps the keys a host persisted with an earlier version", () => {
+    expect(partFingerprint(detail(), "commits")).toBe('["abc","def"]');
+    expect(partFingerprint(detail(), "checks")).toBe(
+      JSON.stringify(["abc", detail().checks]),
+    );
+  });
+
+  it("moves exactly for the parts a change makes stale", () => {
+    const changes: Partial<ReviewflowPrDetail>[] = [
+      { headSha: "abd" },
+      { unresolvedThreads: 2 },
+      { commentActivityAt: "2026-10-18T09:01:00.000Z" },
+      { checks: { ...detail().checks, conclusion: "failed" } },
+      { updatedAt: "2026-10-18T09:05:00.000Z" },
+    ];
+    for (const overrides of changes) {
+      const next = detail(overrides);
+      const stale = changedPullRequestParts(detail(), next);
+      for (const part of pullRequestParts) {
+        expect(
+          partFingerprint(detail(), part) !== partFingerprint(next, part),
+        ).toBe(stale.includes(part));
+      }
+    }
   });
 });

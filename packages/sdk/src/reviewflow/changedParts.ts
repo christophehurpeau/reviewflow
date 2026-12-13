@@ -96,6 +96,18 @@ export const partFields: Record<PullRequestPart, readonly PullRequestField[]> =
     files: ["headSha", "baseSha"],
   };
 
+/**
+ * What one part shows of reviewflow's copy, as a key: two copies with the
+ * same key show that part alike. A host may persist it (vigie's daemon keys
+ * its cached reads with it), so it is compared for equality only; a version
+ * changing a part's fields changes it, which costs one read again.
+ */
+export const partFingerprint = (
+  pr: ReviewflowPrDetail,
+  part: PullRequestPart,
+): string =>
+  JSON.stringify(partFields[part].map((field) => fieldValues[field](pr)));
+
 /** The fields of reviewflow's copy a change moved. */
 export const changedPullRequestFields = (
   previous: ReviewflowPrDetail,
