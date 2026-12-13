@@ -133,6 +133,12 @@ function PullRequestBody({
 
   return (
     <View className="gap-m">
+      {/* any part being read, the first time as over the last read shown, the
+      tabs' too; sticks to the top on the web, over the pinned title once the
+      header scrolled away. Out of the gap: it takes no room. */}
+      <View className="-mb-m web:sticky web:top-0 web:z-30">
+        <IndeterminateLinearProgress loading={reading} size="xs" />
+      </View>
       <View className="flex-row items-center gap-xs">
         {headerStart}
         <Text className="min-w-0 flex-1 text-right text-sm text-muted">
@@ -161,8 +167,6 @@ function PullRequestBody({
         )}
         {headerEnd}
       </View>
-      {/* any part being read, the first time as over the last read shown, the tabs' too */}
-      <IndeterminateLinearProgress loading={reading} size="xs" />
       {renderBelowHeader?.(ref, detail)}
       {attachment === null ? null : (
         <RepositoryAttachmentBanner
