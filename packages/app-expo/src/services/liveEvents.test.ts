@@ -128,4 +128,82 @@ describe("startLiveEvents", () => {
     expect(invalidated(client, reviewflowKey)).toBe(false);
     stop();
   });
+  describe("a merge reviewflow reports after the screen read it", () => {
+    const ref = ["pullRequest", "christophehurpeau/web", 12, "part"];
+    const detailKey = [...ref, "detail"];
+    const timelineKey = [...ref, "timeline"];
+    const mergedAt = "2026-10-18T09:10:00Z";
+    const streamed = {
+      state: "merged",
+      closedAt: mergedAt,
+      mergeable: "unknown",
+      automergeLabel: null,
+    };
+    const change = {
+      ownerRepo: "christophehurpeau/web",
+      number: 12,
+      parts: ["detail", "timeline"],
+      reviewflow: {
+        pr: streamed,
+        fields: ["state", "mergeable", "closedAt"],
+      },
+    };
+
+    const withReads = (state: "merged" | "open"): QueryClient => {
+      const client = seeded();
+      client.setQueryData(detailKey, {
+        pullRequest: { state, mergeable: "unknown", updatedAt: mergedAt },
+      });
+      client.setQueryData(timelineKey, {
+        timeline:
+          state === "merged"
+            ? [
+                {
+                  kind: "event",
+                  action: "merged",
+                  createdAt: mergedAt,
+                },
+              ]
+            : [],
+      });
+      client.setQueryData(reviewflowKey, {
+        pr: {
+          state: "open",
+          closedAt: null,
+          mergeable: "mergeable",
+          automergeLabel: "automerge",
+        },
+      });
+      return client;
+    };
+
+    it("keeps the reads that already show it, and gives reviewflow's copy the streamed one", () => {
+      const client = withReads("merged");
+      const stop = startLiveEvents(client);
+      const source = FakeEventSource.last!;
+      source.emit("open");
+      source.emit("pullRequestChanged", change);
+
+      expect(invalidated(client, detailKey)).toBe(false);
+      expect(invalidated(client, timelineKey)).toBe(false);
+      expect(invalidated(client, reviewflowKey)).toBe(false);
+      expect(client.getQueryData(reviewflowKey)).toMatchObject({
+        pr: { ...streamed, automergeLabel: "automerge" },
+      });
+      stop();
+    });
+
+    it("reads again the parts read before it", () => {
+      const client = withReads("open");
+      const stop = startLiveEvents(client);
+      const source = FakeEventSource.last!;
+      source.emit("open");
+      source.emit("pullRequestChanged", change);
+
+      expect(invalidated(client, detailKey)).toBe(true);
+      expect(invalidated(client, timelineKey)).toBe(true);
+      expect(invalidated(client, reviewflowKey)).toBe(true);
+      stop();
+    });
+  });
 });

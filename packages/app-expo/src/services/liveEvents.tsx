@@ -1,9 +1,14 @@
 import type {
   PullRequestChange,
+  PullRequestDetailResponse,
+  PullRequestRef,
+  PullRequestTimelineResponse,
   ReviewflowBoardResponse,
   ReviewflowConnectionStatus,
+  ReviewflowPrDetail,
+  ReviewflowPrResponse,
 } from "@reviewflow/sdk";
-import { isPullRequestPart } from "@reviewflow/sdk";
+import { heldReadShowsChange, isPullRequestPart } from "@reviewflow/sdk";
 import { useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
@@ -63,23 +68,74 @@ const parse = <T,>(event: MessageEvent): T | null => {
   }
 };
 
-/** Invalidates exactly the listed parts: a mounted screen re-reads at once, the others when shown. */
+/**
+ * reviewflow's copy takes the streamed one in place, keeping the age of its
+ * read and what its own answer alone carries
+ */
+const applyToReviewflowCopy = (
+  client: QueryClient,
+  ref: PullRequestRef,
+  streamed: ReviewflowPrDetail,
+): void => {
+  const queryKey = reviewflowPrKey(ref);
+  client.setQueryData<ReviewflowPrResponse>(
+    queryKey,
+    (held) => {
+      const heldPr = held?.pr;
+      if (heldPr === undefined || heldPr === null) return held;
+      return {
+        pr: {
+          ...streamed,
+          conversationResolutionRequired: heldPr.conversationResolutionRequired,
+          automergeLabel: heldPr.automergeLabel,
+          autoMergeCommitMessage: heldPr.autoMergeCommitMessage,
+          mergeBy: heldPr.mergeBy,
+        },
+      };
+    },
+    { updatedAt: client.getQueryState(queryKey)?.dataUpdatedAt },
+  );
+};
+
+/**
+ * Invalidates the listed parts: a mounted screen re-reads at once, the others
+ * when shown. A part whose last read already shows what changed is kept: the
+ * screen's own read after an edit, made before reviewflow heard of it.
+ */
 const invalidateParts = (
   client: QueryClient,
-  { ownerRepo, number, parts }: PullRequestChange,
+  { ownerRepo, number, parts, reviewflow }: PullRequestChange,
 ): void => {
-  for (const part of parts) {
-    if (!isPullRequestPart(part)) continue;
+  const ref = { ownerRepo, number };
+  const held = {
+    detail: client.getQueryData<PullRequestDetailResponse>([
+      ...partsKey(ref),
+      "detail",
+    ]),
+    timeline: client.getQueryData<PullRequestTimelineResponse>([
+      ...partsKey(ref),
+      "timeline",
+    ]),
+  };
+  const stale = parts
+    .filter(isPullRequestPart)
+    .filter(
+      (part) =>
+        reviewflow === undefined ||
+        !heldReadShowsChange(part, reviewflow, held),
+    );
+
+  for (const part of stale) {
     client
-      .invalidateQueries({
-        queryKey: [...partsKey({ ownerRepo, number }), part],
-      })
+      .invalidateQueries({ queryKey: [...partsKey(ref), part] })
       .catch(() => undefined);
   }
-  if (reviewflowCopyParts.some((part) => parts.includes(part))) {
+  if (reviewflowCopyParts.some((part) => stale.includes(part))) {
     client
-      .invalidateQueries({ queryKey: reviewflowPrKey({ ownerRepo, number }) })
+      .invalidateQueries({ queryKey: reviewflowPrKey(ref) })
       .catch(() => undefined);
+  } else if (reviewflow !== undefined) {
+    applyToReviewflowCopy(client, ref, reviewflow.pr);
   }
 };
 

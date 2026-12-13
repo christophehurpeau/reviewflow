@@ -1,6 +1,9 @@
 import type { PullRequestChange, PullRequestRef } from "../api/pullRequest.ts";
 import { accountOfOwnerRepo } from "./board.ts";
-import { changedPullRequestParts } from "./changedParts.ts";
+import {
+  changedPullRequestFields,
+  changedPullRequestParts,
+} from "./changedParts.ts";
 import type {
   ReviewflowClient,
   ReviewflowGroup,
@@ -145,7 +148,12 @@ export const createReviewflowFollower = ({
     if (previous === undefined || onPullRequestChanged === undefined) return;
     const parts = changedPullRequestParts(previous, pr);
     if (parts.length === 0) return;
-    onPullRequestChanged({ ownerRepo: pr.ownerRepo, number: pr.number, parts });
+    onPullRequestChanged({
+      ownerRepo: pr.ownerRepo,
+      number: pr.number,
+      parts,
+      reviewflow: { pr, fields: changedPullRequestFields(previous, pr) },
+    });
   };
 
   const linked = (account: string): string | undefined =>

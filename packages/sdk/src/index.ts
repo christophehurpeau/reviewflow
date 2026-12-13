@@ -41,6 +41,7 @@ export * from "./utils/pullRequestReview.ts";
 export * from "./utils/pullRequestSuggestion.ts";
 export * from "./utils/relativeDate.ts";
 export * from "./reviewflow/changedParts.ts";
+export * from "./reviewflow/heldReads.ts";
 export * from "./reviewflow/checksFromReviewflow.ts";
 export * from "./reviewflow/client.ts";
 export * from "./reviewflow/connection.ts";

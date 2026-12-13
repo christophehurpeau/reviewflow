@@ -1,3 +1,5 @@
+import type { PullRequestField } from "../reviewflow/changedParts.ts";
+import type { ReviewflowPrDetail } from "../reviewflow/client.ts";
 import type { PrReviewDecision, PrState } from "../types/entities.ts";
 import type { IsoDateTime } from "../types/ids.ts";
 import type { ReviewflowReviewState } from "../types/reviewflow.ts";
@@ -423,6 +425,11 @@ export interface PullRequestCachedResponse {
  */
 export interface PullRequestChange extends PullRequestRef {
   parts: PullRequestPart[];
+  /**
+   * reviewflow's copy after the change, and its fields that moved; absent
+   * when the pull request left reviewflow's scope
+   */
+  reviewflow?: { pr: ReviewflowPrDetail; fields: PullRequestField[] };
 }
 
 /**
