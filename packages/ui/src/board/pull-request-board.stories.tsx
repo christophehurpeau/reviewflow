@@ -357,10 +357,10 @@ export const PressHeldRowStory: StoryObj<typeof PullRequestBoard> = {
     await step("the press opens the row aimed at", async () => {
       await userEvent.click(rowOf(canvas, "490"));
       await expect(openPullRequest).toHaveBeenCalledTimes(1);
-      await expect(openPullRequest).toHaveBeenCalledWith({
-        ownerRepo: "christophehurpeau/storefront",
-        number: 490,
-      });
+      await expect(openPullRequest).toHaveBeenCalledWith(
+        { ownerRepo: "christophehurpeau/storefront", number: 490 },
+        { bucketKey: "requested-reviews", filters: defaultBoardFilters },
+      );
     });
 
     await step(
