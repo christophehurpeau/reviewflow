@@ -58,7 +58,7 @@
     "nightingale-logger": "18.2.0",
     "probot": "14.3.7",
     "slackify-markdown": "5.0.0",
-    "varlock": "1.25.0"
+    "varlock": "1.26.0"
   },
   "devDependencies": {
     "@pob/rollup-esbuild": "12.2.0",

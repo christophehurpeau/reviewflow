@@ -358,8 +358,8 @@ importers:
         specifier: 5.0.0
         version: 5.0.0(supports-color@8.1.1)
       varlock:
-        specifier: 1.25.0
-        version: 1.25.0
+        specifier: 1.26.0
+        version: 1.26.0
     devDependencies:
       '@pob/rollup-esbuild':
         specifier: 12.2.0
@@ -740,8 +740,8 @@ importers:
         specifier: 5.1.0
         version: 5.1.0(supports-color@8.1.1)
       varlock:
-        specifier: 1.25.0
-        version: 1.25.0
+        specifier: 1.26.0
+        version: 1.26.0
     devDependencies:
       '@pob/rollup-esbuild':
         specifier: 12.2.0
@@ -4291,8 +4291,8 @@ packages:
     peerDependencies:
       valibot: ^1.5.0
 
-  '@varlock/native-helper-darwin@1.24.0':
-    resolution: {integrity: sha512-/uMRBzTZxdtlwyszdPbamFojDfRQYTNY0l20SoX8UoTXrI+Kq7B3tt2ZDP0WfOhb9EAP1egAewBuGLj8NzemMQ==}
+  '@varlock/native-helper-darwin@1.24.1':
+    resolution: {integrity: sha512-0Xuil7/3Zbv8ZoC0QsUIbQY0oO5LqBggAqq+6ElC9rzQT0yevpTCxhoQYkCRiFlOvaWBegu99wBYTOc4kyDf+Q==}
     os: [darwin]
 
   '@varlock/native-helper-linux-arm64@1.24.0':
@@ -7765,8 +7765,8 @@ packages:
     resolution: {integrity: sha512-OljLrQ9SQdOUqTaQxqL5dEfZWrXExyyWsozYlAWFawPVNuD83igl7uJD2RTkNMbniIYgt8l81eCJGIdQF7avLQ==}
     engines: {node: ^14.17.0 || ^16.13.0 || >=18.0.0}
 
-  varlock@1.25.0:
-    resolution: {integrity: sha512-SBTZzrqQD+er1dPCJLE/BzHsCHKJj6j3HHuJHq4b+erDB06MS3MZ/EUgXwKkCytYiM97BZyLk8Plf6Qs2ezkGg==}
+  varlock@1.26.0:
+    resolution: {integrity: sha512-7psnqkd8jA/t86LVwEkd6NJcO8XZbpValZwqC5NdM1Ue8q1z9UCHvPPFnq+OZN+5QqyVwsOFuhkTyAHB5EY/vQ==}
     engines: {bun: '>=1.3.3', node: '>=22.3.0'}
     hasBin: true
 
@@ -11416,7 +11416,7 @@ snapshots:
     dependencies:
       valibot: 1.5.0(@typescript/typescript6@6.0.2)
 
-  '@varlock/native-helper-darwin@1.24.0':
+  '@varlock/native-helper-darwin@1.24.1':
     optional: true
 
   '@varlock/native-helper-linux-arm64@1.24.0':
@@ -15605,9 +15605,9 @@ snapshots:
 
   validate-npm-package-name@5.0.1: {}
 
-  varlock@1.25.0:
+  varlock@1.26.0:
     optionalDependencies:
-      '@varlock/native-helper-darwin': 1.24.0
+      '@varlock/native-helper-darwin': 1.24.1
       '@varlock/native-helper-linux-arm64': 1.24.0
       '@varlock/native-helper-linux-x64': 1.24.0
       '@varlock/native-helper-win32-x64': 1.24.0

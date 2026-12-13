@@ -50,7 +50,7 @@
     "liwi-store": "15.1.0",
     "nightingale-logger": "18.2.0",
     "simple-oauth2": "5.1.0",
-    "varlock": "1.25.0"
+    "varlock": "1.26.0"
   },
   "devDependencies": {
     "@pob/rollup-esbuild": "12.2.0",
