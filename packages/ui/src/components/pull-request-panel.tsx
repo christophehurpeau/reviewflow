@@ -646,6 +646,8 @@ export interface PullRequestPanelProps extends EditableProps {
   onOpenCommitChange?: (oid: string | null) => void;
   /** at the start of the title pinned while scrolling: a back button */
   pinnedStart?: ReactNode;
+  /** at the end of the title pinned while scrolling */
+  pinnedEnd?: ReactNode;
 }
 
 /**
@@ -665,6 +667,7 @@ export function PullRequestPanel({
   openCommit,
   onOpenCommitChange,
   pinnedStart,
+  pinnedEnd,
 }: PullRequestPanelProps): ReactNode {
   const { pullRequest, errors } = detail;
   // reviewflow's review status, never recomputed from GitHub's: without its summary, an open pull request shows none
@@ -710,6 +713,7 @@ export function PullRequestPanel({
       <ConflictWarning pullRequest={pullRequest} />
       <PullRequestPinnedBar
         start={pinnedStart}
+        end={pinnedEnd}
         status={status}
         number={pullRequest.number}
         title={pullRequest.title}

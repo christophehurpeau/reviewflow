@@ -4,6 +4,7 @@ import {
   parseBoardFilters,
   toBoardFilterParams,
 } from "@reviewflow/sdk";
+import type { BoardList } from "@reviewflow/ui";
 import { BoardDataSourceProvider, PullRequestBoard } from "@reviewflow/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -21,6 +22,7 @@ import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { OpenPullRequestModal } from "#/services/OpenPullRequestModal.tsx";
 import { createBoardDataSource } from "#/services/boardDataSource.tsx";
+import { toBoardListParams } from "#/services/boardListParams.ts";
 import { prefetchPullRequest } from "#/services/prefetchPullRequest.ts";
 import {
   readRecentPullRequests,
@@ -94,13 +96,17 @@ export default function HomePage(): ReactNode {
   const [recent, setRecent] = useState(readRecentPullRequests);
   usePrefetchRequestedReviews();
 
-  const open = (ref: PullRequestRef): void => {
+  const open = (ref: PullRequestRef, list?: BoardList): void => {
     // started before the screen mounts, which asks for the same queries
     prefetchPullRequest(client, ref).catch(() => undefined);
     setRecent(rememberPullRequest(ref));
     router.push({
       pathname: "/pull-request",
-      params: { repo: ref.ownerRepo, number: String(ref.number) },
+      params: {
+        repo: ref.ownerRepo,
+        number: String(ref.number),
+        ...(list === undefined ? {} : toBoardListParams(list)),
+      },
     });
   };
 

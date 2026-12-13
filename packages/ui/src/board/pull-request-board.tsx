@@ -36,6 +36,7 @@ import {
 } from "./held-board-views.tsx";
 import type { BoardSection } from "./heldBoard.ts";
 import { extraSectionGroupKey } from "./heldBoard.ts";
+import type { BoardList } from "./pull-request-list-navigation.tsx";
 import type { BoardRowInfo } from "./pull-request-row.tsx";
 
 /**
@@ -66,8 +67,11 @@ export interface PullRequestBoardFiltering {
 }
 
 export interface PullRequestBoardProps {
-  /** Pressing a row; the app routes to its pull request screen. */
-  onOpenPullRequest: (ref: PullRequestRef) => void;
+  /**
+   * Pressing a row; the app routes to its pull request screen. `list` is
+   * where the row was pressed, for `useBoardListNavigation` to walk it.
+   */
+  onOpenPullRequest: (ref: PullRequestRef, list: BoardList) => void;
   /** Shown when no reviewflow token is configured: the app's "connect reviewflow" action. */
   renderConnect?: () => ReactNode;
   /** Extra content under each row's status line, for what an app knows that reviewflow does not. */
@@ -139,6 +143,10 @@ export function PullRequestBoard({
   const matches = (pr: ReviewflowBoardPr): boolean =>
     matchesBoardFilters(pr, filters);
 
+  const openPullRequest = (ref: PullRequestRef, bucketKey: string): void => {
+    onOpenPullRequest(ref, { bucketKey, filters });
+  };
+
   const refresh = (): void => {
     setRefreshing(true);
     source.refresh().finally(() => {
@@ -206,7 +214,7 @@ export function PullRequestBoard({
         sections={sections}
         viewer={viewer}
         renderRowExtra={renderRowExtra}
-        onOpenPullRequest={onOpenPullRequest}
+        onOpenPullRequest={openPullRequest}
       />
     );
 
@@ -251,7 +259,7 @@ export function PullRequestBoard({
           total={closed.value.total}
           viewer={closed.value.viewer}
           renderRowExtra={renderRowExtra}
-          onOpenPullRequest={onOpenPullRequest}
+          onOpenPullRequest={openPullRequest}
         />
       );
     }

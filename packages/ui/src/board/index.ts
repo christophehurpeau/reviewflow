@@ -11,3 +11,12 @@ export type { BoardRowInfo, PullRequestRowProps } from "./pull-request-row.tsx";
 export { PullRequestRow } from "./pull-request-row.tsx";
 export type { FilterMenuProps } from "./board-filters.tsx";
 export { FilterMenu } from "./board-filters.tsx";
+export type {
+  BoardList,
+  BoardListNavigation,
+  PullRequestListNavigationProps,
+} from "./pull-request-list-navigation.tsx";
+export {
+  PullRequestListNavigation,
+  useBoardListNavigation,
+} from "./pull-request-list-navigation.tsx";

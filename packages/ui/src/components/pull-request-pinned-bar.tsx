@@ -52,6 +52,7 @@ const useStuckAt = (bar: RefObject<unknown>, top: number): boolean => {
 
 interface PinnedTitleProps {
   start?: ReactNode;
+  end?: ReactNode;
   status: PrStatus | null;
   number: number;
   title: string;
@@ -59,6 +60,7 @@ interface PinnedTitleProps {
 
 function PinnedTitle({
   start,
+  end,
   status,
   number,
   title,
@@ -77,6 +79,7 @@ function PinnedTitle({
           </Text>
           {emojify(title)}
         </Text>
+        {end}
       </View>
     </View>
   );

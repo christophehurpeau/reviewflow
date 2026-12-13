@@ -90,6 +90,8 @@ interface PullRequestViewProps {
   onOpenCommitChange: (oid: string | null) => void;
   /** at the start of the top line: a back button */
   headerStart: ReactNode;
+  /** at the end of the top line and of the pinned title: previous and next */
+  headerEnd?: ReactNode;
 }
 
 /**
@@ -104,6 +106,7 @@ export function PullRequestView({
   openCommit,
   onOpenCommitChange,
   headerStart,
+  headerEnd,
 }: PullRequestViewProps): ReactNode {
   const client = useQueryClient();
   const dataSource = useMemo(
@@ -153,6 +156,7 @@ export function PullRequestView({
           number={number}
           tab={tab}
           headerStart={headerStart}
+          headerEnd={headerEnd}
           slots={slots}
           renderRepoLink={(name) => {
             // only a repository with a usable checkout has a screen

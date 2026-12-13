@@ -67,6 +67,7 @@ interface PullRequestBodyProps {
   ownerRepo: string;
   number: number;
   headerStart?: ReactNode;
+  headerEnd?: ReactNode;
   tab?: PullRequestTab;
   onTabChange: (tab: PullRequestTab) => void;
   openCommit?: string | null;
@@ -79,6 +80,7 @@ function PullRequestBody({
   ownerRepo,
   number,
   headerStart,
+  headerEnd,
   tab,
   onTabChange,
   openCommit,
@@ -157,6 +159,7 @@ function PullRequestBody({
             openLinkBehavior={{ native: "webBrowser", web: "targetBlank" }}
           />
         )}
+        {headerEnd}
       </View>
       {/* any part being read, the first time as over the last read shown, the tabs' too */}
       <IndeterminateLinearProgress loading={reading} size="xs" />
@@ -190,6 +193,7 @@ function PullRequestBody({
                   tab={tab}
                   openCommit={openCommit}
                   pinnedStart={headerStart}
+                  pinnedEnd={headerEnd}
                   onEdited={onEdited}
                   onTabChange={onTabChange}
                   onOpenCommitChange={onOpenCommitChange}
@@ -220,6 +224,12 @@ export interface PullRequestScreenProps {
   onOpenCommitChange?: (oid: string | null) => void;
   /** at the start of the top line, before the read time: a back button */
   headerStart?: ReactNode;
+  /**
+   * At the end of the top line, after Open on GitHub, and of the title pinned
+   * while scrolling: previous and next buttons, say. Rendered twice while the
+   * title is pinned, so it holds no state of its own.
+   */
+  headerEnd?: ReactNode;
   /**
    * Under the top line, where an app shows what it knows about this pull
    * request that GitHub does not (the task carrying it, say). Called with

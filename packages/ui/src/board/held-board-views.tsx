@@ -65,7 +65,7 @@ export function BoardReadError({ message }: BoardReadErrorProps): ReactNode {
 
 interface HeldBoardViewProps {
   viewer: string | null;
-  onOpenPullRequest: (ref: PullRequestRef) => void;
+  onOpenPullRequest: (ref: PullRequestRef, bucketKey: string) => void;
   renderRowExtra?: (row: BoardRowInfo) => ReactNode;
 }
 

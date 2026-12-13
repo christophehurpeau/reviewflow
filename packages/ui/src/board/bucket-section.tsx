@@ -49,7 +49,8 @@ export interface BoardBucketSectionProps {
   /** The rows as `useHeldList` holds them: a ghost is the row as it was last seen. */
   entries: readonly HeldEntry<BoardRowInfo>[];
   viewer: string | null;
-  onOpenPullRequest: (ref: PullRequestRef) => void;
+  /** with the `bucketKey` of the section the row was pressed in */
+  onOpenPullRequest: (ref: PullRequestRef, bucketKey: string) => void;
   renderRowExtra?: (row: BoardRowInfo) => ReactNode;
   /** Splits the rows under a heading per placement, in their order: the closed view places each row under its day. */
   placementHeadings?: boolean;
@@ -70,10 +71,13 @@ export function BoardBucketSection({
 }: BoardBucketSectionProps): ReactNode {
   const { startReview, useStartedReviews } = useBoardDataSource();
   const startedReviews = useStartedReviews();
+  const openPullRequest = (ref: PullRequestRef): void => {
+    onOpenPullRequest(ref, bucketKey);
+  };
   // once started on GitHub: a refusal stays on the row, next to its button
   const startReviewAndOpen = async (ref: PullRequestRef): Promise<void> => {
     await startReview(ref);
-    onOpenPullRequest(ref);
+    openPullRequest(ref);
   };
 
   const renderEntry = (entry: HeldEntry<BoardRowInfo>): ReactNode => {
@@ -84,7 +88,7 @@ export function BoardBucketSection({
           row={entry.item}
           viewer={viewer}
           renderRowExtra={renderRowExtra}
-          onOpenPullRequest={onOpenPullRequest}
+          onOpenPullRequest={openPullRequest}
           onStartReview={
             bucketKey === startReviewBucket &&
             !startedReviews.some(
