@@ -2,7 +2,10 @@ import type { PullRequestField } from "../reviewflow/changedParts.ts";
 import type { ReviewflowPrDetail } from "../reviewflow/client.ts";
 import type { PrReviewDecision, PrState } from "../types/entities.ts";
 import type { IsoDateTime } from "../types/ids.ts";
-import type { ReviewflowReviewState } from "../types/reviewflow.ts";
+import type {
+  ReviewflowChecksConclusion,
+  ReviewflowReviewState,
+} from "../types/reviewflow.ts";
 
 /**
  * One pull request, named the way GitHub names it rather than by a local
@@ -456,6 +459,11 @@ export interface PullRequestSummary extends PullRequestRef {
   /** null until reviewflow knows it; with `baseSha`, enough to read the diff early */
   headSha: string | null;
   baseSha: string | null;
+  /**
+   * reviewflow's verdict on the checks of `headSha`, after its allowed-to-fail
+   * rules; null when the source does not tell it
+   */
+  checksConclusion: ReviewflowChecksConclusion | null;
 }
 
 /**

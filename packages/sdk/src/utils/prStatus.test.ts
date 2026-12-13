@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PrReviewDecision, PrState } from "../types/entities.ts";
 import {
+  checksConclusionOnHead,
   prHasConflicts,
   prNumberOf,
   prStatus,
@@ -117,6 +118,33 @@ describe("reviewflowPrStatus", () => {
         }),
       ).toBe("waitingReview");
     }
+  });
+});
+
+describe("checksConclusionOnHead", () => {
+  it("gives reviewflow's verdict for the head GitHub shows", () => {
+    expect(
+      checksConclusionOnHead(
+        { headSha: "abc", checksConclusion: "failed" },
+        "abc",
+      ),
+    ).toBe("failed");
+  });
+
+  it("gives none for another head, or a head reviewflow does not name", () => {
+    expect(
+      checksConclusionOnHead(
+        { headSha: "abc", checksConclusion: "failed" },
+        "def",
+      ),
+    ).toBe(null);
+    expect(
+      checksConclusionOnHead(
+        { headSha: null, checksConclusion: "failed" },
+        "abc",
+      ),
+    ).toBe(null);
+    expect(checksConclusionOnHead(null, "abc")).toBe(null);
   });
 });
 

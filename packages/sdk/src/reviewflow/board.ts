@@ -183,6 +183,7 @@ export const summaryOfBoardPr = (
   baseRef: pr.baseRef,
   headSha: null,
   baseSha: null,
+  checksConclusion: pr.checksConclusion,
 });
 
 export const isPullRequestOnBoard = (

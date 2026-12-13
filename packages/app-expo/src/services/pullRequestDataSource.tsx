@@ -343,7 +343,12 @@ const useSummary = (ref: PullRequestRef): PullRequestSummary | null => {
     // the board screen reads it: this only follows its answers
     enabled: false,
   });
-  if (reviewflowPr !== undefined && reviewflowPr !== null) return reviewflowPr;
+  if (reviewflowPr !== undefined && reviewflowPr !== null) {
+    return {
+      ...reviewflowPr,
+      checksConclusion: reviewflowPr.checks.conclusion,
+    };
+  }
   const row = findBoardPullRequest(board?.board ?? null, ref);
   return row === null ? null : summaryOfBoardPr(row);
 };

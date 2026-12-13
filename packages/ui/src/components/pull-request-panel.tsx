@@ -6,7 +6,11 @@ import type {
   PullRequestEdit,
   PullRequestSummary,
 } from "@reviewflow/sdk";
-import { pluralOf, reviewflowPrStatus } from "@reviewflow/sdk";
+import {
+  checksConclusionOnHead,
+  pluralOf,
+  reviewflowPrStatus,
+} from "@reviewflow/sdk";
 import {
   AccentScope,
   ActionButton,
@@ -27,10 +31,7 @@ import {
 import { ChatCircleDotsRegularIcon } from "alouette-icons/phosphor-icons/ChatCircleDots";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import {
-  usePullRequestDataSource,
-  useReviewflowPrRead,
-} from "../dataSource.ts";
+import { usePullRequestDataSource } from "../dataSource.ts";
 import { emojify } from "../services/emojify.ts";
 import { errorToMessage } from "../services/errorToMessage.ts";
 import { formatDataAge } from "../services/formatDataAge.ts";
@@ -160,7 +161,7 @@ export function PullRequestSummaryHeader({
       <RepoName ownerRepo={summary.ownerRepo} />
       <TitleText number={summary.number} title={summary.title} />
       <MergeLine
-        status={reviewflowPrStatus({ ...summary, checksConclusion: null })}
+        status={reviewflowPrStatus(summary)}
         author={summary.author}
         baseRef={summary.baseRef}
         headRef={summary.headRef}
@@ -674,16 +675,10 @@ export function PullRequestPanel({
 }: PullRequestPanelProps): ReactNode {
   const { pullRequest, errors } = detail;
   // reviewflow's review status, never recomputed from GitHub's: without its summary, an open pull request shows none
-  const reviewflowPr = useReviewflowPrRead(pullRequest)?.value?.pr ?? null;
-  // reviewflow's verdict is on its head: none while GitHub shows a newer one
-  const checksConclusion =
-    reviewflowPr?.headSha === pullRequest.headSha
-      ? reviewflowPr.checks.conclusion
-      : null;
   const status = reviewflowPrStatus({
     state: pullRequest.state,
     reviewState: summary?.reviewState ?? null,
-    checksConclusion,
+    checksConclusion: checksConclusionOnHead(summary, pullRequest.headSha),
   });
   const checks = usePullRequestDataSource().usePart(
     pullRequest,

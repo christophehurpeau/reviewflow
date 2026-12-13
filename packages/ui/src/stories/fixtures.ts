@@ -552,4 +552,5 @@ export const summary: PullRequestSummary = {
   baseRef: detail.pullRequest.baseRef,
   headSha,
   baseSha,
+  checksConclusion: "passed",
 };

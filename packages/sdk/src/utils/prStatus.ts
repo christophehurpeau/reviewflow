@@ -1,4 +1,4 @@
-import type { PullRequestRef } from "../api/pullRequest.ts";
+import type { PullRequestRef, PullRequestSummary } from "../api/pullRequest.ts";
 import type { ReviewflowBoardPr } from "../reviewflow/board.ts";
 import type {
   PrMergeable,
@@ -187,3 +187,13 @@ export const reviewflowPrStatus = ({
     reviewDecision: reviewflowReviewDecisions[reviewState],
   });
 };
+
+/**
+ * reviewflow's checks verdict for the head GitHub shows: none when reviewflow
+ * holds another head (a push it has not handled yet) or does not say which.
+ */
+export const checksConclusionOnHead = (
+  summary: Pick<PullRequestSummary, "checksConclusion" | "headSha"> | null,
+  headSha: string,
+): ReviewflowChecksConclusion | null =>
+  summary?.headSha === headSha ? summary.checksConclusion : null;

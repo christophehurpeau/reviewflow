@@ -3,7 +3,7 @@ import type {
   PullRequestChecksResponse,
   PullRequestSummary,
 } from "@reviewflow/sdk";
-import { reviewflowPrStatus } from "@reviewflow/sdk";
+import { checksConclusionOnHead, reviewflowPrStatus } from "@reviewflow/sdk";
 import { View, WarningMessage } from "alouette";
 import type { ReactNode } from "react";
 import type { PullRequestReadState } from "../dataSource.ts";
@@ -76,7 +76,10 @@ export function PullRequestSideCard({
           status={reviewflowPrStatus({
             state: pullRequest.state,
             reviewState: summary?.reviewState ?? null,
-            checksConclusion: null,
+            checksConclusion: checksConclusionOnHead(
+              summary,
+              pullRequest.headSha,
+            ),
           })}
           author={pullRequest.author?.login ?? null}
           baseRef={pullRequest.baseRef}
