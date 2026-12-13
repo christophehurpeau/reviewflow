@@ -4,7 +4,7 @@ import type {
   PullRequestReviewEvent,
 } from "@reviewflow/sdk";
 import { verdictRefusal } from "@reviewflow/sdk";
-import type { AccentOrNeutral, ButtonState } from "alouette";
+import type { Accent, AccentOrNeutral, ButtonState } from "alouette";
 import {
   ActionButton,
   Button,
@@ -197,11 +197,18 @@ function ReviewButtonGroup({
   );
 }
 
+/** undefined: a comment carries no verdict, so the dialog stays neutral */
+function verdictAccent(event: PullRequestReviewEvent): Accent | undefined {
+  if (event === "approve") return "success";
+  if (event === "requestChanges") return "danger";
+  return undefined;
+}
+
 /**
  * "Review changes", ending the Review tab's sticky toolbar: the verdict, a
  * summary and the inline comments the diff collected, sent as one review.
  * Brand while comments are pending, so an unsent review is not forgotten; the
- * dialog turns danger while requesting changes. Never offered to the author,
+ * dialog takes the verdict's color. Never offered to the author,
  * whom GitHub lets comment but not review. A review
  * pinned to a head since replaced only comments: a verdict is given on the
  * code as it stands, which the server checks too. So does a review of a
@@ -228,7 +235,7 @@ export function PullRequestReviewButton({
   const commentOnly = headMoved || stateRefusal !== null;
   const event = commentOnly ? "comment" : chosen;
   const blocker = submitBlocker(event, body, comments.length);
-  const verdictAccent = event === "requestChanges" ? "danger" : "brand";
+  const accent = verdictAccent(event);
   const reviewflowPr = useReviewflowPrRead(pullRequest)?.value?.pr ?? null;
   const approvalCommitMessage = approvalAutoMergeCommitMessage({
     pullRequest,
@@ -287,7 +294,7 @@ export function PullRequestReviewButton({
         visible={open}
         title="Review changes"
         size="lg"
-        accent={verdictAccent}
+        accent={accent}
         footer={
           <>
             <Button
@@ -301,8 +308,8 @@ export function PullRequestReviewButton({
             <ActionButton
               expectedDurationMs={1000}
               text="Submit review"
-              accent={verdictAccent}
-              variant="tonal"
+              accent={accent ?? "neutral"}
+              variant={accent === undefined ? "filled" : "tonal"}
               disabledReason={blocker}
               errorMessageVariant="flat"
               errorToMessage={errorToMessage}
