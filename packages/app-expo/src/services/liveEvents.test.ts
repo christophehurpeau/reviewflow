@@ -12,19 +12,26 @@ class FakeEventSource {
   static last: FakeEventSource | null = null;
   readyState = 0;
   readonly url: string;
-  private readonly listeners = new Map<string, (() => void)[]>();
+  private readonly listeners = new Map<
+    string,
+    ((event: { data?: string }) => void)[]
+  >();
 
   constructor(url: string) {
     this.url = url;
     FakeEventSource.last = this;
   }
 
-  addEventListener(type: string, listener: () => void): void {
+  addEventListener(
+    type: string,
+    listener: (event: { data?: string }) => void,
+  ): void {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
   }
 
-  emit(type: string): void {
-    for (const listener of this.listeners.get(type) ?? []) listener();
+  emit(type: string, data?: unknown): void {
+    const event = data === undefined ? {} : { data: JSON.stringify(data) };
+    for (const listener of this.listeners.get(type) ?? []) listener(event);
   }
 
   close(): void {
@@ -33,6 +40,12 @@ class FakeEventSource {
 }
 
 const partKey = ["pullRequest", "christophehurpeau/web", 12, "part", "checks"];
+const reviewflowKey = [
+  "pullRequest",
+  "christophehurpeau/web",
+  12,
+  "reviewflow",
+];
 const diffKey = [
   "pullRequest",
   "christophehurpeau/web",
@@ -45,7 +58,7 @@ const diffKey = [
 
 const seeded = (): QueryClient => {
   const client = new QueryClient();
-  for (const queryKey of [boardQueryKey, partKey, diffKey]) {
+  for (const queryKey of [boardQueryKey, partKey, reviewflowKey, diffKey]) {
     client.setQueryData(queryKey, { seeded: true });
   }
   return client;
@@ -83,6 +96,36 @@ describe("startLiveEvents", () => {
     expect(invalidated(client, boardQueryKey)).toBe(true);
     expect(invalidated(client, partKey)).toBe(true);
     expect(invalidated(client, diffKey)).toBe(false);
+    stop();
+  });
+
+  it("reads reviewflow's copy again when the detail changed, for the status it heads the screen with", () => {
+    const client = seeded();
+    const stop = startLiveEvents(client);
+    const source = FakeEventSource.last!;
+    source.emit("open");
+    source.emit("pullRequestChanged", {
+      ownerRepo: "christophehurpeau/web",
+      number: 12,
+      parts: ["detail"],
+    });
+
+    expect(invalidated(client, reviewflowKey)).toBe(true);
+    stop();
+  });
+
+  it("keeps reviewflow's copy when only the timeline changed", () => {
+    const client = seeded();
+    const stop = startLiveEvents(client);
+    const source = FakeEventSource.last!;
+    source.emit("open");
+    source.emit("pullRequestChanged", {
+      ownerRepo: "christophehurpeau/web",
+      number: 12,
+      parts: ["timeline"],
+    });
+
+    expect(invalidated(client, reviewflowKey)).toBe(false);
     stop();
   });
 });

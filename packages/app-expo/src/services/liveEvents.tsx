@@ -7,7 +7,11 @@ import { isPullRequestPart } from "@reviewflow/sdk";
 import { useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
-import { partsKey, reviewflowPrKey } from "./pullRequestKeys.ts";
+import {
+  partsKey,
+  reviewflowCopyParts,
+  reviewflowPrKey,
+} from "./pullRequestKeys.ts";
 import {
   boardQueryKey,
   closedQueryKey,
@@ -72,7 +76,7 @@ const invalidateParts = (
       })
       .catch(() => undefined);
   }
-  if (parts.includes("checks")) {
+  if (reviewflowCopyParts.some((part) => parts.includes(part))) {
     client
       .invalidateQueries({ queryKey: reviewflowPrKey({ ownerRepo, number }) })
       .catch(() => undefined);

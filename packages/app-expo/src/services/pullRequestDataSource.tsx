@@ -52,6 +52,7 @@ import { readLiveState, useLiveState } from "./liveEvents.tsx";
 import {
   partsKey,
   pullRequestKey,
+  reviewflowCopyParts,
   reviewflowPrKey,
 } from "./pullRequestKeys.ts";
 import {
@@ -592,7 +593,7 @@ export const createPullRequestDataSource = (
             wanted(queryKey[key.length]),
           refetchType: "active",
         }),
-        wanted("checks")
+        reviewflowCopyParts.some(wanted)
           ? client.invalidateQueries({
               queryKey: reviewflowPrKey(ref),
               refetchType: "active",
