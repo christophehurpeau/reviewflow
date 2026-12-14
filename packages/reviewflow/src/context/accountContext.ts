@@ -9,6 +9,8 @@ import type {
   User,
 } from "@reviewflow/core";
 import { getTeams } from "@reviewflow/core";
+import type { AccountOptions } from "@reviewflow/modules";
+import { defaultAccountOptions } from "@reviewflow/modules";
 import { Lock } from "lock";
 import type { EventsWithOrganisation } from "../events/account-handlers/utils/createHandlerOrgChange";
 import type { ProbotEvent } from "../events/probot-types";
@@ -21,6 +23,10 @@ import { syncAccountLogin } from "./syncAccountLogin.ts";
 
 export interface AccountContext<TeamNames extends string = any> {
   config: Config<TeamNames>;
+  /** replaced as a whole by `reloadAccountOptions`: read it again rather than keeping it */
+  options: AccountOptions;
+  /** reads the stored options again, see `reloadAccountOptions` */
+  reloadOptions: () => Promise<void>;
   accountEmbed: AccountEmbed;
   slack: TeamSlack;
   /** init slack after installation in webapp */
@@ -28,9 +34,19 @@ export interface AccountContext<TeamNames extends string = any> {
   getMembersForTeams: (teamIds: number[]) => Promise<AccountEmbedWithoutType[]>;
   getGithubTeamsForMember: (memberId: number) => Promise<OrgMember["teams"]>;
   getTeamsForUser: (githubUserId: number) => TeamNames[];
+  getGithubTeamIdsForUser: (githubUserId: number) => number[];
   updateGithubTeamMembers: () => Promise<void>;
   lock: (callback: () => Promise<void> | void) => Promise<void>;
 }
+
+const readAccountOptions = async (
+  appContext: AppContext,
+  accountId: number,
+): Promise<AccountOptions> => {
+  const document =
+    await appContext.mongoStores.accountOptions.findByKey(accountId);
+  return document?.options ?? defaultAccountOptions;
+};
 
 const initAccountContext = async <
   EventName extends EventsWithOrganisation | EventsWithRepository,
@@ -55,6 +71,7 @@ const initAccountContext = async <
   // keyed by the immutable user id: a login can be renamed, then registered by
   // another account
   let githubUserIdToTeams = new Map<number, string[]>();
+  let githubUserIdToGithubTeamIds = new Map<number, number[]>();
 
   const updateGithubTeamMembers = async (): Promise<void> => {
     if (accountInfo.type !== "Organization") {
@@ -69,14 +86,38 @@ const initAccountContext = async <
     githubUserIdToTeams = new Map(
       members.map((member) => [member.user.id, getTeams(config, member)]),
     );
+    githubUserIdToGithubTeamIds = new Map(
+      members.map((member) => [
+        member.user.id,
+        member.teams.map((team) => team.id),
+      ]),
+    );
   };
 
-  await updateGithubTeamMembers();
+  const [options] = await Promise.all([
+    readAccountOptions(appContext, accountInfo.id),
+    updateGithubTeamMembers(),
+  ]);
 
   const lock = Lock();
 
-  return {
+  // a reload started earlier can resolve later: only the last one applies
+  let lastOptionsReload = 0;
+
+  const accountContext: AccountContext = {
     config,
+    options,
+    reloadOptions: async (): Promise<void> => {
+      lastOptionsReload += 1;
+      const reload = lastOptionsReload;
+      const reloadedOptions = await readAccountOptions(
+        appContext,
+        accountInfo.id,
+      );
+      if (reload === lastOptionsReload) {
+        accountContext.options = reloadedOptions;
+      }
+    },
     accountEmbed: {
       id: accountInfo.id,
       login: accountInfo.login,
@@ -108,6 +149,8 @@ const initAccountContext = async <
 
     getTeamsForUser: (githubUserId): string[] =>
       githubUserIdToTeams.get(githubUserId) || [],
+    getGithubTeamIdsForUser: (githubUserId): number[] =>
+      githubUserIdToGithubTeamIds.get(githubUserId) || [],
 
     getMembersForTeams: async (teamIds): Promise<AccountEmbedWithoutType[]> => {
       if (!teamIds || teamIds.length === 0) return [];
@@ -151,9 +194,10 @@ const initAccountContext = async <
         accountInfo,
       );
       const slack = await initSlack(account);
-      (this as AccountContext).slack = slack;
+      this.slack = slack;
     },
   };
+  return accountContext;
 };
 
 // keyed by the immutable account id: a login can be renamed, then registered
@@ -180,6 +224,26 @@ export const getExistingAccountContext = (
 export const deleteAccountContext = (accountId: number): void => {
   accountContextsPromise.delete(accountId);
   accountContexts.delete(accountId);
+};
+
+/**
+ * Makes the account's context, and the repo contexts inheriting it, read the
+ * options stored since it was built. A context still initialising may have
+ * read them before they were stored: it reads them again once built. Without
+ * a context, the next one reads them anyway.
+ */
+export const reloadAccountOptions = async (
+  accountId: number,
+): Promise<void> => {
+  const builtAccountContext = accountContexts.get(accountId);
+  if (builtAccountContext) {
+    await builtAccountContext.reloadOptions();
+    return;
+  }
+  const initialisingAccountContext = await accountContextsPromise
+    .get(accountId)
+    ?.catch(() => undefined);
+  await initialisingAccountContext?.reloadOptions();
 };
 
 export const obtainAccountContext = <

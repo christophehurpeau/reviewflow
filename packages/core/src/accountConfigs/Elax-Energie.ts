@@ -2,16 +2,6 @@ import { githubPalette } from "./color-palettes/githubPalette.ts";
 import type { Config } from "./types.ts";
 
 const config: Config<"devs"> = {
-  autoAssignToCreator: true,
-  cleanTitle: "conventionalCommit",
-  lintPullRequestTitleWithConventionalCommit: /^(aquastats)$/,
-  requiresReviewRequest: true,
-  approveOnLabel: {
-    labelNames: ["risk: low"],
-    repositoryNames: ["aquastats"],
-    commitAuthorsTeams: ["devs"],
-  },
-  autoApproveLabel: { authors: ["renovate[bot]"] },
   prDefaultOptions: {
     autoMerge: false,
     autoMergeWithSkipCi: false,

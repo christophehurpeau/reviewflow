@@ -288,7 +288,7 @@ export const updateStatusCheckFromStepsState = <
   }
 
   // if (
-  //   repoContext.config.requiresReviewRequest &&
+  //   repoContext.options.requiresReviewRequest &&
   //   !repoContext.hasRequestedReview(labels)
   // ) {
   //   return  createFailedStatusCheck(

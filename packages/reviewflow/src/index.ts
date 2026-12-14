@@ -3,6 +3,7 @@ import {
   getRelayedStores,
   initErrorReporting,
   isStoreRelayDisabled,
+  migrateAccountOptions,
   mongoInit,
 } from "@reviewflow/core";
 import Express from "express";
@@ -36,6 +37,10 @@ const internalApiPort = Number(process.env.INTERNAL_API_PORT) || 3002;
 const internalApiHost = process.env.INTERNAL_API_HOST || "127.0.0.1";
 
 const mongoStores = mongoInit();
+
+// before any event: an account context built earlier would read the default
+// options of an account about to be migrated
+await migrateAccountOptions(mongoStores);
 
 const expressApp = Express();
 

@@ -1,7 +1,9 @@
 import type {
+  AccountOptions,
   MergeBy,
   MessageCategory,
   PrMergeable,
+  RepositoryRef,
 } from "@reviewflow/modules";
 import type { MongoBaseModel } from "liwi-mongo";
 import {
@@ -279,7 +281,7 @@ export interface ReviewflowPr extends MongoBaseModel {
   autoMergeCommitMessage?: { title: string; body: string };
   /**
    * The head commit the bot checked when it approved on the auto-approve label
-   * under the `autoApproveLabel` config: that approval satisfies
+   * under the `autoApproveLabel` option: that approval satisfies
    * `restrictAutoMergeTo` for this commit only. Absent while it does not hold.
    */
   autoApprovedHeadSha?: string;
@@ -337,6 +339,37 @@ export interface AuthSession extends MongoBaseModel {
   githubTokenCheckedAt: Date;
 }
 
+export interface AccountOptionsChangedBy {
+  id: number;
+  login: string;
+  at: Date;
+  via: "migration" | "repository" | "webapp";
+}
+
+/** Written by the bot only: it holds the cache of the options to reload. */
+export interface AccountOptionsDocument extends MongoBaseModel<number> {
+  /** the account id */
+  _id: number;
+  accountType: AccountType;
+  options: AccountOptions;
+  changedBy: AccountOptionsChangedBy;
+  /** the options kept in sync with `reviewflow.json` of a private repository of the account */
+  repositorySync?: {
+    repository: RepositoryRef;
+    /** `reviewflow.json` as last written or applied */
+    blobSha: string;
+    commitSha: string;
+    /** written before committing, cleared once stored: recovers a crash in between */
+    pending?: {
+      blobSha: string;
+      options: AccountOptions;
+      changedBy: AccountOptionsChangedBy;
+    };
+    divergence?: { reason: string; at: Date; commitSha?: string };
+    disabled?: { reason: string; at: Date };
+  };
+}
+
 export interface InstallationEvent extends MongoBaseModel {
   installationId: number;
   account: AccountEmbed;
@@ -369,6 +402,7 @@ export interface MongoStores {
   installationsEvents: MongoStore<InstallationEvent>;
   personalTokens: MongoSubscribeStore<PersonalToken>;
   authSessions: MongoSubscribeStore<AuthSession>;
+  accountOptions: MongoSubscribeStore<AccountOptionsDocument>;
   // prEvents: MongoStore<PrEventsModel>;
 }
 
@@ -578,6 +612,14 @@ export default function init(): InitializedMongoStores {
     await coll.createIndex({ userId: 1 });
   });
 
+  const accountOptions = new MongoStore<AccountOptionsDocument>(
+    connection,
+    "accountOptions",
+  );
+  const accountOptionsReady = accountOptions.collection.then(async (coll) => {
+    await coll.createIndex({ "repositorySync.repository.id": 1 });
+  });
+
   const ready = Promise.all([
     userDmSettingsReady,
     usersReady,
@@ -591,6 +633,7 @@ export default function init(): InitializedMongoStores {
     installationsEventsReady,
     personalTokensReady,
     authSessionsReady,
+    accountOptionsReady,
   ]).then(() => undefined);
 
   // return { connection, prEvents };
@@ -611,5 +654,6 @@ export default function init(): InitializedMongoStores {
     installationsEvents,
     personalTokens: createMongoSubscribeStore(personalTokens),
     authSessions: createMongoSubscribeStore(authSessions),
+    accountOptions: createMongoSubscribeStore(accountOptions),
   };
 }

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { GraphqlResponseError } from "@octokit/graphql";
 import type { MergeBy } from "@reviewflow/modules";
+import { defaultAccountOptions } from "@reviewflow/modules";
 import type { LabelResponse } from "../../../context/initRepoLabels.ts";
 import type { RepoContext } from "../../../context/repoContext.ts";
 import type { ProbotEvent } from "../../probot-types.ts";
@@ -122,6 +123,7 @@ const createRepoContext = (allowAutoMerge = true): RepoContext =>
         deleteAfterMerge: true,
       },
     },
+    options: { ...defaultAccountOptions },
     accountEmbed: { id: 64_312_233, login: "reviewflow", type: "Organization" },
     repoFullName: "reviewflow/reviewflow-test",
     repoEmbed: { id: 167_861_157, name: "reviewflow-test" },
@@ -1217,7 +1219,11 @@ describe("tryToAutomerge with the merge by setting", (): void => {
         const repoContext = createMergeByRepoContext();
         Object.assign(repoContext.config, {
           restrictAutoMergeTo: ["christophehurpeau"],
-          autoApproveLabel: { authors: ["renovate[bot]"] },
+        });
+        Object.assign(repoContext.options, {
+          autoApproveLabel: {
+            authors: [{ id: 29_139_614, login: "renovate[bot]" }],
+          },
         });
         Object.assign(repoContext.labels, {
           "review/auto-approve": autoApproveLabel,

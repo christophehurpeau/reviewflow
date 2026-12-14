@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import type { AutoApproveLabel } from "@reviewflow/core";
+import type { AutoApproveLabel } from "@reviewflow/modules";
 import type { EventsWithRepository } from "../../../context/repoContext";
 import { isThisBotLogin } from "../../../utils/github/isBotUser.ts";
 import type { ProbotEvent } from "../../probot-types";
@@ -63,26 +63,28 @@ interface ReadAutoApproveLabelIneligibilityReasonParams<
 > {
   context: ProbotEvent<Name>;
   pullRequest: PullRequestWithDecentData;
-  config: AutoApproveLabel;
+  autoApproveLabel: AutoApproveLabel;
 }
 
 const readIneligibilityReason = async <Name extends EventsWithRepository>({
   context,
   pullRequest,
-  config,
+  autoApproveLabel,
 }: ReadAutoApproveLabelIneligibilityReasonParams<Name>): Promise<
   string | null
 > => {
-  const { authors } = config;
-  const authorLogin = pullRequest.user?.login;
-  if (!authorLogin || !authors.includes(authorLogin)) {
+  const user = pullRequest.user;
+  const isLabelAuthor =
+    user != null &&
+    autoApproveLabel.authors.some(({ id }) => id === Number(user.id));
+  if (!isLabelAuthor) {
     return "the pull request was not opened by an author the label approves";
   }
   if (!isTargetingDefaultBranch(pullRequest.base)) {
     return "the pull request does not target the default branch";
   }
   // another of `authors` is someone else on this pull request
-  const pullRequestAuthors = [authorLogin];
+  const pullRequestAuthors = [{ id: Number(user.id), login: user.login }];
 
   const { data: comparison } =
     await context.octokit.rest.repos.compareCommitsWithBasehead(
@@ -101,6 +103,7 @@ const readIneligibilityReason = async <Name extends EventsWithRepository>({
 
   const commitsReason = getCommitsIneligibilityReason({
     commits: comparison.commits.map((commit) => ({
+      authorId: commit.author ? Number(commit.author.id) : undefined,
       authorLogin: commit.author?.login,
       committerLogin: commit.committer?.login,
       isVerified: commit.commit.verification?.verified === true,
@@ -117,9 +120,10 @@ const readIneligibilityReason = async <Name extends EventsWithRepository>({
       headSha: pullRequest.head.sha,
     }),
     headSha: pullRequest.head.sha,
-    isAllowedPusher: ({ login }) =>
-      pullRequestAuthors.includes(login) || isThisBotLogin(login),
-    allowedPushers: formatNames(pullRequestAuthors),
+    isAllowedPusher: ({ id, login }) =>
+      pullRequestAuthors.some((author) => author.id === id) ||
+      isThisBotLogin(login),
+    allowedPushers: formatNames(pullRequestAuthors.map(({ login }) => login)),
   });
   if (headRefActivitiesReason) return headRefActivitiesReason;
 
@@ -128,7 +132,7 @@ const readIneligibilityReason = async <Name extends EventsWithRepository>({
       filename: file.filename,
       previousFilename: file.previous_filename,
     })),
-    config.allowedFiles ?? DEFAULT_AUTO_APPROVE_LABEL_ALLOWED_FILES,
+    autoApproveLabel.allowedFiles ?? DEFAULT_AUTO_APPROVE_LABEL_ALLOWED_FILES,
   );
   if (filesReason) return filesReason;
 
@@ -169,7 +173,7 @@ const readIneligibilityReason = async <Name extends EventsWithRepository>({
 
 /**
  * Why the auto-approve label cannot approve the head commit of the pull
- * request under the `autoApproveLabel` config, or `null` when it can. A
+ * request under the `autoApproveLabel` option, or `null` when it can. A
  * failure to read the changes is a reason: the bot then waits for a human
  * review until the next event checks them again.
  */

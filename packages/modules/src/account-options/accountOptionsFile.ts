@@ -1,0 +1,441 @@
+import type {
+  AccountOptions,
+  ApproveOnLabel,
+  AutoApproveLabel,
+  RepositoryRef,
+  TeamRef,
+  UserRef,
+} from "./AccountOptions.ts";
+import { defaultAccountOptions } from "./AccountOptions.ts";
+
+/** at the root of the account's sync repository */
+export const ACCOUNT_OPTIONS_FILE_PATH = "reviewflow.json";
+
+/** an entry written by hand may only name what it references */
+type WithOptionalId<Ref extends { id: number }> = Omit<Ref, "id"> & {
+  id?: number;
+};
+
+export type RepositoryRefInFile = WithOptionalId<RepositoryRef>;
+export type TeamRefInFile = WithOptionalId<TeamRef>;
+export type UserRefInFile = WithOptionalId<UserRef>;
+
+/** `reviewflow.json` once parsed, before its entries without an id are resolved */
+export interface AccountOptionsFile {
+  autoAssignToCreator: boolean;
+  cleanTitle: boolean | "conventionalCommit";
+  lintPullRequestTitleWithConventionalCommit: boolean | RepositoryRefInFile[];
+  requiresReviewRequest: boolean;
+  approveOnLabel?: {
+    labelNames: string[];
+    repositories: RepositoryRefInFile[];
+    commitAuthorsTeams?: TeamRefInFile[];
+  };
+  autoApproveLabel?: {
+    authors: UserRefInFile[];
+    allowedFiles?: string[];
+  };
+}
+
+export type ParseAccountOptionsFileResult =
+  | { valid: true; file: AccountOptionsFile }
+  | { valid: false; reason: string };
+
+class InvalidFileError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidFileError";
+  }
+}
+
+type JsonObject = Record<string, unknown>;
+
+const isJsonObject = (value: unknown): value is JsonObject =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const readObject = (
+  value: unknown,
+  path: string,
+  allowedKeys: readonly string[],
+): JsonObject => {
+  if (!isJsonObject(value)) {
+    throw new InvalidFileError(
+      path === ""
+        ? "the file must hold an object"
+        : `\`${path}\` must be an object`,
+    );
+  }
+  const unknownKey = Object.keys(value).find(
+    (key) => !allowedKeys.includes(key),
+  );
+  if (unknownKey !== undefined) {
+    const keyPath = path === "" ? unknownKey : `${path}.${unknownKey}`;
+    throw new InvalidFileError(`\`${keyPath}\` is not an option`);
+  }
+  return value;
+};
+
+const readBoolean = (value: unknown, path: string): boolean => {
+  if (typeof value !== "boolean") {
+    throw new InvalidFileError(`\`${path}\` must be true or false`);
+  }
+  return value;
+};
+
+const readNonEmptyString = (value: unknown, path: string): string => {
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new InvalidFileError(`\`${path}\` must be a non-empty string`);
+  }
+  return value;
+};
+
+const readArray = <T>(
+  value: unknown,
+  path: string,
+  readItem: (item: unknown, itemPath: string) => T,
+): T[] => {
+  if (!Array.isArray(value)) {
+    throw new InvalidFileError(`\`${path}\` must be an array`);
+  }
+  return value.map((item, index) => readItem(item, `${path}[${index}]`));
+};
+
+const readId = (value: unknown, path: string): number => {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) {
+    throw new InvalidFileError(`\`${path}\` must be a positive integer`);
+  }
+  return value;
+};
+
+const readOptionalId = (object: JsonObject, path: string): { id?: number } =>
+  object.id === undefined ? {} : { id: readId(object.id, `${path}.id`) };
+
+/** a repository or a team */
+const readNamedRef = (item: unknown, path: string): RepositoryRefInFile => {
+  const object = readObject(item, path, ["id", "name"]);
+  return {
+    ...readOptionalId(object, path),
+    name: readNonEmptyString(object.name, `${path}.name`),
+  };
+};
+
+const readUserRef = (item: unknown, path: string): UserRefInFile => {
+  const object = readObject(item, path, ["id", "login"]);
+  return {
+    ...readOptionalId(object, path),
+    login: readNonEmptyString(object.login, `${path}.login`),
+  };
+};
+
+const readCleanTitle = (
+  value: unknown,
+  path: string,
+): AccountOptionsFile["cleanTitle"] => {
+  if (typeof value === "boolean" || value === "conventionalCommit") {
+    return value;
+  }
+  throw new InvalidFileError(
+    `\`${path}\` must be true, false or "conventionalCommit"`,
+  );
+};
+
+const readLintTitle = (
+  value: unknown,
+  path: string,
+): AccountOptionsFile["lintPullRequestTitleWithConventionalCommit"] => {
+  if (typeof value === "boolean") return value;
+  if (Array.isArray(value)) return readArray(value, path, readNamedRef);
+  throw new InvalidFileError(
+    `\`${path}\` must be true, false or a list of repositories`,
+  );
+};
+
+const readApproveOnLabel = (
+  value: unknown,
+  path: string,
+): NonNullable<AccountOptionsFile["approveOnLabel"]> => {
+  const object = readObject(value, path, [
+    "labelNames",
+    "repositories",
+    "commitAuthorsTeams",
+  ]);
+  const approveOnLabel: NonNullable<AccountOptionsFile["approveOnLabel"]> = {
+    labelNames: readArray(
+      object.labelNames,
+      `${path}.labelNames`,
+      readNonEmptyString,
+    ),
+    repositories: readArray(
+      object.repositories,
+      `${path}.repositories`,
+      readNamedRef,
+    ),
+  };
+  if (object.commitAuthorsTeams !== undefined) {
+    approveOnLabel.commitAuthorsTeams = readArray(
+      object.commitAuthorsTeams,
+      `${path}.commitAuthorsTeams`,
+      readNamedRef,
+    );
+  }
+  return approveOnLabel;
+};
+
+const readAutoApproveLabel = (
+  value: unknown,
+  path: string,
+): NonNullable<AccountOptionsFile["autoApproveLabel"]> => {
+  const object = readObject(value, path, ["authors", "allowedFiles"]);
+  const autoApproveLabel: NonNullable<AccountOptionsFile["autoApproveLabel"]> =
+    { authors: readArray(object.authors, `${path}.authors`, readUserRef) };
+  if (object.allowedFiles !== undefined) {
+    autoApproveLabel.allowedFiles = readArray(
+      object.allowedFiles,
+      `${path}.allowedFiles`,
+      readNonEmptyString,
+    );
+  }
+  return autoApproveLabel;
+};
+
+const ACCOUNT_OPTIONS_KEYS = [
+  "autoAssignToCreator",
+  "cleanTitle",
+  "lintPullRequestTitleWithConventionalCommit",
+  "requiresReviewRequest",
+  "approveOnLabel",
+  "autoApproveLabel",
+] as const satisfies readonly (keyof AccountOptions)[];
+
+const readAccountOptionsFile = (value: unknown): AccountOptionsFile => {
+  const object = readObject(value, "", ACCOUNT_OPTIONS_KEYS);
+  const readOr = <T>(
+    key: (typeof ACCOUNT_OPTIONS_KEYS)[number],
+    read: (value: unknown, path: string) => T,
+    defaultValue: T,
+  ): T => (object[key] === undefined ? defaultValue : read(object[key], key));
+
+  const file: AccountOptionsFile = {
+    autoAssignToCreator: readOr(
+      "autoAssignToCreator",
+      readBoolean,
+      defaultAccountOptions.autoAssignToCreator,
+    ),
+    cleanTitle: readOr(
+      "cleanTitle",
+      readCleanTitle,
+      defaultAccountOptions.cleanTitle,
+    ),
+    lintPullRequestTitleWithConventionalCommit: readOr(
+      "lintPullRequestTitleWithConventionalCommit",
+      readLintTitle,
+      defaultAccountOptions.lintPullRequestTitleWithConventionalCommit,
+    ),
+    requiresReviewRequest: readOr(
+      "requiresReviewRequest",
+      readBoolean,
+      defaultAccountOptions.requiresReviewRequest,
+    ),
+  };
+  if (object.approveOnLabel !== undefined) {
+    file.approveOnLabel = readApproveOnLabel(
+      object.approveOnLabel,
+      "approveOnLabel",
+    );
+  }
+  if (object.autoApproveLabel !== undefined) {
+    file.autoApproveLabel = readAutoApproveLabel(
+      object.autoApproveLabel,
+      "autoApproveLabel",
+    );
+  }
+  return file;
+};
+
+/**
+ * Validates `reviewflow.json`: an unknown key or a wrong type makes the whole
+ * file invalid, a missing key takes its default. Entries are not resolved
+ * here, see `resolveAccountOptionsFile`.
+ */
+export const parseAccountOptionsFile = (
+  content: string,
+): ParseAccountOptionsFileResult => {
+  let json: unknown;
+  try {
+    json = JSON.parse(content);
+  } catch {
+    return { valid: false, reason: "the file is not valid JSON" };
+  }
+  try {
+    return { valid: true, file: readAccountOptionsFile(json) };
+  } catch (error) {
+    if (error instanceof InvalidFileError) {
+      return { valid: false, reason: error.message };
+    }
+    throw error;
+  }
+};
+
+/** every key written, in the order of the model, so that a diff stays minimal */
+export const serializeAccountOptionsFile = (
+  options: AccountOptions,
+): string => {
+  const { approveOnLabel, autoApproveLabel } = options;
+  const file: AccountOptions = {
+    autoAssignToCreator: options.autoAssignToCreator,
+    cleanTitle: options.cleanTitle,
+    lintPullRequestTitleWithConventionalCommit: Array.isArray(
+      options.lintPullRequestTitleWithConventionalCommit,
+    )
+      ? options.lintPullRequestTitleWithConventionalCommit.map(
+          ({ id, name }) => ({
+            id,
+            name,
+          }),
+        )
+      : options.lintPullRequestTitleWithConventionalCommit,
+    requiresReviewRequest: options.requiresReviewRequest,
+  };
+  if (approveOnLabel) {
+    const serialized: ApproveOnLabel = {
+      labelNames: approveOnLabel.labelNames,
+      repositories: approveOnLabel.repositories.map(({ id, name }) => ({
+        id,
+        name,
+      })),
+    };
+    if (approveOnLabel.commitAuthorsTeams) {
+      serialized.commitAuthorsTeams = approveOnLabel.commitAuthorsTeams.map(
+        ({ id, name }) => ({ id, name }),
+      );
+    }
+    file.approveOnLabel = serialized;
+  }
+  if (autoApproveLabel) {
+    const serialized: AutoApproveLabel = {
+      authors: autoApproveLabel.authors.map(({ id, login }) => ({ id, login })),
+    };
+    if (autoApproveLabel.allowedFiles) {
+      serialized.allowedFiles = autoApproveLabel.allowedFiles;
+    }
+    file.autoApproveLabel = serialized;
+  }
+  return `${JSON.stringify(file, null, 2)}\n`;
+};
+
+/** what an entry of the file can reference, read by the caller */
+export interface AccountOptionsKnownRefs {
+  /** the account's repositories */
+  repositories: RepositoryRef[];
+  /** the org's teams; none for a personal account */
+  teams: TeamRef[];
+  /** the accounts the caller looked up for the logins written without an id */
+  users: UserRef[];
+}
+
+export type ResolveAccountOptionsFileResult =
+  | {
+      resolved: true;
+      options: AccountOptions;
+      /** an entry had no id: writing the options back records it */
+      hasResolvedNames: boolean;
+    }
+  | { resolved: false; reason: string };
+
+const isSameName = (a: string, b: string): boolean =>
+  a.toLowerCase() === b.toLowerCase();
+
+/**
+ * Turns the file into options: an entry with an id is matched by its id, its
+ * name refreshed from `known`; an entry with a name only is looked up by name.
+ * A repository or team id that is not in `known` is refused, as is a name
+ * matching nothing. A user id is kept as written: GitHub is the only one to
+ * know every account.
+ */
+export const resolveAccountOptionsFile = (
+  file: AccountOptionsFile,
+  known: AccountOptionsKnownRefs,
+): ResolveAccountOptionsFileResult => {
+  let hasResolvedNames = false;
+
+  const resolveNamed = <Ref extends RepositoryRef | TeamRef>(
+    entry: WithOptionalId<Ref>,
+    knownRefs: Ref[],
+    kind: string,
+  ): Ref => {
+    if (entry.id !== undefined) {
+      const byId = knownRefs.find(({ id }) => id === entry.id);
+      if (!byId) {
+        throw new InvalidFileError(
+          `${kind} ${entry.id} (\`${entry.name}\`) is not one of the account`,
+        );
+      }
+      return byId;
+    }
+    const byName = knownRefs.find(({ name }) => isSameName(name, entry.name));
+    if (!byName) {
+      throw new InvalidFileError(`no ${kind} is named \`${entry.name}\``);
+    }
+    hasResolvedNames = true;
+    return byName;
+  };
+
+  const resolveRepository = (entry: RepositoryRefInFile): RepositoryRef => {
+    const { id, name } = resolveNamed(entry, known.repositories, "repository");
+    return { id, name };
+  };
+  const resolveTeam = (entry: TeamRefInFile): TeamRef => {
+    const { id, name } = resolveNamed(entry, known.teams, "team");
+    return { id, name };
+  };
+  const resolveUser = (entry: UserRefInFile): UserRef => {
+    if (entry.id !== undefined) {
+      const byId = known.users.find(({ id }) => id === entry.id);
+      return { id: entry.id, login: byId?.login ?? entry.login };
+    }
+    const byLogin = known.users.find(({ login }) =>
+      isSameName(login, entry.login),
+    );
+    if (!byLogin) {
+      throw new InvalidFileError(`no account has the login \`${entry.login}\``);
+    }
+    hasResolvedNames = true;
+    return { id: byLogin.id, login: byLogin.login };
+  };
+
+  try {
+    const options: AccountOptions = {
+      autoAssignToCreator: file.autoAssignToCreator,
+      cleanTitle: file.cleanTitle,
+      lintPullRequestTitleWithConventionalCommit: Array.isArray(
+        file.lintPullRequestTitleWithConventionalCommit,
+      )
+        ? file.lintPullRequestTitleWithConventionalCommit.map(resolveRepository)
+        : file.lintPullRequestTitleWithConventionalCommit,
+      requiresReviewRequest: file.requiresReviewRequest,
+    };
+    if (file.approveOnLabel) {
+      const { labelNames, repositories, commitAuthorsTeams } =
+        file.approveOnLabel;
+      options.approveOnLabel = {
+        labelNames,
+        repositories: repositories.map(resolveRepository),
+      };
+      if (commitAuthorsTeams) {
+        options.approveOnLabel.commitAuthorsTeams =
+          commitAuthorsTeams.map(resolveTeam);
+      }
+    }
+    if (file.autoApproveLabel) {
+      const { authors, allowedFiles } = file.autoApproveLabel;
+      options.autoApproveLabel = { authors: authors.map(resolveUser) };
+      if (allowedFiles) options.autoApproveLabel.allowedFiles = allowedFiles;
+    }
+    return { resolved: true, options, hasResolvedNames };
+  } catch (error) {
+    if (error instanceof InvalidFileError) {
+      return { resolved: false, reason: error.message };
+    }
+    throw error;
+  }
+};

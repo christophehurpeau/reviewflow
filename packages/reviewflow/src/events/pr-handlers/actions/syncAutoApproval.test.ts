@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { defaultAccountOptions } from "@reviewflow/modules";
 import type { AppContext } from "../../../context/AppContext.ts";
 import type { RepoContext } from "../../../context/repoContext.ts";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData.ts";
@@ -80,14 +81,18 @@ const createContext = (
   return { context: context as any, createReview, dismissReview };
 };
 
+const aquastats = { id: 360_665_669, name: "aquastats" };
+
 const repoContext = {
-  config: {
+  config: {},
+  options: {
+    ...defaultAccountOptions,
     approveOnLabel: {
       labelNames: ["risk: low"],
-      repositoryNames: ["aquastats"],
+      repositories: [aquastats],
     },
   },
-  repoEmbed: { name: "aquastats" },
+  repoEmbed: aquastats,
   labels: { "review/auto-approve": autoApproveLabel },
 } as unknown as RepoContext;
 
@@ -281,20 +286,24 @@ describe("syncAutoApproval", () => {
   describe("with approveOnLabel restricted to teams", () => {
     const devUser = { id: 4, login: "dev", type: "User" };
     const opsUser = { id: 5, login: "ops", type: "User" };
-    const teamsByUserId: Record<number, string[]> = {
-      [devUser.id]: ["devs"],
-      [opsUser.id]: ["ops"],
+    const devsTeam = { id: 40, name: "devs" };
+    const opsTeam = { id: 50, name: "ops" };
+    const teamIdsByUserId: Record<number, number[]> = {
+      [devUser.id]: [devsTeam.id],
+      [opsUser.id]: [opsTeam.id],
     };
     const repoContextWithTeam = {
       ...repoContext,
-      config: {
+      options: {
+        ...defaultAccountOptions,
         approveOnLabel: {
           labelNames: ["risk: low"],
-          repositoryNames: ["aquastats"],
-          commitAuthorsTeams: ["devs", "ops"],
+          repositories: [aquastats],
+          commitAuthorsTeams: [devsTeam, opsTeam],
         },
       },
-      getTeamsForUser: (userId: number) => teamsByUserId[userId] ?? [],
+      getGithubTeamIdsForUser: (userId: number) =>
+        teamIdsByUserId[userId] ?? [],
     } as unknown as RepoContext;
 
     test("approves on label a pull request made of commits of the teams and of this bot", async () => {
@@ -559,10 +568,13 @@ describe("syncAutoApproval", () => {
     },
   );
 
-  describe("with the autoApproveLabel config", () => {
+  describe("with the autoApproveLabel option", () => {
     const repoContextWithConfig = {
       ...repoContext,
-      config: { autoApproveLabel: { authors: ["renovate[bot]"] } },
+      options: {
+        ...defaultAccountOptions,
+        autoApproveLabel: { authors: [renovateUser] },
+      },
     } as unknown as RepoContext;
 
     const renovateCommit = {
@@ -861,10 +873,11 @@ describe("syncAutoApproval", () => {
           ...createPersistence(),
           repoContext: {
             ...repoContextWithConfig,
-            config: {
-              autoApproveLabel: { authors: ["renovate[bot]", "other[bot]"] },
+            options: {
+              ...defaultAccountOptions,
+              autoApproveLabel: { authors: [renovateUser, otherBotUser] },
             },
-          } as unknown as RepoContext,
+          },
         }),
       ).resolves.toBe("REQUEST_CHANGES");
       expect(createReview).toHaveBeenCalledWith({
@@ -878,6 +891,23 @@ describe("syncAutoApproval", () => {
       await expect(
         syncAutoApproval({
           pullRequest: createRenovatePullRequest(humanUser),
+          context,
+          ...createPersistence(),
+          repoContext: repoContextWithConfig,
+          canStartApproving: true,
+        }),
+      ).resolves.toBe(null);
+      expect(createReview).not.toHaveBeenCalled();
+    });
+
+    test("does not approve a pull request opened by an account that took the login of an author", async () => {
+      const { context, createReview } = createCheckedContext({});
+      await expect(
+        syncAutoApproval({
+          pullRequest: createRenovatePullRequest({
+            ...renovateUser,
+            id: 99,
+          }),
           context,
           ...createPersistence(),
           repoContext: repoContextWithConfig,

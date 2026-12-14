@@ -15,8 +15,9 @@ export const getRelayedStores = (
   mongoStores: MongoStores,
 ): Pick<
   MongoStores,
-  "orgMembers" | "orgs" | "prs" | "repositories" | "users"
+  "accountOptions" | "orgMembers" | "orgs" | "prs" | "repositories" | "users"
 > => ({
+  accountOptions: mongoStores.accountOptions,
   orgMembers: mongoStores.orgMembers,
   orgs: mongoStores.orgs,
   prs: mongoStores.prs,

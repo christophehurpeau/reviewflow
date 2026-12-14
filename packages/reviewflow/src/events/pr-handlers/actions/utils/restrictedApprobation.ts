@@ -48,7 +48,7 @@ interface CheckIsAutoApprovedForHeadOptions {
   approvedLogins: string[];
 }
 
-/** the bot approved on the auto-approve label after checking this very head commit, for the default branch, under the `autoApproveLabel` config */
+/** the bot approved on the auto-approve label after checking this very head commit, for the default branch, under the `autoApproveLabel` option */
 export const checkIsAutoApprovedForHead = ({
   hasAutoApproveLabelConfig,
   hasAutoApproveLabel,

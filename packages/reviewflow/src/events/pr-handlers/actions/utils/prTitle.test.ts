@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { cleanTitle } from "./prTitle.ts";
+import { cleanTitle, shouldLintPullRequestTitle } from "./prTitle.ts";
+
+describe("shouldLintPullRequestTitle", () => {
+  it.each([true, false])("follows %s on every repository", (option) => {
+    expect(shouldLintPullRequestTitle(option, 1)).toBe(option);
+  });
+
+  it("lints the listed repositories by id, whatever their name now", () => {
+    const option = [{ id: 1, name: "renamed-since" }];
+    expect(shouldLintPullRequestTitle(option, 1)).toBe(true);
+    expect(shouldLintPullRequestTitle(option, 2)).toBe(false);
+  });
+});
 
 describe("cleanTitle", () => {
   it("should clean dash before jira issue", () => {

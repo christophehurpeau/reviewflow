@@ -44,19 +44,25 @@ describe("getFilesIneligibilityReason", () => {
 });
 
 describe("getCommitsIneligibilityReason", () => {
-  const signedCommit = (authorLogin: string, isMerge = false) => ({
-    authorLogin,
+  const renovate = { id: 2, login: "renovate[bot]" };
+  const signedCommit = (
+    author: { id: number; login: string },
+    isMerge = false,
+  ) => ({
+    authorId: author.id,
+    authorLogin: author.login,
     committerLogin: "web-flow",
     isVerified: true,
     isMerge,
   });
-  const renovateCommit = signedCommit("renovate[bot]");
-  const botMerge = signedCommit("reviewflow[bot]", true);
+  const thisBot = { id: 1, login: "reviewflow[bot]" };
+  const renovateCommit = signedCommit(renovate);
+  const botMerge = signedCommit(thisBot, true);
 
   const check = (commits: ReturnType<typeof signedCommit>[]) =>
     getCommitsIneligibilityReason({
       commits,
-      authors: ["renovate[bot]"],
+      authors: [renovate],
       isThisBotLogin: (login) => login === "reviewflow[bot]",
     });
 
@@ -71,9 +77,19 @@ describe("getCommitsIneligibilityReason", () => {
   });
 
   test("refuses a commit bearing the name of this bot that is not a merge", () => {
-    expect(check([renovateCommit, signedCommit("reviewflow[bot]")])).toBe(
+    expect(check([renovateCommit, signedCommit(thisBot)])).toBe(
       "a commit of this bot that is not a merge was pushed",
     );
+  });
+
+  test("refuses a commit of an account that took the login of renovate", () => {
+    expect(check([signedCommit({ id: 99, login: "renovate[bot]" })])).toBe(
+      "a commit not authored by `renovate[bot]` was pushed",
+    );
+  });
+
+  test("accepts the commit of renovate under a login it was renamed to", () => {
+    expect(check([signedCommit({ id: 2, login: "renamed[bot]" })])).toBe(null);
   });
 });
 

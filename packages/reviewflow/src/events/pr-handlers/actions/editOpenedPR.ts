@@ -43,7 +43,7 @@ import {
 import { getSquashCoAuthors } from "./utils/commitCoAuthors.ts";
 import { lintCommitMessage } from "./utils/commitMessages.ts";
 import createStatus, { isSameStatus } from "./utils/createStatus.ts";
-import { cleanTitle } from "./utils/prTitle.ts";
+import { cleanTitle, shouldLintPullRequestTitle } from "./utils/prTitle.ts";
 import type { StepsState } from "./utils/steps/calcStepsState.ts";
 import { toReviewState } from "./utils/steps/reviewState.ts";
 import { updateSlackHomeForPr } from "./utils/updateSlackHome.ts";
@@ -93,10 +93,11 @@ export const editOpenedPR = async <
   checksAndStatuses,
   reviews,
 }: EditOpenedPullRequestOptions<EventName, TeamNames>): Promise<void> => {
-  const title = repoContext.config.cleanTitle
+  const accountOptions = repoContext.options;
+  const title = accountOptions.cleanTitle
     ? cleanTitle(
         pullRequest.title,
-        repoContext.config.cleanTitle === "conventionalCommit",
+        accountOptions.cleanTitle === "conventionalCommit",
       )
     : pullRequest.title;
 
@@ -116,13 +117,11 @@ export const editOpenedPR = async <
   const statuses: ReviewflowStatus[] = [];
   let errorStatus: StatusInfo | undefined;
 
-  const lintTitleConfig =
-    repoContext.config.lintPullRequestTitleWithConventionalCommit;
-
   if (
-    lintTitleConfig === true ||
-    (lintTitleConfig instanceof RegExp &&
-      lintTitleConfig.test(repoContext.repoEmbed.name))
+    shouldLintPullRequestTitle(
+      accountOptions.lintPullRequestTitleWithConventionalCommit,
+      repoContext.repoEmbed.id,
+    )
   ) {
     try {
       const lintOutcome = await lintCommitMessage(title);
@@ -356,7 +355,7 @@ export const editOpenedPR = async <
 
   if (
     fromOpenedEvent &&
-    repoContext.config.autoAssignToCreator &&
+    accountOptions.autoAssignToCreator &&
     pullRequest.assignees?.length === 0 &&
     pullRequest.user
   ) {

@@ -1,5 +1,6 @@
 export * from "./accountConfigs/index.ts";
 export * from "./accountConfigs/automergeLabel.ts";
+export * from "./accountOptionsMigration.ts";
 export type * from "./accountConfigs/types.ts";
 export * from "./buildPullRequestUrl.ts";
 export * from "./checksAndStatuses/getFailedOrWaitingChecksAndStatuses.ts";

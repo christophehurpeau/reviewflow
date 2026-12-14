@@ -41,6 +41,7 @@ const appContext = {
         }),
     },
     orgMembers: { findAll: () => Promise.resolve([]) },
+    accountOptions: { findByKey: () => Promise.resolve(undefined) },
     repositories: {
       findByKey: () =>
         Promise.resolve({

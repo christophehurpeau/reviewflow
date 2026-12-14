@@ -2,10 +2,6 @@ import { githubPalette } from "./color-palettes/githubPalette.ts";
 import type { Config } from "./types.ts";
 
 const config: Config<never> = {
-  autoAssignToCreator: true,
-  cleanTitle: true,
-  lintPullRequestTitleWithConventionalCommit: false,
-  requiresReviewRequest: false,
   prDefaultOptions: {
     autoMerge: false,
     autoMergeWithSkipCi: false,

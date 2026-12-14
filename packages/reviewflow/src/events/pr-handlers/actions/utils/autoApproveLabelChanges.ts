@@ -1,5 +1,6 @@
 import { matchesGlob } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import type { UserRef } from "@reviewflow/modules";
 
 export const DEFAULT_AUTO_APPROVE_LABEL_ALLOWED_FILES = [
   "**/package.json",
@@ -39,6 +40,8 @@ export const isTargetingDefaultBranch = (base: PullRequestBase): boolean =>
   base.ref === base.repo.default_branch;
 
 export interface CommitToCheck {
+  /** the account GitHub links to the commit, matched against the authors by id */
+  authorId: number | undefined;
   authorLogin: string | undefined;
   committerLogin: string | undefined;
   isVerified: boolean;
@@ -47,7 +50,7 @@ export interface CommitToCheck {
 
 interface GetCommitsIneligibilityReasonParams {
   commits: CommitToCheck[];
-  authors: string[];
+  authors: UserRef[];
   isThisBotLogin: (login: string) => boolean;
 }
 
@@ -56,29 +59,29 @@ export const getCommitsIneligibilityReason = ({
   authors,
   isThisBotLogin,
 }: GetCommitsIneligibilityReasonParams): string | null => {
-  for (const { authorLogin, committerLogin, isVerified, isMerge } of commits) {
-    const isAuthorsCommit =
-      authorLogin !== undefined && authors.includes(authorLogin);
-    if (!isAuthorsCommit && (!authorLogin || !isThisBotLogin(authorLogin))) {
-      return `a commit not authored by ${formatNames(authors)} was pushed`;
+  const authorNames = formatNames(authors.map(({ login }) => login));
+  const isAuthorsCommit = ({ authorId }: CommitToCheck): boolean =>
+    authorId !== undefined && authors.some(({ id }) => id === authorId);
+  for (const commit of commits) {
+    const { authorLogin, committerLogin, isVerified, isMerge } = commit;
+    const isAuthors = isAuthorsCommit(commit);
+    if (!isAuthors && (!authorLogin || !isThisBotLogin(authorLogin))) {
+      return `a commit not authored by ${authorNames} was pushed`;
     }
     if (!isVerified || committerLogin !== GITHUB_WEB_FLOW_LOGIN) {
       return "a commit not signed by GitHub was pushed";
     }
     // a merge made through the api has no content of its own, unlike any
     // other commit that would bear the name of this bot
-    if (!isAuthorsCommit && !isMerge) {
+    if (!isAuthors && !isMerge) {
       return "a commit of this bot that is not a merge was pushed";
     }
   }
   // the squash merge of another of their pull requests, brought in by a merge
   // of this bot, is theirs and signed by GitHub too
-  const authorsCommits = commits.filter(
-    ({ authorLogin }) =>
-      authorLogin !== undefined && authors.includes(authorLogin),
-  );
+  const authorsCommits = commits.filter(isAuthorsCommit);
   if (authorsCommits.length > 1) {
-    return `more than one commit authored by ${formatNames(authors)} was pushed`;
+    return `more than one commit authored by ${authorNames} was pushed`;
   }
   return null;
 };

@@ -1,3 +1,13 @@
+import type { AccountOptions } from "@reviewflow/modules";
+
+export const shouldLintPullRequestTitle = (
+  lintTitleOption: AccountOptions["lintPullRequestTitleWithConventionalCommit"],
+  repositoryId: number,
+): boolean =>
+  Array.isArray(lintTitleOption)
+    ? lintTitleOption.some(({ id }) => id === repositoryId)
+    : lintTitleOption;
+
 export const cleanTitle = (
   title: string,
   enableConventionalCommit: boolean,

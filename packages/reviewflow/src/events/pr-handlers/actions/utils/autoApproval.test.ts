@@ -8,14 +8,14 @@ import {
 
 const approveOnLabel = {
   labelNames: ["risk: low"],
-  repositoryNames: ["aquastats"],
+  repositories: [{ id: 1, name: "aquastats" }],
 };
 const autoApproveLabelName = ":white_check_mark: bot approval";
 
 describe("getAwaitingHumanReviewReason", () => {
   const params = {
     approveOnLabel,
-    repositoryName: "aquastats",
+    repositoryId: 1,
     autoApproveLabelName,
     botPullRequestIneligibilityReason: "bot reason",
     commitAuthorsTeamsIneligibilityReason: "teams reason",
@@ -37,7 +37,7 @@ describe("getAwaitingHumanReviewReason", () => {
     expect(
       getAwaitingHumanReviewReason({
         ...params,
-        repositoryName: "elax-dagster",
+        repositoryId: 2,
         labelNames: ["risk: low"],
       }),
     ).toBe("the `:white_check_mark: bot approval` label was removed");
@@ -57,7 +57,7 @@ describe("getAwaitingHumanReviewReason", () => {
     },
   );
 
-  test("prefers the autoApproveLabel config reason to the bot pull request one", () => {
+  test("prefers the autoApproveLabel option reason to the bot pull request one", () => {
     expect(
       getAwaitingHumanReviewReason({
         ...params,
@@ -74,7 +74,10 @@ describe("getAwaitingHumanReviewReason", () => {
       expect(
         getAwaitingHumanReviewReason({
           ...params,
-          approveOnLabel: { ...approveOnLabel, commitAuthorsTeams: ["devs"] },
+          approveOnLabel: {
+            ...approveOnLabel,
+            commitAuthorsTeams: [{ id: 10, name: "devs" }],
+          },
           labelNames: ["risk: low", autoApproveLabelName],
           commitAuthorsTeamsIneligibilityReason: reason,
         }),

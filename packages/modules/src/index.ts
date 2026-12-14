@@ -1,3 +1,5 @@
+export * from "./account-options/AccountOptions.ts";
+export * from "./account-options/accountOptionsFile.ts";
 export type * from "./admin/AdminService.ts";
 export type * from "./auth-sessions/AuthSessionsService.ts";
 export type * from "./auth/AuthenticatedUser.ts";

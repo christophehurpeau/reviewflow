@@ -1,3 +1,4 @@
+import type { TeamRef } from "@reviewflow/modules";
 import type { AppContext } from "../../../context/AppContext.ts";
 import type {
   EventsWithRepository,
@@ -38,25 +39,25 @@ type PullRequestCommits =
 const isTeamMember = (
   repoContext: RepoContext,
   userId: number,
-  teamNames: string[],
+  teams: TeamRef[],
 ): boolean =>
   repoContext
-    .getTeamsForUser(userId)
-    .some((teamName) => teamNames.includes(teamName));
+    .getGithubTeamIdsForUser(userId)
+    .some((teamId) => teams.some(({ id }) => id === teamId));
 
 // this bot's commits are the merges of the base branch it makes on
 // `merge/update-branch`
 const areCommitsAllMadeByTeamMembers = (
   repoContext: RepoContext,
   commits: PullRequestCommits,
-  teamNames: string[],
+  teams: TeamRef[],
 ): boolean =>
   commits.every(({ author }) => {
     const login = author?.login;
     if (!login) return false;
     return (
       checkIfIsThisBot({ login, type: author.type }) ||
-      isTeamMember(repoContext, Number(author.id), teamNames)
+      isTeamMember(repoContext, Number(author.id), teams)
     );
   });
 
@@ -107,7 +108,7 @@ interface ReadCommitAuthorsTeamsIneligibilityReasonParams<
   pullRequest: PullRequestWithDecentData;
   repoContext: RepoContext;
   commits: PullRequestCommits;
-  commitAuthorsTeams: string[];
+  commitAuthorsTeams: TeamRef[];
 }
 
 const readCommitAuthorsTeamsIneligibilityReason = async <
@@ -121,7 +122,7 @@ const readCommitAuthorsTeamsIneligibilityReason = async <
 }: ReadCommitAuthorsTeamsIneligibilityReasonParams<Name>): Promise<
   string | null
 > => {
-  const teams = formatNames(commitAuthorsTeams);
+  const teams = formatNames(commitAuthorsTeams.map(({ name }) => name));
   if (
     !areCommitsAllMadeByTeamMembers(repoContext, commits, commitAuthorsTeams)
   ) {
@@ -301,18 +302,17 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
     autoApproveLabelName !== undefined &&
     labelNames.includes(autoApproveLabelName);
 
-  const { approveOnLabel } = repoContext.config;
-  const repositoryName = repoContext.repoEmbed.name;
+  const { approveOnLabel, autoApproveLabel } = repoContext.options;
+  const repositoryId = repoContext.repoEmbed.id;
   const commitAuthorsTeams = approveOnLabel?.commitAuthorsTeams;
   const hasApproveOnLabel = labelNames.some((labelName) =>
-    isApproveOnLabel({ approveOnLabel, labelName, repositoryName }),
+    isApproveOnLabel({ approveOnLabel, labelName, repositoryId }),
   );
   const hasRestrictedApproveOnLabel =
     commitAuthorsTeams !== undefined && hasApproveOnLabel;
 
-  const autoApproveLabelConfig = repoContext.config.autoApproveLabel;
   const isAutoApproveLabelChecked =
-    hasAutoApproveLabel && autoApproveLabelConfig !== undefined;
+    hasAutoApproveLabel && autoApproveLabel !== undefined;
   const isBotPullRequestChecked =
     hasAutoApproveLabel && !isAutoApproveLabelChecked && !hasApproveOnLabel;
   const commits =
@@ -332,7 +332,7 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
     return readAutoApproveLabelIneligibilityReason({
       context,
       pullRequest,
-      config: autoApproveLabelConfig,
+      autoApproveLabel,
     });
   })();
 
@@ -357,7 +357,7 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
 
   const awaitingHumanReviewReason = getAwaitingHumanReviewReason({
     approveOnLabel,
-    repositoryName,
+    repositoryId,
     labelNames,
     autoApproveLabelName,
     botPullRequestIneligibilityReason,
@@ -372,7 +372,7 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
     awaitingHumanReviewReason,
   });
 
-  if (autoApproveLabelConfig !== undefined) {
+  if (autoApproveLabel !== undefined) {
     // persisted before the review, whose event reads it to update the status
     await persistAutoApprovedHeadSha({
       appContext,

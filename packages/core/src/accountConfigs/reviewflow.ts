@@ -7,7 +7,6 @@ const config: Config<never> = {
   experimentalFeatures: {
     ...chrisconfig.experimentalFeatures,
   },
-  requiresReviewRequest: true,
   warnOnForcePushAfterReviewStarted: {
     message: "Force-pushing after the review started is a bad practice",
   },

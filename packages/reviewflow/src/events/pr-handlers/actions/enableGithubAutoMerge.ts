@@ -271,7 +271,7 @@ export const mergeOrEnableGithubAutoMerge = async <
       approvedLogins,
       isAutoApprovedForHead: checkIsAutoApprovedForHead({
         hasAutoApproveLabelConfig:
-          repoContext.config.autoApproveLabel !== undefined,
+          repoContext.options.autoApproveLabel !== undefined,
         hasAutoApproveLabel: hasLabelInPR(
           pullRequest.labels,
           repoContext.labels["review/auto-approve"],

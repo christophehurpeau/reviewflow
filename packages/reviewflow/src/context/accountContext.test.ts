@@ -1,10 +1,13 @@
 import { describe, expect, test, vi } from "vitest";
 import type { Config, OrgMember } from "@reviewflow/core";
 import { defaultConfig } from "@reviewflow/core";
+import type { AccountOptions } from "@reviewflow/modules";
+import { defaultAccountOptions } from "@reviewflow/modules";
 import type { AppContext } from "./AppContext.ts";
 import {
   getExistingAccountContext,
   obtainAccountContext,
+  reloadAccountOptions,
 } from "./accountContext.ts";
 
 const storedOrgLogins = new Map<number, string>();
@@ -22,6 +25,12 @@ const findOrgMembers = vi.fn((_query: unknown): Promise<OrgMember[]> =>
 );
 
 const updateOrg = vi.fn((_id: number, _update: unknown) => Promise.resolve());
+
+const storedOptions = new Map<number, AccountOptions>();
+const findAccountOptions = vi.fn((id: number) => {
+  const options = storedOptions.get(id);
+  return Promise.resolve(options ? { _id: id, options } : undefined);
+});
 
 const appContext = {
   mongoStores: {
@@ -45,6 +54,7 @@ const appContext = {
       findAll: findOrgMembers,
       partialUpdateMany: () => Promise.resolve(),
     },
+    accountOptions: { findByKey: findAccountOptions },
   },
 } as unknown as AppContext;
 
@@ -156,6 +166,23 @@ describe("getTeamsForUser", () => {
     expect(accountContext.getTeamsForUser(10)).toEqual(["devs"]);
   });
 
+  test("keeps the GitHub team ids of a member, rebuilt with the teams", async () => {
+    findOrgMembers.mockResolvedValueOnce([orgMember(10, "dev")]);
+    const accountContext = await obtainAccountContext(
+      appContext,
+      context,
+      config,
+      { id: 5004, login: "org", type: "Organization" },
+    );
+    expect(accountContext.getGithubTeamIdsForUser(10)).toEqual([1]);
+    expect(accountContext.getGithubTeamIdsForUser(11)).toEqual([]);
+
+    findOrgMembers.mockResolvedValueOnce([]);
+    await accountContext.updateGithubTeamMembers();
+
+    expect(accountContext.getGithubTeamIdsForUser(10)).toEqual([]);
+  });
+
   test("gives no team to a user outside the org", async () => {
     findOrgMembers.mockResolvedValueOnce([orgMember(10, "dev")]);
     const accountContext = await obtainAccountContext(
@@ -166,5 +193,80 @@ describe("getTeamsForUser", () => {
     );
 
     expect(accountContext.getTeamsForUser(11)).toEqual([]);
+  });
+});
+
+describe("options", () => {
+  const requiringReviewRequest: AccountOptions = {
+    ...defaultAccountOptions,
+    requiresReviewRequest: true,
+  };
+
+  test("are the default ones for an account without stored options", async () => {
+    const accountContext = await obtain(6001, "no-options");
+    expect(accountContext.options).toEqual(defaultAccountOptions);
+  });
+
+  test("are the stored ones, reloaded once stored again, and reach the repo contexts", async () => {
+    storedOptions.set(6002, requiringReviewRequest);
+    const accountContext = await obtain(6002, "with-options");
+    const repoContext = Object.create(accountContext) as typeof accountContext;
+    expect(repoContext.options).toEqual(requiringReviewRequest);
+
+    storedOptions.set(6002, defaultAccountOptions);
+    await reloadAccountOptions(6002);
+
+    expect(accountContext.options).toEqual(defaultAccountOptions);
+    expect(repoContext.options).toEqual(defaultAccountOptions);
+  });
+
+  test("are read again by a context still initialising once it is built", async () => {
+    let resolveFirstRead!: () => void;
+    findAccountOptions.mockImplementationOnce(
+      (id) =>
+        new Promise((resolve) => {
+          resolveFirstRead = () => {
+            resolve({ _id: id, options: defaultAccountOptions });
+          };
+        }),
+    );
+    const accountContextPromise = obtain(6003, "initialising");
+    await vi.waitFor(() => {
+      expect(findAccountOptions).toHaveBeenCalledWith(6003);
+    });
+
+    // stored while the context read the previous options
+    storedOptions.set(6003, requiringReviewRequest);
+    const reloaded = reloadAccountOptions(6003);
+    resolveFirstRead();
+
+    await reloaded;
+    const accountContext = await accountContextPromise;
+    expect(accountContext.options).toEqual(requiringReviewRequest);
+  });
+
+  test("keeps the last reload when an earlier one resolves after it", async () => {
+    const accountContext = await obtain(6004, "racing-reloads");
+    let resolveStaleRead!: () => void;
+    findAccountOptions.mockImplementationOnce(
+      (id) =>
+        new Promise((resolve) => {
+          resolveStaleRead = () => {
+            resolve({ _id: id, options: defaultAccountOptions });
+          };
+        }),
+    );
+    const staleReload = reloadAccountOptions(6004);
+
+    storedOptions.set(6004, requiringReviewRequest);
+    await reloadAccountOptions(6004);
+    resolveStaleRead();
+    await staleReload;
+
+    expect(accountContext.options).toEqual(requiringReviewRequest);
+  });
+
+  test("reloading an account without a context does nothing", async () => {
+    await expect(reloadAccountOptions(6999)).resolves.toBeUndefined();
   });
 });

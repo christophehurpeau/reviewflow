@@ -10,14 +10,12 @@ const config: Config<never> = {
     autoMergeWithSkipCi: false,
     deleteAfterMerge: true,
   },
-  lintPullRequestTitleWithConventionalCommit: true,
   experimentalFeatures: {
     conventionalCommitBangBreakingChange: true,
     autoCloseAbandonedPrs: true,
     betterSlackify: true,
   },
   restrictAutoMergeTo: ["christophehurpeau"],
-  autoApproveLabel: { authors: ["renovate[bot]"] },
   teams: {},
   labels: {
     legacyToRemove: {

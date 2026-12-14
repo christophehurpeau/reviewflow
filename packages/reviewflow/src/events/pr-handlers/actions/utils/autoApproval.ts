@@ -1,4 +1,5 @@
-import type { ApproveOnLabel } from "@reviewflow/core";
+import type { ApproveOnLabel } from "@reviewflow/modules";
+import { isApproveOnLabelRepository } from "./autoApproveLabel.ts";
 import { formatNames } from "./autoApproveLabelChanges.ts";
 
 /**
@@ -17,17 +18,17 @@ export const createAwaitingHumanReviewBody = (reason: string): string =>
 
 interface GetAwaitingHumanReviewReasonParams {
   approveOnLabel: ApproveOnLabel | undefined;
-  repositoryName: string;
+  repositoryId: number;
   labelNames: string[];
   autoApproveLabelName: string | undefined;
   /**
    * read only when the pull request carries `autoApproveLabelName` without the
-   * `autoApproveLabel` config
+   * `autoApproveLabel` option
    */
   botPullRequestIneligibilityReason: string | null;
   /**
    * read only when the pull request carries `autoApproveLabelName`; set under
-   * the `autoApproveLabel` config, it replaces `botPullRequestIneligibilityReason`
+   * the `autoApproveLabel` option, it replaces `botPullRequestIneligibilityReason`
    */
   autoApproveLabelIneligibilityReason?: string | null;
   /**
@@ -46,17 +47,19 @@ interface GetAwaitingHumanReviewReasonParams {
  */
 export const getAwaitingHumanReviewReason = ({
   approveOnLabel,
-  repositoryName,
+  repositoryId,
   labelNames,
   autoApproveLabelName,
   botPullRequestIneligibilityReason,
   autoApproveLabelIneligibilityReason,
   commitAuthorsTeamsIneligibilityReason,
 }: GetAwaitingHumanReviewReasonParams): string | null => {
-  const approveOnLabelNames =
-    approveOnLabel?.repositoryNames.includes(repositoryName) === true
-      ? approveOnLabel.labelNames
-      : [];
+  const approveOnLabelNames = isApproveOnLabelRepository(
+    approveOnLabel,
+    repositoryId,
+  )
+    ? approveOnLabel.labelNames
+    : [];
 
   if (approveOnLabelNames.some((name) => labelNames.includes(name))) {
     if (!approveOnLabel?.commitAuthorsTeams) return null;

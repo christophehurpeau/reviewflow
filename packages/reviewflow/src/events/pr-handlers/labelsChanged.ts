@@ -52,9 +52,9 @@ export default function labelsChanged(
         payload.sender.type === "Bot" &&
         !isFromRenovate(payload) &&
         !isApproveOnLabel({
-          approveOnLabel: repoContext.config.approveOnLabel,
+          approveOnLabel: repoContext.options.approveOnLabel,
           labelName: payload.label?.name,
-          repositoryName: repoContext.repoEmbed.name,
+          repositoryId: repoContext.repoEmbed.id,
         })
       ) {
         return null;
@@ -67,9 +67,9 @@ export default function labelsChanged(
 
       if (
         isApproveOnLabel({
-          approveOnLabel: repoContext.config.approveOnLabel,
+          approveOnLabel: repoContext.options.approveOnLabel,
           labelName: context.payload.label?.name,
-          repositoryName: repoContext.repoEmbed.name,
+          repositoryId: repoContext.repoEmbed.id,
         })
       ) {
         await syncAutoApproval({

@@ -1,3 +1,4 @@
+import type { AccountOptions } from "@reviewflow/modules";
 import nock from "nock";
 import { Probot, ProbotOctokit } from "probot";
 import repoLabels from "../__fixtures__/labels.json";
@@ -20,6 +21,15 @@ export const storedPrIdentity = {
   pr: { number: 30 },
 };
 
+/** the options the fixtures' owner, `reviewflow`, was migrated with */
+export const fixturesAccountOptions: AccountOptions = {
+  autoAssignToCreator: true,
+  cleanTitle: true,
+  lintPullRequestTitleWithConventionalCommit: true,
+  requiresReviewRequest: true,
+  autoApproveLabel: { authors: [{ id: 29_139_614, login: "renovate[bot]" }] },
+};
+
 export const initializeProbotApp = async ({
   orgs,
   orgMembers,
@@ -31,6 +41,7 @@ export const initializeProbotApp = async ({
   slackSentMessages,
   orgTeams,
   userDmSettings,
+  accountOptions,
 }: Partial<any> = {}): Promise<Probot> => {
   const probot = new Probot({
     appId: APP_ID,
@@ -136,6 +147,15 @@ export const initializeProbotApp = async ({
     userDmSettings: {
       partialUpdateMany: () => Promise.resolve(),
       ...userDmSettings,
+    },
+    accountOptions: {
+      findByKey: (id: number) =>
+        Promise.resolve({
+          _id: id,
+          accountType: "Organization",
+          options: fixturesAccountOptions,
+        }),
+      ...accountOptions,
     },
   };
 

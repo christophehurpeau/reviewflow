@@ -3,7 +3,7 @@ import { isApproveOnLabel } from "./autoApproveLabel.ts";
 
 const approveOnLabel = {
   labelNames: ["risk: low", "risk: none"],
-  repositoryNames: ["aquastats"],
+  repositories: [{ id: 1, name: "aquastats" }],
 };
 
 describe("isApproveOnLabel", () => {
@@ -12,14 +12,14 @@ describe("isApproveOnLabel", () => {
       isApproveOnLabel({
         approveOnLabel,
         labelName: "risk: low",
-        repositoryName: "aquastats",
+        repositoryId: 1,
       }),
     ).toBe(true);
     expect(
       isApproveOnLabel({
         approveOnLabel,
         labelName: "risk: none",
-        repositoryName: "aquastats",
+        repositoryId: 1,
       }),
     ).toBe(true);
   });
@@ -29,9 +29,22 @@ describe("isApproveOnLabel", () => {
       isApproveOnLabel({
         approveOnLabel,
         labelName: "risk: low",
-        repositoryName: "elax-dagster",
+        repositoryId: 2,
       }),
     ).toBe(false);
+  });
+
+  test("matches a configured repository by id, whatever its name now", () => {
+    expect(
+      isApproveOnLabel({
+        approveOnLabel: {
+          ...approveOnLabel,
+          repositories: [{ id: 1, name: "renamed-since" }],
+        },
+        labelName: "risk: low",
+        repositoryId: 1,
+      }),
+    ).toBe(true);
   });
 
   test("ignores another label", () => {
@@ -39,7 +52,7 @@ describe("isApproveOnLabel", () => {
       isApproveOnLabel({
         approveOnLabel,
         labelName: "risk: high",
-        repositoryName: "aquastats",
+        repositoryId: 1,
       }),
     ).toBe(false);
   });
@@ -49,7 +62,7 @@ describe("isApproveOnLabel", () => {
       isApproveOnLabel({
         approveOnLabel: undefined,
         labelName: "risk: low",
-        repositoryName: "aquastats",
+        repositoryId: 1,
       }),
     ).toBe(false);
   });

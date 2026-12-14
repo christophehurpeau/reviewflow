@@ -45,7 +45,7 @@ export function calcCodeReviewStep<TeamNames extends string>({
     approvedLogins,
     isAutoApprovedForHead: checkIsAutoApprovedForHead({
       hasAutoApproveLabelConfig:
-        repoContext.config.autoApproveLabel !== undefined,
+        repoContext.options.autoApproveLabel !== undefined,
       hasAutoApproveLabel: hasLabelInPR(
         pullRequest.labels,
         repoContext.labels["review/auto-approve"],
@@ -59,7 +59,7 @@ export function calcCodeReviewStep<TeamNames extends string>({
 
   const isMissingApprobation =
     isMissingRestrictedApprobation ||
-    (repoContext.config.requiresReviewRequest ||
+    (repoContext.options.requiresReviewRequest ||
     pullRequest.user?.type === "Bot" ||
     pullRequest.user?.id !== repoContext.accountEmbed.id
       ? !hasApprovals
@@ -70,7 +70,7 @@ export function calcCodeReviewStep<TeamNames extends string>({
     !pullRequest.closed_at &&
     (hasRequestedReviewers ||
       hasRequestedTeams ||
-      !!(isMissingApprobation && repoContext.config.requiresReviewRequest));
+      (isMissingApprobation && repoContext.options.requiresReviewRequest));
 
   const isApproved =
     hasApprovals &&

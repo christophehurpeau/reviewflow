@@ -30,7 +30,7 @@ const GITHUB_ACTIONS_LOGIN = "github-actions[bot]";
 
 /**
  * A bot whose pull requests the auto-approve label approves without the
- * `autoApproveLabel` config: a GitHub App, a type GitHub sets itself, or an
+ * `autoApproveLabel` option: a GitHub App, a type GitHub sets itself, or an
  * account listed in `botUsers`. A login ending in `-bot` is not one: any
  * account can take it.
  */

@@ -10,7 +10,7 @@ export const autoAssignPRToCreator = async <
   context: ProbotEvent<Name>,
   repoContext: RepoContext,
 ): Promise<void> => {
-  if (!repoContext.config.autoAssignToCreator) return;
+  if (!repoContext.options.autoAssignToCreator) return;
   if (!pullRequest.assignees || pullRequest.assignees.length > 0) return;
   if (!pullRequest.user) return;
 

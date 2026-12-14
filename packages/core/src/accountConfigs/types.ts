@@ -74,61 +74,9 @@ interface WarnOnForcePushAfterReviewStarted {
   message: string;
 }
 
-/**
- * Makes the bot approve a pull request of one of `repositoryNames` when anyone
- * adds one of `labelNames`, its author included: only configure a label whoever
- * can add it is trusted to. Does not enable automerge. Once all of them are
- * removed, the bot requests changes, waiting for a human review, and approves
- * again when one is added back. A human approval in the meantime makes it
- * dismiss its own review instead, so that it does not count as a second
- * approval.
- */
-export interface ApproveOnLabel<TeamNames extends string = any> {
-  labelNames: string[];
-  repositoryNames: string[];
-  /**
-   * When set, the label approves only while every commit is authored by a
-   * member of one of these teams (or by this bot, updating the branch), and
-   * only they pushed to the branch since it was last created or force-pushed:
-   * a commit or a push by anyone else makes the bot request changes, as
-   * removing the label does.
-   */
-  commitAuthorsTeams?: TeamNames[];
-}
-
-/**
- * Restricts what the auto-approve label (`review/auto-approve`) approves, and
- * lets that approval satisfy `restrictAutoMergeTo`, for the head commit it was
- * given on only. The bot approves only a pull request opened by one of
- * `authors` on the default branch, made of a single commit of theirs (and of
- * the commits of this bot, updating the branch), all signed by GitHub, whose
- * branch only they pushed to since it was last created or force-pushed, and
- * whose changes stay within `allowedFiles`. A changed `package.json` may only move existing
- * `devDependencies` within their major (0.x: within their minor), and none of
- * them may be a runtime or peer dependency of a `package.json` of the
- * repository, nor the `@types` package of one. Once that no longer holds, the
- * bot requests changes, waiting for a human review.
- */
-export interface AutoApproveLabel {
-  /** logins of the bots whose pull requests the label approves, such as `renovate[bot]` */
-  authors: string[];
-  /**
-   * glob patterns (`path.matchesGlob`) of the files the pull request may
-   * change; default: `package.json` files and the npm, yarn, pnpm and bun
-   * lockfiles
-   */
-  allowedFiles?: string[];
-}
-
 export interface Config<TeamNames extends string = any> {
-  autoAssignToCreator?: boolean;
   autoReviewers?: string[];
-  cleanTitle?: boolean | "conventionalCommit";
-  lintPullRequestTitleWithConventionalCommit?: RegExp | boolean;
   ignoreRepoPattern?: string;
-  requiresReviewRequest?: boolean;
-  approveOnLabel?: ApproveOnLabel<TeamNames>;
-  autoApproveLabel?: AutoApproveLabel;
   autoMergeRenovateWithSkipCi?: boolean;
   disableAutoMerge?: boolean;
   restrictAutoMergeTo?: string[];
