@@ -1,0 +1,231 @@
+import type { Repository } from "@reviewflow/core";
+import { ACCOUNT_OPTIONS_FILE_PATH } from "@reviewflow/modules";
+import { AccountOptionsWriteRefusalError } from "./AccountOptionsWriteRefusalError.ts";
+
+const ACCOUNT_OPTIONS_COMMIT_MESSAGE = "chore: update reviewflow options";
+
+interface GithubRepository {
+  id: bigint | number;
+  name: string;
+  private: boolean;
+  default_branch: string;
+  owner: { id: bigint | number; login: string };
+}
+
+// not an interface: octokit's parameters carry an index signature
+type RepositoryParams = Record<"owner" | "repo", string>;
+
+export interface AccountOptionsOctokit {
+  rest: {
+    repos: {
+      get: (params: RepositoryParams) => Promise<{ data: GithubRepository }>;
+      getContent: (
+        params: RepositoryParams & { path: string; ref: string },
+      ) => Promise<{ data: unknown }>;
+      createOrUpdateFileContents: (
+        params: RepositoryParams & {
+          path: string;
+          message: string;
+          content: string;
+          branch: string;
+          sha?: string;
+        },
+      ) => Promise<{
+        data: {
+          content?: { sha?: string } | null;
+          commit: { sha?: string };
+        };
+      }>;
+      listCommits: (
+        params: RepositoryParams & {
+          sha: string;
+          path: string;
+          per_page: number;
+        },
+      ) => Promise<{ data: { sha: string }[] }>;
+    };
+    users: {
+      getByUsername: (params: {
+        username: string;
+      }) => Promise<{ data: { id: bigint | number; login: string } }>;
+    };
+  };
+}
+
+/** the sync repository as GitHub has it now */
+export interface SyncRepositoryOnGithub {
+  id: number;
+  owner: string;
+  name: string;
+  defaultBranch: string;
+}
+
+export type ReadSyncRepositoryResult =
+  | { eligible: true; repository: SyncRepositoryOnGithub }
+  | { eligible: false; reason: string };
+
+const readStatus = (error: unknown): number | undefined =>
+  typeof error === "object" &&
+  error !== null &&
+  "status" in error &&
+  typeof error.status === "number"
+    ? error.status
+    : undefined;
+
+const isNotFound = (error: unknown): boolean => readStatus(error) === 404;
+
+const toParams = (repository: SyncRepositoryOnGithub): RepositoryParams => ({
+  owner: repository.owner,
+  repo: repository.name,
+});
+
+/**
+ * Reads the repository by its stored full name, kept up to date by the
+ * repository events, and checks GitHub still has it under that id: the old
+ * name of a renamed repository can be taken by another one.
+ */
+export const readSyncRepository = async (
+  octokit: AccountOptionsOctokit,
+  accountId: number,
+  repository: Pick<Repository, "_id" | "fullName">,
+): Promise<ReadSyncRepositoryResult> => {
+  const slashIndex = repository.fullName.indexOf("/");
+  const data = await octokit.rest.repos
+    .get({
+      owner: repository.fullName.slice(0, slashIndex),
+      repo: repository.fullName.slice(slashIndex + 1),
+    })
+    .then((response) => response.data)
+    .catch((error: unknown) => {
+      if (isNotFound(error)) return null;
+      throw error;
+    });
+
+  if (!data || Number(data.id) !== repository._id) {
+    return {
+      eligible: false,
+      reason: `${repository.fullName} no longer exists or reviewflow cannot access it`,
+    };
+  }
+  if (Number(data.owner.id) !== accountId) {
+    return {
+      eligible: false,
+      reason: `${data.owner.login}/${data.name} no longer belongs to the account`,
+    };
+  }
+  if (!data.private) {
+    return {
+      eligible: false,
+      reason: `${data.owner.login}/${data.name} is public`,
+    };
+  }
+  return {
+    eligible: true,
+    repository: {
+      id: repository._id,
+      owner: data.owner.login,
+      name: data.name,
+      defaultBranch: data.default_branch,
+    },
+  };
+};
+
+const readFileSha = (data: unknown): string | undefined => {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) {
+    return undefined;
+  }
+  if (!("type" in data) || data.type !== "file") return undefined;
+  return "sha" in data && typeof data.sha === "string" ? data.sha : undefined;
+};
+
+/** `null` when the default branch has no `reviewflow.json` */
+export const readOptionsFileBlobSha = async (
+  octokit: AccountOptionsOctokit,
+  repository: SyncRepositoryOnGithub,
+): Promise<string | null> => {
+  const data = await octokit.rest.repos
+    .getContent({
+      ...toParams(repository),
+      path: ACCOUNT_OPTIONS_FILE_PATH,
+      ref: repository.defaultBranch,
+    })
+    .then((response) => response.data)
+    .catch((error: unknown) => {
+      if (isNotFound(error)) return null;
+      throw error;
+    });
+  if (data === null) return null;
+
+  const sha = readFileSha(data);
+  if (!sha) {
+    throw new AccountOptionsWriteRefusalError(
+      409,
+      `${ACCOUNT_OPTIONS_FILE_PATH} is not a file in ${repository.owner}/${repository.name}`,
+    );
+  }
+  return sha;
+};
+
+/** the last commit of the default branch that changed `reviewflow.json` */
+export const readOptionsFileCommitSha = async (
+  octokit: AccountOptionsOctokit,
+  repository: SyncRepositoryOnGithub,
+): Promise<string | undefined> => {
+  const { data } = await octokit.rest.repos.listCommits({
+    ...toParams(repository),
+    sha: repository.defaultBranch,
+    path: ACCOUNT_OPTIONS_FILE_PATH,
+    per_page: 1,
+  });
+  return data[0]?.sha;
+};
+
+export type CommitOptionsFileResult =
+  | { committed: true; blobSha: string; commitSha: string }
+  | { committed: false; reason: string };
+
+/** GitHub's answers to a file changed meanwhile or a protected branch */
+const isRefusedCommit = (error: unknown): boolean => {
+  const status = readStatus(error);
+  return status === 409 || status === 422;
+};
+
+interface CommitOptionsFileParams {
+  content: string;
+  blobSha: string;
+  /** the blob the file must have for the commit to apply, `null`: no file */
+  expectedBlobSha: string | null;
+}
+
+export const commitOptionsFile = async (
+  octokit: AccountOptionsOctokit,
+  repository: SyncRepositoryOnGithub,
+  { content, blobSha, expectedBlobSha }: CommitOptionsFileParams,
+): Promise<CommitOptionsFileResult> => {
+  try {
+    const { data } = await octokit.rest.repos.createOrUpdateFileContents({
+      ...toParams(repository),
+      path: ACCOUNT_OPTIONS_FILE_PATH,
+      message: ACCOUNT_OPTIONS_COMMIT_MESSAGE,
+      content: Buffer.from(content).toString("base64"),
+      branch: repository.defaultBranch,
+      ...(expectedBlobSha === null ? {} : { sha: expectedBlobSha }),
+    });
+    if (!data.commit.sha) {
+      throw new Error("GitHub answered the commit without its sha");
+    }
+    return {
+      committed: true,
+      blobSha: data.content?.sha ?? blobSha,
+      commitSha: data.commit.sha,
+    };
+  } catch (error) {
+    if (isRefusedCommit(error)) {
+      return {
+        committed: false,
+        reason: error instanceof Error ? error.message : String(error),
+      };
+    }
+    throw error;
+  }
+};

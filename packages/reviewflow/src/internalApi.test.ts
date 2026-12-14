@@ -2,6 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import type { Probot } from "probot";
+import {
+  enableRepositorySync,
+  overwriteSyncRepository,
+  removeRepositorySync,
+  saveAccountOptions,
+} from "./account-options/writeAccountOptions.ts";
 import type { AppContext } from "./context/AppContext.ts";
 import { getExistingAccountContext } from "./context/accountContext.ts";
 import { syncOrg } from "./events/account-handlers/actions/syncOrg.ts";
@@ -29,11 +35,20 @@ vi.mock("./events/repository-handlers/utils/deleteRepositoryData.ts", () => ({
 vi.mock("./events/repository-handlers/actions/syncRepository.ts", () => ({
   syncRepository: vi.fn(() => Promise.resolve("synced")),
 }));
+vi.mock("./account-options/writeAccountOptions.ts", () => ({
+  saveAccountOptions: vi.fn(() => Promise.resolve()),
+  enableRepositorySync: vi.fn(() => Promise.resolve()),
+  removeRepositorySync: vi.fn(() => Promise.resolve()),
+  overwriteSyncRepository: vi.fn(() => Promise.resolve()),
+}));
 
 // the test setup loads the app, which already evaluated resyncOrg with the real
 // syncs: only a fresh copy of the router imports the mocks
 vi.resetModules();
 const { default: internalApiRouter } = await import("./internalApi.ts");
+// the router's copy: a refusal is recognised by its class
+const { AccountOptionsWriteRefusalError } =
+  await import("./account-options/AccountOptionsWriteRefusalError.ts");
 
 const secret = "internal-secret";
 const authorized = { authorization: `Bearer ${secret}` };
@@ -644,5 +659,273 @@ describe("POST /org/member-role", () => {
     });
 
     expect(response).toEqual({ status: 500, body: { error: "Forbidden" } });
+  });
+});
+
+describe("account options", () => {
+  const org = { _id: 1, login: "reviewflow", installationId: 77 };
+  const user = { _id: 5, login: "someone", installationId: 9 };
+  const changedBy = { id: 7, login: "chris" };
+  const storedChangedBy = {
+    id: 7,
+    login: "chris",
+    at: expect.any(Date),
+    via: "webapp",
+  };
+
+  const post = (app: express.Express, path: string, body: unknown) =>
+    callApp(app, {
+      method: "POST",
+      url: `/api/internal/account/options${path}`,
+      headers: authorized,
+      body,
+    });
+
+  it("rejects a request without the secret", async () => {
+    const { app } = createApp({ org });
+
+    const response = await callApp(app, {
+      method: "POST",
+      url: "/api/internal/account/options",
+      body: { accountId: 1, options: {}, changedBy },
+    });
+
+    expect(response.status).toBe(401);
+    expect(saveAccountOptions).not.toHaveBeenCalled();
+  });
+
+  describe("POST /account/options", () => {
+    it.each([
+      ["accountId", { options: {}, changedBy }],
+      ["changedBy", { accountId: 1, options: {} }],
+      ["changedBy.login", { accountId: 1, options: {}, changedBy: { id: 7 } }],
+    ])("rejects a missing %s", async (_field, body) => {
+      const { app } = createApp({ org });
+
+      const response = await post(app, "", body);
+
+      expect(response).toEqual({
+        status: 400,
+        body: { error: "Invalid accountId or changedBy" },
+      });
+      expect(saveAccountOptions).not.toHaveBeenCalled();
+    });
+
+    it("rejects invalid options with the reason", async () => {
+      const { app } = createApp({ org });
+
+      const response = await post(app, "", {
+        accountId: 1,
+        options: { cleanTitle: "yes" },
+        changedBy,
+      });
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({
+        error: expect.stringMatching(/^Invalid options: `cleanTitle`/),
+      });
+      expect(saveAccountOptions).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["an unknown account", {}],
+      ["an org without installation", { org: { _id: 1, login: "reviewflow" } }],
+      ["a suspended org", { org: { ...org, status: "suspended" } }],
+    ])("answers not found for %s", async (_case, accounts) => {
+      const { app, auth } = createApp(accounts);
+
+      const response = await post(app, "", {
+        accountId: 1,
+        options: {},
+        changedBy,
+      });
+
+      expect(response).toEqual({
+        status: 404,
+        body: { error: "Reviewflow is not installed for this account" },
+      });
+      expect(auth).not.toHaveBeenCalled();
+      expect(saveAccountOptions).not.toHaveBeenCalled();
+    });
+
+    it("saves the options of an org with its installation octokit", async () => {
+      const { app, auth } = createApp({ org });
+
+      const response = await post(app, "", {
+        accountId: 1,
+        options: { requiresReviewRequest: true },
+        changedBy,
+      });
+
+      expect(response.status).toBe(204);
+      expect(auth).toHaveBeenCalledWith(77);
+      expect(saveAccountOptions).toHaveBeenCalledWith({
+        mongoStores: expect.anything(),
+        octokit: installationOctokit,
+        accountId: 1,
+        accountType: "Organization",
+        options: {
+          autoAssignToCreator: true,
+          cleanTitle: true,
+          lintPullRequestTitleWithConventionalCommit: false,
+          requiresReviewRequest: true,
+        },
+        changedBy: storedChangedBy,
+      });
+    });
+
+    it("saves the options of a personal account", async () => {
+      const { app, auth } = createApp({ user });
+
+      const response = await post(app, "", {
+        accountId: 5,
+        options: {},
+        changedBy,
+      });
+
+      expect(response.status).toBe(204);
+      expect(auth).toHaveBeenCalledWith(9);
+      expect(saveAccountOptions).toHaveBeenCalledWith(
+        expect.objectContaining({ accountId: 5, accountType: "User" }),
+      );
+    });
+
+    it("answers a refused save with its status and reason", async () => {
+      vi.mocked(saveAccountOptions).mockRejectedValueOnce(
+        new AccountOptionsWriteRefusalError(
+          409,
+          "GitHub refused to commit acme/settings: Repository rule violations found",
+        ),
+      );
+      const { app } = createApp({ org });
+
+      const response = await post(app, "", {
+        accountId: 1,
+        options: {},
+        changedBy,
+      });
+
+      expect(response).toEqual({
+        status: 409,
+        body: {
+          error:
+            "GitHub refused to commit acme/settings: Repository rule violations found",
+        },
+      });
+    });
+  });
+
+  describe("POST /account/options/repository-sync", () => {
+    it("rejects a missing repositoryId", async () => {
+      const { app } = createApp({ org });
+
+      const response = await post(app, "/repository-sync", {
+        accountId: 1,
+        changedBy,
+      });
+
+      expect(response.status).toBe(400);
+      expect(enableRepositorySync).not.toHaveBeenCalled();
+      expect(removeRepositorySync).not.toHaveBeenCalled();
+    });
+
+    it("enables the sync with the installation octokit", async () => {
+      const { app, auth } = createApp({ org });
+
+      const response = await post(app, "/repository-sync", {
+        accountId: 1,
+        repositoryId: 42,
+        changedBy,
+      });
+
+      expect(response.status).toBe(204);
+      expect(auth).toHaveBeenCalledWith(77);
+      expect(enableRepositorySync).toHaveBeenCalledWith({
+        mongoStores: expect.anything(),
+        octokit: installationOctokit,
+        accountId: 1,
+        accountType: "Organization",
+        repositoryId: 42,
+        changedBy: storedChangedBy,
+      });
+    });
+
+    it("disables the sync for a null repositoryId", async () => {
+      const { app, auth } = createApp({ org });
+
+      const response = await post(app, "/repository-sync", {
+        accountId: 1,
+        repositoryId: null,
+        changedBy,
+      });
+
+      expect(response.status).toBe(204);
+      expect(removeRepositorySync).toHaveBeenCalledWith(expect.anything(), 1);
+      expect(enableRepositorySync).not.toHaveBeenCalled();
+      expect(auth).not.toHaveBeenCalled();
+    });
+
+    it("answers not found when the account has no installation", async () => {
+      const { app } = createApp({ user: { _id: 5, login: "someone" } });
+
+      const response = await post(app, "/repository-sync", {
+        accountId: 5,
+        repositoryId: 42,
+        changedBy,
+      });
+
+      expect(response.status).toBe(404);
+      expect(enableRepositorySync).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("POST /account/options/repository-sync/overwrite", () => {
+    it("rejects a missing changedBy", async () => {
+      const { app } = createApp({ org });
+
+      const response = await post(app, "/repository-sync/overwrite", {
+        accountId: 1,
+      });
+
+      expect(response.status).toBe(400);
+      expect(overwriteSyncRepository).not.toHaveBeenCalled();
+    });
+
+    it("overwrites the repository with the installation octokit", async () => {
+      const { app, auth } = createApp({ org });
+
+      const response = await post(app, "/repository-sync/overwrite", {
+        accountId: 1,
+        changedBy,
+      });
+
+      expect(response.status).toBe(204);
+      expect(auth).toHaveBeenCalledWith(77);
+      expect(overwriteSyncRepository).toHaveBeenCalledWith({
+        mongoStores: expect.anything(),
+        octokit: installationOctokit,
+        accountId: 1,
+      });
+    });
+
+    it("answers a refusal with its status and reason", async () => {
+      vi.mocked(overwriteSyncRepository).mockRejectedValueOnce(
+        new AccountOptionsWriteRefusalError(
+          409,
+          "The options are not synced with a repository",
+        ),
+      );
+      const { app } = createApp({ org });
+
+      const response = await post(app, "/repository-sync/overwrite", {
+        accountId: 1,
+        changedBy,
+      });
+
+      expect(response).toEqual({
+        status: 409,
+        body: { error: "The options are not synced with a repository" },
+      });
+    });
   });
 });

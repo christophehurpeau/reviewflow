@@ -1,6 +1,19 @@
+import type { AccountOptionsChangedBy, AccountType } from "@reviewflow/core";
+import { isOrgInstallationActive } from "@reviewflow/core";
 import type { NextFunction, Request, Response, Router } from "express";
 import express from "express";
 import type { Probot } from "probot";
+import { AccountOptionsWriteRefusalError } from "./account-options/AccountOptionsWriteRefusalError.ts";
+import {
+  parseAccountOptionsInput,
+  resolveAccountOptionsInput,
+} from "./account-options/accountOptionsInput.ts";
+import {
+  enableRepositorySync,
+  overwriteSyncRepository,
+  removeRepositorySync,
+  saveAccountOptions,
+} from "./account-options/writeAccountOptions.ts";
 import type { AppContext } from "./context/AppContext.ts";
 import { getExistingAccountContext } from "./context/accountContext.ts";
 import { resyncOrg } from "./events/account-handlers/actions/resyncOrg.ts";
@@ -30,6 +43,20 @@ const isNotFound = (error: unknown): boolean =>
   error.status === 404;
 
 type OrgMemberRole = "admin" | "member";
+
+interface InstalledAccount {
+  type: AccountType;
+  installationId: number;
+}
+
+/** who asked for the write in the webapp, checked there as an owner of the account */
+const readChangedBy = (value: unknown): AccountOptionsChangedBy | undefined => {
+  if (typeof value !== "object" || value === null) return undefined;
+  const id = readNumber("id" in value ? value.id : undefined);
+  const login = readString("login" in value ? value.login : undefined);
+  if (!id || !login) return undefined;
+  return { id, login, at: new Date(), via: "webapp" };
+};
 
 export default function internalApiRouter(
   probot: Probot,
@@ -188,6 +215,128 @@ export default function internalApiRouter(
       res.status(200).json({ role });
     })().catch(next);
   });
+
+  const findInstalledAccount = async (
+    accountId: number,
+  ): Promise<InstalledAccount | undefined> => {
+    const org = await mongoStores.orgs.findByKey(accountId);
+    if (org) {
+      return org.installationId && isOrgInstallationActive(org)
+        ? { type: "Organization", installationId: org.installationId }
+        : undefined;
+    }
+    const user = await mongoStores.users.findByKey(accountId);
+    return user?.installationId
+      ? { type: "User", installationId: user.installationId }
+      : undefined;
+  };
+
+  const runAccountOptionsWrite = (
+    res: Response,
+    next: NextFunction,
+    write: () => Promise<void>,
+  ): void => {
+    write()
+      .then(() => {
+        res.status(204).end();
+      })
+      .catch((error: unknown) => {
+        if (error instanceof AccountOptionsWriteRefusalError) {
+          res.status(error.status).json({ error: error.message });
+          return;
+        }
+        next(error);
+      });
+  };
+
+  const notInstalledError = "Reviewflow is not installed for this account";
+
+  router.post("/account/options", (req, res, next) => {
+    const accountId = readNumber(req.body?.accountId);
+    const changedBy = readChangedBy(req.body?.changedBy);
+    if (!accountId || !changedBy) {
+      res.status(400).json({ error: "Invalid accountId or changedBy" });
+      return;
+    }
+    const parsed = parseAccountOptionsInput(req.body?.options);
+    if (!parsed.valid) {
+      res.status(400).json({ error: `Invalid options: ${parsed.reason}` });
+      return;
+    }
+
+    runAccountOptionsWrite(res, next, async () => {
+      const account = await findInstalledAccount(accountId);
+      if (!account) {
+        throw new AccountOptionsWriteRefusalError(404, notInstalledError);
+      }
+      const octokit = await probot.auth(account.installationId);
+      const options = await resolveAccountOptionsInput(octokit, parsed.input);
+      await saveAccountOptions({
+        mongoStores,
+        octokit,
+        accountId,
+        accountType: account.type,
+        options,
+        changedBy,
+      });
+    });
+  });
+
+  router.post("/account/options/repository-sync", (req, res, next) => {
+    const accountId = readNumber(req.body?.accountId);
+    const changedBy = readChangedBy(req.body?.changedBy);
+    const repositoryId =
+      req.body?.repositoryId === null
+        ? null
+        : readNumber(req.body?.repositoryId);
+    if (!accountId || !changedBy || repositoryId === undefined) {
+      res
+        .status(400)
+        .json({ error: "Invalid accountId, repositoryId or changedBy" });
+      return;
+    }
+
+    runAccountOptionsWrite(res, next, async () => {
+      if (repositoryId === null) {
+        await removeRepositorySync(mongoStores, accountId);
+        return;
+      }
+      const account = await findInstalledAccount(accountId);
+      if (!account) {
+        throw new AccountOptionsWriteRefusalError(404, notInstalledError);
+      }
+      const octokit = await probot.auth(account.installationId);
+      await enableRepositorySync({
+        mongoStores,
+        octokit,
+        accountId,
+        accountType: account.type,
+        repositoryId,
+        changedBy,
+      });
+    });
+  });
+
+  router.post(
+    "/account/options/repository-sync/overwrite",
+    (req, res, next) => {
+      const accountId = readNumber(req.body?.accountId);
+      const changedBy = readChangedBy(req.body?.changedBy);
+      if (!accountId || !changedBy) {
+        res.status(400).json({ error: "Invalid accountId or changedBy" });
+        return;
+      }
+
+      runAccountOptionsWrite(res, next, async () => {
+        const account = await findInstalledAccount(accountId);
+        if (!account) {
+          throw new AccountOptionsWriteRefusalError(404, notInstalledError);
+        }
+        const octokit = await probot.auth(account.installationId);
+        await overwriteSyncRepository({ mongoStores, octokit, accountId });
+      });
+    },
+  );
 
   router.post("/slack/org-installed", (req, res, next) => {
     const orgId = readNumber(req.body?.orgId);

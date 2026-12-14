@@ -1,0 +1,680 @@
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import type {
+  AccountOptionsChangedBy,
+  AccountOptionsDocument,
+} from "@reviewflow/core";
+import type { TestMongoStores } from "@reviewflow/core/tests";
+import type { AccountOptions } from "@reviewflow/modules";
+import { serializeAccountOptionsFile } from "@reviewflow/modules";
+import { computeGitBlobSha } from "./gitBlobSha.ts";
+import type { AccountOptionsOctokit } from "./syncRepositoryGithub.ts";
+
+vi.mock("../context/accountContext.ts", () => ({
+  reloadAccountOptions: vi.fn(() => Promise.resolve()),
+}));
+
+// the test setup loads the app, which already evaluated the real account
+// context: only fresh copies import the mock
+vi.resetModules();
+const { reloadAccountOptions } = await import("../context/accountContext.ts");
+const { createTestMongoStores } = await import("@reviewflow/core/tests");
+const {
+  enableRepositorySync,
+  overwriteSyncRepository,
+  removeRepositorySync,
+  saveAccountOptions,
+} = await import("./writeAccountOptions.ts");
+
+const accountId = 1;
+const repositoryId = 100;
+
+let stores: TestMongoStores;
+
+beforeAll(async () => {
+  stores = await createTestMongoStores();
+});
+
+afterAll(async () => {
+  await stores.dispose();
+});
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  await Promise.all([
+    stores.accountOptions.deleteMany({}),
+    stores.db.collection("repositories").deleteMany({}),
+  ]);
+  await stores.repositories.insertOne({
+    _id: repositoryId,
+    account: { id: accountId, login: "acme", type: "Organization" },
+    fullName: "acme/settings",
+    emoji: "",
+    settings: { defaultBranch: "main" },
+  });
+});
+
+const changedBy: AccountOptionsChangedBy = {
+  id: 7,
+  login: "owner",
+  at: new Date("2026-12-01T00:00:00Z"),
+  via: "webapp",
+};
+
+const previousOptions: AccountOptions = {
+  autoAssignToCreator: true,
+  cleanTitle: true,
+  lintPullRequestTitleWithConventionalCommit: false,
+  requiresReviewRequest: false,
+};
+
+const newOptions: AccountOptions = {
+  ...previousOptions,
+  requiresReviewRequest: true,
+};
+
+const newContent = serializeAccountOptionsFile(newOptions);
+const newBlobSha = computeGitBlobSha(newContent);
+
+const unsyncedDocument = (options = previousOptions) => ({
+  _id: accountId,
+  accountType: "Organization" as const,
+  options,
+  changedBy: { ...changedBy, via: "migration" as const },
+});
+
+const syncedDocument = (
+  repositorySync: Partial<
+    NonNullable<AccountOptionsDocument["repositorySync"]>
+  > = {},
+) => ({
+  ...unsyncedDocument(),
+  repositorySync: {
+    repository: { id: repositoryId, name: "settings" },
+    blobSha: "stored-blob",
+    commitSha: "stored-commit",
+    ...repositorySync,
+  },
+});
+
+const notFound = (): Error =>
+  Object.assign(new Error("Not Found"), { status: 404 });
+
+interface FakeGithubOptions {
+  repository?: Partial<{
+    id: number;
+    private: boolean;
+    owner: { id: number; login: string };
+  }> | null;
+  /** `null`: no file, `"directory"`: a directory has the file's path */
+  fileBlobSha?: string | null;
+  commitError?: { status: number; message: string };
+  onCommit?: () => Promise<void>;
+}
+
+const createGithub = ({
+  repository = {},
+  fileBlobSha = "stored-blob",
+  commitError,
+  onCommit,
+}: FakeGithubOptions = {}) => {
+  const get = vi.fn(() =>
+    repository === null
+      ? Promise.reject(notFound())
+      : Promise.resolve({
+          data: {
+            id: repositoryId,
+            name: "settings",
+            private: true,
+            default_branch: "main",
+            owner: { id: accountId, login: "acme" },
+            ...repository,
+          },
+        }),
+  );
+  const getContent = vi.fn(() => {
+    if (fileBlobSha === null) return Promise.reject(notFound());
+    if (fileBlobSha === "directory") return Promise.resolve({ data: [] });
+    return Promise.resolve({ data: { type: "file", sha: fileBlobSha } });
+  });
+  const createOrUpdateFileContents = vi.fn(
+    async ({ content }: { content: string }) => {
+      await onCommit?.();
+      if (commitError) {
+        throw Object.assign(new Error(commitError.message), {
+          status: commitError.status,
+        });
+      }
+      return {
+        data: {
+          content: {
+            sha: computeGitBlobSha(Buffer.from(content, "base64").toString()),
+          },
+          commit: { sha: "new-commit" },
+        },
+      };
+    },
+  );
+  const listCommits = vi.fn(() =>
+    Promise.resolve({ data: [{ sha: "file-commit" }] }),
+  );
+  const octokit = {
+    rest: {
+      repos: { get, getContent, createOrUpdateFileContents, listCommits },
+      users: { getByUsername: vi.fn() },
+    },
+  } as unknown as AccountOptionsOctokit;
+  return { octokit, get, getContent, createOrUpdateFileContents, listCommits };
+};
+
+const save = (octokit: AccountOptionsOctokit, options = newOptions) =>
+  saveAccountOptions({
+    mongoStores: stores,
+    octokit,
+    accountId,
+    accountType: "Organization",
+    options,
+    changedBy,
+  });
+
+const storedDocument = () => stores.accountOptions.findByKey(accountId);
+
+describe("saveAccountOptions", () => {
+  it("stores the options of an account without document", async () => {
+    const { octokit, createOrUpdateFileContents } = createGithub();
+
+    await save(octokit);
+
+    const stored = await storedDocument();
+    expect(stored).toMatchObject({
+      _id: accountId,
+      accountType: "Organization",
+      options: newOptions,
+      changedBy,
+    });
+    expect(createOrUpdateFileContents).not.toHaveBeenCalled();
+    expect(reloadAccountOptions).toHaveBeenCalledWith(accountId);
+  });
+
+  it("stores the options without committing when the sync is disabled", async () => {
+    const disabled = { reason: "acme/settings is public", at: new Date() };
+    await stores.accountOptions.insertOne(syncedDocument({ disabled }));
+    const { octokit, createOrUpdateFileContents } = createGithub();
+
+    await save(octokit);
+
+    const document = await storedDocument();
+    expect(document?.options).toEqual(newOptions);
+    expect(document?.repositorySync?.disabled).toEqual(disabled);
+    expect(createOrUpdateFileContents).not.toHaveBeenCalled();
+    expect(reloadAccountOptions).toHaveBeenCalledWith(accountId);
+  });
+
+  it("commits the file over the stored blob, then stores the options", async () => {
+    let pendingDuringCommit: unknown;
+    const { octokit, createOrUpdateFileContents } = createGithub({
+      onCommit: async () => {
+        const stored = await storedDocument();
+        pendingDuringCommit = stored?.repositorySync?.pending;
+      },
+    });
+    await stores.accountOptions.insertOne(syncedDocument());
+
+    await save(octokit);
+
+    expect(createOrUpdateFileContents).toHaveBeenCalledWith({
+      owner: "acme",
+      repo: "settings",
+      path: "reviewflow.json",
+      message: "chore: update reviewflow options",
+      content: Buffer.from(newContent).toString("base64"),
+      branch: "main",
+      sha: "stored-blob",
+    });
+    expect(pendingDuringCommit).toEqual({
+      blobSha: newBlobSha,
+      options: newOptions,
+      changedBy,
+    });
+    const document = await storedDocument();
+    expect(document?.options).toEqual(newOptions);
+    expect(document?.changedBy).toEqual(changedBy);
+    expect(document?.repositorySync).toEqual({
+      repository: { id: repositoryId, name: "settings" },
+      blobSha: newBlobSha,
+      commitSha: "new-commit",
+    });
+    expect(reloadAccountOptions).toHaveBeenCalledWith(accountId);
+  });
+
+  it("stores the options without a commit when the file would not change", async () => {
+    await stores.accountOptions.insertOne(
+      syncedDocument({ blobSha: newBlobSha }),
+    );
+    const { octokit, createOrUpdateFileContents } = createGithub();
+
+    await save(octokit);
+
+    expect(createOrUpdateFileContents).not.toHaveBeenCalled();
+    const stored = await storedDocument();
+    expect(stored?.options).toEqual(newOptions);
+  });
+
+  it.each([
+    [409, "reviewflow.json does not match stored-blob"],
+    [422, "Repository rule violations found"],
+  ])(
+    "refuses the save with GitHub's reason when it answers %i, and clears pending",
+    async (status, message) => {
+      await stores.accountOptions.insertOne(syncedDocument());
+      const { octokit } = createGithub({ commitError: { status, message } });
+
+      const saving = save(octokit);
+
+      await expect(saving).rejects.toMatchObject({
+        status: 409,
+        message: `GitHub refused to commit acme/settings: ${message}`,
+      });
+      const document = await storedDocument();
+      expect(document?.options).toEqual(previousOptions);
+      expect(document?.repositorySync?.pending).toBeUndefined();
+      expect(document?.repositorySync?.blobSha).toBe("stored-blob");
+      expect(reloadAccountOptions).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps pending when the commit fails for another reason: it may have happened", async () => {
+    await stores.accountOptions.insertOne(syncedDocument());
+    const { octokit } = createGithub({
+      commitError: { status: 502, message: "Bad Gateway" },
+    });
+
+    await expect(save(octokit)).rejects.toThrow("Bad Gateway");
+
+    const stored = await storedDocument();
+    expect(stored?.repositorySync?.pending?.blobSha).toBe(newBlobSha);
+  });
+
+  it("completes a pending write the file holds before saving", async () => {
+    const pendingOptions: AccountOptions = {
+      ...previousOptions,
+      cleanTitle: "conventionalCommit",
+    };
+    const pendingChangedBy = { ...changedBy, login: "other-owner" };
+    await stores.accountOptions.insertOne(
+      syncedDocument({
+        pending: {
+          blobSha: "pending-blob",
+          options: pendingOptions,
+          changedBy: pendingChangedBy,
+        },
+      }),
+    );
+    const { octokit, createOrUpdateFileContents, listCommits } = createGithub({
+      fileBlobSha: "pending-blob",
+      commitError: { status: 409, message: "conflict" },
+    });
+
+    await expect(save(octokit)).rejects.toMatchObject({ status: 409 });
+
+    expect(createOrUpdateFileContents).toHaveBeenCalledWith(
+      expect.objectContaining({ sha: "pending-blob" }),
+    );
+    expect(listCommits).toHaveBeenCalledWith(
+      expect.objectContaining({ sha: "main", path: "reviewflow.json" }),
+    );
+    const document = await storedDocument();
+    expect(document?.options).toEqual(pendingOptions);
+    expect(document?.changedBy).toEqual(pendingChangedBy);
+    expect(document?.repositorySync).toMatchObject({
+      blobSha: "pending-blob",
+      commitSha: "file-commit",
+    });
+    expect(document?.repositorySync?.pending).toBeUndefined();
+  });
+
+  it("drops a pending write the file does not hold", async () => {
+    await stores.accountOptions.insertOne(
+      syncedDocument({
+        pending: {
+          blobSha: "pending-blob",
+          options: { ...previousOptions, cleanTitle: false },
+          changedBy,
+        },
+      }),
+    );
+    const { octokit, createOrUpdateFileContents } = createGithub();
+
+    await save(octokit);
+
+    expect(createOrUpdateFileContents).toHaveBeenCalledWith(
+      expect.objectContaining({ sha: "stored-blob" }),
+    );
+    const document = await storedDocument();
+    expect(document?.options).toEqual(newOptions);
+    expect(document?.repositorySync?.pending).toBeUndefined();
+  });
+
+  it("refuses the save while the file diverged", async () => {
+    await stores.accountOptions.insertOne(
+      syncedDocument({
+        divergence: { reason: "pushed by a member", at: new Date() },
+      }),
+    );
+    const { octokit, createOrUpdateFileContents } = createGithub();
+
+    await expect(save(octokit)).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining("pushed by a member"),
+    });
+    expect(createOrUpdateFileContents).not.toHaveBeenCalled();
+    const stored = await storedDocument();
+    expect(stored?.options).toEqual(previousOptions);
+  });
+
+  it.each([
+    [
+      "transferred to another account",
+      { owner: { id: 2, login: "other" } },
+      "other/settings no longer belongs to the account",
+    ],
+    ["made public", { private: false }, "acme/settings is public"],
+    [
+      "deleted or out of the installation",
+      null,
+      "acme/settings no longer exists or reviewflow cannot access it",
+    ],
+    [
+      "replaced by another repository of the same name",
+      { id: 101 },
+      "acme/settings no longer exists or reviewflow cannot access it",
+    ],
+  ])(
+    "disables the sync and refuses the save when the repository was %s",
+    async (_case, repository, reason) => {
+      await stores.accountOptions.insertOne(syncedDocument());
+      const { octokit, createOrUpdateFileContents } = createGithub({
+        repository,
+      });
+
+      await expect(save(octokit)).rejects.toMatchObject({
+        status: 409,
+        message: `The repository sync was disabled: ${reason}`,
+      });
+
+      const document = await storedDocument();
+      expect(document?.repositorySync?.disabled?.reason).toBe(reason);
+      expect(document?.options).toEqual(previousOptions);
+      expect(createOrUpdateFileContents).not.toHaveBeenCalled();
+    },
+  );
+
+  it("disables the sync when the stored repository moved to another account", async () => {
+    await stores.repositories.partialUpdateByKey(repositoryId, {
+      $set: { account: { id: 2, login: "other", type: "Organization" } },
+    });
+    await stores.accountOptions.insertOne(syncedDocument());
+    const { octokit, get } = createGithub();
+
+    await expect(save(octokit)).rejects.toMatchObject({ status: 409 });
+
+    expect(get).not.toHaveBeenCalled();
+    const stored = await storedDocument();
+    expect(stored?.repositorySync?.disabled?.reason).toBe(
+      "settings is no longer a repository of the account",
+    );
+  });
+});
+
+describe("enableRepositorySync", () => {
+  const enable = (octokit: AccountOptionsOctokit, id = repositoryId) =>
+    enableRepositorySync({
+      mongoStores: stores,
+      octokit,
+      accountId,
+      accountType: "Organization",
+      repositoryId: id,
+      changedBy,
+    });
+
+  it("creates the file with the stored options", async () => {
+    await stores.accountOptions.insertOne(unsyncedDocument(newOptions));
+    const { octokit, createOrUpdateFileContents } = createGithub({
+      fileBlobSha: null,
+    });
+
+    await enable(octokit);
+
+    expect(createOrUpdateFileContents).toHaveBeenCalledWith(
+      expect.not.objectContaining({ sha: expect.anything() }),
+    );
+    expect(createOrUpdateFileContents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: Buffer.from(newContent).toString("base64"),
+        branch: "main",
+      }),
+    );
+    const stored = await storedDocument();
+    expect(stored?.repositorySync).toEqual({
+      repository: { id: repositoryId, name: "settings" },
+      blobSha: newBlobSha,
+      commitSha: "new-commit",
+    });
+  });
+
+  it("overwrites an existing file and restarts a diverged or disabled sync", async () => {
+    await stores.accountOptions.insertOne({
+      ...syncedDocument({
+        divergence: { reason: "invalid file", at: new Date() },
+        disabled: { reason: "acme/settings is public", at: new Date() },
+      }),
+      options: newOptions,
+    });
+    const { octokit, createOrUpdateFileContents } = createGithub({
+      fileBlobSha: "file-blob",
+    });
+
+    await enable(octokit);
+
+    expect(createOrUpdateFileContents).toHaveBeenCalledWith(
+      expect.objectContaining({ sha: "file-blob" }),
+    );
+    const stored = await storedDocument();
+    expect(stored?.repositorySync).toEqual({
+      repository: { id: repositoryId, name: "settings" },
+      blobSha: newBlobSha,
+      commitSha: "new-commit",
+    });
+  });
+
+  it("stores the default options of an account without document", async () => {
+    const { octokit } = createGithub({ fileBlobSha: null });
+
+    await enable(octokit);
+
+    const document = await storedDocument();
+    expect(document?.options).toEqual({
+      autoAssignToCreator: true,
+      cleanTitle: true,
+      lintPullRequestTitleWithConventionalCommit: false,
+      requiresReviewRequest: false,
+    });
+    expect(document?.changedBy).toEqual(changedBy);
+    expect(document?.repositorySync?.repository.id).toBe(repositoryId);
+  });
+
+  it("refuses a repository of another account", async () => {
+    await stores.repositories.insertOne({
+      _id: 200,
+      account: { id: 2, login: "other", type: "Organization" },
+      fullName: "other/settings",
+      emoji: "",
+      settings: { defaultBranch: "main" },
+    });
+    const { octokit, get } = createGithub();
+
+    await expect(enable(octokit, 200)).rejects.toMatchObject({ status: 404 });
+    await expect(enable(octokit, 300)).rejects.toMatchObject({ status: 404 });
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["public", { private: false }, "acme/settings is public"],
+    [
+      "owned by another account on GitHub",
+      { owner: { id: 2, login: "other" } },
+      "other/settings no longer belongs to the account",
+    ],
+  ])("refuses a repository %s", async (_case, repository, reason) => {
+    const { octokit, createOrUpdateFileContents } = createGithub({
+      repository,
+    });
+
+    await expect(enable(octokit)).rejects.toMatchObject({
+      status: 400,
+      message: `Cannot sync the options with this repository: ${reason}`,
+    });
+    expect(createOrUpdateFileContents).not.toHaveBeenCalled();
+    const stored = await storedDocument();
+    expect(stored).toBeUndefined();
+  });
+
+  it("refuses a protected branch with GitHub's reason, without syncing", async () => {
+    await stores.accountOptions.insertOne(unsyncedDocument());
+    const { octokit } = createGithub({
+      commitError: { status: 409, message: "Repository rule violations found" },
+    });
+
+    await expect(enable(octokit)).rejects.toMatchObject({
+      status: 409,
+      message:
+        "GitHub refused to commit acme/settings: Repository rule violations found",
+    });
+    const stored = await storedDocument();
+    expect(stored?.repositorySync).toBeUndefined();
+  });
+});
+
+describe("removeRepositorySync", () => {
+  it("stops the sync and keeps the options", async () => {
+    await stores.accountOptions.insertOne(syncedDocument());
+
+    await removeRepositorySync(stores, accountId);
+
+    const document = await storedDocument();
+    expect(document?.repositorySync).toBeUndefined();
+    expect(document?.options).toEqual(previousOptions);
+  });
+
+  it("does nothing for an account without document", async () => {
+    await expect(removeRepositorySync(stores, accountId)).resolves.toBe(
+      undefined,
+    );
+  });
+});
+
+describe("overwriteSyncRepository", () => {
+  const overwrite = (octokit: AccountOptionsOctokit) =>
+    overwriteSyncRepository({ mongoStores: stores, octokit, accountId });
+
+  it("writes the stored options over the file at head and clears the divergence", async () => {
+    await stores.accountOptions.insertOne({
+      ...syncedDocument({
+        divergence: { reason: "invalid file", at: new Date() },
+      }),
+      options: newOptions,
+    });
+    const { octokit, createOrUpdateFileContents } = createGithub({
+      fileBlobSha: "diverged-blob",
+    });
+
+    await overwrite(octokit);
+
+    expect(createOrUpdateFileContents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sha: "diverged-blob",
+        content: Buffer.from(newContent).toString("base64"),
+      }),
+    );
+    const document = await storedDocument();
+    expect(document?.repositorySync).toEqual({
+      repository: { id: repositoryId, name: "settings" },
+      blobSha: newBlobSha,
+      commitSha: "new-commit",
+    });
+    expect(document?.options).toEqual(newOptions);
+    expect(reloadAccountOptions).toHaveBeenCalledWith(accountId);
+  });
+
+  it("recreates a removed file", async () => {
+    await stores.accountOptions.insertOne(
+      syncedDocument({ divergence: { reason: "removed", at: new Date() } }),
+    );
+    const { octokit, createOrUpdateFileContents } = createGithub({
+      fileBlobSha: null,
+    });
+
+    await overwrite(octokit);
+
+    expect(createOrUpdateFileContents).toHaveBeenCalledWith(
+      expect.not.objectContaining({ sha: expect.anything() }),
+    );
+    const stored = await storedDocument();
+    expect(stored?.repositorySync?.divergence).toBeUndefined();
+  });
+
+  it("keeps the divergence when GitHub refuses the commit", async () => {
+    const divergence = { reason: "invalid file", at: new Date() };
+    await stores.accountOptions.insertOne(syncedDocument({ divergence }));
+    const { octokit } = createGithub({
+      fileBlobSha: "diverged-blob",
+      commitError: { status: 409, message: "Repository rule violations found" },
+    });
+
+    await expect(overwrite(octokit)).rejects.toMatchObject({ status: 409 });
+    const stored = await storedDocument();
+    expect(stored?.repositorySync?.divergence).toEqual(divergence);
+  });
+
+  it("refuses when a directory has the file's path", async () => {
+    await stores.accountOptions.insertOne(syncedDocument());
+    const { octokit, createOrUpdateFileContents } = createGithub({
+      fileBlobSha: "directory",
+    });
+
+    await expect(overwrite(octokit)).rejects.toMatchObject({
+      status: 409,
+      message: "reviewflow.json is not a file in acme/settings",
+    });
+    expect(createOrUpdateFileContents).not.toHaveBeenCalled();
+  });
+
+  it("refuses an account without sync", async () => {
+    await stores.accountOptions.insertOne(unsyncedDocument());
+    const { octokit } = createGithub();
+
+    await expect(overwrite(octokit)).rejects.toMatchObject({
+      status: 409,
+      message: "The options are not synced with a repository",
+    });
+  });
+
+  it("refuses a disabled sync", async () => {
+    await stores.accountOptions.insertOne(
+      syncedDocument({
+        disabled: { reason: "acme/settings is public", at: new Date() },
+      }),
+    );
+    const { octokit, createOrUpdateFileContents } = createGithub();
+
+    await expect(overwrite(octokit)).rejects.toMatchObject({ status: 409 });
+    expect(createOrUpdateFileContents).not.toHaveBeenCalled();
+  });
+});
