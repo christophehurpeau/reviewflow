@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.15.0](https://github.com/christophehurpeau/reviewflow/compare/v7.14.1...v7.15.0) (2026-12-15)
+
+### Features
+
+* edit account options from the webapp server
+* refuse archived repositories in account options and record when the sync was last known equal
+* store account options per account instead of in the code configs
+
+### Bug Fixes
+
+* read auto-approve authors' logins from GitHub by id
+
 ## [7.13.0](https://github.com/christophehurpeau/reviewflow/compare/v7.12.0...v7.13.0) (2026-12-12)
 
 ### Features

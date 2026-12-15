@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.15.0](https://github.com/christophehurpeau/reviewflow/compare/v7.14.1...v7.15.0) (2026-12-15)
+
+### Features
+
+* apply account options pushed to the sync repository
+* refuse archived repositories in account options and record when the sync was last known equal
+* store account options per account instead of in the code configs
+* write account options through the bot's internal api
+
+### Bug Fixes
+
+* read auto-approve authors' logins from GitHub by id
+
+Version bump for dependency: @reviewflow/core
+Version bump for dependency: @reviewflow/modules
+
+
 ## [7.14.0](https://github.com/christophehurpeau/reviewflow/compare/v7.13.0...v7.14.0) (2026-12-13)
 
 ### Features

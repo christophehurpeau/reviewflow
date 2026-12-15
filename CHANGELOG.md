@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.15.0](https://github.com/christophehurpeau/reviewflow/compare/v7.14.1...v7.15.0) (2026-12-15)
+
+### Features
+
+* apply account options pushed to the sync repository
+* edit account options from the webapp server
+* refuse archived repositories in account options and record when the sync was last known equal
+* store account options per account instead of in the code configs
+* **webapp:** edit account options and their repository sync
+* write account options through the bot's internal api
+
+### Bug Fixes
+
+* read auto-approve authors' logins from GitHub by id
+* **webapp:** word the code config apart from the account options, and wait for the options modal to show in stories
+
+### Performance Improvements
+
+* **sdk:** parse impacts bindings in a worker thread, abortable
+
 ## [7.14.1](https://github.com/christophehurpeau/reviewflow/compare/v7.14.0...v7.14.1) (2026-12-13)
 
 ### Bug Fixes
