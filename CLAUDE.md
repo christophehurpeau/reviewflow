@@ -32,6 +32,14 @@ reverse proxy) and for deployment.
 `core` is node-only; `modules` builds for both node and browser, which is why
 anything the webapp needs must live there and not in `core`.
 
+Six account options (`AccountOptions` in `modules`) are not in the code
+configs: they are stored per account (`accountOptions` store), edited in the
+webapp by the account's owners, and optionally synced both ways with
+`reviewflow.json` in a private repository of the account. The bot is their only
+writer. Repositories, teams and authors in them are stored by id, the name for
+display only. `core`'s `accountOptionsMigration.ts` is a frozen snapshot of the
+values they had in code: never update it.
+
 "The app" means `@reviewflow/app` (`packages/app`, published for `npx`, which
 embeds the `app-expo` web export at pack time), never the webapp. Every
 package is named `@reviewflow/<directory>`. The app family (`app`,

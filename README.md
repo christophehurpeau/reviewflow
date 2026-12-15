@@ -31,6 +31,13 @@ reviewflow runs at
 in with GitHub to configure your organizations, repositories and Slack
 notifications, and follow your pull requests.
 
+An account's owners (an organization's GitHub owners, or you for your personal
+account) set its pull request options there: assigning the creator, cleaning
+and linting titles, requiring a review request, and approving on a label. They
+can keep them in sync, both ways, with a `reviewflow.json` file in a private
+repository of the account. Labels, teams and review rules still come from
+reviewflow's code ([packages/core/src/accountConfigs](packages/core/src/accountConfigs)).
+
 <h3>Review pull requests locally: the app</h3>
 
 [@reviewflow/app](packages/app) is where you review a GitHub pull request
