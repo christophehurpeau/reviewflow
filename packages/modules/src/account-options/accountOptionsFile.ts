@@ -329,7 +329,10 @@ export interface AccountOptionsKnownRefs {
   repositories: RepositoryRef[];
   /** the org's teams; none for a personal account */
   teams: TeamRef[];
-  /** the accounts the caller looked up for the logins written without an id */
+  /**
+   * the accounts the caller read from GitHub: by id for the authors written
+   * with one, by login for the others
+   */
   users: UserRef[];
 }
 
@@ -337,7 +340,10 @@ export type ResolveAccountOptionsFileResult =
   | {
       resolved: true;
       options: AccountOptions;
-      /** an entry had no id: writing the options back records it */
+      /**
+       * an entry had no id, or an author's login is not GitHub's: writing the
+       * options back records it
+       */
       hasResolvedNames: boolean;
     }
   | { resolved: false; reason: string };
@@ -348,9 +354,8 @@ const isSameName = (a: string, b: string): boolean =>
 /**
  * Turns the file into options: an entry with an id is matched by its id, its
  * name refreshed from `known`; an entry with a name only is looked up by name.
- * A repository or team id that is not in `known` is refused, as is a name
- * matching nothing. A user id is kept as written: GitHub is the only one to
- * know every account.
+ * An id that is not in `known` is refused, as is a name matching nothing. An
+ * author's login is GitHub's, read by its id: the file's may be stale or false.
  */
 export const resolveAccountOptionsFile = (
   file: AccountOptionsFile,
@@ -391,7 +396,13 @@ export const resolveAccountOptionsFile = (
   const resolveUser = (entry: UserRefInFile): UserRef => {
     if (entry.id !== undefined) {
       const byId = known.users.find(({ id }) => id === entry.id);
-      return { id: entry.id, login: byId?.login ?? entry.login };
+      if (!byId) {
+        throw new InvalidFileError(
+          `no account has the id ${entry.id} (\`${entry.login}\`)`,
+        );
+      }
+      if (byId.login !== entry.login) hasResolvedNames = true;
+      return { id: byId.id, login: byId.login };
     }
     const byLogin = known.users.find(({ login }) =>
       isSameName(login, entry.login),

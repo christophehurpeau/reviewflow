@@ -2,12 +2,14 @@ import { ACCOUNT_OPTIONS_FILE_PATH } from "@reviewflow/modules";
 import type { OrgMembershipOctokit } from "../utils/github/readOrgMemberRole.ts";
 import type {
   AccountOptionsOctokit,
+  GithubAccountByIdOctokit,
   RepositoryParams,
   SyncRepositoryOnGithub,
 } from "./syncRepositoryGithub.ts";
 import { isNotFound, toParams } from "./syncRepositoryGithub.ts";
 
-export interface SyncRepositoryPushOctokit extends OrgMembershipOctokit {
+export interface SyncRepositoryPushOctokit
+  extends OrgMembershipOctokit, GithubAccountByIdOctokit {
   rest: OrgMembershipOctokit["rest"] &
     AccountOptionsOctokit["rest"] & {
       repos: AccountOptionsOctokit["rest"]["repos"] & {

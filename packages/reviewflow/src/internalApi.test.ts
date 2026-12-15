@@ -799,6 +799,31 @@ describe("account options", () => {
       );
     });
 
+    it("refuses an author id GitHub does not know, naming it", async () => {
+      const { app, auth } = createApp({ org });
+      const request = vi.fn(() =>
+        Promise.reject(Object.assign(new Error("Not Found"), { status: 404 })),
+      );
+      auth.mockResolvedValueOnce({ request });
+
+      const response = await post(app, "", {
+        accountId: 1,
+        options: {
+          autoApproveLabel: { authors: [{ id: 404, login: "renovate[bot]" }] },
+        },
+        changedBy,
+      });
+
+      expect(request).toHaveBeenCalledWith("GET /user/{account_id}", {
+        account_id: 404,
+      });
+      expect(response).toEqual({
+        status: 400,
+        body: { error: "No GitHub account has the id 404 (`renovate[bot]`)" },
+      });
+      expect(saveAccountOptions).not.toHaveBeenCalled();
+    });
+
     it("answers a refused save with its status and reason", async () => {
       vi.mocked(saveAccountOptions).mockRejectedValueOnce(
         new AccountOptionsWriteRefusalError(

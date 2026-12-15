@@ -21,7 +21,11 @@ import { readOrgMemberRole } from "../utils/github/readOrgMemberRole.ts";
 import { AccountOptionsWriteRefusalError } from "./AccountOptionsWriteRefusalError.ts";
 import { withAccountOptionsLock } from "./accountOptionsLock.ts";
 import type { SyncRepositoryOnGithub } from "./syncRepositoryGithub.ts";
-import { isNotFound, readOptionsFileBlobSha } from "./syncRepositoryGithub.ts";
+import {
+  isNotFound,
+  readGithubAccountById,
+  readOptionsFileBlobSha,
+} from "./syncRepositoryGithub.ts";
 import type {
   OptionsFileAtCommit,
   SyncRepositoryPushOctokit,
@@ -183,20 +187,34 @@ interface AccountRefs {
   archivedRepositoryIds: ReadonlySet<number>;
 }
 
-/** a login GitHub does not know is left out: resolving it then fails */
+const readAuthorAccounts = (
+  octokit: SyncRepositoryPushOctokit,
+  file: AccountOptionsFile,
+): Promise<(UserRef | undefined)[]> => {
+  const authors = file.autoApproveLabel?.authors ?? [];
+  const ids = new Set<number>();
+  const loginsWithoutId = new Set<string>();
+  for (const { id, login } of authors) {
+    if (id === undefined) loginsWithoutId.add(login);
+    else ids.add(id);
+  }
+  return Promise.all([
+    ...[...ids].map((id) => readGithubAccountById(octokit, id)),
+    ...[...loginsWithoutId].map((login) => lookUpLogin(octokit, login)),
+  ]);
+};
+
+/** an id or a login GitHub does not know is left out: resolving it then fails */
 const readAccountRefs = async (
   { mongoStores, octokit, document }: AccountPushContext,
   file: AccountOptionsFile,
 ): Promise<AccountRefs> => {
-  const loginsWithoutId = (file.autoApproveLabel?.authors ?? [])
-    .filter((author) => author.id === undefined)
-    .map((author) => author.login);
   const [repositories, teams, users] = await Promise.all([
     mongoStores.repositories.findAll({ "account.id": document._id }),
     document.accountType === "Organization"
       ? mongoStores.orgTeams.findAll({ "org.id": document._id })
       : Promise.resolve([]),
-    Promise.all(loginsWithoutId.map((login) => lookUpLogin(octokit, login))),
+    readAuthorAccounts(octokit, file),
   ]);
   return {
     known: {
@@ -342,11 +360,11 @@ const writeResolvedIdsBack = async (
     });
   } catch (error) {
     if (!(error instanceof AccountOptionsWriteRefusalError)) throw error;
-    // the options are applied: only the ids are missing from the file, and
-    // the next write of the options adds them
+    // the options are applied: only ids are missing from the file, or logins
+    // stale, and the next write of the options fixes them
     context.log.warn(
       { accountId: context.document._id, reason: error.message },
-      "could not write the resolved ids back to reviewflow.json",
+      "could not write the resolved ids and logins back to reviewflow.json",
     );
   }
 };

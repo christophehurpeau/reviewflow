@@ -154,6 +154,7 @@ interface FakeGithubOptions {
   changedFiles?: string[];
   headSha?: string;
   role?: "admin" | "member" | null;
+  /** the accounts GitHub knows, by login */
   logins?: Record<string, number>;
 }
 
@@ -162,7 +163,7 @@ const createGithub = ({
   changedFiles = ["reviewflow.json"],
   headSha = "after",
   role = "admin",
-  logins = {},
+  logins = { "renovate[bot]": renovateId },
 }: FakeGithubOptions = {}) => {
   const getContent = vi.fn(({ ref }: { ref: string }) => {
     const content = files[ref];
@@ -205,10 +206,21 @@ const createGithub = ({
       ? Promise.reject(notFound())
       : Promise.resolve({ data: { id, login: username } });
   });
+  const request = vi.fn(
+    (route: string, { account_id }: { account_id: number }) => {
+      const login = Object.keys(logins).find(
+        (key) => logins[key] === account_id,
+      );
+      return login === undefined
+        ? Promise.reject(notFound())
+        : Promise.resolve({ data: { id: account_id, login } });
+    },
+  );
   const getRef = vi.fn(() =>
     Promise.resolve({ data: { object: { sha: headSha } } }),
   );
   const octokit = {
+    request,
     rest: {
       repos: {
         get: vi.fn(),
@@ -229,6 +241,7 @@ const createGithub = ({
     createOrUpdateFileContents,
     getMembershipForUser,
     getRef,
+    request,
   };
 };
 
@@ -504,6 +517,13 @@ describe("handleSyncRepositoryPush", () => {
       JSON.stringify({ autoApproveLabel: { authors: [{ login: "ghost" }] } }),
       "reviewflow.json is invalid: no account has the login `ghost`",
     ],
+    [
+      "referencing an account id GitHub does not know",
+      JSON.stringify({
+        autoApproveLabel: { authors: [{ id: 404, login: "renovate[bot]" }] },
+      }),
+      "reviewflow.json is invalid: no account has the id 404 (`renovate[bot]`)",
+    ],
   ])(
     "records a divergence with the commit and keeps the options for a file %s",
     async (_, content, reason) => {
@@ -631,6 +651,51 @@ describe("handleSyncRepositoryPush", () => {
       syncedAt: expect.any(Date),
     });
     expect(reloadAccountOptions).toHaveBeenCalledWith(accountId);
+  });
+
+  it("replaces a login written with an id by GitHub's, then writes it back", async () => {
+    await stores.accountOptions.insertOne(syncedDocument());
+    const content = JSON.stringify({
+      autoApproveLabel: { authors: [{ id: renovateId, login: "owner" }] },
+    });
+    const { octokit, request, createOrUpdateFileContents } = createGithub({
+      files: { after: content, main: content },
+    });
+
+    await receivePush(octokit);
+
+    expect(request).toHaveBeenCalledWith("GET /user/{account_id}", {
+      account_id: renovateId,
+    });
+    const resolved: AccountOptions = {
+      ...storedOptions,
+      autoApproveLabel: {
+        authors: [{ id: renovateId, login: "renovate[bot]" }],
+      },
+    };
+    const resolvedContent = serializeAccountOptionsFile(resolved);
+    expect(createOrUpdateFileContents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: Buffer.from(resolvedContent).toString("base64"),
+        sha: computeGitBlobSha(content),
+      }),
+    );
+    const document = await storedDocument();
+    expect(document?.options).toEqual(resolved);
+    expect(document?.repositorySync?.blobSha).toBe(
+      computeGitBlobSha(resolvedContent),
+    );
+  });
+
+  it("does not write back a file whose authors hold GitHub's logins", async () => {
+    await stores.accountOptions.insertOne(syncedDocument());
+    const { octokit, createOrUpdateFileContents } = createGithub();
+
+    await receivePush(octokit);
+
+    expect(createOrUpdateFileContents).not.toHaveBeenCalled();
+    const document = await storedDocument();
+    expect(document?.options).toEqual(pushedOptions);
   });
 
   it("keeps the applied options when GitHub refuses the ids written back", async () => {

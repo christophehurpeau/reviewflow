@@ -4,25 +4,42 @@ import {
   parseAccountOptionsInput,
   resolveAccountOptionsInput,
 } from "./accountOptionsInput.ts";
-import type { AccountOptionsOctokit } from "./syncRepositoryGithub.ts";
+import type {
+  AccountOptionsOctokit,
+  GithubAccountByIdOctokit,
+} from "./syncRepositoryGithub.ts";
+
+interface GithubAccount {
+  id: number;
+  login: string;
+}
+
+const foundOrNotFound = (account: GithubAccount | undefined) =>
+  account
+    ? Promise.resolve({ data: account })
+    : Promise.reject(Object.assign(new Error("Not Found"), { status: 404 }));
 
 const createOctokit = (
-  accounts: Record<string, { id: number; login: string }>,
+  accounts: GithubAccount[],
 ): {
-  octokit: AccountOptionsOctokit;
+  octokit: AccountOptionsOctokit & GithubAccountByIdOctokit;
   getByUsername: ReturnType<typeof vi.fn>;
+  request: ReturnType<typeof vi.fn>;
 } => {
-  const getByUsername = vi.fn(({ username }: { username: string }) => {
-    const account = accounts[username];
-    return account
-      ? Promise.resolve({ data: account })
-      : Promise.reject(Object.assign(new Error("Not Found"), { status: 404 }));
-  });
+  const getByUsername = vi.fn(({ username }: { username: string }) =>
+    foundOrNotFound(accounts.find(({ login }) => login === username)),
+  );
+  const request = vi.fn(
+    (route: string, { account_id }: { account_id: number }) =>
+      foundOrNotFound(accounts.find(({ id }) => id === account_id)),
+  );
   return {
     octokit: {
+      request,
       rest: { users: { getByUsername } },
-    } as unknown as AccountOptionsOctokit,
+    } as unknown as AccountOptionsOctokit & GithubAccountByIdOctokit,
     getByUsername,
+    request,
   };
 };
 
@@ -60,9 +77,10 @@ describe("parseAccountOptionsInput", () => {
 
 describe("resolveAccountOptionsInput", () => {
   it("looks up the id of an author sent as a login", async () => {
-    const { octokit, getByUsername } = createOctokit({
-      "renovate[bot]": { id: 29_139_614, login: "renovate[bot]" },
-    });
+    const { octokit, getByUsername } = createOctokit([
+      { id: 29_139_614, login: "renovate[bot]" },
+      { id: 7, login: "chris" },
+    ]);
 
     const options = await resolveAccountOptionsInput(
       octokit,
@@ -85,7 +103,7 @@ describe("resolveAccountOptionsInput", () => {
   });
 
   it("refuses a login no GitHub account has", async () => {
-    const { octokit } = createOctokit({});
+    const { octokit } = createOctokit([]);
 
     const resolving = resolveAccountOptionsInput(
       octokit,
@@ -99,8 +117,44 @@ describe("resolveAccountOptionsInput", () => {
     });
   });
 
+  it("replaces the login sent with an id by the one GitHub has for it", async () => {
+    const { octokit, request } = createOctokit([
+      { id: 29_139_614, login: "renovate[bot]" },
+    ]);
+
+    const options = await resolveAccountOptionsInput(
+      octokit,
+      parse({
+        autoApproveLabel: { authors: [{ id: 29_139_614, login: "chris" }] },
+      }),
+    );
+
+    expect(request).toHaveBeenCalledWith("GET /user/{account_id}", {
+      account_id: 29_139_614,
+    });
+    expect(options.autoApproveLabel).toEqual({
+      authors: [{ id: 29_139_614, login: "renovate[bot]" }],
+    });
+  });
+
+  it("refuses an id no GitHub account has, naming it", async () => {
+    const { octokit } = createOctokit([]);
+
+    await expect(
+      resolveAccountOptionsInput(
+        octokit,
+        parse({
+          autoApproveLabel: { authors: [{ id: 404, login: "renovate[bot]" }] },
+        }),
+      ),
+    ).rejects.toMatchObject({
+      status: 400,
+      message: "No GitHub account has the id 404 (`renovate[bot]`)",
+    });
+  });
+
   it("refuses a repository without id", async () => {
-    const { octokit } = createOctokit({});
+    const { octokit } = createOctokit([]);
 
     await expect(
       resolveAccountOptionsInput(
@@ -116,7 +170,7 @@ describe("resolveAccountOptionsInput", () => {
   });
 
   it("keeps the repositories and teams sent with their id", async () => {
-    const { octokit } = createOctokit({});
+    const { octokit } = createOctokit([]);
 
     const options = await resolveAccountOptionsInput(
       octokit,

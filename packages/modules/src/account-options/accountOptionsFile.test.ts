@@ -221,7 +221,7 @@ describe("resolveAccountOptionsFile", () => {
         repositories: [{ id: aquastats.id, name: "other" }],
         commitAuthorsTeams: [{ id: devs.id, name: "developers" }],
       },
-      autoApproveLabel: { authors: [{ id: renovate.id, login: "old-login" }] },
+      autoApproveLabel: { authors: [renovate] },
     });
 
     expect(
@@ -241,14 +241,16 @@ describe("resolveAccountOptionsFile", () => {
     });
   });
 
-  test("keeps a user id it was given no account for", () => {
+  test("gives an author with an id the login GitHub has for it, to write back", () => {
     const file = parseFile({
-      autoApproveLabel: { authors: [renovate] },
+      autoApproveLabel: { authors: [{ id: renovate.id, login: "chris" }] },
     });
 
-    expect(resolveAccountOptionsFile(file, known)).toEqual({
+    expect(
+      resolveAccountOptionsFile(file, { ...known, users: [renovate] }),
+    ).toEqual({
       resolved: true,
-      hasResolvedNames: false,
+      hasResolvedNames: true,
       options: {
         ...defaultAccountOptions,
         autoApproveLabel: { authors: [renovate] },
@@ -282,6 +284,10 @@ describe("resolveAccountOptionsFile", () => {
     [
       { autoApproveLabel: { authors: [{ login: "nobody" }] } },
       "no account has the login `nobody`",
+    ],
+    [
+      { autoApproveLabel: { authors: [renovate] } },
+      "no account has the id 29139614 (`renovate[bot]`)",
     ],
   ])("refuses an entry it cannot resolve: %j", (json, reason) => {
     expect(resolveAccountOptionsFile(parseFile(json), known)).toEqual({

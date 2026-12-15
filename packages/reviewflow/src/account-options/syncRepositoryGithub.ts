@@ -1,4 +1,5 @@
 import type { Repository } from "@reviewflow/core";
+import type { UserRef } from "@reviewflow/modules";
 import { ACCOUNT_OPTIONS_FILE_PATH } from "@reviewflow/modules";
 import { AccountOptionsWriteRefusalError } from "./AccountOptionsWriteRefusalError.ts";
 
@@ -15,6 +16,11 @@ interface GithubRepository {
 
 // not an interface: octokit's parameters carry an index signature
 export type RepositoryParams = Record<"owner" | "repo", string>;
+
+interface GithubAccount {
+  id: bigint | number;
+  login: string;
+}
 
 export interface AccountOptionsOctokit {
   rest: {
@@ -48,7 +54,7 @@ export interface AccountOptionsOctokit {
     users: {
       getByUsername: (params: {
         username: string;
-      }) => Promise<{ data: { id: bigint | number; login: string } }>;
+      }) => Promise<{ data: GithubAccount }>;
     };
   };
 }
@@ -75,6 +81,29 @@ const readStatus = (error: unknown): number | undefined =>
 
 export const isNotFound = (error: unknown): boolean =>
   readStatus(error) === 404;
+
+export interface GithubAccountByIdOctokit {
+  request: (
+    route: "GET /user/{account_id}",
+    params: { account_id: number },
+  ) => Promise<{ data: GithubAccount }>;
+}
+
+/** `undefined` when GitHub has no account with this id */
+export const readGithubAccountById = async (
+  octokit: GithubAccountByIdOctokit,
+  id: number,
+): Promise<UserRef | undefined> => {
+  try {
+    const { data } = await octokit.request("GET /user/{account_id}", {
+      account_id: id,
+    });
+    return { id: Number(data.id), login: data.login };
+  } catch (error) {
+    if (isNotFound(error)) return undefined;
+    throw error;
+  }
+};
 
 export const toParams = (
   repository: SyncRepositoryOnGithub,

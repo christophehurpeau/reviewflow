@@ -10,7 +10,11 @@ import type {
 } from "@reviewflow/modules";
 import { parseAccountOptionsFile } from "@reviewflow/modules";
 import { AccountOptionsWriteRefusalError } from "./AccountOptionsWriteRefusalError.ts";
-import type { AccountOptionsOctokit } from "./syncRepositoryGithub.ts";
+import type {
+  AccountOptionsOctokit,
+  GithubAccountByIdOctokit,
+} from "./syncRepositoryGithub.ts";
+import { readGithubAccountById } from "./syncRepositoryGithub.ts";
 
 export type ParseAccountOptionsInputResult =
   | { valid: true; input: AccountOptionsFile }
@@ -74,25 +78,42 @@ const lookUpLogin = async (
   }
 };
 
+type AuthorsOctokit = AccountOptionsOctokit & GithubAccountByIdOctokit;
+
+const lookUpId = async (
+  octokit: GithubAccountByIdOctokit,
+  { id, login }: UserRef,
+): Promise<UserRef> => {
+  const account = await readGithubAccountById(octokit, id);
+  if (!account) {
+    throw new AccountOptionsWriteRefusalError(
+      400,
+      `No GitHub account has the id ${id} (\`${login}\`)`,
+    );
+  }
+  return account;
+};
+
 const resolveAuthors = (
-  octokit: AccountOptionsOctokit,
+  octokit: AuthorsOctokit,
   authors: UserRefInFile[],
 ): Promise<UserRef[]> =>
   Promise.all(
-    authors.map((author) =>
-      author.id === undefined
-        ? lookUpLogin(octokit, author.login)
-        : Promise.resolve({ id: author.id, login: author.login }),
+    authors.map(({ id, login }) =>
+      id === undefined
+        ? lookUpLogin(octokit, login)
+        : lookUpId(octokit, { id, login }),
     ),
   );
 
 /**
  * Repositories and teams come with their id, checked by the webapp server
- * against the account's. An author may come as a login only: GitHub gives its
- * id, and an unknown login refuses the save.
+ * against the account's. An author's login is read from GitHub, by its id when
+ * it has one, the sent login being only display: an unknown id or login
+ * refuses the save.
  */
 export const resolveAccountOptionsInput = async (
-  octokit: AccountOptionsOctokit,
+  octokit: AuthorsOctokit,
   input: AccountOptionsFile,
 ): Promise<AccountOptions> => {
   const options: AccountOptions = {
