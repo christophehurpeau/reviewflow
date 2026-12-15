@@ -1,4 +1,5 @@
 import type { MongoStores } from "@reviewflow/core";
+import { checkSyncRepositoryFile } from "../../../account-options/checkSyncRepositoryFile.ts";
 import { getExistingAccountContext } from "../../../context/accountContext.ts";
 import type { OctokitPaginate, OctokitRestCompat } from "../../../octokit";
 import { syncOrg } from "./syncOrg.ts";
@@ -12,7 +13,7 @@ interface InstallationOctokit {
 /**
  * Members, teams and the account context cached here, all at once: the teams
  * cached per account context are otherwise refreshed only by the membership
- * webhooks.
+ * webhooks. A change of the options file missed meanwhile records a divergence.
  */
 export const resyncOrg = async (
   mongoStores: MongoStores,
@@ -40,4 +41,6 @@ export const resyncOrg = async (
   });
   await accountContext?.updateGithubTeamMembers();
   await accountContext?.slack.pruneRemovedMembers();
+
+  await checkSyncRepositoryFile({ mongoStores, octokit, accountId: org.id });
 };

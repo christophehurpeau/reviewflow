@@ -1,4 +1,5 @@
 import type { MongoStores, User } from "@reviewflow/core";
+import { checkSyncRepositoryFile } from "../../../account-options/checkSyncRepositoryFile.ts";
 import { releaseStaleLogin } from "../../../context/syncAccountLogin.ts";
 import type { OctokitRestCompat } from "../../../octokit";
 
@@ -7,6 +8,7 @@ interface UserInfo {
   id: number;
 }
 
+/** a change of the options file missed meanwhile records a divergence */
 export const syncUser = async (
   mongoStores: MongoStores,
   github: OctokitRestCompat,
@@ -19,6 +21,12 @@ export const syncUser = async (
     login: userInfo.login,
     type: "User",
     installationId,
+  });
+
+  await checkSyncRepositoryFile({
+    mongoStores,
+    octokit: { rest: github },
+    accountId: userInfo.id,
   });
 
   return user;

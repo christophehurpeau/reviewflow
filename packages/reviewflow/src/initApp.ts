@@ -35,8 +35,10 @@ import protectionChanged from "./events/repository-handlers/protectionChanged.ts
 import repoArchivedOrUnarchived from "./events/repository-handlers/repoArchivedOrUnarchived.ts";
 import repoDeleted from "./events/repository-handlers/repoDeleted.ts";
 import repoEdited from "./events/repository-handlers/repoEdited.ts";
+import repoPublicized from "./events/repository-handlers/repoPublicized.ts";
 import repoRenamed from "./events/repository-handlers/repoRenamed.ts";
 import repoTransferred from "./events/repository-handlers/repoTransferred.ts";
+import syncRepositoryPushed from "./events/repository-handlers/syncRepositoryPushed.ts";
 
 export default function initApp(app: Probot, appContext: AppContext): void {
   // Installation
@@ -63,6 +65,7 @@ export default function initApp(app: Probot, appContext: AppContext): void {
   repoTransferred(app, appContext);
   repoDeleted(app, appContext);
   repoArchivedOrUnarchived(app, appContext);
+  repoPublicized(app, appContext);
 
   // Label
   /* https://docs.github.com/en/webhooks/webhook-events-and-payloads#label */
@@ -72,6 +75,7 @@ export default function initApp(app: Probot, appContext: AppContext): void {
   /* https://docs.github.com/en/developers/webhooks-and-events/webhooks/webhook-events-and-payloads#push */
   pushHandler(app, appContext);
   pushInvalidatesMergeable(app, appContext);
+  syncRepositoryPushed(app, appContext);
 
   // Commit
   /* https://docs.github.com/en/developers/webhooks-and-events/webhooks/webhook-events-and-payloads#commit_comment */

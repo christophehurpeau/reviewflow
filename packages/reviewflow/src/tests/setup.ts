@@ -155,6 +155,7 @@ export const initializeProbotApp = async ({
           accountType: "Organization",
           options: fixturesAccountOptions,
         }),
+      findAll: () => Promise.resolve([]),
       ...accountOptions,
     },
   };

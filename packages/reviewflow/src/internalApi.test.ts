@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import type { Probot } from "probot";
+import { checkSyncRepositoryFile } from "./account-options/checkSyncRepositoryFile.ts";
 import {
   enableRepositorySync,
   overwriteSyncRepository,
@@ -34,6 +35,9 @@ vi.mock("./events/repository-handlers/utils/deleteRepositoryData.ts", () => ({
 }));
 vi.mock("./events/repository-handlers/actions/syncRepository.ts", () => ({
   syncRepository: vi.fn(() => Promise.resolve("synced")),
+}));
+vi.mock("./account-options/checkSyncRepositoryFile.ts", () => ({
+  checkSyncRepositoryFile: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("./account-options/writeAccountOptions.ts", () => ({
   saveAccountOptions: vi.fn(() => Promise.resolve()),
@@ -199,6 +203,11 @@ describe("POST /sync/org", () => {
       installationOctokit.paginate,
       { id: 1, login: "reviewflow" },
     );
+    expect(checkSyncRepositoryFile).toHaveBeenCalledWith({
+      mongoStores: expect.anything(),
+      octokit: installationOctokit,
+      accountId: 1,
+    });
   });
 
   it("refreshes the cached teams of the account context", async () => {

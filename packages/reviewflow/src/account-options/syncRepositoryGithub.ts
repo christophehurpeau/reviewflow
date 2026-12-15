@@ -13,7 +13,7 @@ interface GithubRepository {
 }
 
 // not an interface: octokit's parameters carry an index signature
-type RepositoryParams = Record<"owner" | "repo", string>;
+export type RepositoryParams = Record<"owner" | "repo", string>;
 
 export interface AccountOptionsOctokit {
   rest: {
@@ -72,9 +72,12 @@ const readStatus = (error: unknown): number | undefined =>
     ? error.status
     : undefined;
 
-const isNotFound = (error: unknown): boolean => readStatus(error) === 404;
+export const isNotFound = (error: unknown): boolean =>
+  readStatus(error) === 404;
 
-const toParams = (repository: SyncRepositoryOnGithub): RepositoryParams => ({
+export const toParams = (
+  repository: SyncRepositoryOnGithub,
+): RepositoryParams => ({
   owner: repository.owner,
   repo: repository.name,
 });

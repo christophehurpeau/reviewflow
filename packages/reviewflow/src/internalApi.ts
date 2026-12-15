@@ -21,6 +21,7 @@ import { syncUser } from "./events/account-handlers/actions/syncUser.ts";
 import { syncRepository } from "./events/repository-handlers/actions/syncRepository.ts";
 import { deleteRepositoryData } from "./events/repository-handlers/utils/deleteRepositoryData.ts";
 import { hasInternalApiSecret } from "./internalApiSecret.ts";
+import { readOrgMemberRole } from "./utils/github/readOrgMemberRole.ts";
 
 /**
  * Server to server routes for the webapp server: it holds no github app
@@ -35,14 +36,6 @@ const readNumber = (value: unknown): number | undefined => {
 
 const readString = (value: unknown): string | undefined =>
   typeof value === "string" && value !== "" ? value : undefined;
-
-const isNotFound = (error: unknown): boolean =>
-  typeof error === "object" &&
-  error !== null &&
-  "status" in error &&
-  error.status === 404;
-
-type OrgMemberRole = "admin" | "member";
 
 interface InstalledAccount {
   type: AccountType;
@@ -180,9 +173,6 @@ export default function internalApiRouter(
     })().catch(next);
   });
 
-  // read live from github on every call: it gates org-wide settings, and the
-  // synced members carry no role. GitHub reads the membership by login, which
-  // another account can hold since: the role counts only for `userId`
   router.post("/org/member-role", (req, res, next) => {
     const orgId = readNumber(req.body?.orgId);
     const userId = readNumber(req.body?.userId);
@@ -200,17 +190,11 @@ export default function internalApiRouter(
       }
 
       const octokit = await probot.auth(org.installationId);
-      const role = await octokit.rest.orgs
-        .getMembershipForUser({ org: org.login, username: userLogin })
-        .then(({ data }): OrgMemberRole | null => {
-          if (data.state !== "active") return null;
-          if (Number(data.user?.id) !== userId) return null;
-          return data.role === "admin" ? "admin" : "member";
-        })
-        .catch((error: unknown) => {
-          if (isNotFound(error)) return null;
-          throw error;
-        });
+      const role = await readOrgMemberRole(octokit, {
+        orgLogin: org.login,
+        userId,
+        userLogin,
+      });
 
       res.status(200).json({ role });
     })().catch(next);

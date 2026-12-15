@@ -5,6 +5,7 @@ import {
   describe,
   expect,
   test,
+  vi,
 } from "vitest";
 import type { TestMongoStores } from "@reviewflow/core/tests";
 import { createTestMongoStores } from "@reviewflow/core/tests";
@@ -226,5 +227,61 @@ describe("syncUser", () => {
 
     expect(await storedUserLogin(6)).toBe("dev");
     expect(await storedUserLogin(5)).toBe("dev~stale-5");
+  });
+
+  test("records a divergence when the options file changed without a push applied", async () => {
+    await stores.accountOptions.deleteMany({});
+    await stores.repositories.insertOne({
+      _id: 100,
+      account: { id: 6, login: "dev", type: "User" },
+      fullName: "dev/settings",
+      emoji: "",
+      settings: { defaultBranch: "main" },
+    });
+    await stores.accountOptions.insertOne({
+      _id: 6,
+      accountType: "User",
+      options: {
+        autoAssignToCreator: true,
+        cleanTitle: true,
+        lintPullRequestTitleWithConventionalCommit: false,
+        requiresReviewRequest: false,
+      },
+      changedBy: { id: 6, login: "dev", at: new Date(), via: "webapp" },
+      repositorySync: {
+        repository: { id: 100, name: "settings" },
+        blobSha: "stored-blob",
+        commitSha: "stored-commit",
+      },
+    });
+    const github = {
+      repos: {
+        get: vi.fn(() =>
+          Promise.resolve({
+            data: {
+              id: 100,
+              name: "settings",
+              private: true,
+              default_branch: "main",
+              owner: { id: 6, login: "dev" },
+            },
+          }),
+        ),
+        getContent: vi.fn(() =>
+          Promise.resolve({ data: { type: "file", sha: "other-blob" } }),
+        ),
+        listCommits: vi.fn(() =>
+          Promise.resolve({ data: [{ sha: "file-commit" }] }),
+        ),
+      },
+    } as unknown as OctokitRestCompat;
+
+    await syncUser(stores, github, 50, { id: 6, login: "dev" });
+
+    const document = await stores.accountOptions.findByKey(6);
+    expect(document?.repositorySync?.divergence).toMatchObject({
+      commitSha: "file-commit",
+    });
+    await stores.accountOptions.deleteMany({});
   });
 });

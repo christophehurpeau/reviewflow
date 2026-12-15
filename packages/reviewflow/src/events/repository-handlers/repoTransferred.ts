@@ -1,4 +1,5 @@
 import type { Probot } from "probot";
+import { disableSyncsWithRepository } from "../../account-options/syncRepositoryPush.ts";
 import type { AppContext } from "../../context/AppContext.ts";
 import { deleteRepoContext } from "../../context/repoContext.ts";
 import { createRepositoryHandler } from "./utils/createRepositoryHandler.ts";
@@ -26,6 +27,14 @@ export default function repoTransferred(
         repoName: repo.name,
         fullName: repo.full_name,
         account: accountContext.accountEmbed,
+      });
+
+      // kept for the new owner: a late event must not disable a sync it
+      // enabled since
+      await disableSyncsWithRepository(appContext.mongoStores, {
+        repositoryId: repo.id,
+        reason: `${repo.full_name} was transferred to another account`,
+        keptAccountId: accountContext.accountEmbed.id,
       });
     },
   );
