@@ -27,7 +27,7 @@ import { OrgMergeBySections } from "./OrgMergeBySections.tsx";
 import { PersonalTokensPolicySection } from "./PersonalTokensPolicySection.tsx";
 
 const configRepoUrl =
-  "https://github.com/christophehurpeau/reviewflow/blob/master/packages/reviewflow/src/accountConfigs";
+  "https://github.com/christophehurpeau/reviewflow/blob/main/packages/core/src/accountConfigs";
 
 /** everything but the login, which the screen has */
 export type OrgAccountOptionsProps = Omit<
@@ -121,7 +121,7 @@ function OrgSettingsContent({
   return (
     <View className="gap-l">
       <Columns>
-        <SettingsSection title="Account config">
+        <SettingsSection title="Code config">
           <Badge variant="solid.enabled">
             {orgSettings.hasCustomAccountConfig ? "custom" : "default"}
           </Badge>
@@ -130,6 +130,11 @@ function OrgSettingsContent({
               ? `${configRepoUrl}/${orgSettings.login}.ts`
               : `${configRepoUrl}/defaultConfig.ts`}
           </Code>
+          <Text className="text-sm text-muted">
+            Labels, teams, review groups and pull request rules come from
+            reviewflow&apos;s code. The options below do not: they are stored
+            for the organization and edited here by its owners.
+          </Text>
           <ActionButton
             expectedDurationMs={10_000}
             text="Force sync"

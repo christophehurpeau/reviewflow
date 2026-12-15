@@ -90,7 +90,7 @@ function EnableSyncForm({
         onValueChange={setRepositoryId}
       />
       <Text className="text-sm text-muted">
-        {`Syncing writes the current options to ${fileName}, replacing the file if there is one: its previous content stays in the git history. A public repository is refused.`}
+        {`Syncing writes the current options to ${fileName}, replacing the file if there is one: its previous content stays in the git history. A public or archived repository is refused.`}
       </Text>
       <View className="flex-row">
         <ActionButton

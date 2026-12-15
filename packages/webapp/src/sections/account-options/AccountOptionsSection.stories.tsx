@@ -154,9 +154,18 @@ export const VariantsStory: StoryObj<typeof meta> = {
 const editLabel = "Edit the options";
 const modalName = "Options of reviewflow";
 
+/**
+ * The modal is in the document before it shows: react-native-web mounts it at
+ * opacity 0 and fades it in from the next render, so nothing inside it is
+ * visible until then.
+ */
 async function openEditor(canvasElement: HTMLElement): Promise<HTMLElement> {
   await userEvent.click(within(canvasElement).getByLabelText(editLabel));
-  return screen.findByRole("dialog", { name: modalName });
+  const dialog = await screen.findByRole("dialog", { name: modalName });
+  await waitFor(async () => {
+    await expect(dialog).toBeVisible();
+  });
+  return dialog;
 }
 
 async function save(dialog: HTMLElement): Promise<void> {
