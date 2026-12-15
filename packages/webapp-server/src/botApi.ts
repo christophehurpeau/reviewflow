@@ -17,12 +17,13 @@ const errorCodeByStatus: Record<number, string> = {
   400: "BAD_REQUEST",
   401: "UNAUTHENTICATED",
   404: "NOT_FOUND",
+  409: "CONFLICT",
 };
 
-const postToBot = async (
-  path: string,
-  body: Record<string, number | string>,
-): Promise<Response> => {
+/** sent as json: the bot validates every field again */
+type BotApiBody = Record<string, unknown>;
+
+const postToBot = async (path: string, body: BotApiBody): Promise<Response> => {
   const secret = process.env.INTERNAL_API_SECRET;
   if (!secret) {
     throw new Error("Missing env variable: INTERNAL_API_SECRET");
@@ -56,7 +57,7 @@ const postToBot = async (
 
 export const callBotApi = async (
   path: string,
-  body: Record<string, number | string>,
+  body: BotApiBody,
 ): Promise<void> => {
   await postToBot(path, body);
 };
@@ -64,7 +65,7 @@ export const callBotApi = async (
 /** the caller types the answer: the bot is trusted, its json is not re-validated */
 export const callBotApiForJson = async <Result>(
   path: string,
-  body: Record<string, number | string>,
+  body: BotApiBody,
 ): Promise<Result> => {
   const response = await postToBot(path, body);
   return (await response.json()) as Result;
@@ -77,7 +78,7 @@ export const callBotApiForJson = async <Result>(
  */
 export const callBotApiBestEffort = async (
   path: string,
-  body: Record<string, number | string>,
+  body: BotApiBody,
 ): Promise<void> => {
   try {
     await callBotApi(path, body);

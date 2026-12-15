@@ -102,6 +102,19 @@ describe("callBotApi", () => {
     });
   });
 
+  it("maps a conflict to CONFLICT, keeping the bot's reason", async () => {
+    fetchMock.mockResolvedValue(
+      respond(409, { error: "GitHub refused to commit: protected branch" }),
+    );
+
+    await expect(
+      callBotApi("/account/options", { accountId: 1 }),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "GitHub refused to commit: protected branch",
+    });
+  });
+
   it("maps a rejected secret to UNAUTHENTICATED", async () => {
     fetchMock.mockResolvedValue(
       respond(401, { error: "Invalid internal api secret" }),

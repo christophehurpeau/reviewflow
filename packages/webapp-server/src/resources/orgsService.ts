@@ -13,6 +13,7 @@ import type {
   OrgSettings,
   OrgSlackStatus,
   OrgSummary,
+  OrgTeamOption,
   OrgsService,
   UserDmSettingsSummary,
 } from "@reviewflow/modules";
@@ -159,6 +160,16 @@ export const createOrgsService = (
               viewerIsOwner,
             }),
           }),
+      });
+    },
+
+    queryOrgTeams: async ({ orgId }, loggedInUser) => {
+      await requireOrgMember(mongoStores, orgId, loggedInUser);
+
+      return mongoStores.orgTeams.createQueryCollection({
+        criteria: { "org.id": orgId },
+        sort: { name: 1 },
+        transformer: ({ _id, name }): OrgTeamOption => ({ _id, name }),
       });
     },
 

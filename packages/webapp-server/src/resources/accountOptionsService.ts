@@ -1,0 +1,348 @@
+import type { AccountOptionsDocument, MongoStores } from "@reviewflow/core";
+import {
+  defaultAccountOptions,
+  parseAccountOptionsFile,
+} from "@reviewflow/modules";
+import type {
+  AccountOptionsAccountType,
+  AccountOptionsFile,
+  AccountOptionsInput,
+  AccountOptionsService,
+  AccountOptionsSummary,
+  RepositoryRef,
+  TeamRef,
+} from "@reviewflow/modules";
+import type { ServiceResource } from "liwi-resources-server";
+import { ResourcesServerError } from "liwi-resources-server";
+import type { ResourcesContext } from "../ResourcesContext.ts";
+import { callBotApi } from "../botApi.ts";
+import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
+import type { MembershipScopes } from "./membershipScopes.ts";
+import {
+  isOrgOwner,
+  requireAccount,
+  requireAuthenticatedUser,
+  requireOrgOwner,
+} from "./requireAuth.ts";
+import {
+  createScopedQuery,
+  matchNothing,
+  toScopeOrUndefined,
+} from "./scopedQuery.ts";
+import { withDefaultItem } from "./withDefaultItem.ts";
+
+type RepositorySync = NonNullable<AccountOptionsDocument["repositorySync"]>;
+
+const toRepositorySyncSummary = ({
+  repository,
+  commitSha,
+  divergence,
+  disabled,
+  pending,
+}: RepositorySync): AccountOptionsSummary["repositorySync"] => ({
+  repository,
+  commitSha,
+  divergence,
+  disabled,
+  pending: pending !== undefined,
+});
+
+const toSummary = (
+  {
+    _id,
+    accountType,
+    options,
+    changedBy,
+    repositorySync,
+  }: AccountOptionsDocument,
+  viewerCanEdit: boolean,
+): AccountOptionsSummary => ({
+  _id,
+  accountType,
+  options,
+  changedBy: { login: changedBy.login, at: changedBy.at, via: changedBy.via },
+  repositorySync: repositorySync && toRepositorySyncSummary(repositorySync),
+  viewerCanEdit,
+});
+
+const badRequest = (message: string): ResourcesServerError =>
+  new ResourcesServerError("BAD_REQUEST", message);
+
+const parseOptionsInput = (options: unknown): AccountOptionsFile => {
+  if (
+    typeof options !== "object" ||
+    options === null ||
+    Array.isArray(options)
+  ) {
+    throw badRequest("Invalid options: options must be an object");
+  }
+  const parsed = parseAccountOptionsFile(JSON.stringify(options));
+  if (!parsed.valid) throw badRequest(`Invalid options: ${parsed.reason}`);
+  return parsed.file;
+};
+
+interface NamedEntry {
+  id?: number;
+  name: string;
+}
+
+const requireIds = (
+  entries: NamedEntry[],
+  kind: "repository" | "team",
+): { id: number; name: string }[] =>
+  entries.map(({ id, name }) => {
+    if (id === undefined) throw badRequest(`The ${kind} \`${name}\` has no id`);
+    return { id, name };
+  });
+
+/** the current names, from the stores: a name sent by the client is display only */
+const replaceByKnown = <Ref extends { id: number }>(
+  entries: { id: number; name: string }[],
+  knownById: Map<number, Ref>,
+  refusal: (name: string) => string,
+): Ref[] =>
+  entries.map(({ id, name }) => {
+    const known = knownById.get(id);
+    if (!known) throw badRequest(refusal(name));
+    return known;
+  });
+
+const repositoryNameOf = (fullName: string): string =>
+  fullName.slice(fullName.indexOf("/") + 1);
+
+const findAccountRepositories = async (
+  mongoStores: MongoStores,
+  accountId: number,
+  ids: number[],
+): Promise<Map<number, RepositoryRef>> => {
+  if (ids.length === 0) return new Map();
+  const repositories = await mongoStores.repositories.findAll({
+    _id: { $in: [...new Set(ids)] },
+    "account.id": accountId,
+  });
+  return new Map(
+    repositories.map(({ _id, fullName }) => [
+      _id,
+      { id: _id, name: repositoryNameOf(fullName) },
+    ]),
+  );
+};
+
+const findOrgTeams = async (
+  mongoStores: MongoStores,
+  orgId: number,
+  ids: number[],
+): Promise<Map<number, TeamRef>> => {
+  if (ids.length === 0) return new Map();
+  const teams = await mongoStores.orgTeams.findAll({
+    _id: { $in: [...new Set(ids)] },
+    "org.id": orgId,
+  });
+  return new Map(teams.map(({ _id, name }) => [_id, { id: _id, name }]));
+};
+
+/**
+ * Repositories must be the account's and teams the org's: the bot trusts the
+ * ids it receives. Authors pass as sent, the bot resolving a login without id.
+ */
+const validateOptionsInput = async (
+  mongoStores: MongoStores,
+  accountId: number,
+  accountType: AccountOptionsAccountType,
+  file: AccountOptionsFile,
+): Promise<AccountOptionsInput> => {
+  const lint = file.lintPullRequestTitleWithConventionalCommit;
+  const lintSetting =
+    typeof lint === "boolean" ? lint : requireIds(lint, "repository");
+  const lintRepositories = typeof lintSetting === "boolean" ? [] : lintSetting;
+  const approveOnLabelRepositories = file.approveOnLabel
+    ? requireIds(file.approveOnLabel.repositories, "repository")
+    : [];
+  const commitAuthorsTeams = file.approveOnLabel?.commitAuthorsTeams
+    ? requireIds(file.approveOnLabel.commitAuthorsTeams, "team")
+    : undefined;
+
+  if (commitAuthorsTeams && accountType === "User") {
+    throw badRequest(
+      "Commit authors teams are only available to organizations",
+    );
+  }
+
+  const [repositoriesById, teamsById] = await Promise.all([
+    findAccountRepositories(
+      mongoStores,
+      accountId,
+      [...lintRepositories, ...approveOnLabelRepositories].map(({ id }) => id),
+    ),
+    findOrgTeams(
+      mongoStores,
+      accountId,
+      (commitAuthorsTeams ?? []).map(({ id }) => id),
+    ),
+  ]);
+  const toRepositoryRefs = (entries: { id: number; name: string }[]) =>
+    replaceByKnown(
+      entries,
+      repositoriesById,
+      (name) => `\`${name}\` is not a repository of this account`,
+    );
+
+  const input: AccountOptionsInput = {
+    autoAssignToCreator: file.autoAssignToCreator,
+    cleanTitle: file.cleanTitle,
+    lintPullRequestTitleWithConventionalCommit:
+      typeof lintSetting === "boolean"
+        ? lintSetting
+        : toRepositoryRefs(lintSetting),
+    requiresReviewRequest: file.requiresReviewRequest,
+  };
+  if (file.approveOnLabel) {
+    input.approveOnLabel = {
+      labelNames: file.approveOnLabel.labelNames,
+      repositories: toRepositoryRefs(approveOnLabelRepositories),
+    };
+    if (commitAuthorsTeams) {
+      input.approveOnLabel.commitAuthorsTeams = replaceByKnown(
+        commitAuthorsTeams,
+        teamsById,
+        (name) => `\`${name}\` is not a team of this organization`,
+      );
+    }
+  }
+  if (file.autoApproveLabel) input.autoApproveLabel = file.autoApproveLabel;
+  return input;
+};
+
+const requireRepositoryId = (repositoryId: unknown): number | null => {
+  if (repositoryId === null) return null;
+  if (
+    typeof repositoryId !== "number" ||
+    !Number.isSafeInteger(repositoryId) ||
+    repositoryId <= 0
+  ) {
+    throw badRequest("Invalid repository id");
+  }
+  return repositoryId;
+};
+
+export const createAccountOptionsService = (
+  { mongoStores }: ResourcesContext,
+  scopes: MembershipScopes,
+): ServiceResource<AccountOptionsService, AuthenticatedWsUser> => {
+  /**
+   * The GitHub owners of an org, role read live on every write; the user
+   * themselves for a personal account. `requireOrgMember` refuses an org
+   * suspended or uninstalled.
+   */
+  const requireOptionsEditor = async (
+    accountId: number,
+    loggedInUser: AuthenticatedWsUser | undefined,
+  ): Promise<{
+    user: AuthenticatedWsUser;
+    accountType: AccountOptionsAccountType;
+  }> => {
+    const user = requireAuthenticatedUser(loggedInUser);
+    if (accountId === user.id) return { user, accountType: "User" };
+    await requireOrgOwner(mongoStores, accountId, user);
+    return { user, accountType: "Organization" };
+  };
+
+  const changedByOf = ({ id, login }: AuthenticatedWsUser) => ({ id, login });
+
+  return {
+    queries: {
+      queryAccountOptions: async ({ accountId }, loggedInUser) => {
+        const { user, account } = await requireAccount(
+          mongoStores,
+          accountId,
+          loggedInUser,
+        );
+        const accountType: AccountOptionsAccountType =
+          account.id === user.id ? "User" : "Organization";
+        const viewerCanEdit =
+          accountType === "User" || (await isOrgOwner(accountId, user));
+        const defaultSummary: AccountOptionsSummary = {
+          _id: accountId,
+          accountType,
+          options: { ...defaultAccountOptions },
+          viewerCanEdit,
+        };
+
+        const createQuery = (isAuthorized: boolean | undefined) => {
+          const query = mongoStores.accountOptions.createQuerySingleItem({
+            criteria: isAuthorized ? { _id: accountId } : matchNothing,
+            transformer: (document) => toSummary(document, viewerCanEdit),
+          });
+          return isAuthorized ? withDefaultItem(query, defaultSummary) : query;
+        };
+
+        if (accountType === "User") return createQuery(true);
+
+        return createScopedQuery({
+          user,
+          scopes,
+          resolveScope: () =>
+            toScopeOrUndefined(async () => {
+              await requireAccount(mongoStores, accountId, user);
+              return true;
+            }),
+          createQuery,
+        });
+      },
+    },
+
+    operations: {
+      setAccountOptions: async ({ accountId, options }, loggedInUser) => {
+        const { user, accountType } = await requireOptionsEditor(
+          accountId,
+          loggedInUser,
+        );
+        const input = await validateOptionsInput(
+          mongoStores,
+          accountId,
+          accountType,
+          parseOptionsInput(options),
+        );
+
+        await callBotApi("/account/options", {
+          accountId,
+          options: input,
+          changedBy: changedByOf(user),
+        });
+      },
+
+      setAccountOptionsRepositorySync: async (
+        { accountId, repositoryId },
+        loggedInUser,
+      ) => {
+        const { user } = await requireOptionsEditor(accountId, loggedInUser);
+        const checkedRepositoryId = requireRepositoryId(repositoryId);
+        if (checkedRepositoryId !== null) {
+          const repository =
+            await mongoStores.repositories.findByKey(checkedRepositoryId);
+          if (repository?.account.id !== accountId) {
+            throw badRequest("Not a repository of this account");
+          }
+        }
+
+        await callBotApi("/account/options/repository-sync", {
+          accountId,
+          repositoryId: checkedRepositoryId,
+          changedBy: changedByOf(user),
+        });
+      },
+
+      overwriteAccountOptionsRepository: async (
+        { accountId },
+        loggedInUser,
+      ) => {
+        const { user } = await requireOptionsEditor(accountId, loggedInUser);
+
+        await callBotApi("/account/options/repository-sync/overwrite", {
+          accountId,
+          changedBy: changedByOf(user),
+        });
+      },
+    },
+  };
+};

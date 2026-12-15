@@ -6,6 +6,7 @@ import type {
   OrgPersonalTokensPolicy,
   OrgSettings,
   OrgSummary,
+  OrgTeamOption,
   UserDmSettingsSummary,
 } from "./Org.ts";
 
@@ -52,6 +53,10 @@ export interface SetOrgMergeByParams {
   mergeBy: MergeBy | null;
 }
 
+export interface QueryOrgTeamsParams {
+  orgId: number;
+}
+
 export interface OrgsService {
   queries: {
     queryMyOrgs: ServiceQuery<OrgSummary[], Record<string, never>>;
@@ -71,6 +76,8 @@ export interface OrgsService {
       OrgMergeByPolicy | undefined,
       QueryOrgMergeByPolicyParams
     >;
+    /** fetch only: the org teams are not relayed, a subscription fails */
+    queryOrgTeams: ServiceQuery<OrgTeamOption[], QueryOrgTeamsParams>;
   };
   operations: {
     setDmSetting: (params: SetDmSettingParams) => Promise<void>;

@@ -1,0 +1,104 @@
+import type { ServiceQuery } from "liwi-resources-client";
+import type {
+  AccountOptions,
+  ApproveOnLabel,
+  AutoApproveLabel,
+  RepositoryRef,
+} from "./AccountOptions.ts";
+
+export type AccountOptionsAccountType = "Organization" | "User";
+
+export interface AccountOptionsChangedBySummary {
+  login: string;
+  at: Date;
+  via: "migration" | "repository" | "webapp";
+}
+
+export interface AccountOptionsRepositorySyncSummary {
+  repository: RepositoryRef;
+  /** the commit of `reviewflow.json` last written or applied */
+  commitSha: string;
+  /** saves are refused until an owner's push applies or the repository is overwritten */
+  divergence?: { reason: string; at: Date; commitSha?: string };
+  /** the sync stopped: the file is no longer read nor written */
+  disabled?: { reason: string; at: Date };
+  /** a write to the repository started and is not stored yet */
+  pending: boolean;
+}
+
+export interface AccountOptionsSummary {
+  /** the account id */
+  _id: number;
+  accountType: AccountOptionsAccountType;
+  /** `defaultAccountOptions` while none are stored */
+  options: AccountOptions;
+  /** absent while no options are stored */
+  changedBy?: AccountOptionsChangedBySummary;
+  repositorySync?: AccountOptionsRepositorySyncSummary;
+  /** read from github when the query opens: display only, writes re-check it */
+  viewerCanEdit: boolean;
+}
+
+/** an author whose id is not known yet: the bot resolves the login on GitHub */
+export interface AuthorInput {
+  id?: number;
+  login: string;
+}
+
+/**
+ * Repositories and teams are picked from the account's, by id: the server
+ * refuses one that is not the account's. Authors may come as a login only.
+ */
+export interface AccountOptionsInput extends Omit<
+  AccountOptions,
+  "approveOnLabel" | "autoApproveLabel"
+> {
+  approveOnLabel?: ApproveOnLabel;
+  autoApproveLabel?: Omit<AutoApproveLabel, "authors"> & {
+    authors: AuthorInput[];
+  };
+}
+
+export interface QueryAccountOptionsParams {
+  accountId: number;
+}
+
+export interface SetAccountOptionsParams {
+  accountId: number;
+  options: AccountOptionsInput;
+}
+
+export interface SetAccountOptionsRepositorySyncParams {
+  accountId: number;
+  /** `null` stops the sync and leaves the file in the repository */
+  repositoryId: number | null;
+}
+
+export interface OverwriteAccountOptionsRepositoryParams {
+  accountId: number;
+}
+
+/**
+ * Any member of the account reads its options; only its owners write them: the
+ * GitHub owners of an org, the user themselves for a personal account. A write
+ * refused by the state of the sync repository fails with the `CONFLICT` code
+ * and a message saying why.
+ */
+export interface AccountOptionsService {
+  queries: {
+    queryAccountOptions: ServiceQuery<
+      AccountOptionsSummary | undefined,
+      QueryAccountOptionsParams
+    >;
+  };
+  operations: {
+    setAccountOptions: (params: SetAccountOptionsParams) => Promise<void>;
+    setAccountOptionsRepositorySync: (
+      params: SetAccountOptionsRepositorySyncParams,
+    ) => Promise<void>;
+    /** the way out of a divergence: writes the stored options to the file */
+    overwriteAccountOptionsRepository: (
+      params: OverwriteAccountOptionsRepositoryParams,
+    ) => Promise<void>;
+  };
+}

@@ -397,3 +397,55 @@ describe("queryMyOrgs", () => {
     });
   });
 });
+
+describe("queryOrgTeams", () => {
+  const withOrgTeams = (mongoStores: MongoStores) => {
+    const createTeamsQuery = vi.fn(fakeQuery);
+    return {
+      mongoStores: {
+        ...mongoStores,
+        orgTeams: { createQueryCollection: createTeamsQuery },
+      } as unknown as MongoStores,
+      createTeamsQuery,
+    };
+  };
+
+  it("lists the org's teams to a member, by id and name", async () => {
+    const { mongoStores, createTeamsQuery } = withOrgTeams(
+      createStores().mongoStores,
+    );
+
+    await fetchQuery(
+      createOrgsService({ mongoStores }, scopes).queries.queryOrgTeams(
+        { orgId: 1 },
+        loggedInUser,
+      ),
+    );
+
+    expect(createTeamsQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ criteria: { "org.id": 1 } }),
+    );
+    const { transformer } = (
+      createTeamsQuery.mock.calls[0] as unknown as [
+        { transformer: (team: unknown) => unknown },
+      ]
+    )[0];
+    expect(
+      transformer({ _id: 9, org: { id: 1 }, name: "devs", slug: "devs" }),
+    ).toEqual({ _id: 9, name: "devs" });
+  });
+
+  it("refuses a user outside the org", async () => {
+    const { mongoStores, createTeamsQuery } = withOrgTeams(
+      createStores().mongoStores,
+    );
+
+    await expect(
+      createOrgsService({ mongoStores }, scopes).queries.queryOrgTeams(
+        { orgId: 2 },
+        loggedInUser,
+      ),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(createTeamsQuery).not.toHaveBeenCalled();
+  });
+});

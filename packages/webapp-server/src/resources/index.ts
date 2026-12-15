@@ -1,6 +1,7 @@
 import type { ServiceResource } from "liwi-resources-server";
 import { ResourcesServerService } from "liwi-resources-server";
 import type { ResourcesContext } from "../ResourcesContext.ts";
+import { createAccountOptionsService } from "./accountOptionsService.ts";
 import { createAdminService } from "./adminService.ts";
 import { createAuthSessionsService } from "./authSessionsService.ts";
 import { withLiveSession } from "./liveSession.ts";
@@ -56,6 +57,7 @@ export const createResourcesServerService = (
   ][] = [
     ["users", createUsersService(appContext)],
     ["orgs", createOrgsService(appContext, scopes)],
+    ["accountOptions", createAccountOptionsService(appContext, scopes)],
     [
       "repositories",
       createRepositoriesService(appContext, scopes),

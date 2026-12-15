@@ -32,6 +32,12 @@ export interface OrgTeamSummary {
   slug: string;
 }
 
+/** a team of the org, as synced from GitHub */
+export interface OrgTeamOption {
+  _id: number;
+  name: string;
+}
+
 export type OrgSlackState =
   | "app-not-installed"
   | "linked"

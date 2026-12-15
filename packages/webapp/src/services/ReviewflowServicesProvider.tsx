@@ -1,4 +1,5 @@
 import type {
+  AccountOptionsService,
   AdminService,
   AuthSessionsService,
   OrgsService,
@@ -33,6 +34,7 @@ const createOrgsServiceClient = createResourceClientService<OrgsService>(
       queryMyDmSettings: null,
       queryOrgPersonalTokensPolicy: null,
       queryOrgMergeByPolicy: null,
+      queryOrgTeams: null,
     },
     operations: {
       setDmSetting: null,
@@ -44,6 +46,16 @@ const createOrgsServiceClient = createResourceClientService<OrgsService>(
     },
   },
 );
+
+const createAccountOptionsServiceClient =
+  createResourceClientService<AccountOptionsService>("accountOptions", {
+    queries: { queryAccountOptions: null },
+    operations: {
+      setAccountOptions: null,
+      setAccountOptionsRepositorySync: null,
+      overwriteAccountOptionsRepository: null,
+    },
+  });
 
 const createRepositoriesServiceClient =
   createResourceClientService<RepositoriesService>("repositories", {
@@ -84,6 +96,7 @@ interface ReviewflowServices {
   adminService: AdminService;
   usersService: UsersService;
   orgsService: OrgsService;
+  accountOptionsService: AccountOptionsService;
   repositoriesService: RepositoriesService;
   prsService: PrsService;
   personalTokensService: PersonalTokensService;
@@ -115,6 +128,7 @@ export function ReviewflowServicesProvider({
     adminService: createAdminServiceClient(transportClient),
     usersService: createUsersServiceClient(transportClient),
     orgsService: createOrgsServiceClient(transportClient),
+    accountOptionsService: createAccountOptionsServiceClient(transportClient),
     repositoriesService: createRepositoriesServiceClient(transportClient),
     prsService: createPrsServiceClient(transportClient),
     personalTokensService: createPersonalTokensServiceClient(transportClient),
