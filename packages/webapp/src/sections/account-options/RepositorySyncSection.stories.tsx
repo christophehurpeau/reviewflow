@@ -95,6 +95,16 @@ export const VariantsStory: StoryObj<typeof meta> = {
           onOverwriteRepository={onOverwriteRepository}
         />
       </Story.Section>
+      <Story.Section title="active, synced before the sync time was recorded">
+        <RepositorySyncSection
+          viewerCanEdit
+          accountLogin="reviewflow"
+          repositorySync={{ ...activeSync, syncedAt: undefined }}
+          repositories={accountRepositories}
+          onSetRepositorySync={onSetRepositorySync}
+          onOverwriteRepository={onOverwriteRepository}
+        />
+      </Story.Section>
       <Story.Section title="pending write">
         <RepositorySyncSection
           viewerCanEdit

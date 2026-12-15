@@ -57,7 +57,8 @@ export const disableRepositorySync = async (
 /**
  * The sync repository must still belong to the account and be private: an
  * owner of another account, or anyone with a public one, would otherwise read
- * or write the options. When it no longer does, the sync is disabled.
+ * or write the options. It must not be archived either: it takes no commit.
+ * When it no longer qualifies, the sync is disabled.
  */
 export const requireEligibleSyncRepository = async (
   { mongoStores, octokit, accountId }: AccountOptionsWriteContext,
@@ -111,6 +112,7 @@ export const settlePendingWrite = async (
       changedBy: pending.changedBy,
       "repositorySync.blobSha": pending.blobSha,
       "repositorySync.commitSha": commitSha,
+      "repositorySync.syncedAt": new Date(),
     },
     $unset: { "repositorySync.pending": true },
   })) as DocumentWithActiveSync;
@@ -149,7 +151,12 @@ export const writeOptionsToSyncRepository = async (
 
   if (blobSha === expectedBlobSha) {
     await mongoStores.accountOptions.partialUpdateByKey(accountId, {
-      $set: { options, changedBy, "repositorySync.blobSha": blobSha },
+      $set: {
+        options,
+        changedBy,
+        "repositorySync.blobSha": blobSha,
+        "repositorySync.syncedAt": new Date(),
+      },
       $unset: unsetOnStored,
     });
     return;
@@ -182,6 +189,7 @@ export const writeOptionsToSyncRepository = async (
       "repositorySync.repository": { id: repository.id, name: repository.name },
       "repositorySync.blobSha": result.blobSha,
       "repositorySync.commitSha": result.commitSha,
+      "repositorySync.syncedAt": new Date(),
     },
     $unset: unsetOnStored,
   });

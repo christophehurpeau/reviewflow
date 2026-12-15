@@ -1,4 +1,5 @@
 import type { Probot } from "probot";
+import { disableSyncsWithRepository } from "../../account-options/syncRepositoryPush.ts";
 import type { AppContext } from "../../context/AppContext.ts";
 import { setRepositoryArchived } from "./utils/setRepositoryArchived.ts";
 
@@ -12,10 +13,20 @@ export default function repoArchivedOrUnarchived(
   appContext: AppContext,
 ): void {
   app.on(["repository.archived", "repository.unarchived"], async (context) => {
+    const { action, repository } = context.payload;
     await setRepositoryArchived({
       mongoStores: appContext.mongoStores,
-      repositoryId: context.payload.repository.id,
-      archived: context.payload.action === "archived",
+      repositoryId: repository.id,
+      archived: action === "archived",
     });
+
+    // an archived repository takes no commit: unarchiving it does not restart
+    // the sync, an owner enables it again
+    if (action === "archived") {
+      await disableSyncsWithRepository(appContext.mongoStores, {
+        repositoryId: repository.id,
+        reason: `${repository.full_name} was archived`,
+      });
+    }
   });
 }

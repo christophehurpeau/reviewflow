@@ -18,6 +18,11 @@ export interface AccountOptionsRepositorySyncSummary {
   repository: RepositoryRef;
   /** the commit of `reviewflow.json` last written or applied */
   commitSha: string;
+  /**
+   * the last time the file and the stored options were known equal; absent
+   * from a sync not written since this field exists
+   */
+  syncedAt?: Date;
   /** saves are refused until an owner's push applies or the repository is overwritten */
   divergence?: { reason: string; at: Date; commitSha?: string };
   /** the sync stopped: the file is no longer read nor written */
@@ -47,7 +52,8 @@ export interface AuthorInput {
 
 /**
  * Repositories and teams are picked from the account's, by id: the server
- * refuses one that is not the account's. Authors may come as a login only.
+ * refuses one that is not the account's, and an archived repository. Authors
+ * may come as a login only.
  */
 export interface AccountOptionsInput extends Omit<
   AccountOptions,

@@ -8,6 +8,7 @@ interface GithubRepository {
   id: bigint | number;
   name: string;
   private: boolean;
+  archived: boolean;
   default_branch: string;
   owner: { id: bigint | number; login: string };
 }
@@ -120,6 +121,12 @@ export const readSyncRepository = async (
     return {
       eligible: false,
       reason: `${data.owner.login}/${data.name} is public`,
+    };
+  }
+  if (data.archived) {
+    return {
+      eligible: false,
+      reason: `${data.owner.login}/${data.name} is archived`,
     };
   }
   return {

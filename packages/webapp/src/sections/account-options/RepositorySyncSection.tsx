@@ -184,7 +184,7 @@ function SyncStatus({
   repositorySync,
   archived,
 }: SyncStatusProps): ReactNode {
-  const { repository, commitSha } = repositorySync;
+  const { repository, commitSha, syncedAt } = repositorySync;
 
   return (
     <View className="gap-xs">
@@ -209,6 +209,12 @@ function SyncStatus({
             repository={repository}
             sha={commitSha}
           />
+        </View>
+      ) : null}
+      {syncedAt ? (
+        <View className="flex-row flex-wrap items-center gap-xs">
+          <Text className="text-sm text-muted">Last known in sync</Text>
+          <Text className="font-body text-sm">{formatDateTime(syncedAt)}</Text>
         </View>
       ) : null}
       {repositorySync.pending ? (

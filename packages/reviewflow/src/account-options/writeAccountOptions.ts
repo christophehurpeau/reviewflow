@@ -167,6 +167,7 @@ export const enableRepositorySync = (
           repository: { id: repository.id, name: repository.name },
           blobSha: commit.blobSha,
           commitSha: commit.commitSha,
+          syncedAt: new Date(),
         },
       },
     });

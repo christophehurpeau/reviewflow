@@ -36,12 +36,14 @@ type RepositorySync = NonNullable<AccountOptionsDocument["repositorySync"]>;
 const toRepositorySyncSummary = ({
   repository,
   commitSha,
+  syncedAt,
   divergence,
   disabled,
   pending,
 }: RepositorySync): AccountOptionsSummary["repositorySync"] => ({
   repository,
   commitSha,
+  syncedAt,
   divergence,
   disabled,
   pending: pending !== undefined,
@@ -110,21 +112,53 @@ const replaceByKnown = <Ref extends { id: number }>(
 const repositoryNameOf = (fullName: string): string =>
   fullName.slice(fullName.indexOf("/") + 1);
 
+interface AccountRepositories {
+  byId: Map<number, RepositoryRef>;
+  archivedNamesById: ReadonlyMap<number, string>;
+}
+
 const findAccountRepositories = async (
   mongoStores: MongoStores,
   accountId: number,
   ids: number[],
-): Promise<Map<number, RepositoryRef>> => {
-  if (ids.length === 0) return new Map();
+): Promise<AccountRepositories> => {
+  if (ids.length === 0) {
+    return { byId: new Map(), archivedNamesById: new Map() };
+  }
   const repositories = await mongoStores.repositories.findAll({
     _id: { $in: [...new Set(ids)] },
     "account.id": accountId,
   });
-  return new Map(
-    repositories.map(({ _id, fullName }) => [
-      _id,
-      { id: _id, name: repositoryNameOf(fullName) },
-    ]),
+  return {
+    byId: new Map(
+      repositories.map(({ _id, fullName }) => [
+        _id,
+        { id: _id, name: repositoryNameOf(fullName) },
+      ]),
+    ),
+    archivedNamesById: new Map(
+      repositories
+        .filter(({ archived }) => archived)
+        .map(({ _id, fullName }) => [_id, repositoryNameOf(fullName)]),
+    ),
+  };
+};
+
+/** an archived repository takes no pull request: the options cannot name one */
+const refuseArchivedRepositories = (
+  ids: number[],
+  { archivedNamesById }: AccountRepositories,
+): void => {
+  const names = [...new Set(ids)]
+    .map((id) => archivedNamesById.get(id))
+    .filter((name) => name !== undefined)
+    .map((name) => `\`${name}\``);
+  if (names.length === 0) return;
+  if (names.length === 1) {
+    throw badRequest(`${names[0]} is archived: remove it from the options`);
+  }
+  throw badRequest(
+    `${names.join(", ")} are archived: remove them from the options`,
   );
 };
 
@@ -168,7 +202,7 @@ const validateOptionsInput = async (
     );
   }
 
-  const [repositoriesById, teamsById] = await Promise.all([
+  const [accountRepositories, teamsById] = await Promise.all([
     findAccountRepositories(
       mongoStores,
       accountId,
@@ -183,7 +217,7 @@ const validateOptionsInput = async (
   const toRepositoryRefs = (entries: { id: number; name: string }[]) =>
     replaceByKnown(
       entries,
-      repositoriesById,
+      accountRepositories.byId,
       (name) => `\`${name}\` is not a repository of this account`,
     );
 
@@ -210,6 +244,10 @@ const validateOptionsInput = async (
     }
   }
   if (file.autoApproveLabel) input.autoApproveLabel = file.autoApproveLabel;
+  refuseArchivedRepositories(
+    [...lintRepositories, ...approveOnLabelRepositories].map(({ id }) => id),
+    accountRepositories,
+  );
   return input;
 };
 
@@ -322,6 +360,11 @@ export const createAccountOptionsService = (
             await mongoStores.repositories.findByKey(checkedRepositoryId);
           if (repository?.account.id !== accountId) {
             throw badRequest("Not a repository of this account");
+          }
+          if (repository.archived) {
+            throw badRequest(
+              `\`${repositoryNameOf(repository.fullName)}\` is archived: an archived repository takes no commit`,
+            );
           }
         }
 

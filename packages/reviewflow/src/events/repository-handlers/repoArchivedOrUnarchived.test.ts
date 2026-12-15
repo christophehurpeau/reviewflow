@@ -26,6 +26,8 @@ describe("repository archived or unarchived", (): void => {
   const deleteManyLabels = vi.fn(() => Promise.resolve());
   const deleteManyRepositories = vi.fn(() => Promise.resolve());
   const partialUpdateByKeyRepository = vi.fn(() => Promise.resolve());
+  const findAllAccountOptions = vi.fn(() => Promise.resolve([{ _id: 1 }]));
+  const partialUpdateByKeyAccountOptions = vi.fn(() => Promise.resolve());
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -35,6 +37,21 @@ describe("repository archived or unarchived", (): void => {
       repositories: {
         deleteMany: deleteManyRepositories,
         partialUpdateByKey: partialUpdateByKeyRepository,
+      },
+      accountOptions: {
+        findAll: findAllAccountOptions,
+        findByKey: (id: number) =>
+          Promise.resolve({
+            _id: id,
+            accountType: "Organization",
+            options: {},
+            repositorySync: {
+              repository: { id: 42, name: "reviewflow-test" },
+              blobSha: "blob",
+              commitSha: "commit",
+            },
+          }),
+        partialUpdateByKey: partialUpdateByKeyAccountOptions,
       },
     });
   });
@@ -52,6 +69,33 @@ describe("repository archived or unarchived", (): void => {
     expect(deleteManyPrs).toHaveBeenCalledWith({ "repo.id": 42 });
     expect(deleteManyLabels).not.toHaveBeenCalled();
     expect(deleteManyRepositories).not.toHaveBeenCalled();
+  });
+
+  test("disables the options sync with the repository when archived", async (): Promise<void> => {
+    await probot.receive({
+      id: "1",
+      name: "repository",
+      payload: buildPayload("archived"),
+    });
+
+    expect(findAllAccountOptions).toHaveBeenCalledWith({
+      "repositorySync.repository.id": 42,
+      "repositorySync.disabled": { $exists: false },
+    });
+    expect(partialUpdateByKeyAccountOptions).toHaveBeenCalledWith(
+      1,
+      {
+        $set: {
+          "repositorySync.disabled": {
+            reason: "reviewflow/reviewflow-test was archived",
+            at: expect.any(Date),
+          },
+        },
+        $unset: { "repositorySync.pending": true },
+      },
+      { repositorySync: { $exists: true } },
+      { allowNotFound: true },
+    );
   });
 
   test("still drops the pull requests when the repository is not stored", async (): Promise<void> => {
@@ -77,5 +121,6 @@ describe("repository archived or unarchived", (): void => {
       $set: { archived: false },
     });
     expect(deleteManyPrs).not.toHaveBeenCalled();
+    expect(findAllAccountOptions).not.toHaveBeenCalled();
   });
 });

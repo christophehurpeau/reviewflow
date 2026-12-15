@@ -58,6 +58,7 @@ export const allOptionsSummary: AccountOptionsSummary = {
 export const activeSync: AccountOptionsRepositorySyncSummary = {
   repository: { id: 3, name: "reviewflow-config" },
   commitSha: "4f2a9c1e0b7d3a5f6e8c9d0a1b2c3d4e5f6a7b8c",
+  syncedAt: new Date("2026-12-14T10:02:00Z"),
   pending: false,
 };
 

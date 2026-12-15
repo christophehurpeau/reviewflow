@@ -79,6 +79,18 @@ interface Stores {
 const repositories = [
   { _id: 10, account: { id: orgId }, fullName: "reviewflow/reviewflow" },
   { _id: 11, account: { id: orgId }, fullName: "reviewflow/renamed" },
+  {
+    _id: 12,
+    account: { id: orgId },
+    fullName: "reviewflow/legacy",
+    archived: true,
+  },
+  {
+    _id: 13,
+    account: { id: orgId },
+    fullName: "reviewflow/old",
+    archived: true,
+  },
   { _id: 20, account: { id: otherOrgId }, fullName: "other/secret" },
   {
     _id: 30,
@@ -216,6 +228,7 @@ describe("queryAccountOptions", () => {
           repository: { id: 10, name: "reviewflow" },
           blobSha: "blob",
           commitSha: "commit",
+          syncedAt: new Date(2),
           pending: {
             blobSha: "next-blob",
             options: storedOptions(),
@@ -246,6 +259,7 @@ describe("queryAccountOptions", () => {
       repositorySync: {
         repository: { id: 10, name: "reviewflow" },
         commitSha: "commit",
+        syncedAt: new Date(2),
         divergence: { reason: "pushed by a member", at: new Date(1) },
         disabled: undefined,
         pending: true,
@@ -441,6 +455,56 @@ describe("setAccountOptions", () => {
     expect(writesOf(calls)).toEqual([]);
   });
 
+  it("refuses an archived repository, naming it", async () => {
+    const calls = stubBot({ role: "admin" });
+    const { mongoStores } = createStores();
+
+    await expect(
+      setOptions(
+        mongoStores,
+        orgId,
+        options({
+          lintPullRequestTitleWithConventionalCommit: [
+            { id: 10, name: "reviewflow" },
+            { id: 12, name: "legacy" },
+          ],
+        }),
+      ),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "`legacy` is archived: remove it from the options",
+    });
+    expect(writesOf(calls)).toEqual([]);
+  });
+
+  it("refuses archived repositories of both lists, naming each once", async () => {
+    const calls = stubBot({ role: "admin" });
+    const { mongoStores } = createStores();
+
+    await expect(
+      setOptions(
+        mongoStores,
+        orgId,
+        options({
+          lintPullRequestTitleWithConventionalCommit: [
+            { id: 12, name: "legacy" },
+          ],
+          approveOnLabel: {
+            labelNames: ["risk: low"],
+            repositories: [
+              { id: 13, name: "old" },
+              { id: 12, name: "legacy" },
+            ],
+          },
+        }),
+      ),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "`legacy`, `old` are archived: remove them from the options",
+    });
+    expect(writesOf(calls)).toEqual([]);
+  });
+
   it("refuses a repository sent without its id", async () => {
     const calls = stubBot({ role: "admin" });
     const { mongoStores } = createStores();
@@ -568,6 +632,17 @@ describe("setAccountOptionsRepositorySync", () => {
 
     await expect(setSync(mongoStores, orgId, 20)).rejects.toMatchObject({
       code: "BAD_REQUEST",
+    });
+    expect(writesOf(calls)).toEqual([]);
+  });
+
+  it("refuses an archived repository", async () => {
+    const calls = stubBot({ role: "admin" });
+    const { mongoStores } = createStores();
+
+    await expect(setSync(mongoStores, orgId, 12)).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "`legacy` is archived: an archived repository takes no commit",
     });
     expect(writesOf(calls)).toEqual([]);
   });

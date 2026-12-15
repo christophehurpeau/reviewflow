@@ -111,6 +111,7 @@ interface FakeGithubOptions {
   repository?: Partial<{
     id: number;
     private: boolean;
+    archived: boolean;
     owner: { id: number; login: string };
   }> | null;
   /** `null`: no file, `"directory"`: a directory has the file's path */
@@ -133,6 +134,7 @@ const createGithub = ({
             id: repositoryId,
             name: "settings",
             private: true,
+            archived: false,
             default_branch: "main",
             owner: { id: accountId, login: "acme" },
             ...repository,
@@ -250,6 +252,7 @@ describe("saveAccountOptions", () => {
       repository: { id: repositoryId, name: "settings" },
       blobSha: newBlobSha,
       commitSha: "new-commit",
+      syncedAt: expect.any(Date),
     });
     expect(reloadAccountOptions).toHaveBeenCalledWith(accountId);
   });
@@ -265,6 +268,7 @@ describe("saveAccountOptions", () => {
     expect(createOrUpdateFileContents).not.toHaveBeenCalled();
     const stored = await storedDocument();
     expect(stored?.options).toEqual(newOptions);
+    expect(stored?.repositorySync?.syncedAt).toEqual(expect.any(Date));
   });
 
   it.each([
@@ -286,6 +290,7 @@ describe("saveAccountOptions", () => {
       expect(document?.options).toEqual(previousOptions);
       expect(document?.repositorySync?.pending).toBeUndefined();
       expect(document?.repositorySync?.blobSha).toBe("stored-blob");
+      expect(document?.repositorySync?.syncedAt).toBeUndefined();
       expect(reloadAccountOptions).not.toHaveBeenCalled();
     },
   );
@@ -336,6 +341,7 @@ describe("saveAccountOptions", () => {
     expect(document?.repositorySync).toMatchObject({
       blobSha: "pending-blob",
       commitSha: "file-commit",
+      syncedAt: expect.any(Date),
     });
     expect(document?.repositorySync?.pending).toBeUndefined();
   });
@@ -386,6 +392,7 @@ describe("saveAccountOptions", () => {
       "other/settings no longer belongs to the account",
     ],
     ["made public", { private: false }, "acme/settings is public"],
+    ["archived", { archived: true }, "acme/settings is archived"],
     [
       "deleted or out of the installation",
       null,
@@ -466,6 +473,7 @@ describe("enableRepositorySync", () => {
       repository: { id: repositoryId, name: "settings" },
       blobSha: newBlobSha,
       commitSha: "new-commit",
+      syncedAt: expect.any(Date),
     });
   });
 
@@ -491,6 +499,25 @@ describe("enableRepositorySync", () => {
       repository: { id: repositoryId, name: "settings" },
       blobSha: newBlobSha,
       commitSha: "new-commit",
+      syncedAt: expect.any(Date),
+    });
+  });
+
+  it("syncs without committing when the file already holds the stored options", async () => {
+    await stores.accountOptions.insertOne(unsyncedDocument(newOptions));
+    const { octokit, createOrUpdateFileContents } = createGithub({
+      fileBlobSha: newBlobSha,
+    });
+
+    await enable(octokit);
+
+    expect(createOrUpdateFileContents).not.toHaveBeenCalled();
+    const stored = await storedDocument();
+    expect(stored?.repositorySync).toEqual({
+      repository: { id: repositoryId, name: "settings" },
+      blobSha: newBlobSha,
+      commitSha: "file-commit",
+      syncedAt: expect.any(Date),
     });
   });
 
@@ -527,6 +554,7 @@ describe("enableRepositorySync", () => {
 
   it.each([
     ["public", { private: false }, "acme/settings is public"],
+    ["archived", { archived: true }, "acme/settings is archived"],
     [
       "owned by another account on GitHub",
       { owner: { id: 2, login: "other" } },
@@ -608,9 +636,33 @@ describe("overwriteSyncRepository", () => {
       repository: { id: repositoryId, name: "settings" },
       blobSha: newBlobSha,
       commitSha: "new-commit",
+      syncedAt: expect.any(Date),
     });
     expect(document?.options).toEqual(newOptions);
     expect(reloadAccountOptions).toHaveBeenCalledWith(accountId);
+  });
+
+  it("clears the divergence without committing when the file at head holds the stored options", async () => {
+    await stores.accountOptions.insertOne({
+      ...syncedDocument({
+        divergence: { reason: "pushed by a member", at: new Date() },
+      }),
+      options: newOptions,
+    });
+    const { octokit, createOrUpdateFileContents } = createGithub({
+      fileBlobSha: newBlobSha,
+    });
+
+    await overwrite(octokit);
+
+    expect(createOrUpdateFileContents).not.toHaveBeenCalled();
+    const document = await storedDocument();
+    expect(document?.repositorySync).toEqual({
+      repository: { id: repositoryId, name: "settings" },
+      blobSha: newBlobSha,
+      commitSha: "stored-commit",
+      syncedAt: expect.any(Date),
+    });
   });
 
   it("recreates a removed file", async () => {

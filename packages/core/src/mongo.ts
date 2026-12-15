@@ -359,6 +359,11 @@ export interface AccountOptionsDocument extends MongoBaseModel<number> {
     /** `reviewflow.json` as last written or applied */
     blobSha: string;
     commitSha: string;
+    /**
+     * the last time the file and the stored options were known equal; absent
+     * from a sync not written since this field exists
+     */
+    syncedAt?: Date;
     /** written before committing, cleared once stored: recovers a crash in between */
     pending?: {
       blobSha: string;

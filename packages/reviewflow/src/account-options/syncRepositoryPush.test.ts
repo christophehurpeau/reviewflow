@@ -309,6 +309,7 @@ describe("handleSyncRepositoryPush", () => {
       repository: { id: repositoryId, name: "settings" },
       blobSha: pushedBlobSha,
       commitSha: "after",
+      syncedAt: expect.any(Date),
     });
     expect(reloadAccountOptions).toHaveBeenCalledWith(accountId);
   });
@@ -400,6 +401,7 @@ describe("handleSyncRepositoryPush", () => {
     const document = await storedDocument();
     expect(document?.options).toEqual(storedOptions);
     expect(document?.repositorySync?.divergence).toBeUndefined();
+    expect(document?.repositorySync?.syncedAt).toBeUndefined();
   });
 
   it("completes the pending write the pushed file holds", async () => {
@@ -429,6 +431,7 @@ describe("handleSyncRepositoryPush", () => {
       repository: { id: repositoryId, name: "settings" },
       blobSha: pushedBlobSha,
       commitSha: "file-commit",
+      syncedAt: expect.any(Date),
     });
   });
 
@@ -516,6 +519,66 @@ describe("handleSyncRepositoryPush", () => {
     },
   );
 
+  it.each([
+    [
+      "one archived repository, by name",
+      {
+        lintPullRequestTitleWithConventionalCommit: [{ name: "Legacy" }],
+      },
+      "reviewflow.json is invalid: repository `legacy` is archived",
+    ],
+    [
+      "archived repositories, by name and by id",
+      {
+        lintPullRequestTitleWithConventionalCommit: [
+          { name: "legacy" },
+          { id: aquastatsId, name: "aquastats" },
+        ],
+        approveOnLabel: {
+          labelNames: ["risk: low"],
+          repositories: [
+            { id: 301, name: "old" },
+            { id: 300, name: "legacy" },
+          ],
+        },
+      },
+      "reviewflow.json is invalid: repositories `legacy`, `old` are archived",
+    ],
+  ])(
+    "records a divergence naming %s and keeps the options",
+    async (_, file, reason) => {
+      const account = {
+        id: accountId,
+        login: "acme",
+        type: "Organization" as const,
+      };
+      for (const [id, name] of [
+        [300, "legacy"],
+        [301, "old"],
+      ] as const) {
+        await stores.repositories.insertOne({
+          _id: id,
+          account,
+          fullName: `acme/${name}`,
+          emoji: "",
+          settings: { defaultBranch: "main" },
+          archived: true,
+        });
+      }
+      await stores.accountOptions.insertOne(syncedDocument());
+      const content = JSON.stringify(file);
+      const { octokit, createOrUpdateFileContents } = createGithub({
+        files: { after: content, main: content },
+      });
+
+      await receivePush(octokit);
+
+      await expectDivergence(reason);
+      await expectOptionsKept();
+      expect(createOrUpdateFileContents).not.toHaveBeenCalled();
+    },
+  );
+
   it("resolves the entries written by name, then writes their ids back", async () => {
     await stores.accountOptions.insertOne(syncedDocument());
     const content = JSON.stringify({
@@ -565,6 +628,7 @@ describe("handleSyncRepositoryPush", () => {
       repository: { id: repositoryId, name: "settings" },
       blobSha: computeGitBlobSha(resolvedContent),
       commitSha: "ids-commit",
+      syncedAt: expect.any(Date),
     });
     expect(reloadAccountOptions).toHaveBeenCalledWith(accountId);
   });

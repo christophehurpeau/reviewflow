@@ -4,8 +4,10 @@ import type {
   MongoStores,
 } from "@reviewflow/core";
 import type {
+  AccountOptions,
   AccountOptionsFile,
   AccountOptionsKnownRefs,
+  RepositoryRef,
   UserRef,
 } from "@reviewflow/modules";
 import {
@@ -176,11 +178,16 @@ const lookUpLogin = async (
 const readRepositoryName = (fullName: string): string =>
   fullName.slice(fullName.indexOf("/") + 1);
 
+interface AccountRefs {
+  known: AccountOptionsKnownRefs;
+  archivedRepositoryIds: ReadonlySet<number>;
+}
+
 /** a login GitHub does not know is left out: resolving it then fails */
-const readKnownRefs = async (
+const readAccountRefs = async (
   { mongoStores, octokit, document }: AccountPushContext,
   file: AccountOptionsFile,
-): Promise<AccountOptionsKnownRefs> => {
+): Promise<AccountRefs> => {
   const loginsWithoutId = (file.autoApproveLabel?.authors ?? [])
     .filter((author) => author.id === undefined)
     .map((author) => author.login);
@@ -192,13 +199,43 @@ const readKnownRefs = async (
     Promise.all(loginsWithoutId.map((login) => lookUpLogin(octokit, login))),
   ]);
   return {
-    repositories: repositories.map(({ _id, fullName }) => ({
-      id: _id,
-      name: readRepositoryName(fullName),
-    })),
-    teams: teams.map(({ _id, name }) => ({ id: _id, name })),
-    users: users.filter((user) => user !== undefined),
+    known: {
+      repositories: repositories.map(({ _id, fullName }) => ({
+        id: _id,
+        name: readRepositoryName(fullName),
+      })),
+      teams: teams.map(({ _id, name }) => ({ id: _id, name })),
+      users: users.filter((user) => user !== undefined),
+    },
+    archivedRepositoryIds: new Set(
+      repositories.filter(({ archived }) => archived).map(({ _id }) => _id),
+    ),
   };
+};
+
+const repositoryRefsOf = (options: AccountOptions): RepositoryRef[] => [
+  ...(Array.isArray(options.lintPullRequestTitleWithConventionalCommit)
+    ? options.lintPullRequestTitleWithConventionalCommit
+    : []),
+  ...(options.approveOnLabel?.repositories ?? []),
+];
+
+/** an archived repository takes no pull request: the options cannot name one */
+const readArchivedRepositoriesRefusal = (
+  options: AccountOptions,
+  archivedRepositoryIds: ReadonlySet<number>,
+): string | undefined => {
+  const names = [
+    ...new Set(
+      repositoryRefsOf(options)
+        .filter(({ id }) => archivedRepositoryIds.has(id))
+        .map(({ name }) => `\`${name}\``),
+    ),
+  ];
+  if (names.length === 0) return undefined;
+  return names.length === 1
+    ? `repository ${names[0]} is archived`
+    : `repositories ${names.join(", ")} are archived`;
 };
 
 const isFileStored = (
@@ -259,14 +296,25 @@ const readPushedOptions = async (
       reason: `${ACCOUNT_OPTIONS_FILE_PATH} is invalid: ${parsed.reason}`,
     };
   }
-  const resolved = resolveAccountOptionsFile(
+  const { known, archivedRepositoryIds } = await readAccountRefs(
+    context,
     parsed.file,
-    await readKnownRefs(context, parsed.file),
   );
+  const resolved = resolveAccountOptionsFile(parsed.file, known);
   if (!resolved.resolved) {
     return {
       applicable: false,
       reason: `${ACCOUNT_OPTIONS_FILE_PATH} is invalid: ${resolved.reason}`,
+    };
+  }
+  const archivedRefusal = readArchivedRepositoriesRefusal(
+    resolved.options,
+    archivedRepositoryIds,
+  );
+  if (archivedRefusal) {
+    return {
+      applicable: false,
+      reason: `${ACCOUNT_OPTIONS_FILE_PATH} is invalid: ${archivedRefusal}`,
     };
   }
   return {
@@ -363,6 +411,7 @@ const applyPushToAccount = async (
       changedBy,
       "repositorySync.blobSha": pushed.blobSha,
       "repositorySync.commitSha": push.after,
+      "repositorySync.syncedAt": new Date(),
     },
     $unset: {
       "repositorySync.pending": true,

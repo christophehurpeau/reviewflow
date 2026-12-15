@@ -89,11 +89,13 @@ interface FakeGithubOptions {
   /** `null`: no file */
   fileBlobSha?: string | null;
   isPrivate?: boolean;
+  isArchived?: boolean;
 }
 
 const createGithub = ({
   fileBlobSha = "stored-blob",
   isPrivate = true,
+  isArchived = false,
 }: FakeGithubOptions = {}) => {
   const get = vi.fn(() =>
     Promise.resolve({
@@ -101,6 +103,7 @@ const createGithub = ({
         id: repositoryId,
         name: "settings",
         private: isPrivate,
+        archived: isArchived,
         default_branch: "main",
         owner: { id: accountId, login: "acme" },
       },
@@ -136,7 +139,8 @@ describe("checkSyncRepositoryFile", () => {
   });
 
   it("records nothing when the file holds the stored blob", async () => {
-    await stores.accountOptions.insertOne(syncedDocument());
+    const syncedAt = new Date("2026-12-01T00:00:00Z");
+    await stores.accountOptions.insertOne(syncedDocument({ syncedAt }));
     const { octokit, getContent } = createGithub();
 
     await check(octokit);
@@ -149,6 +153,7 @@ describe("checkSyncRepositoryFile", () => {
     });
     const stored = await storedDocument();
     expect(stored?.repositorySync?.divergence).toBeUndefined();
+    expect(stored?.repositorySync?.syncedAt).toEqual(syncedAt);
   });
 
   it.each([
@@ -211,6 +216,7 @@ describe("checkSyncRepositoryFile", () => {
       repository: { id: repositoryId, name: "settings" },
       blobSha: "pending-blob",
       commitSha: "file-commit",
+      syncedAt: expect.any(Date),
     });
   });
 
@@ -227,5 +233,19 @@ describe("checkSyncRepositoryFile", () => {
       at: expect.any(Date),
     });
     expect(document?.repositorySync?.divergence).toBeUndefined();
+  });
+
+  it("disables the sync of a repository archived meanwhile", async () => {
+    await stores.accountOptions.insertOne(syncedDocument());
+    const { octokit, getContent } = createGithub({ isArchived: true });
+
+    await check(octokit);
+
+    expect(getContent).not.toHaveBeenCalled();
+    const document = await storedDocument();
+    expect(document?.repositorySync?.disabled).toEqual({
+      reason: "acme/settings is archived",
+      at: expect.any(Date),
+    });
   });
 });
