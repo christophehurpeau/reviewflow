@@ -104,8 +104,5 @@ export {
   maxTypescriptFiles,
   readImpacts,
 } from "./git/readImpacts.ts";
-export type {
-  BindingsCache,
-  ImpactsRequest,
-  ModuleSummary,
-} from "./git/readImpacts.ts";
+export type { BindingsCache, ImpactsRequest } from "./git/readImpacts.ts";
+export type { ModuleSummary } from "./git/moduleBindings.ts";

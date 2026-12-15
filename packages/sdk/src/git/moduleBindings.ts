@@ -572,3 +572,22 @@ export const touchedExports = ({
     removedStars: baseStars.filter((specifier) => !stars.includes(specifier)),
   };
 };
+
+/** What a blob contributes to the graph, independent of the tree it is in. */
+export interface ModuleSummary {
+  exports: string[];
+  imports: ImportedBinding[];
+  reExports: ReExport[];
+}
+
+export const summarizeModule = (
+  path: string,
+  source: string,
+): ModuleSummary => {
+  const { bindings, reExports, imports } = moduleBindings(path, source);
+  return {
+    exports: exportedNames({ bindings, reExports }),
+    imports,
+    reExports,
+  };
+};

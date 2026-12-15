@@ -285,6 +285,24 @@ describe("readImpacts", () => {
     });
   });
 
+  it("rejects with the abort reason once the caller no longer wants the answer", async () => {
+    writeBase();
+    const base = commitAll();
+    writeChange();
+    const head = commitAll();
+    const reason = new Error("request closed");
+
+    await expect(
+      readImpacts({
+        checkout: repo.path,
+        head,
+        base,
+        cache: createBindingsCache(),
+        signal: AbortSignal.abort(reason),
+      }),
+    ).rejects.toThrow();
+  });
+
   it("reports nothing unresolved for a stylesheet, a package of node_modules or a resolved subpath", async () => {
     writeBase();
     const base = commitAll();

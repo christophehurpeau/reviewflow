@@ -202,17 +202,28 @@ const parseBatchOutput = (
  * process per file. A path missing at `sha`, or naming no blob, is absent from
  * the answer. The commit must be in the checkout.
  */
+export interface CatFilesOptions {
+  /** kills git when the caller no longer wants the answer */
+  signal?: AbortSignal;
+}
+
 export const catFiles = async (
   cwd: string,
   sha: string,
   paths: readonly string[],
+  { signal }: CatFilesOptions = {},
 ): Promise<Map<string, string>> => {
   // a newline ends a batch request: such a path cannot be asked
   const asked = paths.filter((path) => !path.includes("\n"));
   if (asked.length === 0) return new Map();
   const args = ["cat-file", "--batch"];
   return new Promise((resolve, reject) => {
-    const child = spawn("git", args, { cwd, env, timeout: timeoutMs });
+    const child = spawn("git", args, {
+      cwd,
+      env,
+      timeout: timeoutMs,
+      ...(signal === undefined ? {} : { signal }),
+    });
     const chunks: Buffer[] = [];
     let size = 0;
     let stderr = "";
@@ -231,15 +242,15 @@ export const catFiles = async (
     // git exiting before reading every request (not a repo, killed) breaks the
     // pipe; `close` reports why, an unhandled EPIPE would crash the process
     child.stdin.on("error", () => {});
-    child.on("close", (code, signal) => {
+    child.on("close", (code, killSignal) => {
       if (code === 0) {
         resolve(parseBatchOutput(Buffer.concat(chunks), asked));
         return;
       }
       const reason =
-        signal === null
+        killSignal === null
           ? reasonLine(stderr)
-          : `killed (${signal}) after reading ${String(size)} bytes`;
+          : `killed (${killSignal}) after reading ${String(size)} bytes`;
       reject(
         Object.assign(
           new Error(

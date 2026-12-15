@@ -43,6 +43,16 @@
             "omitVersionInFileName": true
           }
         ]
+      },
+      {
+        "name": "bindings-worker",
+        "envs": [
+          {
+            "target": "node",
+            "version": "24",
+            "omitVersionInFileName": true
+          }
+        ]
       }
     ],
     "typescript": true

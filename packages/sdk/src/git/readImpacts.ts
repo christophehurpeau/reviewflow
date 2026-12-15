@@ -1,5 +1,4 @@
 import { builtinModules } from "node:module";
-import { setImmediate as yieldToEventLoop } from "node:timers/promises";
 import type {
   DiffExportImpact,
   DiffFileImpacts,
@@ -13,6 +12,8 @@ import {
   specificity,
   targetOf,
 } from "../diff/readingOrder.ts";
+import { createBindingsParser } from "./bindingsParser.ts";
+import type { BindingsParser, SourceFile } from "./bindingsParser.ts";
 import {
   dependencyNamesOf,
   manifestDirectoryOf,
@@ -23,11 +24,10 @@ import type { Manifest } from "./manifests.ts";
 import {
   exportedBindings,
   exportedNames,
-  moduleBindings,
   starSpecifiers,
   touchedExports,
 } from "./moduleBindings.ts";
-import type { ImportedBinding, LineRange, ReExport } from "./moduleBindings.ts";
+import type { LineRange, ModuleSummary } from "./moduleBindings.ts";
 import { ensureCommits, isSha } from "./pullRequestDiff.ts";
 import { readNumstat } from "./readBranchDiff.ts";
 import type { NumstatEntry } from "./readBranchDiff.ts";
@@ -50,13 +50,6 @@ export const maxReadMs = 15_000;
 const batchSize = 250;
 const diffChunkSize = 200;
 const maxTreeBuffer = 256 * 1024 * 1024;
-
-/** What a blob contributes to the graph, independent of the tree it is in. */
-export interface ModuleSummary {
-  exports: string[];
-  imports: ImportedBinding[];
-  reExports: ReExport[];
-}
 
 /** Parsed bindings by blob oid: the same content parses once, whatever the commit. */
 export interface BindingsCache {
@@ -99,9 +92,11 @@ interface TreeBlob {
 const listBlobs = async (
   checkout: string,
   sha: string,
+  signal: AbortSignal | undefined,
 ): Promise<TreeBlob[]> => {
   const listing = await git(checkout, ["ls-tree", "-r", "-z", sha], {
     maxBuffer: maxTreeBuffer,
+    signal,
   });
   return listing.split("\0").flatMap((record) => {
     const tab = record.indexOf("\t");
@@ -118,15 +113,6 @@ const isInNodeModules = (path: string): boolean =>
 
 const emptySummary: ModuleSummary = { exports: [], imports: [], reExports: [] };
 
-const summarize = (path: string, source: string): ModuleSummary => {
-  const { bindings, reExports, imports } = moduleBindings(path, source);
-  return {
-    exports: exportedNames({ bindings, reExports }),
-    imports,
-    reExports,
-  };
-};
-
 const chunksOf = <Item>(items: readonly Item[], size: number): Item[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
     items.slice(index * size, (index + 1) * size),
@@ -138,12 +124,13 @@ interface ReadSummariesParams {
   blobs: readonly TreeBlob[];
   cache: BindingsCache;
   budgetMs: number;
+  parser: BindingsParser;
+  signal: AbortSignal | undefined;
 }
 
 /**
- * The summary of every blob, by oid: from the cache, else read in batches of
- * files, parsing yielding to the event loop between two batches so a large
- * tree does not hold the server. null past `budgetMs`.
+ * The summary of every blob, by oid: from the cache, else read and parsed in
+ * batches of files. null past `budgetMs`.
  */
 const readSummaries = async ({
   checkout,
@@ -151,6 +138,8 @@ const readSummaries = async ({
   blobs,
   cache,
   budgetMs,
+  parser,
+  signal,
 }: ReadSummariesParams): Promise<Map<string, ModuleSummary> | null> => {
   const summaries = new Map<string, ModuleSummary>();
   const missing = new Map<string, string>();
@@ -166,15 +155,20 @@ const readSummaries = async ({
       checkout,
       head,
       batch.map(([, path]) => path),
+      { signal },
     );
-    for (const [oid, path] of batch) {
-      const source = contents.get(path);
-      const summary =
-        source === undefined ? emptySummary : summarize(path, source);
+    const read = batch.filter(([, path]) => contents.has(path));
+    const parsed = await parser.summarize(
+      read.map(([, path]) => ({ path, source: contents.get(path)! })),
+    );
+    const summaryOf = new Map(
+      read.map(([oid], index) => [oid, parsed[index]!]),
+    );
+    for (const [oid] of batch) {
+      const summary = summaryOf.get(oid) ?? emptySummary;
       summaries.set(oid, summary);
       cache.set(oid, summary);
     }
-    await yieldToEventLoop();
   }
   return summaries;
 };
@@ -221,6 +215,7 @@ interface ReadTouchedLinesParams {
   mergeBase: string;
   head: string;
   entries: readonly NumstatEntry[];
+  signal: AbortSignal | undefined;
 }
 
 const readTouchedLines = async ({
@@ -228,6 +223,7 @@ const readTouchedLines = async ({
   mergeBase,
   head,
   entries,
+  signal,
 }: ReadTouchedLinesParams): Promise<Map<string, LineRange[]>> => {
   const touched = new Map<string, LineRange[]>();
   // both sides of a rename stay in one chunk, or it is read as an added file
@@ -253,7 +249,7 @@ const readTouchedLines = async ({
           paths.map((path) => `:(literal)${path}`),
         ),
       ],
-      { maxBuffer: maxTreeBuffer },
+      { maxBuffer: maxTreeBuffer, signal },
     );
     for (const [path, ranges] of parseTouchedLines(diff)) {
       touched.set(path, ranges);
@@ -421,6 +417,8 @@ interface ReadSummariesAtParams {
   ref: string;
   roots: readonly string[];
   resolveFile: (from: string, specifier: string) => string | null;
+  parser: BindingsParser;
+  signal: AbortSignal | undefined;
 }
 
 /**
@@ -432,16 +430,21 @@ const readSummariesAt = async ({
   ref,
   roots,
   resolveFile,
+  parser,
+  signal,
 }: ReadSummariesAtParams): Promise<Map<string, ModuleSummary>> => {
   const found = new Map<string, ModuleSummary>();
   let toRead = [...new Set(roots)];
   for (let hop = 0; hop < maxStarHops && toRead.length > 0; hop++) {
-    const contents = await catFiles(checkout, ref, toRead);
+    const contents = await catFiles(checkout, ref, toRead, { signal });
+    const files: SourceFile[] = [...contents].map(([path, source]) => ({
+      path,
+      source,
+    }));
+    const parsed = await parser.summarize(files);
     const next = new Set<string>();
-    for (const path of toRead) {
-      const source = contents.get(path);
-      if (source === undefined) continue;
-      const summary = summarize(path, source);
+    for (const [index, { path }] of files.entries()) {
+      const summary = parsed[index]!;
       found.set(path, summary);
       for (const specifier of starSpecifiers(summary.reExports)) {
         const target = resolveFile(path, specifier);
@@ -611,35 +614,34 @@ export interface ImpactsRequest {
   maxFiles?: number;
   /** `maxReadMs` unless set */
   maxReadMs?: number;
+  /** stops git and the parsing when the caller no longer wants the answer */
+  signal?: AbortSignal;
 }
 
-/**
- * For the range `readReadingOrder` reads, the exports the change touches and
- * the files outside the diff using them, across the workspace packages. Read
- * at `head`, plus the changed files at the merge base, to know what was
- * exported before. The commits are fetched by sha when the checkout lacks them.
- *
- * Never says zero when it does not know: a specifier resolving to no file of
- * the tree (a `paths` alias, a `types` pointing at a build output) is reported
- * as unresolved by package, and what is not TypeScript is `notAnalyzed`.
- */
-export const readImpacts = async ({
-  checkout,
-  head,
-  base,
-  cache,
-  maxFiles = maxTypescriptFiles,
-  maxReadMs: budgetMs = maxReadMs,
-}: ImpactsRequest): Promise<DiffImpactsResponse> => {
+const analyzeImpacts = async (
+  {
+    checkout,
+    head,
+    base,
+    cache,
+    maxFiles = maxTypescriptFiles,
+    maxReadMs: budgetMs = maxReadMs,
+    signal,
+  }: ImpactsRequest,
+  parser: BindingsParser,
+): Promise<DiffImpactsResponse> => {
   if (!isSha(head) || !isSha(base)) {
     throw new Error("head and base must be commit shas");
   }
-  await ensureCommits(checkout, [head, base], undefined);
-  const mergeBaseOutput = await git(checkout, ["merge-base", base, head]);
+  await ensureCommits(checkout, [head, base], undefined, signal);
+  const mergeBaseOutput = await git(checkout, ["merge-base", base, head], {
+    signal,
+  });
   const mergeBase = mergeBaseOutput.trim();
   const numstat = await readNumstat(checkout, [mergeBase, head], []);
 
-  const blobs = await listBlobs(checkout, head);
+  signal?.throwIfAborted();
+  const blobs = await listBlobs(checkout, head, signal);
   const treePaths = blobs.map(({ path }) => path);
   const inTree = new Set(treePaths);
   const typescriptBlobs = blobs.filter(
@@ -655,10 +657,13 @@ export const readImpacts = async ({
     blobs: typescriptBlobs,
     cache,
     budgetMs,
+    parser,
+    signal,
   });
   if (summaries === null) return { tooLarge: true, reason: "time" };
 
   const manifests = await readManifests(checkout, head, treePaths);
+  signal?.throwIfAborted();
   const files = new Map(
     typescriptBlobs.map(({ path, oid }) => [path, summaries.get(oid)!]),
   );
@@ -690,20 +695,24 @@ export const readImpacts = async ({
     mergeBase,
     head,
     entries: analyzed,
+    signal,
   });
   const sources = await catFiles(
     checkout,
     head,
     analyzed.map(({ path }) => path),
+    { signal },
   );
   const baseSources = await catFiles(
     checkout,
     mergeBase,
     analyzed.map(({ paths }) => paths[0]!),
+    { signal },
   );
 
   const impacts: DiffFileImpacts[] = [];
   for (const { path, paths } of analyzed) {
+    signal?.throwIfAborted();
     const source = sources.get(path);
     if (source === undefined) {
       notAnalyzed.push(path);
@@ -747,6 +756,8 @@ export const readImpacts = async ({
               (specifier) => resolveFile(paths[0]!, specifier) ?? [],
             ),
             resolveFile,
+            parser,
+            signal,
           });
     const removedByStars = removedStars.flatMap((specifier) =>
       known(
@@ -800,4 +811,25 @@ export const readImpacts = async ({
       left.localeCompare(right),
     ),
   };
+};
+
+/**
+ * For the range `readReadingOrder` reads, the exports the change touches and
+ * the files outside the diff using them, across the workspace packages. Read
+ * at `head`, plus the changed files at the merge base, to know what was
+ * exported before. The commits are fetched by sha when the checkout lacks them.
+ *
+ * Never says zero when it does not know: a specifier resolving to no file of
+ * the tree (a `paths` alias, a `types` pointing at a build output) is reported
+ * as unresolved by package, and what is not TypeScript is `notAnalyzed`.
+ */
+export const readImpacts = async (
+  request: ImpactsRequest,
+): Promise<DiffImpactsResponse> => {
+  const parser = createBindingsParser(request.signal);
+  try {
+    return await analyzeImpacts(request, parser);
+  } finally {
+    await parser.close();
+  }
 };
