@@ -177,7 +177,8 @@ const findOrgTeams = async (
 
 /**
  * Repositories must be the account's and teams the org's: the bot trusts the
- * ids it receives. Authors pass as sent, the bot resolving a login without id.
+ * ids it receives. Authors pass as sent: the bot reads each one's login from
+ * GitHub, by id when it has one.
  */
 const validateOptionsInput = async (
   mongoStores: MongoStores,
