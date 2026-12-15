@@ -21,11 +21,19 @@ import { SkeletonBlock, SkeletonSections } from "#/components/skeleton.tsx";
 import { SlackConnectionCard } from "#/components/slack-connection-card.tsx";
 import { TeamSilenceList } from "#/components/team-silence-list.tsx";
 import { errorToMessage } from "#/errorToMessage.ts";
+import type { AccountOptionsSectionsProps } from "#/sections/account-options/AccountOptionsSections.tsx";
+import { AccountOptionsSections } from "#/sections/account-options/AccountOptionsSections.tsx";
 import { OrgMergeBySections } from "./OrgMergeBySections.tsx";
 import { PersonalTokensPolicySection } from "./PersonalTokensPolicySection.tsx";
 
 const configRepoUrl =
   "https://github.com/christophehurpeau/reviewflow/blob/master/packages/reviewflow/src/accountConfigs";
+
+/** everything but the login, which the screen has */
+export type OrgAccountOptionsProps = Omit<
+  AccountOptionsSectionsProps,
+  "accountLogin"
+>;
 
 type DmSettingsResource = ResourceResult<
   UserDmSettingsSummary | undefined,
@@ -92,6 +100,7 @@ interface OrgSettingsContentProps {
   dmSettings: DmSettingsResource;
   personalTokensPolicy: PersonalTokensPolicyResource;
   mergeByPolicy: MergeByPolicyResource;
+  accountOptions: OrgAccountOptionsProps;
   onForceSync: () => Promise<void>;
   onSetAllowPersonalTokens: (allow: boolean) => Promise<void>;
   onSetMyMergeBy: (mergeBy: MergeBy | null) => Promise<void>;
@@ -103,6 +112,7 @@ function OrgSettingsContent({
   dmSettings,
   personalTokensPolicy,
   mergeByPolicy,
+  accountOptions,
   onForceSync,
   onSetAllowPersonalTokens,
   onSetMyMergeBy,
@@ -166,6 +176,11 @@ function OrgSettingsContent({
         </ResourceView>
       </Columns>
 
+      <AccountOptionsSections
+        accountLogin={orgSettings.login}
+        {...accountOptions}
+      />
+
       <ResourceView resource={mergeByPolicy} loading={<SkeletonBlock />}>
         {(policy) =>
           policy ? (
@@ -191,6 +206,7 @@ interface OrgSettingsScreenProps {
   dmSettings: DmSettingsResource;
   personalTokensPolicy: PersonalTokensPolicyResource;
   mergeByPolicy: MergeByPolicyResource;
+  accountOptions: OrgAccountOptionsProps;
   onForceSync: () => Promise<void>;
   onSetAllowPersonalTokens: (allow: boolean) => Promise<void>;
   onSetMyMergeBy: (mergeBy: MergeBy | null) => Promise<void>;
@@ -203,6 +219,7 @@ export function OrgSettingsScreen({
   dmSettings,
   personalTokensPolicy,
   mergeByPolicy,
+  accountOptions,
   onForceSync,
   onSetAllowPersonalTokens,
   onSetMyMergeBy,
@@ -221,6 +238,7 @@ export function OrgSettingsScreen({
               dmSettings={dmSettings}
               personalTokensPolicy={personalTokensPolicy}
               mergeByPolicy={mergeByPolicy}
+              accountOptions={accountOptions}
               onForceSync={onForceSync}
               onSetAllowPersonalTokens={onSetAllowPersonalTokens}
               onSetMyMergeBy={onSetMyMergeBy}

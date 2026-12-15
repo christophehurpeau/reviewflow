@@ -14,6 +14,8 @@ import { Screen } from "#/components/screen.tsx";
 import { SkeletonBlock } from "#/components/skeleton.tsx";
 import { errorToMessage } from "#/errorToMessage.ts";
 import { reviewflowName } from "#/reviewflowName.ts";
+import type { AccountOptionsSectionsProps } from "#/sections/account-options/AccountOptionsSections.tsx";
+import { AccountOptionsSections } from "#/sections/account-options/AccountOptionsSections.tsx";
 
 const userInstallUrl = `https://github.com/settings/apps/${reviewflowName}/installations/new`;
 
@@ -59,14 +61,22 @@ function InstallationStatus({
   );
 }
 
+/** a personal account has no teams, and the screen has the login */
+export type UserAccountOptionsProps = Omit<
+  AccountOptionsSectionsProps,
+  "accountLogin" | "teams"
+>;
+
 interface UserScreenProps {
   me: ResourceResult<UserSummary | undefined, Record<string, never>>;
+  accountOptions: UserAccountOptionsProps;
   onForceSync: () => Promise<void>;
   onSetMergeBy: (mergeBy: MergeBy | null) => Promise<void>;
 }
 
 export function UserScreen({
   me,
+  accountOptions,
   onForceSync,
   onSetMergeBy,
 }: UserScreenProps): ReactNode {
@@ -90,6 +100,12 @@ export function UserScreen({
                 }}
                 mergeBy={user.mergeBy}
                 onSetMergeBy={onSetMergeBy}
+              />
+            ) : null}
+            {user?.installed ? (
+              <AccountOptionsSections
+                accountLogin={user.login}
+                {...accountOptions}
               />
             ) : null}
           </View>

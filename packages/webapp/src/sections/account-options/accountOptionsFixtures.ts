@@ -1,0 +1,71 @@
+import type {
+  AccountOptions,
+  AccountOptionsRepositorySyncSummary,
+  AccountOptionsSummary,
+  TeamRef,
+} from "@reviewflow/modules";
+import { defaultAccountOptions } from "@reviewflow/modules";
+import type { AccountRepository } from "./accountRepository.ts";
+
+export const accountRepositories: AccountRepository[] = [
+  { id: 1, name: "api", archived: false },
+  { id: 2, name: "webapp", archived: false },
+  { id: 3, name: "reviewflow-config", archived: false },
+  { id: 4, name: "legacy-api", archived: true },
+];
+
+export const orgTeams: TeamRef[] = [
+  { id: 11, name: "devs" },
+  { id: 12, name: "ops" },
+];
+
+export const allOrgOptions: AccountOptions = {
+  autoAssignToCreator: true,
+  cleanTitle: "conventionalCommit",
+  lintPullRequestTitleWithConventionalCommit: [{ id: 1, name: "api" }],
+  requiresReviewRequest: true,
+  approveOnLabel: {
+    labelNames: ["risk: low"],
+    repositories: [
+      { id: 1, name: "api" },
+      { id: 2, name: "webapp" },
+    ],
+    commitAuthorsTeams: [{ id: 11, name: "devs" }],
+  },
+  autoApproveLabel: {
+    authors: [{ id: 29_139_614, login: "renovate[bot]" }],
+    allowedFiles: ["**/package.json", "pnpm-lock.yaml"],
+  },
+};
+
+const changedAt = new Date("2026-12-14T09:30:00Z");
+
+export const defaultsSummary: AccountOptionsSummary = {
+  _id: 100,
+  accountType: "Organization",
+  options: { ...defaultAccountOptions },
+  viewerCanEdit: true,
+};
+
+export const allOptionsSummary: AccountOptionsSummary = {
+  _id: 100,
+  accountType: "Organization",
+  options: allOrgOptions,
+  changedBy: { login: "octocat", at: changedAt, via: "webapp" },
+  viewerCanEdit: true,
+};
+
+export const activeSync: AccountOptionsRepositorySyncSummary = {
+  repository: { id: 3, name: "reviewflow-config" },
+  commitSha: "4f2a9c1e0b7d3a5f6e8c9d0a1b2c3d4e5f6a7b8c",
+  pending: false,
+};
+
+export const divergedSync: AccountOptionsRepositorySyncSummary = {
+  ...activeSync,
+  divergence: {
+    reason: "pushed by ada, who is not an owner of the account",
+    at: new Date("2026-12-14T15:12:00Z"),
+    commitSha: "9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c",
+  },
+};

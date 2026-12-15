@@ -6,7 +6,8 @@ import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx
 
 export default function OrgSettingsPage(): ReactNode {
   const org = useOrg();
-  const { orgsService } = useReviewflowServices();
+  const { orgsService, accountOptionsService, repositoriesService } =
+    useReviewflowServices();
 
   const settings = useResource(
     orgsService.queries.queryOrgSettings,
@@ -29,6 +30,22 @@ export default function OrgSettingsPage(): ReactNode {
     [org._id],
   );
 
+  const accountOptions = useResource(
+    accountOptionsService.queries.queryAccountOptions,
+    { params: { accountId: org._id }, subscribe: true },
+    [org._id],
+  );
+  const repositories = useResource(
+    repositoriesService.queries.queryAccountRepositories,
+    { params: { accountId: org._id }, subscribe: true },
+    [org._id],
+  );
+  const teams = useResource(
+    orgsService.queries.queryOrgTeams,
+    { params: { orgId: org._id }, subscribe: false },
+    [org._id],
+  );
+
   return (
     <OrgSettingsScreen
       orgLogin={org.login}
@@ -36,6 +53,25 @@ export default function OrgSettingsPage(): ReactNode {
       dmSettings={dmSettings}
       personalTokensPolicy={personalTokensPolicy}
       mergeByPolicy={mergeByPolicy}
+      accountOptions={{
+        options: accountOptions,
+        repositories,
+        teams,
+        onSaveOptions: (options) =>
+          accountOptionsService.operations.setAccountOptions({
+            accountId: org._id,
+            options,
+          }),
+        onSetRepositorySync: (repositoryId) =>
+          accountOptionsService.operations.setAccountOptionsRepositorySync({
+            accountId: org._id,
+            repositoryId,
+          }),
+        onOverwriteRepository: () =>
+          accountOptionsService.operations.overwriteAccountOptionsRepository({
+            accountId: org._id,
+          }),
+      }}
       onForceSync={() => orgsService.operations.forceSync({ orgId: org._id })}
       onSetAllowPersonalTokens={(allow) =>
         orgsService.operations.setAllowPersonalTokens({

@@ -1,0 +1,255 @@
+import type { Meta, StoryObj } from "@storybook/react-native";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { Story } from "#storybook/Story.tsx";
+import { AccountOptionsSection } from "./AccountOptionsSection.tsx";
+import {
+  accountRepositories,
+  allOptionsSummary,
+  allOrgOptions,
+  defaultsSummary,
+  divergedSync,
+  orgTeams,
+} from "./accountOptionsFixtures.ts";
+
+const onSave = fn(() => Promise.resolve());
+
+const meta = {
+  component: AccountOptionsSection,
+  parameters: {
+    componentSubtitle:
+      "The options of an account, read by its members and edited by its owners",
+  },
+  args: {
+    accountLogin: "reviewflow",
+    summary: {
+      _id: 100,
+      accountType: "Organization",
+      options: {
+        autoAssignToCreator: true,
+        cleanTitle: true,
+        lintPullRequestTitleWithConventionalCommit: false,
+        requiresReviewRequest: false,
+      },
+      viewerCanEdit: true,
+    },
+    repositories: accountRepositories,
+    teams: orgTeams,
+    onSave,
+  },
+} satisfies Meta<typeof AccountOptionsSection>;
+
+export default meta;
+
+export const PreviewStory: StoryObj<typeof meta> = {
+  name: "AccountOptionsSection Preview",
+};
+
+export const VariantsStory: StoryObj<typeof meta> = {
+  name: "AccountOptionsSection Variants",
+  render: () => (
+    <Story>
+      <Story.Section title="owner, defaults">
+        <AccountOptionsSection
+          accountLogin="reviewflow"
+          summary={defaultsSummary}
+          repositories={accountRepositories}
+          teams={orgTeams}
+          onSave={onSave}
+        />
+      </Story.Section>
+      <Story.Section title="owner, every option set">
+        <AccountOptionsSection
+          accountLogin="reviewflow"
+          summary={allOptionsSummary}
+          repositories={accountRepositories}
+          teams={orgTeams}
+          onSave={onSave}
+        />
+      </Story.Section>
+      <Story.Section title="member: read-only">
+        <AccountOptionsSection
+          accountLogin="reviewflow"
+          summary={{ ...allOptionsSummary, viewerCanEdit: false }}
+          repositories={accountRepositories}
+          teams={orgTeams}
+          onSave={onSave}
+        />
+      </Story.Section>
+      <Story.Section title="personal account, changed through the repository">
+        <AccountOptionsSection
+          accountLogin="octocat"
+          summary={{
+            _id: 200,
+            accountType: "User",
+            options: {
+              ...allOrgOptions,
+              cleanTitle: false,
+              lintPullRequestTitleWithConventionalCommit: true,
+              approveOnLabel: {
+                labelNames: ["risk: low", "docs"],
+                repositories: [{ id: 2, name: "webapp" }],
+              },
+              autoApproveLabel: {
+                authors: [{ id: 29_139_614, login: "renovate[bot]" }],
+              },
+            },
+            changedBy: {
+              login: "octocat",
+              at: new Date("2026-12-13T18:00:00Z"),
+              via: "repository",
+            },
+            viewerCanEdit: true,
+          }}
+          repositories={accountRepositories}
+          teams={[]}
+          onSave={onSave}
+        />
+      </Story.Section>
+      <Story.Section title="copied from the code config">
+        <AccountOptionsSection
+          accountLogin="reviewflow"
+          summary={{
+            ...allOptionsSummary,
+            changedBy: {
+              login: "reviewflow",
+              at: new Date("2026-12-01T00:00:00Z"),
+              via: "migration",
+            },
+          }}
+          repositories={accountRepositories}
+          teams={orgTeams}
+          onSave={onSave}
+        />
+      </Story.Section>
+      <Story.Section title="divergence: saves blocked">
+        <AccountOptionsSection
+          accountLogin="reviewflow"
+          summary={{ ...allOptionsSummary, repositorySync: divergedSync }}
+          repositories={accountRepositories}
+          teams={orgTeams}
+          onSave={onSave}
+        />
+      </Story.Section>
+      <Story.Section title="a stored repository archived since">
+        <AccountOptionsSection
+          accountLogin="reviewflow"
+          summary={{
+            ...allOptionsSummary,
+            options: {
+              ...allOrgOptions,
+              lintPullRequestTitleWithConventionalCommit: [
+                { id: 4, name: "legacy-api" },
+              ],
+            },
+          }}
+          repositories={accountRepositories}
+          teams={orgTeams}
+          onSave={onSave}
+        />
+      </Story.Section>
+    </Story>
+  ),
+};
+
+const editLabel = "Edit the options";
+const modalName = "Options of reviewflow";
+
+async function openEditor(canvasElement: HTMLElement): Promise<HTMLElement> {
+  await userEvent.click(within(canvasElement).getByLabelText(editLabel));
+  return screen.findByRole("dialog", { name: modalName });
+}
+
+async function save(dialog: HTMLElement): Promise<void> {
+  await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+}
+
+async function expectClosed(): Promise<void> {
+  await waitFor(async () => {
+    await expect(
+      screen.queryByRole("dialog", { name: modalName }),
+    ).not.toBeInTheDocument();
+  });
+}
+
+const onSaveRoundTrip = fn(() => Promise.resolve());
+
+export const RoundTripStory: StoryObj<typeof meta> = {
+  name: "AccountOptionsSection Saved as stored",
+  args: { summary: allOptionsSummary, onSave: onSaveRoundTrip },
+  play: async ({ canvasElement }) => {
+    onSaveRoundTrip.mockClear();
+    await save(await openEditor(canvasElement));
+    await expectClosed();
+    await expect(onSaveRoundTrip).toHaveBeenCalledWith(allOrgOptions);
+  },
+};
+
+const onSaveTurnedOff = fn(() => Promise.resolve());
+
+export const TurnedOffStory: StoryObj<typeof meta> = {
+  name: "AccountOptionsSection Turned on then off again",
+  args: { summary: defaultsSummary, onSave: onSaveTurnedOff },
+  play: async ({ canvasElement }) => {
+    onSaveTurnedOff.mockClear();
+    const dialog = await openEditor(canvasElement);
+    const approveOnLabel = within(dialog).getByRole("checkbox", {
+      name: "Approve when one of these labels is added",
+    });
+    // its empty label is required while shown, not once hidden again
+    await userEvent.click(approveOnLabel);
+    await expect(
+      await within(dialog).findByRole("button", { name: "Add a label" }),
+    ).toBeVisible();
+    await userEvent.click(approveOnLabel);
+    await save(dialog);
+    await expectClosed();
+    await expect(onSaveTurnedOff).toHaveBeenCalledWith(defaultsSummary.options);
+  },
+};
+
+const onSaveArchived = fn(() => Promise.resolve());
+const archivedError =
+  "Remove legacy-api: an archived repository cannot be saved.";
+
+export const ArchivedRepositoryStory: StoryObj<typeof meta> = {
+  name: "AccountOptionsSection Archived repository removed before saving",
+  args: {
+    summary: {
+      ...defaultsSummary,
+      options: {
+        ...defaultsSummary.options,
+        lintPullRequestTitleWithConventionalCommit: [
+          { id: 1, name: "api" },
+          { id: 4, name: "legacy-api" },
+        ],
+      },
+    },
+    onSave: onSaveArchived,
+  },
+  play: async ({ canvasElement }) => {
+    onSaveArchived.mockClear();
+    const dialog = await openEditor(canvasElement);
+    await save(dialog);
+    await expect(await within(dialog).findByText(archivedError)).toBeVisible();
+    await expect(onSaveArchived).not.toHaveBeenCalled();
+
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Remove legacy-api" }),
+    );
+    // a failed submit keeps its button disabled while it shows the failure
+    await waitFor(
+      async () => {
+        await expect(
+          within(dialog).getByRole("button", { name: "Save" }),
+        ).toBeEnabled();
+      },
+      { timeout: 6000 },
+    );
+    await save(dialog);
+    await expectClosed();
+    await expect(onSaveArchived).toHaveBeenCalledWith({
+      ...defaultsSummary.options,
+      lintPullRequestTitleWithConventionalCommit: [{ id: 1, name: "api" }],
+    });
+  },
+};

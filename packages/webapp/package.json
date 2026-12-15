@@ -53,6 +53,7 @@
     "nativewind": "5.0.0-rc.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "react-hook-form": "7.92.0",
     "react-liwi": "15.3.0",
     "react-native": "0.88.1",
     "react-native-css": "4.0.0-rc.1",
