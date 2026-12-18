@@ -43,7 +43,7 @@
     "@octokit/core": "7.0.8",
     "@octokit/graphql": "9.0.6",
     "@octokit/plugin-rest-endpoint-methods": "18.0.0",
-    "@octokit/webhooks": "14.3.0",
+    "@octokit/webhooks": "14.4.0",
     "@reviewflow/core": "workspace:*",
     "@reviewflow/modules": "workspace:*",
     "@slack/web-api": "8.8.0",
