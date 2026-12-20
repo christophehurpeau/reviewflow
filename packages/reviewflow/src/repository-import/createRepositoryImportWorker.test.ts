@@ -130,7 +130,7 @@ describe("createRepositoryImportWorker", () => {
     await vi.waitFor(() => {
       expect(runRepositoryImportStep).toHaveBeenCalled();
     });
-    const [[{ importPullRequest, job }]] = runRepositoryImportStep.mock.calls;
+    const [{ importPullRequest, job }] = runRepositoryImportStep.mock.calls[0]!;
     const repository = { id: 42, name: "reviewflow-test" };
     const pullRequest = {
       number: 3,
