@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { useResource } from "react-liwi";
-import { UserScreen } from "#/sections/user/UserScreen.tsx";
+import { UserConfigurationScreen } from "#/sections/user/UserConfigurationScreen.tsx";
 import { useAuthenticatedUser } from "#/services/AuthenticatedUserProvider.tsx";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
 
-export default function UserPage(): ReactNode {
+export default function UserConfigurationPage(): ReactNode {
   const user = useAuthenticatedUser();
   const { usersService, accountOptionsService, repositoriesService } =
     useReviewflowServices();
@@ -21,7 +21,7 @@ export default function UserPage(): ReactNode {
   );
 
   return (
-    <UserScreen
+    <UserConfigurationScreen
       me={me}
       accountOptions={{
         options: accountOptions,
@@ -42,9 +42,6 @@ export default function UserPage(): ReactNode {
           }),
       }}
       onForceSync={() => usersService.operations.forceSync()}
-      onSetMergeBy={(mergeBy) =>
-        usersService.operations.setMergeBy({ mergeBy })
-      }
     />
   );
 }

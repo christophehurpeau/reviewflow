@@ -24,7 +24,7 @@ export function PersonalTokensPolicySection({
   const canSwitchOn = policy.paidEnabled || policy.allowPersonalTokens;
 
   return (
-    <SettingsSection title="API tokens">
+    <SettingsSection title="Personal API tokens policy">
       {policy.paidEnabled ? null : (
         <NotEnabledMessage variant="flat">
           {`The API is not enabled for ${orgLogin}.`}
@@ -50,11 +50,6 @@ export function PersonalTokensPolicySection({
       <Text className="text-sm text-muted">
         {`Members can then read the pull requests of ${orgLogin} from tools like vigie, with a read-only token of their own.`}
       </Text>
-      {policy.viewerIsOwner ? null : (
-        <Text className="text-sm text-muted">
-          {`Only an owner of ${orgLogin} can change this.`}
-        </Text>
-      )}
     </SettingsSection>
   );
 }

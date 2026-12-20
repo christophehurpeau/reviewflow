@@ -10,16 +10,16 @@ import type {
 } from "@reviewflow/modules";
 import type { ReactNode } from "react";
 import type { ResourceResult } from "react-liwi";
-import { Columns } from "#/components/columns.tsx";
 import { ResourceView } from "#/components/resource-view.tsx";
 import { SkeletonSections } from "#/components/skeleton.tsx";
 import { AccountOptionsSection } from "./AccountOptionsSection.tsx";
 import { RepositorySyncSection } from "./RepositorySyncSection.tsx";
+import type { AccountRepository } from "./accountRepository.ts";
 import { toAccountRepositories } from "./accountRepository.ts";
 
 type TeamsResource = ResourceResult<OrgTeamOption[], QueryOrgTeamsParams>;
 
-const loading = <SkeletonSections sections={2} />;
+const loading = <SkeletonSections sections={1} />;
 
 const toTeamRefs = (teams: OrgTeamOption[]): TeamRef[] =>
   teams.map(({ _id, name }) => ({ id: _id, name }));
@@ -55,15 +55,25 @@ export interface AccountOptionsSectionsProps {
   onOverwriteRepository: () => Promise<void>;
 }
 
-export function AccountOptionsSections({
-  accountLogin,
+interface LoadedAccountOptions {
+  summary: AccountOptionsSummary;
+  repositories: AccountRepository[];
+  teams: TeamRef[];
+}
+
+interface WithAccountOptionsProps extends Pick<
+  AccountOptionsSectionsProps,
+  "options" | "repositories" | "teams"
+> {
+  children: (loaded: LoadedAccountOptions) => ReactNode;
+}
+
+function WithAccountOptions({
   options,
   repositories,
   teams,
-  onSaveOptions,
-  onSetRepositorySync,
-  onOverwriteRepository,
-}: AccountOptionsSectionsProps): ReactNode {
+  children,
+}: WithAccountOptionsProps): ReactNode {
   return (
     <ResourceView resource={options} loading={loading}>
       {(summary) =>
@@ -71,34 +81,76 @@ export function AccountOptionsSections({
           <ResourceView resource={repositories} loading={loading}>
             {(repositorySummaries) => (
               <WithTeams teams={teams}>
-                {(teamRefs) => {
-                  const accountRepositories =
-                    toAccountRepositories(repositorySummaries);
-                  return (
-                    <Columns>
-                      <AccountOptionsSection
-                        accountLogin={accountLogin}
-                        summary={summary}
-                        repositories={accountRepositories}
-                        teams={teamRefs}
-                        onSave={onSaveOptions}
-                      />
-                      <RepositorySyncSection
-                        accountLogin={accountLogin}
-                        repositorySync={summary.repositorySync}
-                        viewerCanEdit={summary.viewerCanEdit}
-                        repositories={accountRepositories}
-                        onSetRepositorySync={onSetRepositorySync}
-                        onOverwriteRepository={onOverwriteRepository}
-                      />
-                    </Columns>
-                  );
-                }}
+                {(teamRefs) =>
+                  children({
+                    summary,
+                    repositories: toAccountRepositories(repositorySummaries),
+                    teams: teamRefs,
+                  })
+                }
               </WithTeams>
             )}
           </ResourceView>
         ) : null
       }
     </ResourceView>
+  );
+}
+
+/**
+ * The two sections take the same props and load on their own, so that a
+ * screen places each one in the column it wants.
+ */
+export function LoadedAccountOptionsSection({
+  accountLogin,
+  options,
+  repositories,
+  teams,
+  onSaveOptions,
+}: AccountOptionsSectionsProps): ReactNode {
+  return (
+    <WithAccountOptions
+      options={options}
+      repositories={repositories}
+      teams={teams}
+    >
+      {(loaded) => (
+        <AccountOptionsSection
+          accountLogin={accountLogin}
+          summary={loaded.summary}
+          repositories={loaded.repositories}
+          teams={loaded.teams}
+          onSave={onSaveOptions}
+        />
+      )}
+    </WithAccountOptions>
+  );
+}
+
+export function LoadedRepositorySyncSection({
+  accountLogin,
+  options,
+  repositories,
+  teams,
+  onSetRepositorySync,
+  onOverwriteRepository,
+}: AccountOptionsSectionsProps): ReactNode {
+  return (
+    <WithAccountOptions
+      options={options}
+      repositories={repositories}
+      teams={teams}
+    >
+      {(loaded) => (
+        <RepositorySyncSection
+          accountLogin={accountLogin}
+          repositorySync={loaded.summary.repositorySync}
+          viewerCanEdit={loaded.summary.viewerCanEdit}
+          repositories={loaded.repositories}
+          onSetRepositorySync={onSetRepositorySync}
+          onOverwriteRepository={onOverwriteRepository}
+        />
+      )}
+    </WithAccountOptions>
   );
 }

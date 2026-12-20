@@ -303,11 +303,6 @@ export function RepositorySyncSection({
           />
         </View>
       ) : null}
-      {viewerCanEdit ? null : (
-        <Text className="text-sm text-muted">
-          {`Only the owners of ${accountLogin} can change the sync.`}
-        </Text>
-      )}
     </SettingsSection>
   );
 }

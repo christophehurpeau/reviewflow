@@ -1,4 +1,5 @@
 import type { OrgSummary } from "@reviewflow/modules";
+import type { SVGIconElement } from "alouette";
 import {
   Avatar,
   ExternalLinkButton,
@@ -14,6 +15,7 @@ import {
 import { KeyRegularIcon } from "alouette-icons/phosphor-icons/Key";
 import { MonitorRegularIcon } from "alouette-icons/phosphor-icons/Monitor";
 import { ShieldCheckRegularIcon } from "alouette-icons/phosphor-icons/ShieldCheck";
+import { SlidersHorizontalRegularIcon } from "alouette-icons/phosphor-icons/SlidersHorizontal";
 import type { ReactNode } from "react";
 import type { ResourceResult } from "react-liwi";
 import { ListSection } from "#/components/list-section.tsx";
@@ -55,25 +57,48 @@ function OrgRows({ orgs, onSelectOrg }: OrgRowsProps): ReactNode {
   );
 }
 
+interface IconRowProps {
+  icon: SVGIconElement;
+  label: string;
+  onPress: () => void;
+}
+
+function IconRow({ icon, label, onPress }: IconRowProps): ReactNode {
+  return (
+    <PressableListItem onPress={onPress}>
+      <View className="flex-row items-center gap-m">
+        <Icon icon={icon} size={20} className="text-muted" />
+        <Text className="font-body-bold">{label}</Text>
+      </View>
+    </PressableListItem>
+  );
+}
+
 interface SettingsHomeScreenProps {
   userLogin: string;
   orgs: ResourceResult<OrgSummary[], Record<string, never>>;
+  onSelectPreferences: () => void;
+  onSelectSessions: () => void;
+  onSelectApiTokens: () => void;
   onSelectUser: () => void;
   onSelectOrg: (org: OrgSummary) => void;
-  onSelectApiTokens: () => void;
-  onSelectSessions: () => void;
   /** hides the entry only: the server refuses everyone else */
   isAdmin: boolean;
   onSelectAdmin: () => void;
 }
 
+/**
+ * "You" holds what follows the person into every account; "Accounts" lists
+ * where reviewflow is installed, the personal account among the orgs.
+ */
 export function SettingsHomeScreen({
   userLogin,
   orgs,
+  onSelectPreferences,
+  onSelectSessions,
+  onSelectApiTokens,
   onSelectUser,
   onSelectOrg,
-  onSelectApiTokens,
-  onSelectSessions,
   isAdmin,
   onSelectAdmin,
 }: SettingsHomeScreenProps): ReactNode {
@@ -82,7 +107,27 @@ export function SettingsHomeScreen({
       {/* the whole column, not the organizations alone: a new one pushes the rows under it */}
       <ListHoldScope>
         <View className="gap-l">
-          <ListSection title="Your account">
+          <ListSection title="You">
+            <View className="gap-xs">
+              <IconRow
+                icon={<SlidersHorizontalRegularIcon />}
+                label="Preferences"
+                onPress={onSelectPreferences}
+              />
+              <IconRow
+                icon={<MonitorRegularIcon />}
+                label="Sessions"
+                onPress={onSelectSessions}
+              />
+              <IconRow
+                icon={<KeyRegularIcon />}
+                label="API tokens"
+                onPress={onSelectApiTokens}
+              />
+            </View>
+          </ListSection>
+
+          <ListSection title="Accounts">
             <View className="gap-xs">
               <PressableListItem onPress={onSelectUser}>
                 <View className="flex-row items-center gap-m">
@@ -90,67 +135,36 @@ export function SettingsHomeScreen({
                   <Text className="font-body-bold">{userLogin}</Text>
                 </View>
               </PressableListItem>
-              <PressableListItem onPress={onSelectSessions}>
-                <View className="flex-row items-center gap-m">
-                  <Icon
-                    icon={<MonitorRegularIcon />}
-                    size={20}
-                    className="text-muted"
-                  />
-                  <Text className="font-body-bold">Sessions</Text>
-                </View>
-              </PressableListItem>
-            </View>
-          </ListSection>
-
-          <ListSection title="Your organizations">
-            <ResourceView resource={orgs} loading={<SkeletonList rows={2} />}>
-              {(orgList) =>
-                orgList.length === 0 ? (
-                  <View className="gap-m md:max-w-[560px]">
-                    <InfoMessage>
-                      No organization yet. Install reviewflow on a github
-                      organization to get started.
-                    </InfoMessage>
-                    <View className="flex-row">
-                      <ExternalLinkButton
-                        href={installUrl}
-                        text={`Install ${reviewflowName}`}
-                      />
+              <ResourceView resource={orgs} loading={<SkeletonList rows={2} />}>
+                {(orgList) =>
+                  orgList.length === 0 ? (
+                    <View className="gap-m pt-sm md:max-w-[560px]">
+                      <InfoMessage>
+                        No organization yet. Install reviewflow on a github
+                        organization to get started.
+                      </InfoMessage>
+                      <View className="flex-row">
+                        <ExternalLinkButton
+                          href={installUrl}
+                          text={`Install ${reviewflowName}`}
+                        />
+                      </View>
                     </View>
-                  </View>
-                ) : (
-                  <OrgRows orgs={orgList} onSelectOrg={onSelectOrg} />
-                )
-              }
-            </ResourceView>
-          </ListSection>
-
-          <ListSection title="Developer">
-            <PressableListItem onPress={onSelectApiTokens}>
-              <View className="flex-row items-center gap-m">
-                <Icon
-                  icon={<KeyRegularIcon />}
-                  size={20}
-                  className="text-muted"
-                />
-                <Text className="font-body-bold">API tokens</Text>
-              </View>
-            </PressableListItem>
+                  ) : (
+                    <OrgRows orgs={orgList} onSelectOrg={onSelectOrg} />
+                  )
+                }
+              </ResourceView>
+            </View>
           </ListSection>
 
           {isAdmin ? (
             <ListSection title="Administration">
-              <PressableListItem onPress={onSelectAdmin}>
-                <View className="flex-row items-center gap-m">
-                  <Icon
-                    icon={<ShieldCheckRegularIcon />}
-                    size={20}
-                    className="text-muted"
-                  />
-                  <Text className="font-body-bold">Paid features</Text>
-                </View>
-              </PressableListItem>
+              <IconRow
+                icon={<ShieldCheckRegularIcon />}
+                label="Paid features"
+                onPress={onSelectAdmin}
+              />
             </ListSection>
           ) : null}
         </View>

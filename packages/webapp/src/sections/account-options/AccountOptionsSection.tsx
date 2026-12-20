@@ -266,9 +266,6 @@ export function AccountOptionsSection({
           archivedIds={archivedIds}
           blockedText={blockedText}
         />
-        <Text className="text-sm text-muted">
-          {`Only the owners of ${accountLogin} can change these options.`}
-        </Text>
       </SettingsSection>
     );
   }

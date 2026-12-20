@@ -11,7 +11,8 @@ export default function OrgLayout(): ReactNode {
     <AccountLayout
       title={org}
       sections={[
-        { label: "Settings", href: `/org/${org}` },
+        { label: "My preferences", href: `/org/${org}` },
+        { label: "Configuration", href: `/org/${org}/configuration` },
         { label: "Repositories", href: `/org/${org}/repositories` },
       ]}
     >

@@ -27,6 +27,9 @@ export default function SettingsPage(): ReactNode {
       onSelectOrg={(org) => {
         router.navigate(`/org/${org.login}`);
       }}
+      onSelectPreferences={() => {
+        router.navigate("/settings/preferences");
+      }}
       onSelectApiTokens={() => {
         router.navigate("/settings/tokens");
       }}

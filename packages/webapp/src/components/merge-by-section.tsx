@@ -2,7 +2,7 @@ import type { MergeBy } from "@reviewflow/modules";
 import { ErrorMessage, RadioCard, RadioCardGroup, Text } from "alouette";
 import type { ReactNode } from "react";
 import { useId, useState } from "react";
-import { ListSection } from "#/components/list-section.tsx";
+import { SettingsSection } from "#/components/settings-section.tsx";
 import { errorToMessage } from "#/errorToMessage.ts";
 import { reviewflowName } from "#/reviewflowName.ts";
 
@@ -61,6 +61,12 @@ function SelfMergesCard({ audience }: MergeByCardProps): ReactNode {
   );
 }
 
+export interface MergeByApplies {
+  value: string;
+  /** where that value was chosen */
+  origin: string;
+}
+
 interface MergeBySectionProps {
   title: string;
   intro: string;
@@ -69,9 +75,9 @@ interface MergeBySectionProps {
   notChosen: MergeByOptionTexts;
   /** absent = not chosen */
   mergeBy: MergeBy | undefined;
-  /** the viewer cannot change it: `note` says why */
+  /** what decides the merges right now, when choices made elsewhere weigh in */
+  applies?: MergeByApplies;
   disabled?: boolean;
-  note?: string;
   onSetMergeBy: (mergeBy: MergeBy | null) => Promise<void>;
 }
 
@@ -81,20 +87,30 @@ export function MergeBySection({
   audience,
   notChosen,
   mergeBy,
+  applies,
   disabled = false,
-  note,
   onSetMergeBy,
 }: MergeBySectionProps): ReactNode {
   const labelId = useId();
   const [error, setError] = useState<unknown>();
 
   return (
-    <ListSection title={title}>
+    <SettingsSection title={title}>
       <Text nativeID={labelId} className="text-sm text-muted">
         {intro}
       </Text>
-      {error ? <ErrorMessage>{errorToMessage(error)}</ErrorMessage> : null}
+      {applies ? (
+        <Text className="font-body">
+          {"Applies now: "}
+          <Text className="font-body-bold">{applies.value}</Text>
+          {` (${applies.origin})`}
+        </Text>
+      ) : null}
+      {error ? (
+        <ErrorMessage variant="flat">{errorToMessage(error)}</ErrorMessage>
+      ) : null}
       <RadioCardGroup
+        variant="outlined"
         aria-labelledby={labelId}
         value={mergeBy ?? notChosenValue}
         disabled={disabled}
@@ -111,7 +127,6 @@ export function MergeBySection({
         <ReviewflowMergesCard audience={audience} />
         <SelfMergesCard audience={audience} />
       </RadioCardGroup>
-      {note ? <Text className="text-sm text-muted">{note}</Text> : null}
-    </ListSection>
+    </SettingsSection>
   );
 }

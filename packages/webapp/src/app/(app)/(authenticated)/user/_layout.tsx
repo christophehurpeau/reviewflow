@@ -10,7 +10,7 @@ export default function UserLayout(): ReactNode {
     <AccountLayout
       title={user.login}
       sections={[
-        { label: "Settings", href: "/user" },
+        { label: "Configuration", href: "/user" },
         { label: "Repositories", href: "/user/repositories" },
       ]}
     >

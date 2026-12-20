@@ -69,7 +69,25 @@ export const VariantsStory: StoryObj<typeof meta> = {
           onSetMergeBy={onSetMergeBy}
         />
       </Story.Section>
-      <Story.Section title="members, disabled with a note">
+      <Story.Section title="me, with the choice that applies and its origin">
+        <MergeBySection
+          title="My merges in reviewflow"
+          intro="Who merges a pull request of reviewflow when you ask for it to be merged automatically."
+          audience="me"
+          applies={{
+            value: "always merged by you",
+            origin: "the default of reviewflow",
+          }}
+          notChosen={{
+            label: "Not chosen for reviewflow",
+            description:
+              "Your preferences in Settings choose nothing, so the default of reviewflow applies: always merged by you.",
+          }}
+          mergeBy={undefined}
+          onSetMergeBy={onSetMergeBy}
+        />
+      </Story.Section>
+      <Story.Section title="members, disabled">
         <MergeBySection
           disabled
           title="Default merges in reviewflow"
@@ -81,7 +99,6 @@ export const VariantsStory: StoryObj<typeof meta> = {
               "reviewflow merges in its own name for members who chose nothing.",
           }}
           mergeBy="self"
-          note="Only an owner of reviewflow can change this."
           onSetMergeBy={onSetMergeBy}
         />
       </Story.Section>

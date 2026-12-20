@@ -12,7 +12,7 @@ export function SettingsSection({
 }: SettingsSectionProps): ReactNode {
   return (
     <Box className="surface surface-md gap-m">
-      <Text className="font-heading-bold text-lg">{title}</Text>
+      <Text className="font-heading-bold text-xl">{title}</Text>
       <View className="gap-sm">{children}</View>
     </Box>
   );

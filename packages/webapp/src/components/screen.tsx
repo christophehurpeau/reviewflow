@@ -25,24 +25,26 @@ export function Screen({
 }: ScreenProps): ReactNode {
   return (
     <PageContainer className="gap-l py-l">
-      <View className="gap-xs">
-        <View className="flex-row gap-m items-center">
-          {onBack ? (
-            <IconButton
-              icon={<ArrowLeftRegularIcon />}
-              size="sm"
-              aria-label={backLabel}
-              onPress={onBack}
-            />
-          ) : null}
-          {title ? (
-            <Text className="font-heading-extrabold text-3xl xl:text-4xl">
-              {title}
-            </Text>
-          ) : null}
+      {title || onBack || actions ? (
+        <View className="gap-xs">
+          <View className="flex-row gap-m items-center">
+            {onBack ? (
+              <IconButton
+                icon={<ArrowLeftRegularIcon />}
+                size="sm"
+                aria-label={backLabel}
+                onPress={onBack}
+              />
+            ) : null}
+            {title ? (
+              <Text className="font-heading-extrabold text-3xl xl:text-4xl">
+                {title}
+              </Text>
+            ) : null}
+          </View>
+          {actions}
         </View>
-        {actions}
-      </View>
+      ) : null}
       <LiveUpdatesPausedNotice pausedBy={liveUpdatesPausedBy} />
       {children}
     </PageContainer>

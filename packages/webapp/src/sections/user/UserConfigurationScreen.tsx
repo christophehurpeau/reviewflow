@@ -1,4 +1,4 @@
-import type { MergeBy, UserSummary } from "@reviewflow/modules";
+import type { UserSummary } from "@reviewflow/modules";
 import {
   ActionButton,
   ConfirmationMessage,
@@ -8,14 +8,17 @@ import {
 } from "alouette";
 import type { ReactNode } from "react";
 import type { ResourceResult } from "react-liwi";
-import { MergeBySection } from "#/components/merge-by-section.tsx";
+import { Columns } from "#/components/columns.tsx";
 import { ResourceView } from "#/components/resource-view.tsx";
 import { Screen } from "#/components/screen.tsx";
 import { SkeletonBlock } from "#/components/skeleton.tsx";
 import { errorToMessage } from "#/errorToMessage.ts";
 import { reviewflowName } from "#/reviewflowName.ts";
 import type { AccountOptionsSectionsProps } from "#/sections/account-options/AccountOptionsSections.tsx";
-import { AccountOptionsSections } from "#/sections/account-options/AccountOptionsSections.tsx";
+import {
+  LoadedAccountOptionsSection,
+  LoadedRepositorySyncSection,
+} from "#/sections/account-options/AccountOptionsSections.tsx";
 
 const userInstallUrl = `https://github.com/settings/apps/${reviewflowName}/installations/new`;
 
@@ -67,19 +70,18 @@ export type UserAccountOptionsProps = Omit<
   "accountLogin" | "teams"
 >;
 
-interface UserScreenProps {
+interface UserConfigurationScreenProps {
   me: ResourceResult<UserSummary | undefined, Record<string, never>>;
   accountOptions: UserAccountOptionsProps;
   onForceSync: () => Promise<void>;
-  onSetMergeBy: (mergeBy: MergeBy | null) => Promise<void>;
 }
 
-export function UserScreen({
+/** how reviewflow behaves on the repositories of the viewer's own account */
+export function UserConfigurationScreen({
   me,
   accountOptions,
   onForceSync,
-  onSetMergeBy,
-}: UserScreenProps): ReactNode {
+}: UserConfigurationScreenProps): ReactNode {
   return (
     <Screen title="">
       <ResourceView resource={me} loading={<SkeletonBlock />}>
@@ -89,24 +91,17 @@ export function UserScreen({
               installed={user?.installed ?? false}
               onForceSync={onForceSync}
             />
-            {user ? (
-              <MergeBySection
-                title="Merges"
-                intro="Who merges a pull request when you ask for it to be merged automatically, in every organization where you have not chosen otherwise in its settings."
-                audience="me"
-                notChosen={{
-                  label: "Not chosen",
-                  description: `Each organization's default applies, set by its owners. Without one, ${reviewflowName} merges for you.`,
-                }}
-                mergeBy={user.mergeBy}
-                onSetMergeBy={onSetMergeBy}
-              />
-            ) : null}
             {user?.installed ? (
-              <AccountOptionsSections
-                accountLogin={user.login}
-                {...accountOptions}
-              />
+              <Columns>
+                <LoadedAccountOptionsSection
+                  accountLogin={user.login}
+                  {...accountOptions}
+                />
+                <LoadedRepositorySyncSection
+                  accountLogin={user.login}
+                  {...accountOptions}
+                />
+              </Columns>
             ) : null}
           </View>
         )}
