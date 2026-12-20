@@ -10,8 +10,8 @@ import { calcMergeStep } from "./mergeStep.ts";
 import type { WriteStepState } from "./writeStep.ts";
 import { calcWriteStep } from "./writeStep.ts";
 
-export interface CalcStepsStateOptions<TeamNames extends string> {
-  repoContext: RepoContext<TeamNames>;
+export interface CalcStepsStateOptions {
+  repoContext: RepoContext;
   reviewflowPrContext: ReviewflowPrContext;
   pullRequest: PullRequestWithDecentData;
 }
@@ -48,11 +48,11 @@ export const steps = [
   },
 ] as const;
 
-export function calcStepsState<TeamNames extends string>({
+export function calcStepsState({
   repoContext,
   reviewflowPrContext,
   pullRequest,
-}: CalcStepsStateOptions<TeamNames>): StepsState {
+}: CalcStepsStateOptions): StepsState {
   const stepsState: Partial<StepsState> = {};
 
   for (const step of steps) {

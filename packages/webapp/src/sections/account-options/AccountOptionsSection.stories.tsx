@@ -433,3 +433,50 @@ export const AutomergeRestrictionRemovedStory: StoryObj<typeof meta> = {
     await expect(onSaveRestrictionRemoved).toHaveBeenCalledWith(expected);
   },
 };
+
+const prLintCard: OptionsCard = {
+  editLabel: "Edit the pull request lint",
+  modalName: "Pull request lint in reviewflow",
+};
+
+const onSaveTitleTicket = fn(() => Promise.resolve());
+
+export const TitleTicketRequiredStory: StoryObj<typeof meta> = {
+  name: "AccountOptionsSection Ticket required at the end of titles",
+  args: { summary: defaultsSummary, onSave: onSaveTitleTicket },
+  play: async ({ canvasElement }) => {
+    onSaveTitleTicket.mockClear();
+    const dialog = await openEditor(canvasElement, prLintCard);
+    await userEvent.click(
+      within(dialog).getByRole("checkbox", {
+        name: "Require a ticket at the end of titles",
+      }),
+    );
+    await userEvent.type(
+      await within(dialog).findByLabelText("Tool"),
+      "Linear",
+    );
+    await userEvent.type(within(dialog).getByLabelText("Example key"), "ENG-0");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Add a link" }),
+    );
+    await userEvent.type(
+      await within(dialog).findByLabelText("URL"),
+      "https://linear.app/acme/issue/{{key}",
+    );
+    await save(dialog);
+    await expectClosed(prLintCard);
+    await expect(onSaveTitleTicket).toHaveBeenCalledWith({
+      ...defaultsSummary.options,
+      titleTicket: {
+        statusName: "ticket",
+        toolName: "Linear",
+        noun: "ticket",
+        exampleKey: "ENG-0",
+        noTicketMarkers: ["[no ticket]"],
+        links: [{ keyPrefix: "", url: "https://linear.app/acme/issue/{key}" }],
+        excludedRepositories: [],
+      },
+    });
+  },
+};

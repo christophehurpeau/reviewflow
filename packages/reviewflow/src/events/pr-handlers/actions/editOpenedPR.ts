@@ -43,6 +43,7 @@ import {
 import { getSquashCoAuthors } from "./utils/commitCoAuthors.ts";
 import { lintCommitMessage } from "./utils/commitMessages.ts";
 import createStatus, { isSameStatus } from "./utils/createStatus.ts";
+import { createPrLintRules } from "./utils/prLintRules.ts";
 import { cleanTitle, shouldLintPullRequestTitle } from "./utils/prTitle.ts";
 import type { StepsState } from "./utils/steps/calcStepsState.ts";
 import { toReviewState } from "./utils/steps/reviewState.ts";
@@ -50,14 +51,13 @@ import { updateSlackHomeForPr } from "./utils/updateSlackHome.ts";
 
 export interface EditOpenedPullRequestOptions<
   EventName extends EventsWithRepository,
-  TeamNames extends string,
 > {
   fromOpenedEvent?: boolean;
   pullRequest: PullRequestWithDecentData;
   pullRequestLabels?: PullRequestLabels;
   context: ProbotEvent<EventName>;
   appContext: AppContext;
-  repoContext: RepoContext<TeamNames>;
+  repoContext: RepoContext;
   reviewflowPrContext: ReviewflowPrContext;
   shouldUpdateCommentBodyInfos: boolean;
   shouldUpdateCommentBodyProgress: boolean;
@@ -73,10 +73,7 @@ export interface EditOpenedPullRequestOptions<
   reviews?: ReviewflowPr["reviews"];
 }
 
-export const editOpenedPR = async <
-  EventName extends EventsWithRepository,
-  TeamNames extends string,
->({
+export const editOpenedPR = async <EventName extends EventsWithRepository>({
   fromOpenedEvent,
   pullRequest,
   pullRequestLabels = pullRequest.labels,
@@ -92,7 +89,7 @@ export const editOpenedPR = async <
   isHeadProcessed = false,
   checksAndStatuses,
   reviews,
-}: EditOpenedPullRequestOptions<EventName, TeamNames>): Promise<void> => {
+}: EditOpenedPullRequestOptions<EventName>): Promise<void> => {
   const accountOptions = repoContext.options;
   const title = accountOptions.cleanTitle
     ? cleanTitle(
@@ -146,8 +143,8 @@ export const editOpenedPR = async <
     }
   }
 
-  if (repoContext.config.parsePR) {
-    const parsePR = repoContext.config.parsePR;
+  {
+    const parsePR = createPrLintRules(repoContext.options);
     getKeys(parsePR).forEach((parsePRKey) => {
       const rules = parsePR[parsePRKey];
       if (!rules) return;

@@ -16,17 +16,14 @@ export type EventsWithCommit = CustomExtract<
   "commit_comment.created"
 >;
 
-export const createCommitHandler = <
-  EventName extends EventsWithCommit,
-  TeamNames extends string = string,
->(
+export const createCommitHandler = <EventName extends EventsWithCommit>(
   app: Probot,
   appContext: AppContext,
   eventName: EventName | EventName[],
   callback: (
     commit: CommitFromRestEndpoint,
     context: ProbotEvent<EventName>,
-    repoContext: RepoContext<TeamNames>,
+    repoContext: RepoContext,
   ) => Promise<void> | void,
 ): void => {
   app.on(eventName, async (context: ProbotEvent<EventName>) => {

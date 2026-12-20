@@ -115,12 +115,11 @@ const addStatusCheck = async <EventName extends EventsWithRepository>(
 
 export const updateStatusCheckFromStepsState = <
   EventName extends EventsWithRepository,
-  TeamNames extends string,
 >(
   stepsState: StepsState,
   pullRequest: PullRequestWithDecentData,
   context: ProbotEvent<EventName>,
-  repoContext: RepoContext<TeamNames>,
+  repoContext: RepoContext,
   appContext: AppContext,
   reviewflowPrContext: ReviewflowPrContext,
   prLabels: PullRequestLabels = pullRequest.labels,

@@ -164,7 +164,13 @@ export const resolveAccountOptionsInput = async (
       input.trustedApprovalApps,
     ),
     defaultDmSettings: input.defaultDmSettings,
+    requireDescription: input.requireDescription,
+    suggestBranchName: input.suggestBranchName,
   };
+  if (input.titleTicket) options.titleTicket = input.titleTicket;
+  if (input.allowedBaseBranches) {
+    options.allowedBaseBranches = input.allowedBaseBranches;
+  }
   if (input.restrictAutoMergeTo) {
     options.restrictAutoMergeTo = await resolveAuthors(
       octokit,

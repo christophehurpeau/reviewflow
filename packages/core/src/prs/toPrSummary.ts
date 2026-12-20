@@ -4,7 +4,6 @@ import type {
   PrSummary,
   PrUserSummary,
 } from "@reviewflow/modules";
-import type { PrAccountOptions } from "../accountConfigs/automergeLabel.ts";
 import { buildPullRequestUrl } from "../buildPullRequestUrl.ts";
 import type { FailedOrWaitingChecksAndStatuses } from "../checksAndStatuses/getFailedOrWaitingChecksAndStatuses.ts";
 import { getFailedOrWaitingChecksAndStatuses } from "../checksAndStatuses/getFailedOrWaitingChecksAndStatuses.ts";
@@ -12,6 +11,7 @@ import type { AccountInfo } from "../models/AccountInfo.ts";
 import type { ChecksAndStatuses } from "../models/ChecksAndStatuses.ts";
 import type { ReviewflowStatus } from "../models/ReviewflowStatus.ts";
 import type { ReviewflowPr } from "../mongo.ts";
+import type { PrAccountOptions } from "../prAccountOptions.ts";
 
 export interface PrChecksAndStatuses extends ChecksAndStatuses {
   result: FailedOrWaitingChecksAndStatuses;

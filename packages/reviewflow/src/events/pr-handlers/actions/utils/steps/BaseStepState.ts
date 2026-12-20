@@ -8,8 +8,8 @@ export interface BaseStepState {
   state: StepState;
 }
 
-export interface CalcStepOptions<TeamNames extends string> {
-  repoContext: RepoContext<TeamNames>;
+export interface CalcStepOptions {
+  repoContext: RepoContext;
   pullRequest: PullRequestWithDecentData;
   reviewflowPrContext: ReviewflowPrContext;
 }

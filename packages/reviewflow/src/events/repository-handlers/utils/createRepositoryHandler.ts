@@ -1,5 +1,4 @@
 import type { EmitterWebhookEventName } from "@octokit/webhooks";
-import { accountConfigs, defaultConfig } from "@reviewflow/core";
 import type { Probot } from "probot";
 import type { AppContext } from "../../../context/AppContext.ts";
 import type { AccountContext } from "../../../context/accountContext.ts";
@@ -51,11 +50,9 @@ export const createRepositoryHandler = <
     const owner = context.payload.repository?.owner;
     if (!owner) return;
     const repositoryContext = context as ProbotEvent<EventsWithRepository>;
-    const config = accountConfigs[owner.id] || defaultConfig;
     const accountContext = await obtainAccountContext(
       appContext,
       repositoryContext,
-      config,
       owner,
     );
     if (!accountContext) return;

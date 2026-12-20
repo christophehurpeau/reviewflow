@@ -7,7 +7,7 @@ import type {
   QueryOrgPersonalTokensPolicyParams,
   QueryOrgSettingsParams,
 } from "@reviewflow/modules";
-import { ActionButton, Badge, Code, InfoMessage, Text, View } from "alouette";
+import { ActionButton, InfoMessage, Text, View } from "alouette";
 import type { ReactNode } from "react";
 import type { ResourceResult } from "react-liwi";
 import { Columns } from "#/components/columns.tsx";
@@ -25,9 +25,6 @@ import {
 } from "#/sections/account-options/AccountOptionsSections.tsx";
 import { PersonalTokensPolicySection } from "./PersonalTokensPolicySection.tsx";
 
-const configRepoUrl =
-  "https://github.com/christophehurpeau/reviewflow/blob/main/packages/core/src/accountConfigs";
-
 /** everything but the login, which the screen has */
 export type OrgAccountOptionsProps = Omit<
   AccountOptionsSectionsProps,
@@ -44,35 +41,17 @@ type MergeByPolicyResource = ResourceResult<
   QueryOrgMergeByPolicyParams
 >;
 
-interface CodeConfigSectionProps {
+interface OrgSyncSectionProps {
   orgSettings: OrgSettings;
   onForceSync: () => Promise<void>;
 }
 
-function CodeConfigSection({
+function OrgSyncSection({
   orgSettings,
   onForceSync,
-}: CodeConfigSectionProps): ReactNode {
+}: OrgSyncSectionProps): ReactNode {
   return (
-    <SettingsSection title="Code config">
-      <Badge variant="solid.enabled">
-        {orgSettings.hasCustomAccountConfig ? "custom" : "default"}
-      </Badge>
-      <Code className="self-start text-sm">
-        {orgSettings.hasCustomAccountConfig
-          ? `${configRepoUrl}/${orgSettings.login}.ts`
-          : `${configRepoUrl}/defaultConfig.ts`}
-      </Code>
-      <Text className="text-sm text-muted">
-        Labels, teams, review groups and pull request rules come from
-        reviewflow&apos;s code. The options do not: they are stored for the
-        organization.
-      </Text>
-      <Text className="font-body text-muted">
-        {orgSettings.configTeamNames.length > 0
-          ? `Your config teams: ${orgSettings.configTeamNames.join(", ")}`
-          : "You are in no config team"}
-      </Text>
+    <SettingsSection title="GitHub sync">
       <Text className="font-body text-muted">
         {orgSettings.githubTeams.length > 0
           ? `Your GitHub teams: ${orgSettings.githubTeams.map((team) => team.name).join(", ")}`
@@ -135,10 +114,7 @@ function OrgConfigurationContent({
 
       <Columns>
         <View className="gap-l">
-          <CodeConfigSection
-            orgSettings={orgSettings}
-            onForceSync={onForceSync}
-          />
+          <OrgSyncSection orgSettings={orgSettings} onForceSync={onForceSync} />
           <LoadedAccountOptionsSection
             accountLogin={orgLogin}
             {...accountOptions}

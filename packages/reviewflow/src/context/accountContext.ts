@@ -3,12 +3,10 @@ import type {
   AccountEmbedWithoutType,
   AccountInfo,
   AccountType,
-  Config,
   Org,
   OrgMember,
   User,
 } from "@reviewflow/core";
-import { getTeams } from "@reviewflow/core";
 import type { AccountOptions } from "@reviewflow/modules";
 import { defaultAccountOptions } from "@reviewflow/modules";
 import { Lock } from "lock";
@@ -22,8 +20,7 @@ import type { TeamSlack } from "./slack/initTeamSlack.ts";
 import { initTeamSlack } from "./slack/initTeamSlack.ts";
 import { syncAccountLogin } from "./syncAccountLogin.ts";
 
-export interface AccountContext<TeamNames extends string = any> {
-  config: Config<TeamNames>;
+export interface AccountContext {
   /** replaced as a whole by `reloadAccountOptions`: read it again rather than keeping it */
   options: AccountOptions;
   /** reads the stored options again, see `reloadAccountOptions` */
@@ -34,7 +31,6 @@ export interface AccountContext<TeamNames extends string = any> {
   initSlack: () => Promise<void>;
   getMembersForTeams: (teamIds: number[]) => Promise<AccountEmbedWithoutType[]>;
   getGithubTeamsForMember: (memberId: number) => Promise<OrgMember["teams"]>;
-  getTeamsForUser: (githubUserId: number) => TeamNames[];
   getGithubTeamIdsForUser: (githubUserId: number) => number[];
   updateGithubTeamMembers: () => Promise<void>;
   lock: (callback: () => Promise<void> | void) => Promise<void>;
@@ -54,7 +50,6 @@ const initAccountContext = async <
 >(
   appContext: AppContext,
   context: ProbotEvent<EventName>,
-  config: Config,
   accountInfo: AccountInfo,
 ): Promise<AccountContext> => {
   const account = await getOrCreateAccount(
@@ -66,12 +61,11 @@ const initAccountContext = async <
     accountInfo,
   );
   const initSlack = (account: Org | User): ReturnType<typeof initTeamSlack> =>
-    initTeamSlack(appContext, context, config, account);
+    initTeamSlack(appContext, context, account);
   const slackPromise = initSlack(account);
 
   // keyed by the immutable user id: a login can be renamed, then registered by
   // another account
-  let githubUserIdToTeams = new Map<number, string[]>();
   let githubUserIdToGithubTeamIds = new Map<number, number[]>();
 
   const updateGithubTeamMembers = async (): Promise<void> => {
@@ -84,9 +78,6 @@ const initAccountContext = async <
     });
 
     // rebuilt rather than updated, so a member who left the org loses their teams
-    githubUserIdToTeams = new Map(
-      members.map((member) => [member.user.id, getTeams(config, member)]),
-    );
     githubUserIdToGithubTeamIds = new Map(
       members.map((member) => [
         member.user.id,
@@ -106,7 +97,6 @@ const initAccountContext = async <
   let lastOptionsReload = 0;
 
   const accountContext: AccountContext = {
-    config,
     options,
     reloadOptions: async (): Promise<void> => {
       lastOptionsReload += 1;
@@ -148,8 +138,6 @@ const initAccountContext = async <
       });
     },
 
-    getTeamsForUser: (githubUserId): string[] =>
-      githubUserIdToTeams.get(githubUserId) || [],
     getGithubTeamIdsForUser: (githubUserId): number[] =>
       githubUserIdToGithubTeamIds.get(githubUserId) || [],
 
@@ -227,7 +215,6 @@ export const obtainAccountContext = <
 >(
   appContext: AppContext,
   context: ProbotEvent<EventName>,
-  config: Config,
   accountInfo: AccountInfo,
 ): Promise<AccountContext> => {
   const existingAccountContext = accountContexts.get(accountInfo.id);
@@ -247,12 +234,7 @@ export const obtainAccountContext = <
   const existingPromise = accountContextsPromise.get(accountInfo.id);
   if (existingPromise) return existingPromise;
 
-  const promise = initAccountContext(
-    appContext,
-    context,
-    config,
-    accountInfo,
-  ).then(
+  const promise = initAccountContext(appContext, context, accountInfo).then(
     (accountContext) => {
       accountContextsPromise.delete(accountInfo.id);
       accountContexts.set(accountInfo.id, accountContext);

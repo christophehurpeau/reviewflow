@@ -39,6 +39,7 @@ import {
   DefaultDmSettingsFields,
   ExperimentalFeaturesFields,
   IgnoredRepositoriesFields,
+  PrLintFields,
   ReviewsFields,
 } from "./MoreOptionsFields.tsx";
 import type { AccountOptionsFormValues } from "./accountOptionsForm.ts";
@@ -212,6 +213,25 @@ const dmSettingsChangesText = (
   );
   return changes.length === 0 ? "none" : changes.join("; ");
 };
+
+interface TitleTicketValueProps {
+  ticket: AccountOptions["titleTicket"];
+}
+
+function TitleTicketValue({ ticket }: TitleTicketValueProps): ReactNode {
+  if (!ticket) return <OptionValue>Off</OptionValue>;
+  return (
+    <>
+      <OptionValue>
+        {`${ticket.toolName} ${ticket.noun}, such as ${ticket.exampleKey}, or ${listText(ticket.noTicketMarkers)}`}
+      </OptionValue>
+      <OptionValue>{`Status: ${ticket.statusName}`}</OptionValue>
+      <OptionValue>
+        {`Not required in: ${listText(ticket.excludedRepositories)}`}
+      </OptionValue>
+    </>
+  );
+}
 
 interface ForcePushWarningValueProps {
   warning: AccountOptions["warnOnForcePushAfterReviewStarted"];
@@ -499,6 +519,29 @@ export function AccountOptionsSection({
       >
         <LabelsValue labels={options.labels} />
         <Text className="text-sm text-muted">{labelsDescription}</Text>
+      </OptionsCard>
+      <OptionsCard
+        {...cardProps}
+        title="Pull request lint"
+        editAriaLabel="Edit the pull request lint"
+        renderFields={(control) => <PrLintFields control={control} />}
+      >
+        <OptionRow label="Ticket at the end of titles">
+          <TitleTicketValue ticket={options.titleTicket} />
+        </OptionRow>
+        <OptionRow label="Require a description">
+          <OptionValue>{onOff(options.requireDescription)}</OptionValue>
+        </OptionRow>
+        <OptionRow label="Suggest the branch name">
+          <OptionValue>{onOff(options.suggestBranchName)}</OptionValue>
+        </OptionRow>
+        <OptionRow label="Allowed base branches">
+          <OptionValue>
+            {options.allowedBaseBranches
+              ? listText(options.allowedBaseBranches.patterns)
+              : "any"}
+          </OptionValue>
+        </OptionRow>
       </OptionsCard>
       <OptionsCard
         {...cardProps}

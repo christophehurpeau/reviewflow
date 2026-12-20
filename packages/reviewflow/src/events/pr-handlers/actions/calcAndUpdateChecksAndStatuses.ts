@@ -28,11 +28,9 @@ import {
 import { calcStepsState } from "./utils/steps/calcStepsState.ts";
 import { syncLabels } from "./utils/syncLabel.ts";
 
-async function checksAndStatusesSlackMessageAddOrUpdate<
-  TeamNames extends string,
->(
+async function checksAndStatusesSlackMessageAddOrUpdate(
   appContext: AppContext,
-  repoContext: RepoContext<TeamNames>,
+  repoContext: RepoContext,
   reviewflowPrContext: ReviewflowPrContext,
   pullRequest: PullRequestFromRestEndpoint,
   failedOrWaitingChecksAndStatuses: FailedOrWaitingChecksAndStatuses,
@@ -142,9 +140,9 @@ async function checksAndStatusesSlackMessageAddOrUpdate<
  * The conclusion the slack home displays, so a handler can tell an actual
  * transition from one of the many check events that do not change it.
  */
-export function getChecksAndStatusesState<TeamNames extends string>(
+export function getChecksAndStatusesState(
   reviewflowPr: ReviewflowPrContext["reviewflowPr"],
-  repoContext: RepoContext<TeamNames>,
+  repoContext: RepoContext,
 ): FailedOrWaitingChecksAndStatuses["state"] | undefined {
   if (!reviewflowPr.checksConclusion || !reviewflowPr.statusesConclusion) {
     return undefined;
@@ -161,11 +159,10 @@ export function getChecksAndStatusesState<TeamNames extends string>(
 
 export async function calcAndUpdateChecksAndStatuses<
   EventName extends EventsWithRepository,
-  TeamNames extends string,
 >(
   context: ProbotEvent<EventName>,
   appContext: AppContext,
-  repoContext: RepoContext<TeamNames>,
+  repoContext: RepoContext,
   pullRequest: PullRequestFromRestEndpoint,
   reviewflowPrContext: ReviewflowPrContext,
   updateStatusCheckAndBodyProgress = true,

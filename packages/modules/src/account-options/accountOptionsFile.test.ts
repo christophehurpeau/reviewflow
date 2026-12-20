@@ -79,6 +79,21 @@ const fullOptions: AccountOptions = {
   botUsers: [{ id: 14_128_401, login: "michael-robot" }],
   trustedApprovalApps: [],
   defaultDmSettings: { "pr-comment-bots": false },
+  titleTicket: {
+    statusName: "jira-issue",
+    toolName: "Jira",
+    noun: "issue",
+    exampleKey: "ONK-0000",
+    noTicketMarkers: ["[no issue]"],
+    links: [
+      { keyPrefix: "OD-", url: "https://gwjira.atlassian.net/browse/{key}" },
+      { keyPrefix: "", url: "https://ornikar.atlassian.net/browse/{key}" },
+    ],
+    excludedRepositories: [],
+  },
+  requireDescription: true,
+  suggestBranchName: true,
+  allowedBaseBranches: { patterns: ["main", "main-*"] },
 };
 
 const parseFile = (json: unknown): AccountOptionsFile => {
@@ -410,6 +425,34 @@ describe("serializeAccountOptionsFile", () => {
   "trustedApprovalApps": [],
   "defaultDmSettings": {
     "pr-comment-bots": false
+  },
+  "titleTicket": {
+    "statusName": "jira-issue",
+    "toolName": "Jira",
+    "noun": "issue",
+    "exampleKey": "ONK-0000",
+    "noTicketMarkers": [
+      "[no issue]"
+    ],
+    "links": [
+      {
+        "keyPrefix": "OD-",
+        "url": "https://gwjira.atlassian.net/browse/{key}"
+      },
+      {
+        "keyPrefix": "",
+        "url": "https://ornikar.atlassian.net/browse/{key}"
+      }
+    ],
+    "excludedRepositories": []
+  },
+  "requireDescription": true,
+  "suggestBranchName": true,
+  "allowedBaseBranches": {
+    "patterns": [
+      "main",
+      "main-*"
+    ]
   }
 }
 `);

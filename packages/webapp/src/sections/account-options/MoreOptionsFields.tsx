@@ -13,7 +13,9 @@ import { dmMessageCategories, dmMessageLabels } from "#/dm/dmMessageLabels.ts";
 import type { ControlProps } from "./AccountOptionsFields.tsx";
 import { CheckboxField } from "./AccountOptionsFields.tsx";
 import { ListItemTextField } from "./ListItemTextField.tsx";
+import { emptyTicketLink } from "./accountOptionsForm.ts";
 import {
+  allowedBaseBranchesDescription,
   autoCloseAbandonedPrsDescription,
   autoMergeRenovateWithSkipCiDescription,
   autoReviewersDescription,
@@ -27,11 +29,16 @@ import {
   ignoredRepositoriesDescription,
   namePatternDescription,
   onlyEnforceProgressDescription,
+  requireDescriptionDescription,
   restrictAutoMergeToDescription,
+  suggestBranchNameDescription,
+  ticketLinksDescription,
+  titleTicketDescription,
   trustedApprovalAppsDescription,
 } from "./optionDescriptions.ts";
 
 type StringListName =
+  | "allowedBaseBranchPatterns"
   | "autoReviewers"
   | "botUsers"
   | "checksAllowedToFail"
@@ -39,6 +46,8 @@ type StringListName =
   | "forcePushWarningRepositoryPatterns"
   | "ignoredRepositories"
   | "restrictAutoMergeTo"
+  | "titleTicket.excludedRepositories"
+  | "titleTicket.noTicketMarkers"
   | "trustedApprovalApps";
 
 interface StringListFieldProps extends ControlProps {
@@ -382,6 +391,207 @@ export function DefaultDmSettingsFields({ control }: ControlProps): ReactNode {
           label={dmMessageLabels[category]}
         />
       ))}
+    </View>
+  );
+}
+
+type TextFieldName =
+  | "allowedBaseBranchesHelpUrl"
+  | `titleTicket.links.${number}.keyPrefix`
+  | `titleTicket.links.${number}.url`
+  | "titleTicket.exampleKey"
+  | "titleTicket.noun"
+  | "titleTicket.statusName"
+  | "titleTicket.toolName";
+
+interface TextFieldProps extends ControlProps {
+  name: TextFieldName;
+  label: string;
+  placeholder: string;
+  required?: boolean;
+}
+
+function TextField({
+  control,
+  name,
+  label,
+  placeholder,
+  required = true,
+}: TextFieldProps): ReactNode {
+  return (
+    <FormField
+      control={control}
+      name={name}
+      label={label}
+      validate={(value: string) =>
+        required && !value.trim()
+          ? `Write the ${label.toLowerCase()}.`
+          : undefined
+      }
+      render={({ field, labelId, describedBy, invalid }) => (
+        <InputText
+          ref={field.ref}
+          aria-labelledby={labelId}
+          aria-describedby={describedBy}
+          invalid={invalid}
+          value={field.value}
+          placeholder={placeholder}
+          onChangeText={field.onChange}
+          onBlur={field.onBlur}
+        />
+      )}
+    />
+  );
+}
+
+function TitleTicketFields({ control }: ControlProps): ReactNode {
+  const enabled = useWatch({ control, name: "titleTicketEnabled" });
+  if (!enabled) return null;
+  return (
+    <>
+      <View className="gap-sm md:flex-row">
+        <View className="flex-1">
+          <TextField
+            control={control}
+            name="titleTicket.toolName"
+            label="Tool"
+            placeholder="Jira"
+          />
+        </View>
+        <View className="flex-1">
+          <TextField
+            control={control}
+            name="titleTicket.noun"
+            label="What a ticket is called"
+            placeholder="issue"
+          />
+        </View>
+      </View>
+      <View className="gap-sm md:flex-row">
+        <View className="flex-1">
+          <TextField
+            control={control}
+            name="titleTicket.exampleKey"
+            label="Example key"
+            placeholder="PROJ-0000"
+          />
+        </View>
+        <View className="flex-1">
+          <TextField
+            control={control}
+            name="titleTicket.statusName"
+            label="Status name"
+            placeholder="jira-issue"
+          />
+        </View>
+      </View>
+      <StringListField
+        control={control}
+        name="titleTicket.noTicketMarkers"
+        label="Markers of no ticket"
+        details="Written at the end of the title instead of a key."
+        addLabel="Add a marker"
+        placeholder="[no ticket]"
+        requiredMessage="Write the marker."
+      />
+      <FormFieldArray
+        control={control}
+        name="titleTicket.links"
+        label="Links"
+        details={ticketLinksDescription}
+        emptyValue={emptyTicketLink}
+        addLabel="Add a link"
+        render={({ name, label }) => (
+          <View role="group" aria-label={label} className="gap-sm md:flex-row">
+            <View className="md:w-[140px]">
+              <TextField
+                control={control}
+                name={`${name}.keyPrefix`}
+                label="Key prefix"
+                placeholder="PROJ-"
+                required={false}
+              />
+            </View>
+            <View className="flex-1">
+              <TextField
+                control={control}
+                name={`${name}.url`}
+                label="URL"
+                placeholder="https://example.atlassian.net/browse/{key}"
+              />
+            </View>
+          </View>
+        )}
+      />
+      <PatternsField
+        control={control}
+        name="titleTicket.excludedRepositories"
+        label="Repositories without ticket"
+        placeholder="sandbox-*"
+      />
+    </>
+  );
+}
+
+function AllowedBaseBranchesFields({ control }: ControlProps): ReactNode {
+  const enabled = useWatch({ control, name: "allowedBaseBranchesEnabled" });
+  if (!enabled) return null;
+  return (
+    <>
+      <PatternsField
+        control={control}
+        name="allowedBaseBranchPatterns"
+        label="Allowed base branches"
+        placeholder="main"
+      />
+      <TextField
+        control={control}
+        name="allowedBaseBranchesHelpUrl"
+        label="Help link (optional)"
+        placeholder="https://example.com/why-target-main"
+        required={false}
+      />
+    </>
+  );
+}
+
+export function PrLintFields({ control }: ControlProps): ReactNode {
+  return (
+    <View className="gap-m">
+      <View className="gap-xs">
+        <CheckboxField
+          control={control}
+          name="titleTicketEnabled"
+          label="Require a ticket at the end of titles"
+        />
+        <Description>{titleTicketDescription}</Description>
+        <TitleTicketFields control={control} />
+      </View>
+      <View className="gap-xxs">
+        <CheckboxField
+          control={control}
+          name="requireDescription"
+          label="Require a description"
+        />
+        <Description>{requireDescriptionDescription}</Description>
+      </View>
+      <View className="gap-xxs">
+        <CheckboxField
+          control={control}
+          name="suggestBranchName"
+          label="Suggest the branch name"
+        />
+        <Description>{suggestBranchNameDescription}</Description>
+      </View>
+      <View className="gap-xs">
+        <CheckboxField
+          control={control}
+          name="allowedBaseBranchesEnabled"
+          label="Restrict the base branches"
+        />
+        <Description>{allowedBaseBranchesDescription}</Description>
+        <AllowedBaseBranchesFields control={control} />
+      </View>
     </View>
   );
 }

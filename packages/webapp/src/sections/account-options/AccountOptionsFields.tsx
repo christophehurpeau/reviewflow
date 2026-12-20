@@ -112,14 +112,18 @@ type BooleanFieldName =
   | `defaultDmSettings.${MessageCategory}`
   | `experimentalFeatures.${keyof ExperimentalFeatures}`
   | `prDefaultOptions.${keyof PullRequestDefaultOptions}`
+  | "allowedBaseBranchesEnabled"
   | "autoApproveLabelEnabled"
   | "autoAssignToCreator"
   | "autoMergeRenovateWithSkipCi"
   | "disableAutoMerge"
   | "forcePushWarningEnabled"
   | "onlyEnforceProgressWhenAutomergeEnabled"
+  | "requireDescription"
   | "requiresReviewRequest"
-  | "restrictAutoMergeToEnabled";
+  | "restrictAutoMergeToEnabled"
+  | "suggestBranchName"
+  | "titleTicketEnabled";
 
 export interface CheckboxFieldProps extends ControlProps {
   name: BooleanFieldName;

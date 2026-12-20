@@ -13,11 +13,10 @@ import { syncLabels } from "./utils/syncLabel.ts";
 
 export const updateReviewStatus = async <
   EventName extends EventsWithRepository,
-  TeamNames extends string,
 >(
   pullRequest: PullRequestWithDecentData,
   context: ProbotEvent<EventName>,
-  repoContext: RepoContext<TeamNames>,
+  repoContext: RepoContext,
   stepsState: StepsState,
   reviewflowPrContext: ReviewflowPrContext | null,
 ): Promise<PullRequestLabels> => {

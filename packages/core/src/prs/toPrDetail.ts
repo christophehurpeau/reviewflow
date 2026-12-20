@@ -10,12 +10,12 @@ import type {
 } from "@reviewflow/modules";
 import { prBucketsInOrder } from "@reviewflow/modules";
 import { Query } from "mingo";
-import type { PrAccountOptions } from "../accountConfigs/automergeLabel.ts";
-import { prAccountOptionsOf } from "../accountConfigs/automergeLabel.ts";
 import type { AccountInfo } from "../models/AccountInfo.ts";
 import type { ReviewerRequest } from "../models/ReviewerRequest.ts";
 import type { ReviewerReview } from "../models/ReviewerReview.ts";
 import type { ReviewflowPr } from "../mongo.ts";
+import type { PrAccountOptions } from "../prAccountOptions.ts";
+import { prAccountOptionsOf } from "../prAccountOptions.ts";
 import type { PrBucketContext } from "../prBucketCriteria.ts";
 import { buildPrBucketQuery } from "../prBucketCriteria.ts";
 import type { PrChecksAndStatuses } from "./toPrSummary.ts";

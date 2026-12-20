@@ -260,7 +260,13 @@ const validateOptionsInput = async (
     botUsers: file.botUsers,
     trustedApprovalApps: file.trustedApprovalApps,
     defaultDmSettings: file.defaultDmSettings,
+    requireDescription: file.requireDescription,
+    suggestBranchName: file.suggestBranchName,
   };
+  if (file.titleTicket) input.titleTicket = file.titleTicket;
+  if (file.allowedBaseBranches) {
+    input.allowedBaseBranches = file.allowedBaseBranches;
+  }
   if (file.restrictAutoMergeTo) {
     input.restrictAutoMergeTo = file.restrictAutoMergeTo;
   }

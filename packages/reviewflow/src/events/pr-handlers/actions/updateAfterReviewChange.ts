@@ -23,12 +23,11 @@ export interface UpdateAfterReviewChangeResult {
 
 export async function updateAfterReviewChange<
   EventName extends EventsWithPullRequest,
-  TeamNames extends string,
 >(
   pullRequest: PullRequestFromRestEndpoint,
   context: ProbotEvent<EventName>,
   appContext: AppContext,
-  repoContext: RepoContext<TeamNames>,
+  repoContext: RepoContext,
   reviewflowPrContext: ReviewflowPrContext,
   reviewsState: ReviewsState,
   requestedNow?: { reviewerId: number; at: Date },

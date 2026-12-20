@@ -6,10 +6,10 @@ export interface MergeStepState extends BaseStepState {
   isAutoMergeEnabled: boolean;
 }
 
-export function calcMergeStep<TeamNames extends string>({
+export function calcMergeStep({
   repoContext,
   pullRequest,
-}: CalcStepOptions<TeamNames>): MergeStepState {
+}: CalcStepOptions): MergeStepState {
   const isMerged = !!pullRequest.merged_at;
   const isClosed = !!pullRequest.closed_at;
   const isAutoMergeEnabled = !!pullRequest.auto_merge;

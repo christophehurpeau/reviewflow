@@ -1,4 +1,4 @@
-import type { StatusInfo } from "../accountConfigs/types.ts";
+import type { StatusInfo } from "../prLintTypes.ts";
 
 export interface ReviewflowStatus {
   name: string;

@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import type { Org, OrgMember } from "@reviewflow/core";
-import { defaultConfig } from "@reviewflow/core";
 import { nock } from "../../tests/setup.ts";
 import type { AppContext } from "../AppContext.ts";
 import { initTeamSlack } from "./initTeamSlack.ts";
@@ -44,7 +43,6 @@ describe("initTeamSlack", () => {
     const slack = await initTeamSlack(
       appContext,
       { log: { error: () => {} } } as any,
-      defaultConfig,
       org,
     );
     expect(slack.mention("removed")).toBe("<@U4102>");
@@ -81,7 +79,6 @@ describe("initTeamSlack", () => {
     const slack = await initTeamSlack(
       appContext,
       { log: { error: () => {} } } as any,
-      defaultConfig,
       org,
     );
     await slack.updateSlackMember(4103);

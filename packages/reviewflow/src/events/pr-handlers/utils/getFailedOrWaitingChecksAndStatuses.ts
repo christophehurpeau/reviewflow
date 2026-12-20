@@ -22,9 +22,9 @@ export const isCheckNotAllowedToFail = (
     checkName,
   );
 
-export const getFailedOrWaitingChecksAndStatuses = <TeamNames extends string>(
+export const getFailedOrWaitingChecksAndStatuses = (
   checksAndStatuses: ChecksAndStatuses,
-  repoContext: RepoContext<TeamNames>,
+  repoContext: RepoContext,
 ): FailedOrWaitingChecksAndStatuses =>
   getFailedOrWaitingChecksAndStatusesFromConfig(
     checksAndStatuses,

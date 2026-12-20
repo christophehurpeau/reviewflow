@@ -10,11 +10,10 @@ import { getFailedOrWaitingChecksAndStatuses } from "./getFailedOrWaitingChecksA
 
 interface GetFailedChecksAndStatusesForMergeOptions<
   EventName extends EventsWithRepository,
-  TeamNames extends string,
 > {
   pullRequest: PullRequestWithDecentData;
   context: ProbotEvent<EventName>;
-  repoContext: RepoContext<TeamNames>;
+  repoContext: RepoContext;
   reviewflowPrContext: ReviewflowPrContext;
 }
 
@@ -25,15 +24,12 @@ interface GetFailedChecksAndStatusesForMergeOptions<
  */
 export const getFailedChecksAndStatusesForMerge = async <
   EventName extends EventsWithRepository,
-  TeamNames extends string,
 >({
   pullRequest,
   context,
   repoContext,
   reviewflowPrContext,
-}: GetFailedChecksAndStatusesForMergeOptions<EventName, TeamNames>): Promise<
-  string[]
-> => {
+}: GetFailedChecksAndStatusesForMergeOptions<EventName>): Promise<string[]> => {
   const { checksConclusion, statusesConclusion, headSha } =
     reviewflowPrContext.reviewflowPr;
 

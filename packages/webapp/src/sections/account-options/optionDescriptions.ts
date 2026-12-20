@@ -76,3 +76,18 @@ export const conventionalCommitBangDescription =
 
 export const autoCloseAbandonedPrsDescription =
   "Closes the pull requests renovate titles ` - abandoned`.";
+
+export const titleTicketDescription =
+  "The title of a pull request ends with a ticket key (letters, a dash, digits: GEN-123) or a marker saying there is none. A commit status reports it, and the ticket is linked in the pull request's comment. Bots' pull requests pass.";
+
+export const ticketLinksDescription =
+  "The first link whose key prefix the key starts with is used; an empty prefix matches every key. `{key}` in the URL is replaced by the key.";
+
+export const requireDescriptionDescription =
+  "A person's pull request whose body holds nothing but headings and comments fails the lint.";
+
+export const suggestBranchNameDescription =
+  "A branch-name status suggests the branch name matching the title, as type/scope/subject: `feat(api): add x` gives feat/api/add-x.";
+
+export const allowedBaseBranchesDescription =
+  "A pull request targeting another branch fails the lint.";

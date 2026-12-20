@@ -1,6 +1,6 @@
 import type { AccountOptions } from "@reviewflow/modules";
 import { defaultAccountOptions } from "@reviewflow/modules";
-import type { MongoStores } from "../mongo.ts";
+import type { MongoStores } from "./mongo.ts";
 
 /**
  * The label that asks the bot to merge a pull request: added, the bot merges

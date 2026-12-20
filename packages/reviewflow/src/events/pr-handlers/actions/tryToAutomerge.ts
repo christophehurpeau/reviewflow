@@ -17,23 +17,17 @@ import {
   isAllStepsExceptMergePassed,
 } from "./utils/steps/calcStepsState.ts";
 
-interface TryToAutomergeOptions<
-  EventName extends EventsWithRepository,
-  TeamNames extends string,
-> {
+interface TryToAutomergeOptions<EventName extends EventsWithRepository> {
   pullRequest: PullRequestFromRestEndpoint;
   context: ProbotEvent<EventName>;
-  repoContext: RepoContext<TeamNames>;
+  repoContext: RepoContext;
   reviewflowPrContext: ReviewflowPrContext;
   stepsState?: StepsState;
   pullRequestLabels?: PullRequestLabels;
   user?: BasicUser;
 }
 
-export async function tryToAutomerge<
-  EventName extends EventsWithRepository,
-  TeamNames extends string,
->({
+export async function tryToAutomerge<EventName extends EventsWithRepository>({
   pullRequest,
   pullRequestLabels = pullRequest.labels,
   context,
@@ -45,10 +39,7 @@ export async function tryToAutomerge<
     reviewflowPrContext,
   }),
   user = context.payload.sender,
-}: TryToAutomergeOptions<
-  EventName,
-  TeamNames
->): Promise<MergeOrEnableGithubAutoMergeResult> {
+}: TryToAutomergeOptions<EventName>): Promise<MergeOrEnableGithubAutoMergeResult> {
   const autoMergeLabel = repoContext.labels["merge/automerge"];
 
   if (!hasLabelInPR(pullRequestLabels, autoMergeLabel)) {
@@ -71,11 +62,10 @@ export async function tryToAutomerge<
 
 interface TryToAutomergeFromRescheduleOptions<
   EventName extends EventsWithRepository,
-  TeamNames extends string,
 > {
   pullRequest: PullRequestFromRestEndpoint;
   context: ProbotEvent<EventName>;
-  repoContext: RepoContext<TeamNames>;
+  repoContext: RepoContext;
   reviewflowPrContext: ReviewflowPrContext;
   stepsState?: StepsState;
   user?: BasicUser;
@@ -92,7 +82,6 @@ interface TryToAutomergeFromRescheduleOptions<
  */
 export async function tryToAutomergeFromReschedule<
   EventName extends EventsWithRepository,
-  TeamNames extends string,
 >({
   pullRequest,
   context,
@@ -102,10 +91,7 @@ export async function tryToAutomergeFromReschedule<
   user,
   fromRescheduleTime,
   fromRescheduleAttempt,
-}: TryToAutomergeFromRescheduleOptions<
-  EventName,
-  TeamNames
->): Promise<MergeOrEnableGithubAutoMergeResult> {
+}: TryToAutomergeFromRescheduleOptions<EventName>): Promise<MergeOrEnableGithubAutoMergeResult> {
   const autoMergeLabel = repoContext.labels["merge/automerge"];
 
   if (!hasLabelInPR(pullRequest.labels, autoMergeLabel)) {

@@ -95,6 +95,24 @@ export const allOrgOptions: AccountOptions = {
   botUsers: [{ id: 14_128_401, login: "michael-robot" }],
   trustedApprovalApps: [{ id: 1, login: "my-app[bot]" }],
   defaultDmSettings: { "pr-comment-bots": false },
+  titleTicket: {
+    statusName: "jira-issue",
+    toolName: "Jira",
+    noun: "issue",
+    exampleKey: "ONK-0000",
+    noTicketMarkers: ["[no issue]"],
+    links: [
+      { keyPrefix: "OD-", url: "https://gwjira.atlassian.net/browse/{key}" },
+      { keyPrefix: "", url: "https://example.atlassian.net/browse/{key}" },
+    ],
+    excludedRepositories: ["sandbox-*"],
+  },
+  requireDescription: true,
+  suggestBranchName: true,
+  allowedBaseBranches: {
+    patterns: ["main", "main-*"],
+    helpUrl: "https://example.com/target-main",
+  },
 };
 
 const changedAt = new Date("2026-12-14T09:30:00Z");

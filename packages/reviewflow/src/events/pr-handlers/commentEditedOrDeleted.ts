@@ -13,12 +13,11 @@ import { createPullRequestHandler } from "./utils/createPullRequestHandler.ts";
 import { fetchPr } from "./utils/fetchPr.ts";
 import { getPullRequestFromPayload } from "./utils/getPullRequestFromPayload.ts";
 
-export default function prCommentEditedOrDeleted<TeamNames extends string>(
+export default function prCommentEditedOrDeleted(
   app: Probot,
   appContext: AppContext,
 ): void {
   createPullRequestHandler<
-    TeamNames,
     | "issue_comment.deleted"
     | "issue_comment.edited"
     | "pull_request_review_comment.deleted"

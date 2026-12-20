@@ -1,13 +1,10 @@
 import type { EmitterWebhookEventName } from "@octokit/webhooks";
 import type {
   BasicUser,
-  Config,
   Repository,
   RepositorySettings,
 } from "@reviewflow/core";
 import {
-  accountConfigs,
-  defaultConfig,
   getEmojiFromRepoDescription,
   shouldIgnoreRepo,
 } from "@reviewflow/core";
@@ -156,19 +153,14 @@ interface RepoContextWithoutTeamContext {
   ) => Promise<void>;
 }
 
-export type RepoContext<TeamNames extends string = any> =
-  AccountContext<TeamNames> & RepoContextWithoutTeamContext;
+export type RepoContext = AccountContext & RepoContextWithoutTeamContext;
 
-export const allRepoContexts = new Map<string, RepoContext<any>>();
+export const allRepoContexts = new Map<string, RepoContext>();
 
-async function initRepoContext<
-  T extends EventsWithRepository,
-  TeamNames extends string,
->(
+async function initRepoContext<T extends EventsWithRepository>(
   appContext: AppContext,
   context: ProbotEvent<T>,
-  config: Config<TeamNames>,
-): Promise<RepoContext<TeamNames>> {
+): Promise<RepoContext> {
   const {
     id,
     name,
@@ -180,7 +172,6 @@ async function initRepoContext<
   const accountContext = await obtainAccountContext<T>(
     appContext,
     context,
-    config,
     org!,
   );
   const repoContext = Object.create(accountContext);
@@ -468,14 +459,7 @@ export const obtainRepoContext = <T extends EventsWithRepository>(
     );
   }
 
-  let accountConfig = accountConfigs[owner!.id];
-
-  if (!accountConfig) {
-    context.log.info(`using default config for ${owner!.login}`);
-    accountConfig = defaultConfig;
-  }
-
-  const promise = initRepoContext(appContext, context, accountConfig).then(
+  const promise = initRepoContext(appContext, context).then(
     (repoContext) => {
       // this must be included in the `promise` to make sure `repoContexts.set` is not called after in `deleteRepoContext`
       repoContextsPromise.delete(key);

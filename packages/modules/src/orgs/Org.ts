@@ -60,10 +60,7 @@ export interface OrgSettings {
   _id: string;
   orgId: number;
   login: string;
-  hasCustomAccountConfig: boolean;
   slack: OrgSlackStatus;
-  /** team names resolved from the account config, not the github teams */
-  configTeamNames: string[];
   githubTeams: OrgTeamSummary[];
   defaultDmSettings: Record<MessageCategory, boolean>;
   /** the viewer's choice in this org; absent = not chosen */

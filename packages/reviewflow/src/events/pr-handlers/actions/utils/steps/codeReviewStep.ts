@@ -19,11 +19,11 @@ export interface CodeReviewStepState extends BaseStepState {
   isApproved: boolean;
 }
 
-export function calcCodeReviewStep<TeamNames extends string>({
+export function calcCodeReviewStep({
   repoContext,
   pullRequest,
   reviewflowPrContext,
-}: CalcStepOptions<TeamNames>): CodeReviewStepState {
+}: CalcStepOptions): CodeReviewStepState {
   const hasRequestedReviewers = Boolean(
     pullRequest.requested_reviewers &&
     pullRequest.requested_reviewers.length > 0,

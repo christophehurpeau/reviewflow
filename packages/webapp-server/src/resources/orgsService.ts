@@ -1,9 +1,4 @@
-import {
-  accountConfigs,
-  defaultConfig,
-  getTeams,
-  isPaidEnabled,
-} from "@reviewflow/core";
+import { isPaidEnabled } from "@reviewflow/core";
 import type { MongoStores, Org, OrgMember } from "@reviewflow/core";
 import {
   defaultDmSettings,
@@ -183,7 +178,6 @@ export const createOrgsService = (
       }
       await requireOrgMember(mongoStores, org._id, user);
 
-      const accountConfig = accountConfigs[org._id];
       // read once: an option changed later shows from the next subscription
       const [slackTeam, accountOptions] = await Promise.all([
         org.slackTeamId
@@ -198,9 +192,7 @@ export const createOrgsService = (
           _id: orgMember._id,
           orgId: org._id,
           login: org.login,
-          hasCustomAccountConfig: !!accountConfig,
           slack: buildSlackStatus(org, orgMember, slackTeam?.teamName),
-          configTeamNames: getTeams(accountConfig || defaultConfig, orgMember),
           githubTeams: orgMember.teams.map(({ id, name, slug }) => ({
             id,
             name,

@@ -1,6 +1,5 @@
 import type {
   AccountInfo,
-  Config,
   MongoStores,
   Org,
   OrgTeamEmbed,
@@ -45,10 +44,9 @@ interface MemberObject {
   im: any;
 }
 
-export const initTeamSlack = async <TeamNames extends string>(
+export const initTeamSlack = async (
   { mongoStores, slackHome }: AppContext,
   context: ProbotEvent<any>,
-  config: Config<TeamNames>,
   account: Org | User,
 ): Promise<TeamSlack> => {
   const slackToken = await getSlackAccountFromAccount(mongoStores, account);

@@ -12,6 +12,8 @@ import type {
   PullRequestDefaultOptions,
   RepositoryRef,
   TeamRef,
+  TicketLink,
+  TitleTicket,
   UserRef,
 } from "@reviewflow/modules";
 import {
@@ -95,7 +97,27 @@ export interface AccountOptionsFormValues {
   trustedApprovalApps: string[];
   /** every category, the account's defaults over reviewflow's */
   defaultDmSettings: Record<MessageCategory, boolean>;
+  titleTicketEnabled: boolean;
+  titleTicket: TitleTicket;
+  requireDescription: boolean;
+  suggestBranchName: boolean;
+  allowedBaseBranchesEnabled: boolean;
+  allowedBaseBranchPatterns: string[];
+  /** empty: no link */
+  allowedBaseBranchesHelpUrl: string;
 }
+
+export const emptyTicketLink: TicketLink = { keyPrefix: "", url: "" };
+
+const emptyTitleTicket: TitleTicket = {
+  statusName: "ticket",
+  toolName: "",
+  noun: "ticket",
+  exampleKey: "",
+  noTicketMarkers: ["[no ticket]"],
+  links: [],
+  excludedRepositories: [],
+};
 
 const toLabelFormValues = ({
   name,
@@ -235,6 +257,15 @@ export const toAccountOptionsFormValues = (
     botUsers: loginsOf(options.botUsers),
     trustedApprovalApps: loginsOf(options.trustedApprovalApps),
     defaultDmSettings: { ...defaultDmSettings, ...options.defaultDmSettings },
+    titleTicketEnabled: options.titleTicket !== undefined,
+    titleTicket: structuredClone(options.titleTicket ?? emptyTitleTicket),
+    requireDescription: options.requireDescription,
+    suggestBranchName: options.suggestBranchName,
+    allowedBaseBranchesEnabled: options.allowedBaseBranches !== undefined,
+    allowedBaseBranchPatterns: options.allowedBaseBranches?.patterns ?? [
+      "main",
+    ],
+    allowedBaseBranchesHelpUrl: options.allowedBaseBranches?.helpUrl ?? "",
   };
 };
 
@@ -277,6 +308,19 @@ const toApproveOnLabelRule = (
   return rule;
 };
 
+const toTitleTicket = (ticket: TitleTicket): TitleTicket => ({
+  statusName: ticket.statusName.trim(),
+  toolName: ticket.toolName.trim(),
+  noun: ticket.noun.trim(),
+  exampleKey: ticket.exampleKey.trim(),
+  noTicketMarkers: trimAll(ticket.noTicketMarkers),
+  links: ticket.links.map(({ keyPrefix, url }) => ({
+    keyPrefix: keyPrefix.trim(),
+    url: url.trim(),
+  })),
+  excludedRepositories: trimAll(ticket.excludedRepositories),
+});
+
 interface ToAccountOptionsInputParams {
   values: AccountOptionsFormValues;
   storedOptions: AccountOptions;
@@ -316,7 +360,19 @@ export const toAccountOptionsInput = ({
       storedOptions.trustedApprovalApps,
     ),
     defaultDmSettings: toAccountDefaultDmSettings(values.defaultDmSettings),
+    requireDescription: values.requireDescription,
+    suggestBranchName: values.suggestBranchName,
   };
+  if (values.titleTicketEnabled) {
+    input.titleTicket = toTitleTicket(values.titleTicket);
+  }
+  if (values.allowedBaseBranchesEnabled) {
+    const helpUrl = values.allowedBaseBranchesHelpUrl.trim();
+    input.allowedBaseBranches = {
+      patterns: trimAll(values.allowedBaseBranchPatterns),
+      ...(helpUrl && { helpUrl }),
+    };
+  }
   if (values.restrictAutoMergeToEnabled) {
     input.restrictAutoMergeTo = toUserInputs(
       values.restrictAutoMergeTo,

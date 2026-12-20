@@ -33,7 +33,9 @@ notifications, and follow your pull requests.
 
 An account's owners (an organization's GitHub owners, or you for your personal
 account) set its options there: assigning the creator, cleaning and linting
-titles, reviews, approving on a label, automerge, checks allowed to fail, bots
+titles, the pull request lint (a ticket at the end of titles, a description,
+branch names, base branches), reviews, approving on a label, automerge, checks
+allowed to fail, bots
 and trusted apps, ignored repositories, default direct messages, the options
 the reviewflow comment of a new pull request starts with, and the labels
 reviewflow keeps in every repository (those behind its behaviors, the others,

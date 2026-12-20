@@ -1,6 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import type { Config, OrgMember } from "@reviewflow/core";
-import { defaultConfig } from "@reviewflow/core";
+import type { OrgMember } from "@reviewflow/core";
 import type { AccountOptions } from "@reviewflow/modules";
 import { defaultAccountOptions } from "@reviewflow/modules";
 import type { AppContext } from "./AppContext.ts";
@@ -65,7 +64,7 @@ const context = {
 
 const obtain = (id: number, login: string) => {
   if (!storedOrgLogins.has(id)) storedOrgLogins.set(id, login);
-  return obtainAccountContext(appContext, context, defaultConfig, {
+  return obtainAccountContext(appContext, context, {
     id,
     login,
     type: "Organization",
@@ -120,12 +119,7 @@ describe("getExistingAccountContext", () => {
   });
 });
 
-describe("getTeamsForUser", () => {
-  const config = {
-    ...defaultConfig,
-    teams: { devs: { githubTeamName: "Devs" } },
-  } as unknown as Config;
-
+describe("getGithubTeamIdsForUser", () => {
   const orgMember = (id: number, login: string): OrgMember => ({
     _id: `5001_${id}`,
     created: new Date(0),
@@ -137,43 +131,40 @@ describe("getTeamsForUser", () => {
 
   test("drops the teams of a member removed from the org", async () => {
     findOrgMembers.mockResolvedValueOnce([orgMember(10, "dev")]);
-    const accountContext = await obtainAccountContext(
-      appContext,
-      context,
-      config,
-      { id: 5001, login: "org", type: "Organization" },
-    );
-    expect(accountContext.getTeamsForUser(10)).toEqual(["devs"]);
+    const accountContext = await obtainAccountContext(appContext, context, {
+      id: 5001,
+      login: "org",
+      type: "Organization",
+    });
+    expect(accountContext.getGithubTeamIdsForUser(10)).toEqual([1]);
 
     findOrgMembers.mockResolvedValueOnce([]);
     await accountContext.updateGithubTeamMembers();
 
-    expect(accountContext.getTeamsForUser(10)).toEqual([]);
+    expect(accountContext.getGithubTeamIdsForUser(10)).toEqual([]);
   });
 
   test("keeps the teams of a renamed member, found by user id", async () => {
     findOrgMembers.mockResolvedValueOnce([orgMember(10, "old-login")]);
-    const accountContext = await obtainAccountContext(
-      appContext,
-      context,
-      config,
-      { id: 5002, login: "org", type: "Organization" },
-    );
+    const accountContext = await obtainAccountContext(appContext, context, {
+      id: 5002,
+      login: "org",
+      type: "Organization",
+    });
 
     findOrgMembers.mockResolvedValueOnce([orgMember(10, "new-login")]);
     await accountContext.updateGithubTeamMembers();
 
-    expect(accountContext.getTeamsForUser(10)).toEqual(["devs"]);
+    expect(accountContext.getGithubTeamIdsForUser(10)).toEqual([1]);
   });
 
   test("keeps the GitHub team ids of a member, rebuilt with the teams", async () => {
     findOrgMembers.mockResolvedValueOnce([orgMember(10, "dev")]);
-    const accountContext = await obtainAccountContext(
-      appContext,
-      context,
-      config,
-      { id: 5004, login: "org", type: "Organization" },
-    );
+    const accountContext = await obtainAccountContext(appContext, context, {
+      id: 5004,
+      login: "org",
+      type: "Organization",
+    });
     expect(accountContext.getGithubTeamIdsForUser(10)).toEqual([1]);
     expect(accountContext.getGithubTeamIdsForUser(11)).toEqual([]);
 
@@ -185,14 +176,13 @@ describe("getTeamsForUser", () => {
 
   test("gives no team to a user outside the org", async () => {
     findOrgMembers.mockResolvedValueOnce([orgMember(10, "dev")]);
-    const accountContext = await obtainAccountContext(
-      appContext,
-      context,
-      config,
-      { id: 5003, login: "org", type: "Organization" },
-    );
+    const accountContext = await obtainAccountContext(appContext, context, {
+      id: 5003,
+      login: "org",
+      type: "Organization",
+    });
 
-    expect(accountContext.getTeamsForUser(11)).toEqual([]);
+    expect(accountContext.getGithubTeamIdsForUser(11)).toEqual([]);
   });
 });
 

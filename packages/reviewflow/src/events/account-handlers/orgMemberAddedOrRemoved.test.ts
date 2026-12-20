@@ -77,6 +77,6 @@ describe("organization member removed", (): void => {
       ...organization,
       type: "Organization",
     });
-    expect(accountContext?.getTeamsForUser(dev.id)).toEqual([]);
+    expect(accountContext?.getGithubTeamIdsForUser(dev.id)).toEqual([]);
   });
 });

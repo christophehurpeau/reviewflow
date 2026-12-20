@@ -169,7 +169,7 @@ export default function reviewThreadsTracking(
   app: Probot,
   appContext: AppContext,
 ): void {
-  createPullRequestHandler<string, ReviewThreadsEventName>(
+  createPullRequestHandler<ReviewThreadsEventName>(
     app,
     appContext,
     [

@@ -6,10 +6,10 @@ export interface ChecksStepState extends BaseStepState {
   isFailed: boolean;
 }
 
-export function calcChecksStep<TeamNames extends string>({
+export function calcChecksStep({
   repoContext,
   reviewflowPrContext,
-}: CalcStepOptions<TeamNames>): ChecksStepState {
+}: CalcStepOptions): ChecksStepState {
   const { state } = getFailedOrWaitingChecksAndStatuses(
     {
       checksConclusionRecord:

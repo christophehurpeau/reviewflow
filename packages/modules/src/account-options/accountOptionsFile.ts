@@ -8,6 +8,7 @@ import type {
 import { checkAccountLabels, isLabelRole } from "./AccountLabels.ts";
 import type {
   AccountOptions,
+  AllowedBaseBranches,
   ApproveOnLabel,
   AutoApproveLabel,
   ExperimentalFeatures,
@@ -15,6 +16,8 @@ import type {
   PullRequestDefaultOptions,
   RepositoryRef,
   TeamRef,
+  TicketLink,
+  TitleTicket,
   UserRef,
 } from "./AccountOptions.ts";
 import { defaultAccountOptions } from "./AccountOptions.ts";
@@ -64,6 +67,10 @@ export interface AccountOptionsFile {
   botUsers: UserRefInFile[];
   trustedApprovalApps: UserRefInFile[];
   defaultDmSettings: Partial<Record<MessageCategory, boolean>>;
+  titleTicket?: TitleTicket;
+  requireDescription: boolean;
+  suggestBranchName: boolean;
+  allowedBaseBranches?: AllowedBaseBranches;
 }
 
 /** every GitHub account the file names, to resolve */
@@ -396,6 +403,61 @@ const readDmSettings = (
   return settings;
 };
 
+const readTicketLink = (value: unknown, path: string): TicketLink => {
+  const object = readObject(value, path, ["keyPrefix", "url"]);
+  return {
+    keyPrefix: readString(object.keyPrefix, `${path}.keyPrefix`),
+    url: readNonEmptyString(object.url, `${path}.url`),
+  };
+};
+
+const readTitleTicket = (value: unknown, path: string): TitleTicket => {
+  const object = readObject(value, path, [
+    "statusName",
+    "toolName",
+    "noun",
+    "exampleKey",
+    "noTicketMarkers",
+    "links",
+    "excludedRepositories",
+  ]);
+  return {
+    statusName: readNonEmptyString(object.statusName, `${path}.statusName`),
+    toolName: readNonEmptyString(object.toolName, `${path}.toolName`),
+    noun: readNonEmptyString(object.noun, `${path}.noun`),
+    exampleKey: readNonEmptyString(object.exampleKey, `${path}.exampleKey`),
+    noTicketMarkers:
+      object.noTicketMarkers === undefined
+        ? []
+        : readPatterns(object.noTicketMarkers, `${path}.noTicketMarkers`),
+    links:
+      object.links === undefined
+        ? []
+        : readArray(object.links, `${path}.links`, readTicketLink),
+    excludedRepositories:
+      object.excludedRepositories === undefined
+        ? []
+        : readPatterns(
+            object.excludedRepositories,
+            `${path}.excludedRepositories`,
+          ),
+  };
+};
+
+const readAllowedBaseBranches = (
+  value: unknown,
+  path: string,
+): AllowedBaseBranches => {
+  const object = readObject(value, path, ["patterns", "helpUrl"]);
+  const allowed: AllowedBaseBranches = {
+    patterns: readPatterns(object.patterns, `${path}.patterns`),
+  };
+  if (object.helpUrl !== undefined) {
+    allowed.helpUrl = readNonEmptyString(object.helpUrl, `${path}.helpUrl`);
+  }
+  return allowed;
+};
+
 const ACCOUNT_OPTIONS_KEYS = [
   "autoAssignToCreator",
   "cleanTitle",
@@ -418,6 +480,10 @@ const ACCOUNT_OPTIONS_KEYS = [
   "botUsers",
   "trustedApprovalApps",
   "defaultDmSettings",
+  "titleTicket",
+  "requireDescription",
+  "suggestBranchName",
+  "allowedBaseBranches",
 ] as const satisfies readonly (keyof AccountOptions)[];
 
 const readAccountOptionsFile = (value: unknown): AccountOptionsFile => {
@@ -481,7 +547,26 @@ const readAccountOptionsFile = (value: unknown): AccountOptionsFile => {
     botUsers: readOr("botUsers", readUserRefs, []),
     trustedApprovalApps: readOr("trustedApprovalApps", readUserRefs, []),
     defaultDmSettings: readOr("defaultDmSettings", readDmSettings, {}),
+    requireDescription: readOr(
+      "requireDescription",
+      readBoolean,
+      defaultAccountOptions.requireDescription,
+    ),
+    suggestBranchName: readOr(
+      "suggestBranchName",
+      readBoolean,
+      defaultAccountOptions.suggestBranchName,
+    ),
   };
+  if (object.titleTicket !== undefined) {
+    file.titleTicket = readTitleTicket(object.titleTicket, "titleTicket");
+  }
+  if (object.allowedBaseBranches !== undefined) {
+    file.allowedBaseBranches = readAllowedBaseBranches(
+      object.allowedBaseBranches,
+      "allowedBaseBranches",
+    );
+  }
   if (object.restrictAutoMergeTo !== undefined) {
     file.restrictAutoMergeTo = readUserRefs(
       object.restrictAutoMergeTo,
@@ -588,6 +673,22 @@ const serializeForcePushWarning = ({
 }: ForcePushWarning): ForcePushWarning =>
   repositories ? { repositories, message } : { message };
 
+const serializeTitleTicket = (ticket: TitleTicket): TitleTicket => ({
+  statusName: ticket.statusName,
+  toolName: ticket.toolName,
+  noun: ticket.noun,
+  exampleKey: ticket.exampleKey,
+  noTicketMarkers: ticket.noTicketMarkers,
+  links: ticket.links.map(({ keyPrefix, url }) => ({ keyPrefix, url })),
+  excludedRepositories: ticket.excludedRepositories,
+});
+
+const serializeAllowedBaseBranches = ({
+  patterns,
+  helpUrl,
+}: AllowedBaseBranches): AllowedBaseBranches =>
+  helpUrl === undefined ? { patterns } : { patterns, helpUrl };
+
 /** every key written, in the order of the model, so that a diff stays minimal */
 export const serializeAccountOptionsFile = (
   options: AccountOptions,
@@ -637,6 +738,16 @@ export const serializeAccountOptionsFile = (
     botUsers: serializeUserRefs(options.botUsers),
     trustedApprovalApps: serializeUserRefs(options.trustedApprovalApps),
     defaultDmSettings: options.defaultDmSettings,
+    ...(options.titleTicket && {
+      titleTicket: serializeTitleTicket(options.titleTicket),
+    }),
+    requireDescription: options.requireDescription,
+    suggestBranchName: options.suggestBranchName,
+    ...(options.allowedBaseBranches && {
+      allowedBaseBranches: serializeAllowedBaseBranches(
+        options.allowedBaseBranches,
+      ),
+    }),
   };
   return `${JSON.stringify(file, null, 2)}\n`;
 };
@@ -759,7 +870,13 @@ export const resolveAccountOptionsFile = (
       botUsers: file.botUsers.map(resolveUser),
       trustedApprovalApps: file.trustedApprovalApps.map(resolveUser),
       defaultDmSettings: file.defaultDmSettings,
+      requireDescription: file.requireDescription,
+      suggestBranchName: file.suggestBranchName,
     };
+    if (file.titleTicket) options.titleTicket = file.titleTicket;
+    if (file.allowedBaseBranches) {
+      options.allowedBaseBranches = file.allowedBaseBranches;
+    }
     if (file.restrictAutoMergeTo) {
       options.restrictAutoMergeTo = file.restrictAutoMergeTo.map(resolveUser);
     }

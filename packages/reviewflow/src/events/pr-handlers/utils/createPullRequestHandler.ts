@@ -64,7 +64,6 @@ export type EventsWithIssue = CustomExtract<
 >;
 
 export const createPullRequestHandler = <
-  TeamNames extends string,
   EventName extends EventsWithIssue | EventsWithPullRequest,
 >(
   app: Probot,
@@ -73,18 +72,18 @@ export const createPullRequestHandler = <
   getPullRequestInPayload: (
     payload: ProbotEvent<EventName>["payload"],
     context: ProbotEvent<EventName>,
-    repoContext: RepoContext<TeamNames>,
+    repoContext: RepoContext,
   ) => PullRequestFromProbotEvent<EventName> | null,
   callbackPr: (
     pullRequest: PullRequestFromProbotEvent<EventName>,
     context: ProbotEvent<EventName>,
-    repoContext: RepoContext<TeamNames>,
+    repoContext: RepoContext,
     reviewflowPrContext: ReviewflowPrContext | null,
   ) => Promise<void> | void,
   callbackBeforeLock?: (
     pullRequest: PullRequestFromProbotEvent<EventName>,
     context: ProbotEvent<EventName>,
-    repoContext: RepoContext<TeamNames>,
+    repoContext: RepoContext,
   ) => CreatePrContextOptions | Promise<CreatePrContextOptions>,
 ): void => {
   app.on(eventName, async (context: ProbotEvent<EventName>) => {
@@ -139,20 +138,19 @@ export const createPullRequestHandler = <
 export const createPullRequestsHandler = <
   EventName extends EventsWithPullRequests,
   U extends PullRequestDataMinimumData,
-  TeamNames extends string,
 >(
   app: Probot,
   appContext: AppContext,
   eventName: EventName | EventName[],
   getPrs: (
     payload: ProbotEvent<EventName>["payload"],
-    repoContext: RepoContext<TeamNames>,
+    repoContext: RepoContext,
     context: ProbotEvent<EventName>,
   ) => Promise<U[]> | U[],
   callbackPr: (
     pullRequest: U,
     context: ProbotEvent<EventName>,
-    repoContext: RepoContext<TeamNames>,
+    repoContext: RepoContext,
     reviewflowPrContext: ReviewflowPrContext | null,
   ) => Promise<void> | void,
 ): void => {

@@ -5,9 +5,9 @@ export interface WriteStepState extends BaseStepState {
   isClosed: boolean;
 }
 
-export function calcWriteStep<TeamNames extends string>({
+export function calcWriteStep({
   pullRequest,
-}: CalcStepOptions<TeamNames>): WriteStepState {
+}: CalcStepOptions): WriteStepState {
   const isDraft = !!pullRequest.draft;
   const isClosed = !!pullRequest.closed_at;
 

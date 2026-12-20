@@ -96,6 +96,44 @@ export interface ExperimentalFeatures {
   autoCloseAbandonedPrs: boolean;
 }
 
+/** The link of a ticket key starting with `keyPrefix`. */
+export interface TicketLink {
+  /** empty: any key */
+  keyPrefix: string;
+  /** `{key}` is replaced by the key */
+  url: string;
+}
+
+/**
+ * A ticket key (`GEN-123`, letters, a dash, digits) or a marker ends the title
+ * of a pull request: a commit status says whether it does, and links the
+ * ticket in the pull request's comment. The pull requests of bots pass.
+ */
+export interface TitleTicket {
+  /** the name of the commit status, such as `notion-ticket` */
+  statusName: string;
+  /** the tool, shown in the status: `Notion`, `Jira` */
+  toolName: string;
+  /** what a ticket is called there: `ticket`, `issue` */
+  noun: string;
+  /** shown in the failure: `GEN-0000` */
+  exampleKey: string;
+  /** written instead of a key when there is no ticket: `[no ticket]` */
+  noTicketMarkers: string[];
+  /** the first whose prefix the key starts with links it; none: no link */
+  links: TicketLink[];
+  /** name patterns, see `matchesNamePattern`: not checked there */
+  excludedRepositories: string[];
+}
+
+/** The branches a pull request should target; any other fails the lint. */
+export interface AllowedBaseBranches {
+  /** name patterns, see `matchesNamePattern` */
+  patterns: string[];
+  /** linked from the failure, to explain why */
+  helpUrl?: string;
+}
+
 /** The options of an account its owners edit in reviewflow. */
 export interface AccountOptions {
   autoAssignToCreator: boolean;
@@ -138,6 +176,15 @@ export interface AccountOptions {
   trustedApprovalApps: UserRef[];
   /** the direct messages a member receives until they choose */
   defaultDmSettings: Partial<Record<MessageCategory, boolean>>;
+  titleTicket?: TitleTicket;
+  /** a pull request of a person fails the lint with a body empty of anything but headings and comments */
+  requireDescription: boolean;
+  /**
+   * A `branch-name` status suggests the branch name of the title, as
+   * `type/scope/subject` (`feat(api): add x` gives `feat/api/add-x`).
+   */
+  suggestBranchName: boolean;
+  allowedBaseBranches?: AllowedBaseBranches;
 }
 
 /** the options of an account that has none stored */
@@ -166,4 +213,6 @@ export const defaultAccountOptions: Readonly<AccountOptions> = Object.freeze({
   botUsers: [],
   trustedApprovalApps: [],
   defaultDmSettings: {},
+  requireDescription: false,
+  suggestBranchName: false,
 });

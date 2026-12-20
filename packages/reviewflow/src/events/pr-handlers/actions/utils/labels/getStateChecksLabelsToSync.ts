@@ -2,8 +2,8 @@ import type { RepoContext } from "../../../../../context/repoContext";
 import type { ChecksAndStatusesState } from "../../../utils/getFailedOrWaitingChecksAndStatuses";
 import type { LabelToSync } from "../syncLabel";
 
-export const getStateChecksLabelsToSync = <TeamNames extends string>(
-  repoContext: RepoContext<TeamNames>,
+export const getStateChecksLabelsToSync = (
+  repoContext: RepoContext,
   state: ChecksAndStatusesState,
 ): LabelToSync[] => {
   return [

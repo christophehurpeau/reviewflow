@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AccountOptions } from "@reviewflow/modules";
 import { defaultAccountOptions } from "@reviewflow/modules";
-import { automergeLabel } from "./automergeLabel.ts";
+import { automergeLabel } from "./prAccountOptions.ts";
 
 const options: AccountOptions = {
   ...defaultAccountOptions,
