@@ -1,4 +1,8 @@
-import type { RepositoryRef, TeamRef } from "@reviewflow/modules";
+import type {
+  PullRequestDefaultOptions,
+  RepositoryRef,
+  TeamRef,
+} from "@reviewflow/modules";
 import {
   Box,
   Checkbox,
@@ -28,6 +32,10 @@ import {
   autoAssignDescription,
   commitAuthorsTeamsDescription,
   defaultAllowedFilesDescription,
+  prDefaultAutoMergeLabel,
+  prDefaultAutoMergeWithSkipCiLabel,
+  prDefaultDeleteAfterMergeLabel,
+  prDefaultOptionsDescription,
   requiresReviewRequestDescription,
 } from "./optionDescriptions.ts";
 
@@ -99,6 +107,7 @@ function RepositoriesField({
 
 type BooleanFieldName =
   | `approveOnLabelRules.${number}.restrictToTeams`
+  | `prDefaultOptions.${keyof PullRequestDefaultOptions}`
   | "autoApproveLabelEnabled"
   | "autoAssignToCreator"
   | "requiresReviewRequest";
@@ -146,6 +155,31 @@ export function PullRequestFields({ control }: ControlProps): ReactNode {
       <Text className="text-sm text-muted">
         {requiresReviewRequestDescription}
       </Text>
+    </View>
+  );
+}
+
+export function PullRequestDefaultOptionsFields({
+  control,
+}: ControlProps): ReactNode {
+  return (
+    <View className="gap-sm">
+      <FieldsDescription>{prDefaultOptionsDescription}</FieldsDescription>
+      <CheckboxField
+        control={control}
+        name="prDefaultOptions.autoMerge"
+        label={prDefaultAutoMergeLabel}
+      />
+      <CheckboxField
+        control={control}
+        name="prDefaultOptions.autoMergeWithSkipCi"
+        label={prDefaultAutoMergeWithSkipCiLabel}
+      />
+      <CheckboxField
+        control={control}
+        name="prDefaultOptions.deleteAfterMerge"
+        label={prDefaultDeleteAfterMergeLabel}
+      />
     </View>
   );
 }

@@ -27,10 +27,9 @@ const repoContext = {
     allowAutoMerge: true,
     defaultBranchProtectionRules: { requiresStatusChecks: true },
   },
-  config: {
-    prDefaultOptions: defaultOptions,
-  },
+  config: {},
   options: {
+    prDefaultOptions: defaultOptions,
     labels: {
       roles: {
         "merge/automerge": { name: ":vertical_traffic_light: automerge" },

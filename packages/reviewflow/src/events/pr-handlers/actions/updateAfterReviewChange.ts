@@ -65,7 +65,7 @@ export async function updateAfterReviewChange<
       pullRequest,
       reviewflowPr: reviewflowPrContext.reviewflowPr,
       commentBody: reviewflowPrContext.commentBody,
-      defaultOptions: repoContext.config.prDefaultOptions,
+      defaultOptions: repoContext.options.prDefaultOptions,
       coAuthors: getSquashCoAuthors({
         repoContext,
         pullRequestAuthor: pullRequest.user,

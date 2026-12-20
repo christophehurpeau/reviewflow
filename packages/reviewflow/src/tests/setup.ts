@@ -1,4 +1,5 @@
 import type { Repository } from "@reviewflow/core";
+import { defaultAccountOptions } from "@reviewflow/modules";
 import type { AccountLabels, AccountOptions } from "@reviewflow/modules";
 import nock from "nock";
 import { Probot, ProbotOctokit } from "probot";
@@ -88,6 +89,7 @@ export const fixturesAccountOptions: AccountOptions = {
   requiresReviewRequest: true,
   autoApproveLabel: { authors: [{ id: 29_139_614, login: "renovate[bot]" }] },
   labels: fixturesLabels,
+  prDefaultOptions: defaultAccountOptions.prDefaultOptions,
 };
 
 export const initializeProbotApp = async (

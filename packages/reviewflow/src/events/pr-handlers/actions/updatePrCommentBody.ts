@@ -60,7 +60,7 @@ export const updatePrCommentBodyOptions = async <
     context.payload.repository.html_url,
     repoContext.options.labels.roles,
     reviewflowPrContext.commentBody,
-    repoContext.config.prDefaultOptions,
+    repoContext.options.prDefaultOptions,
     updateOptions,
   );
 

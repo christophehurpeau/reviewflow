@@ -1,11 +1,6 @@
 import type { Config } from "./types.ts";
 
 const config: Config<"devs"> = {
-  prDefaultOptions: {
-    autoMerge: false,
-    autoMergeWithSkipCi: false,
-    deleteAfterMerge: true,
-  },
   parsePR: {
     title: [
       {

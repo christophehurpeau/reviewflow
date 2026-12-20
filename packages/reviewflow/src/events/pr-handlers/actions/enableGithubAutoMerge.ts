@@ -323,7 +323,7 @@ export const mergeOrEnableGithubAutoMerge = async <
   const commitMessage = createCommitMessageFromCommentBody({
     pullRequest,
     commentBody: reviewflowPrContext.commentBody,
-    defaultOptions: repoContext.config.prDefaultOptions,
+    defaultOptions: repoContext.options.prDefaultOptions,
     coAuthors,
   });
   const [commitHeadline, commitBody] = commitMessage;

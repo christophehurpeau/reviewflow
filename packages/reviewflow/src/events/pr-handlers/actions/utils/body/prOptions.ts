@@ -70,7 +70,7 @@ export const calcDefaultOptions = (
   const prHasAutoMergeLabel = hasLabelInPR(pullRequestLabels, automergeLabel);
 
   return {
-    ...repoContext.config.prDefaultOptions,
+    ...repoContext.options.prDefaultOptions,
     autoMergeWithSkipCi: prHasSkipCiLabel,
     autoMerge: prHasAutoMergeLabel,
   };

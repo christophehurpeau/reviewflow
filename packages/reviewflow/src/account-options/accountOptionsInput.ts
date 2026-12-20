@@ -148,6 +148,7 @@ export const resolveAccountOptionsInput = async (
       : input.lintPullRequestTitleWithConventionalCommit,
     requiresReviewRequest: input.requiresReviewRequest,
     labels: input.labels,
+    prDefaultOptions: input.prDefaultOptions,
   };
   if (input.approveOnLabel) {
     options.approveOnLabel = input.approveOnLabel.map(readApproveOnLabelRule);

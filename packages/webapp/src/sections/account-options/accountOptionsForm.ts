@@ -7,6 +7,7 @@ import type {
   AuthorInput,
   LabelDefinition,
   LabelRole,
+  PullRequestDefaultOptions,
   RepositoryRef,
   TeamRef,
 } from "@reviewflow/modules";
@@ -63,6 +64,7 @@ export interface AccountOptionsFormValues {
   autoApproveLabelAuthors: string[];
   autoApproveLabelAllowedFiles: AllowedFilesChoice;
   autoApproveLabelAllowedFilesList: string[];
+  prDefaultOptions: PullRequestDefaultOptions;
   labelRoles: Record<LabelRole, LabelRoleFormValues>;
   extraLabels: LabelFormValues[];
   labelsToRemove: string[];
@@ -178,6 +180,7 @@ export const toAccountOptionsFormValues = (
     autoApproveLabelAllowedFiles:
       autoApproveLabel?.allowedFiles === undefined ? "default" : "custom",
     autoApproveLabelAllowedFilesList: autoApproveLabel?.allowedFiles ?? [],
+    prDefaultOptions: { ...options.prDefaultOptions },
     labelRoles: toLabelRolesFormValues(options.labels.roles),
     extraLabels: options.labels.extra.map(toLabelFormValues),
     labelsToRemove: options.labels.toRemove,
@@ -235,6 +238,7 @@ export const toAccountOptionsInput = ({
     ),
     requiresReviewRequest: values.requiresReviewRequest,
     labels: fromLabelsFormValues(values),
+    prDefaultOptions: { ...values.prDefaultOptions },
   };
   if (values.approveOnLabelRules.length > 0) {
     input.approveOnLabel = values.approveOnLabelRules.map((rule) =>

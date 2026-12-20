@@ -1,5 +1,4 @@
 import type { MessageCategory } from "@reviewflow/modules";
-import type { Options } from "../prOptions.ts";
 
 export interface StatusInfo {
   type: "failure" | "pending" | "success";
@@ -63,7 +62,6 @@ export interface Config<TeamNames extends string = any> {
   onlyEnforceProgressWhenAutomergeEnabled?: boolean;
   experimentalFeatures?: ExperimentalFeatures;
   parsePR?: ParsePR;
-  prDefaultOptions: Options;
 
   /**
    * Accounts treated as bots. Without `autoApproveLabel`, the auto-approve

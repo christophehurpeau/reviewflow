@@ -247,6 +247,7 @@ const validateOptionsInput = async (
         : toRepositoryRefs(lintSetting),
     requiresReviewRequest: file.requiresReviewRequest,
     labels: file.labels,
+    prDefaultOptions: file.prDefaultOptions,
   };
   if (file.approveOnLabel) {
     input.approveOnLabel = approveOnLabelRules.map(

@@ -118,7 +118,7 @@ export default function labelsChanged(
           pullRequest: updatedPr,
           reviewflowPr: reviewflowPrContext.reviewflowPr,
           commentBody: reviewflowPrContext.commentBody,
-          defaultOptions: repoContext.config.prDefaultOptions,
+          defaultOptions: repoContext.options.prDefaultOptions,
           coAuthors: getSquashCoAuthors({
             repoContext,
             pullRequestAuthor: updatedPr.user,
@@ -174,7 +174,7 @@ export default function labelsChanged(
                   // force label to avoid racing events (when both events are sent in the same time, reviewflow treats them one by one but the second event wont have its body updated)
                   autoMerge: hasLabelInPR(labels, autoMergeLabel)
                     ? true
-                    : repoContext.config.prDefaultOptions.autoMerge,
+                    : repoContext.options.prDefaultOptions.autoMerge,
                 },
               ),
             ]);
@@ -194,7 +194,7 @@ export default function labelsChanged(
                   autoMergeSkipCiLabel,
                 )
                   ? true
-                  : repoContext.config.prDefaultOptions.autoMergeWithSkipCi,
+                  : repoContext.options.prDefaultOptions.autoMergeWithSkipCi,
               },
             );
             await syncCommitMessage();

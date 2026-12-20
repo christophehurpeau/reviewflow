@@ -6,6 +6,7 @@ import {
   migrateAccountLabels,
   migrateAccountOptions,
   migrateApproveOnLabelRules,
+  migratePrDefaultOptions,
   mongoInit,
 } from "@reviewflow/core";
 import Express from "express";
@@ -47,6 +48,7 @@ const mongoStores = mongoInit();
 await migrateAccountOptions(mongoStores);
 await migrateApproveOnLabelRules(mongoStores);
 await migrateAccountLabels(mongoStores);
+await migratePrDefaultOptions(mongoStores);
 
 const expressApp = Express();
 

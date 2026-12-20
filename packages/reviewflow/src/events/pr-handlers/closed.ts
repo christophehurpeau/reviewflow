@@ -58,7 +58,7 @@ export default function closed(app: Probot, appContext: AppContext): void {
           const isNotFork = pullRequest.head.repo?.id === repo.id;
           const options = parseOptions(
             reviewflowPrContext.commentBody,
-            repoContext.config.prDefaultOptions,
+            repoContext.options.prDefaultOptions,
           );
 
           await Promise.all([

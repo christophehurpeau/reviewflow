@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { defaultAccountLabels } from "@reviewflow/modules";
+import {
+  defaultAccountLabels,
+  defaultAccountOptions,
+} from "@reviewflow/modules";
 import { AccountOptionsWriteRefusalError } from "./AccountOptionsWriteRefusalError.ts";
 import {
   parseAccountOptionsInput,
@@ -208,6 +211,7 @@ describe("resolveAccountOptionsInput", () => {
       lintPullRequestTitleWithConventionalCommit: true,
       requiresReviewRequest: false,
       labels: defaultAccountLabels,
+      prDefaultOptions: defaultAccountOptions.prDefaultOptions,
       approveOnLabel: [
         {
           labelNames: ["risk: low"],

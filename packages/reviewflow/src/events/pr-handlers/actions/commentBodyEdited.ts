@@ -61,7 +61,7 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
     pullRequest,
     reviewflowPr: reviewflowPrContext.reviewflowPr,
     commentBody,
-    defaultOptions: repoContext.config.prDefaultOptions,
+    defaultOptions: repoContext.options.prDefaultOptions,
     coAuthors: getSquashCoAuthors({
       repoContext,
       pullRequestAuthor: pullRequest.user,

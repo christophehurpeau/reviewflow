@@ -1,4 +1,7 @@
-import { defaultAccountLabels } from "@reviewflow/modules";
+import {
+  defaultAccountLabels,
+  defaultAccountOptions,
+} from "@reviewflow/modules";
 import type { Meta, StoryObj } from "@storybook/react-native";
 import {
   expect,
@@ -39,6 +42,7 @@ const meta = {
         lintPullRequestTitleWithConventionalCommit: false,
         requiresReviewRequest: false,
         labels: defaultAccountLabels,
+        prDefaultOptions: defaultAccountOptions.prDefaultOptions,
       },
       viewerCanEdit: true,
     },
@@ -340,6 +344,36 @@ export const LabelRoleEnabledStory: StoryObj<typeof meta> = {
           ...defaultsSummary.options.labels.roles,
           "merge/update-branch": { name: "update branch", color: "#1f6feb" },
         },
+      },
+    });
+  },
+};
+
+const commentCard: OptionsCard = {
+  editLabel: "Edit the default options of the pull request comment",
+  modalName: "Pull request comment in reviewflow",
+};
+
+const onSaveCommentDefaults = fn(() => Promise.resolve());
+
+export const CommentDefaultsChangedStory: StoryObj<typeof meta> = {
+  name: "AccountOptionsSection Pull request comment default changed",
+  args: { summary: defaultsSummary, onSave: onSaveCommentDefaults },
+  play: async ({ canvasElement }) => {
+    onSaveCommentDefaults.mockClear();
+    const dialog = await openEditor(canvasElement, commentCard);
+    await userEvent.click(
+      within(dialog).getByRole("checkbox", {
+        name: "Delete the branch once merged, unless it comes from a fork",
+      }),
+    );
+    await save(dialog);
+    await expectClosed(commentCard);
+    await expect(onSaveCommentDefaults).toHaveBeenCalledWith({
+      ...defaultsSummary.options,
+      prDefaultOptions: {
+        ...defaultsSummary.options.prDefaultOptions,
+        deleteAfterMerge: false,
       },
     });
   },

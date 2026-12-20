@@ -135,7 +135,7 @@ export const readCommitsAndUpdateInfos = async <
       reviewflowPr: reviewflowPrContext.reviewflowPr,
       update: { title: prTitle, body: prBody },
       commentBody: newCommentBody,
-      defaultOptions: repoContext.config.prDefaultOptions,
+      defaultOptions: repoContext.options.prDefaultOptions,
       coAuthors: getSquashCoAuthors({
         repoContext,
         pullRequestAuthor: pullRequest.user,

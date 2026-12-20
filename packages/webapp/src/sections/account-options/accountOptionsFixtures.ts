@@ -70,6 +70,11 @@ export const allOrgOptions: AccountOptions = {
     allowedFiles: ["**/package.json", "pnpm-lock.yaml"],
   },
   labels: allOrgLabels,
+  prDefaultOptions: {
+    autoMerge: false,
+    autoMergeWithSkipCi: true,
+    deleteAfterMerge: false,
+  },
 };
 
 const changedAt = new Date("2026-12-14T09:30:00Z");

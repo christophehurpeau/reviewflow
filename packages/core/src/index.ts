@@ -3,6 +3,7 @@ export * from "./accountConfigs/automergeLabel.ts";
 export * from "./accountOptionsMigration.ts";
 export * from "./approveOnLabelRulesMigration.ts";
 export * from "./labelsMigration.ts";
+export * from "./prDefaultOptionsMigration.ts";
 export type * from "./accountConfigs/types.ts";
 export * from "./buildPullRequestUrl.ts";
 export * from "./checksAndStatuses/getFailedOrWaitingChecksAndStatuses.ts";

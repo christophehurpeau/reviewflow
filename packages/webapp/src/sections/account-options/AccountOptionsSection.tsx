@@ -25,6 +25,7 @@ import { errorToMessage } from "#/errorToMessage.ts";
 import {
   ApproveOnLabelFields,
   AutoApproveLabelFields,
+  PullRequestDefaultOptionsFields,
   PullRequestFields,
   TitleFields,
 } from "./AccountOptionsFields.tsx";
@@ -45,6 +46,10 @@ import {
   commitAuthorsTeamsDescription,
   defaultAllowedFilesDescription,
   labelsDescription,
+  prDefaultAutoMergeLabel,
+  prDefaultAutoMergeWithSkipCiLabel,
+  prDefaultDeleteAfterMergeLabel,
+  prDefaultOptionsDescription,
   requiresReviewRequestDescription,
   savesBlockedText,
 } from "./optionDescriptions.ts";
@@ -355,6 +360,31 @@ export function AccountOptionsSection({
         >
           <OptionValue>{onOff(options.requiresReviewRequest)}</OptionValue>
         </OptionRow>
+      </OptionsCard>
+      <OptionsCard
+        {...cardProps}
+        title="Pull request comment"
+        editAriaLabel="Edit the default options of the pull request comment"
+        renderFields={(control) => (
+          <PullRequestDefaultOptionsFields control={control} />
+        )}
+      >
+        <OptionRow label={prDefaultAutoMergeLabel}>
+          <OptionValue>{onOff(options.prDefaultOptions.autoMerge)}</OptionValue>
+        </OptionRow>
+        <OptionRow label={prDefaultAutoMergeWithSkipCiLabel}>
+          <OptionValue>
+            {onOff(options.prDefaultOptions.autoMergeWithSkipCi)}
+          </OptionValue>
+        </OptionRow>
+        <OptionRow label={prDefaultDeleteAfterMergeLabel}>
+          <OptionValue>
+            {onOff(options.prDefaultOptions.deleteAfterMerge)}
+          </OptionValue>
+        </OptionRow>
+        <Text className="text-sm text-muted">
+          {prDefaultOptionsDescription}
+        </Text>
       </OptionsCard>
       <OptionsCard
         {...cardProps}

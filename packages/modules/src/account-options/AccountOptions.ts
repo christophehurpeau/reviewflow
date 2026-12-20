@@ -66,6 +66,18 @@ export interface AutoApproveLabel {
   allowedFiles?: string[];
 }
 
+/**
+ * Whether each option of the reviewflow comment of a pull request is checked
+ * until someone changes it. The automerge and skip-ci labels check their
+ * option whatever their default.
+ */
+export interface PullRequestDefaultOptions {
+  autoMerge: boolean;
+  autoMergeWithSkipCi: boolean;
+  /** the branch is deleted once merged, unless it comes from a fork */
+  deleteAfterMerge: boolean;
+}
+
 /** The options of an account its owners edit in reviewflow. */
 export interface AccountOptions {
   autoAssignToCreator: boolean;
@@ -77,6 +89,7 @@ export interface AccountOptions {
   approveOnLabel?: ApproveOnLabel[];
   autoApproveLabel?: AutoApproveLabel;
   labels: AccountLabels;
+  prDefaultOptions: PullRequestDefaultOptions;
 }
 
 /** the options of an account that has none stored */
@@ -86,4 +99,9 @@ export const defaultAccountOptions: Readonly<AccountOptions> = Object.freeze({
   lintPullRequestTitleWithConventionalCommit: false,
   requiresReviewRequest: false,
   labels: defaultAccountLabels,
+  prDefaultOptions: Object.freeze({
+    autoMerge: false,
+    autoMergeWithSkipCi: false,
+    deleteAfterMerge: true,
+  }),
 });

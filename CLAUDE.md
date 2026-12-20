@@ -32,13 +32,14 @@ reverse proxy) and for deployment.
 `core` is node-only; `modules` builds for both node and browser, which is why
 anything the webapp needs must live there and not in `core`.
 
-Seven account options (`AccountOptions` in `modules`) are not in the code
+Eight account options (`AccountOptions` in `modules`) are not in the code
 configs: they are stored per account (`accountOptions` store), edited in the
 webapp by the account's owners, and optionally synced both ways with
 `reviewflow.json` in a private repository of the account. The bot is their only
 writer. Repositories, teams and authors in them are stored by id, the name for
-display only. `core`'s `accountOptionsMigration.ts` and `labelsMigration.ts`
-are frozen snapshots of the values they had in code: never update them.
+display only. `core`'s `accountOptionsMigration.ts`, `labelsMigration.ts` and
+`prDefaultOptionsMigration.ts` are frozen snapshots of the values they had in
+code: never update them.
 
 One of them, `labels`, lists the labels the bot keeps in every repository of
 the account: its `roles` are the labels behind a behavior of the bot

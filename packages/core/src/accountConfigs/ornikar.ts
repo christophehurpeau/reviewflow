@@ -25,11 +25,6 @@ const config: Config<"backends" | "frontends" | "ops"> = {
     "SCOPED-STAGING",
   ],
   disableBypassMergeFor: /(shared-|orb|-configs)/,
-  prDefaultOptions: {
-    autoMergeWithSkipCi: false,
-    autoMerge: false,
-    deleteAfterMerge: true,
-  },
   parsePR: {
     title: [
       {

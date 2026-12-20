@@ -8,6 +8,7 @@ import type {
   AccountOptions,
   ApproveOnLabel,
   AutoApproveLabel,
+  PullRequestDefaultOptions,
   RepositoryRef,
   TeamRef,
   UserRef,
@@ -45,6 +46,7 @@ export interface AccountOptionsFile {
   };
   /** absent: the stored labels are kept, see `resolveAccountOptionsFile` */
   labels?: AccountLabels;
+  prDefaultOptions: PullRequestDefaultOptions;
 }
 
 export type ParseAccountOptionsFileResult =
@@ -281,6 +283,29 @@ const readLabels = (value: unknown, path: string): AccountLabels => {
   return labels;
 };
 
+const PULL_REQUEST_DEFAULT_OPTIONS_KEYS = [
+  "autoMerge",
+  "autoMergeWithSkipCi",
+  "deleteAfterMerge",
+] as const satisfies readonly (keyof PullRequestDefaultOptions)[];
+
+/** a missing key takes its default, as at the root of the file */
+const readPullRequestDefaultOptions = (
+  value: unknown,
+  path: string,
+): PullRequestDefaultOptions => {
+  const object = readObject(value, path, PULL_REQUEST_DEFAULT_OPTIONS_KEYS);
+  const readOr = (key: keyof PullRequestDefaultOptions): boolean =>
+    object[key] === undefined
+      ? defaultAccountOptions.prDefaultOptions[key]
+      : readBoolean(object[key], `${path}.${key}`);
+  return {
+    autoMerge: readOr("autoMerge"),
+    autoMergeWithSkipCi: readOr("autoMergeWithSkipCi"),
+    deleteAfterMerge: readOr("deleteAfterMerge"),
+  };
+};
+
 const ACCOUNT_OPTIONS_KEYS = [
   "autoAssignToCreator",
   "cleanTitle",
@@ -289,6 +314,7 @@ const ACCOUNT_OPTIONS_KEYS = [
   "approveOnLabel",
   "autoApproveLabel",
   "labels",
+  "prDefaultOptions",
 ] as const satisfies readonly (keyof AccountOptions)[];
 
 const readAccountOptionsFile = (value: unknown): AccountOptionsFile => {
@@ -319,6 +345,11 @@ const readAccountOptionsFile = (value: unknown): AccountOptionsFile => {
       "requiresReviewRequest",
       readBoolean,
       defaultAccountOptions.requiresReviewRequest,
+    ),
+    prDefaultOptions: readOr(
+      "prDefaultOptions",
+      readPullRequestDefaultOptions,
+      { ...defaultAccountOptions.prDefaultOptions },
     ),
   };
   if (object.approveOnLabel !== undefined) {
@@ -403,7 +434,8 @@ export const serializeAccountOptionsFile = (
   options: AccountOptions,
 ): string => {
   const { approveOnLabel, autoApproveLabel } = options;
-  const file: Omit<AccountOptions, "labels"> & { labels?: AccountLabels } = {
+  const file: Omit<AccountOptions, "labels" | "prDefaultOptions"> &
+    Partial<Pick<AccountOptions, "labels" | "prDefaultOptions">> = {
     autoAssignToCreator: options.autoAssignToCreator,
     cleanTitle: options.cleanTitle,
     lintPullRequestTitleWithConventionalCommit: Array.isArray(
@@ -431,6 +463,9 @@ export const serializeAccountOptionsFile = (
     file.autoApproveLabel = serialized;
   }
   file.labels = serializeLabels(options.labels);
+  const { autoMerge, autoMergeWithSkipCi, deleteAfterMerge } =
+    options.prDefaultOptions;
+  file.prDefaultOptions = { autoMerge, autoMergeWithSkipCi, deleteAfterMerge };
   return `${JSON.stringify(file, null, 2)}\n`;
 };
 
@@ -539,6 +574,7 @@ export const resolveAccountOptionsFile = (
         : file.lintPullRequestTitleWithConventionalCommit,
       requiresReviewRequest: file.requiresReviewRequest,
       labels: file.labels ?? storedLabels,
+      prDefaultOptions: file.prDefaultOptions,
     };
     if (file.approveOnLabel) {
       options.approveOnLabel = file.approveOnLabel.map(

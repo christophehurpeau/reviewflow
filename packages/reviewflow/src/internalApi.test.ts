@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { defaultAccountLabels } from "@reviewflow/modules";
+import {
+  defaultAccountLabels,
+  defaultAccountOptions,
+} from "@reviewflow/modules";
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import type { Probot } from "probot";
@@ -785,6 +788,7 @@ describe("account options", () => {
           lintPullRequestTitleWithConventionalCommit: false,
           requiresReviewRequest: true,
           labels,
+          prDefaultOptions: defaultAccountOptions.prDefaultOptions,
         },
         changedBy: storedChangedBy,
       });

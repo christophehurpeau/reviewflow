@@ -483,7 +483,7 @@ export const editOpenedPR = async <
         reviewflowPr: reviewflowPrContext.reviewflowPr,
         update: { title, body },
         commentBody: newCommentBody,
-        defaultOptions: repoContext.config.prDefaultOptions,
+        defaultOptions: repoContext.options.prDefaultOptions,
         coAuthors: getSquashCoAuthors({
           repoContext,
           pullRequestAuthor: pullRequest.user,

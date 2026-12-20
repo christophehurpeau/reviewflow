@@ -5,8 +5,8 @@ interface MigratedAccount {
   id: number;
   login: string;
   type: AccountType;
-  /** the labels are migrated after, by `migrateAccountLabels` */
-  options: Omit<AccountOptions, "labels">;
+  /** completed after, by `migrateAccountLabels` and `migratePrDefaultOptions` */
+  options: Omit<AccountOptions, "labels" | "prDefaultOptions">;
 }
 
 const aquastats = { id: 360_665_669, name: "aquastats" };

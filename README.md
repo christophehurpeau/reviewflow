@@ -33,7 +33,8 @@ notifications, and follow your pull requests.
 
 An account's owners (an organization's GitHub owners, or you for your personal
 account) set its pull request options there: assigning the creator, cleaning
-and linting titles, requiring a review request, approving on a label, and the
+and linting titles, requiring a review request, approving on a label, the
+options the reviewflow comment of a new pull request starts with, and the
 labels reviewflow keeps in every repository (those behind its behaviors, the
 others, and those to delete). They can keep them in sync, both ways, with a
 `reviewflow.json` file in a private repository of the account. Each

@@ -117,11 +117,6 @@ const createRepoContext = (allowAutoMerge = true): RepoContext =>
     },
     config: {
       disableAutoMerge: false,
-      prDefaultOptions: {
-        autoMerge: false,
-        autoMergeWithSkipCi: false,
-        deleteAfterMerge: true,
-      },
     },
     options: { ...defaultAccountOptions },
     accountEmbed: { id: 64_312_233, login: "reviewflow", type: "Organization" },

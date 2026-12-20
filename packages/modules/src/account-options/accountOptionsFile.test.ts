@@ -53,6 +53,11 @@ const fullOptions: AccountOptions = {
   ],
   autoApproveLabel: { authors: [renovate] },
   labels,
+  prDefaultOptions: {
+    autoMerge: true,
+    autoMergeWithSkipCi: false,
+    deleteAfterMerge: true,
+  },
 };
 
 const parseFile = (json: unknown): AccountOptionsFile => {
@@ -139,6 +144,14 @@ describe("parseAccountOptionsFile", () => {
     ],
     [{ approveOnLabel: null }, "`approveOnLabel` must be an array"],
     [
+      { prDefaultOptions: { autoMerge: "yes" } },
+      "`prDefaultOptions.autoMerge` must be true or false",
+    ],
+    [
+      { prDefaultOptions: { deleteBranch: true } },
+      "`prDefaultOptions.deleteBranch` is not an option",
+    ],
+    [
       { labels: { roles: { "merge/merge": { name: "a", color: "#000000" } } } },
       "`labels.roles.merge/merge` is not a label role",
     ],
@@ -197,6 +210,16 @@ describe("parseAccountOptionsFile", () => {
     ).toEqual([
       { labelNames: ["risk: low"], repositories: [{ name: "aquastats" }] },
     ]);
+  });
+
+  test("takes the default of a missing default pull request option only", () => {
+    expect(parseFile({ prDefaultOptions: { autoMerge: true } })).toEqual({
+      ...defaultFile,
+      prDefaultOptions: {
+        ...defaultFile.prDefaultOptions,
+        autoMerge: true,
+      },
+    });
   });
 
   test("takes empty lists for the missing keys of the labels, and drops an empty description", () => {
@@ -301,6 +324,11 @@ describe("serializeAccountOptionsFile", () => {
     "toRemove": [
       "old"
     ]
+  },
+  "prDefaultOptions": {
+    "autoMerge": true,
+    "autoMergeWithSkipCi": false,
+    "deleteAfterMerge": true
   }
 }
 `);

@@ -80,6 +80,7 @@ const previousOptions: AccountOptions = {
   lintPullRequestTitleWithConventionalCommit: false,
   requiresReviewRequest: false,
   labels: defaultAccountLabels,
+  prDefaultOptions: defaultAccountOptions.prDefaultOptions,
 };
 
 const newOptions: AccountOptions = {

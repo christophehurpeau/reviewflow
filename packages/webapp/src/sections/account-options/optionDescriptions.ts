@@ -25,3 +25,13 @@ export const extraLabelsDescription =
   "Labels without behavior, kept in every repository by name: renaming one here creates the new label, and the old one stays until it is added to the labels to remove.";
 
 export const labelsToRemoveDescription = `${reviewflowName} deletes the labels with these names from every repository, removing them from their issues and pull requests.`;
+
+export const prDefaultOptionsDescription = `Whether each option of the ${reviewflowName} comment of a new pull request starts checked. Adding the automerge or skip-ci label checks its option whatever its default.`;
+
+export const prDefaultAutoMergeLabel = "Automerge";
+
+export const prDefaultAutoMergeWithSkipCiLabel =
+  "Skip the CI of the automerge commit";
+
+export const prDefaultDeleteAfterMergeLabel =
+  "Delete the branch once merged, unless it comes from a fork";
