@@ -135,13 +135,13 @@ function OrgConfigurationContent({
 
       <Columns>
         <View className="gap-l">
-          <LoadedAccountOptionsSection
-            accountLogin={orgLogin}
-            {...accountOptions}
-          />
           <CodeConfigSection
             orgSettings={orgSettings}
             onForceSync={onForceSync}
+          />
+          <LoadedAccountOptionsSection
+            accountLogin={orgLogin}
+            {...accountOptions}
           />
         </View>
 

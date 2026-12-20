@@ -59,7 +59,7 @@ export interface AccountOptionsInput extends Omit<
   AccountOptions,
   "approveOnLabel" | "autoApproveLabel"
 > {
-  approveOnLabel?: ApproveOnLabel;
+  approveOnLabel?: ApproveOnLabel[];
   autoApproveLabel?: Omit<AutoApproveLabel, "authors"> & {
     authors: AuthorInput[];
   };

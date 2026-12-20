@@ -1,6 +1,8 @@
 import type {
   AccountOptions,
   AccountOptionsFile,
+  ApproveOnLabel,
+  ApproveOnLabelInFile,
   RepositoryRef,
   RepositoryRefInFile,
   TeamRef,
@@ -52,6 +54,21 @@ const requireId = (
 const readRepository = (entry: RepositoryRefInFile): RepositoryRef =>
   requireId(entry, "repository");
 const readTeam = (entry: TeamRefInFile): TeamRef => requireId(entry, "team");
+
+const readApproveOnLabelRule = ({
+  labelNames,
+  repositories,
+  commitAuthorsTeams,
+}: ApproveOnLabelInFile): ApproveOnLabel => {
+  const rule: ApproveOnLabel = {
+    labelNames,
+    repositories: repositories.map(readRepository),
+  };
+  if (commitAuthorsTeams) {
+    rule.commitAuthorsTeams = commitAuthorsTeams.map(readTeam);
+  }
+  return rule;
+};
 
 const lookUpLogin = async (
   octokit: AccountOptionsOctokit,
@@ -127,16 +144,7 @@ export const resolveAccountOptionsInput = async (
     requiresReviewRequest: input.requiresReviewRequest,
   };
   if (input.approveOnLabel) {
-    const { labelNames, repositories, commitAuthorsTeams } =
-      input.approveOnLabel;
-    options.approveOnLabel = {
-      labelNames,
-      repositories: repositories.map(readRepository),
-    };
-    if (commitAuthorsTeams) {
-      options.approveOnLabel.commitAuthorsTeams =
-        commitAuthorsTeams.map(readTeam);
-    }
+    options.approveOnLabel = input.approveOnLabel.map(readApproveOnLabelRule);
   }
   if (input.autoApproveLabel) {
     const { authors, allowedFiles } = input.autoApproveLabel;

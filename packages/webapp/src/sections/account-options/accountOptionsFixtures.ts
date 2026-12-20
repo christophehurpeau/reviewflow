@@ -24,14 +24,21 @@ export const allOrgOptions: AccountOptions = {
   cleanTitle: "conventionalCommit",
   lintPullRequestTitleWithConventionalCommit: [{ id: 1, name: "api" }],
   requiresReviewRequest: true,
-  approveOnLabel: {
-    labelNames: ["risk: low"],
-    repositories: [
-      { id: 1, name: "api" },
-      { id: 2, name: "webapp" },
-    ],
-    commitAuthorsTeams: [{ id: 11, name: "devs" }],
-  },
+  approveOnLabel: [
+    {
+      labelNames: ["risk: low"],
+      repositories: [
+        { id: 1, name: "api" },
+        { id: 2, name: "webapp" },
+      ],
+      commitAuthorsTeams: [{ id: 11, name: "devs" }],
+    },
+    {
+      labelNames: ["risk: low", "infra"],
+      repositories: [{ id: 3, name: "reviewflow-config" }],
+      commitAuthorsTeams: [{ id: 12, name: "ops" }],
+    },
+  ],
   autoApproveLabel: {
     authors: [{ id: 29_139_614, login: "renovate[bot]" }],
     allowedFiles: ["**/package.json", "pnpm-lock.yaml"],

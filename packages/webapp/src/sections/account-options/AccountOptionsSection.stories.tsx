@@ -85,10 +85,12 @@ export const VariantsStory: StoryObj<typeof meta> = {
               ...allOrgOptions,
               cleanTitle: false,
               lintPullRequestTitleWithConventionalCommit: true,
-              approveOnLabel: {
-                labelNames: ["risk: low", "docs"],
-                repositories: [{ id: 2, name: "webapp" }],
-              },
+              approveOnLabel: [
+                {
+                  labelNames: ["risk: low", "docs"],
+                  repositories: [{ id: 2, name: "webapp" }],
+                },
+              ],
               autoApproveLabel: {
                 authors: [{ id: 29_139_614, login: "renovate[bot]" }],
               },
@@ -151,15 +153,30 @@ export const VariantsStory: StoryObj<typeof meta> = {
   ),
 };
 
-const editLabel = "Edit the options";
-const modalName = "Options of reviewflow";
+interface OptionsCard {
+  editLabel: string;
+  modalName: string;
+}
+
+const titlesCard: OptionsCard = {
+  editLabel: "Edit the title options",
+  modalName: "Titles in reviewflow",
+};
+
+const approveOnLabelCard: OptionsCard = {
+  editLabel: "Edit the approve on label rules",
+  modalName: "Approve on label in reviewflow",
+};
 
 /**
  * The modal is in the document before it shows: react-native-web mounts it at
  * opacity 0 and fades it in from the next render, so nothing inside it is
  * visible until then.
  */
-async function openEditor(canvasElement: HTMLElement): Promise<HTMLElement> {
+async function openEditor(
+  canvasElement: HTMLElement,
+  { editLabel, modalName }: OptionsCard,
+): Promise<HTMLElement> {
   await userEvent.click(within(canvasElement).getByLabelText(editLabel));
   const dialog = await screen.findByRole("dialog", { name: modalName });
   await waitFor(async () => {
@@ -172,7 +189,7 @@ async function save(dialog: HTMLElement): Promise<void> {
   await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 }
 
-async function expectClosed(): Promise<void> {
+async function expectClosed({ modalName }: OptionsCard): Promise<void> {
   await waitFor(async () => {
     await expect(
       screen.queryByRole("dialog", { name: modalName }),
@@ -187,32 +204,35 @@ export const RoundTripStory: StoryObj<typeof meta> = {
   args: { summary: allOptionsSummary, onSave: onSaveRoundTrip },
   play: async ({ canvasElement }) => {
     onSaveRoundTrip.mockClear();
-    await save(await openEditor(canvasElement));
-    await expectClosed();
+    await save(await openEditor(canvasElement, approveOnLabelCard));
+    await expectClosed(approveOnLabelCard);
     await expect(onSaveRoundTrip).toHaveBeenCalledWith(allOrgOptions);
   },
 };
 
-const onSaveTurnedOff = fn(() => Promise.resolve());
+const onSaveRuleRemoved = fn(() => Promise.resolve());
 
-export const TurnedOffStory: StoryObj<typeof meta> = {
-  name: "AccountOptionsSection Turned on then off again",
-  args: { summary: defaultsSummary, onSave: onSaveTurnedOff },
+export const RuleRemovedStory: StoryObj<typeof meta> = {
+  name: "AccountOptionsSection Rule added then removed again",
+  args: { summary: defaultsSummary, onSave: onSaveRuleRemoved },
   play: async ({ canvasElement }) => {
-    onSaveTurnedOff.mockClear();
-    const dialog = await openEditor(canvasElement);
-    const approveOnLabel = within(dialog).getByRole("checkbox", {
-      name: "Approve when one of these labels is added",
-    });
-    // its empty label is required while shown, not once hidden again
-    await userEvent.click(approveOnLabel);
+    onSaveRuleRemoved.mockClear();
+    const dialog = await openEditor(canvasElement, approveOnLabelCard);
+    // its empty label is required while shown, not once removed again
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Add a rule" }),
+    );
     await expect(
       await within(dialog).findByRole("button", { name: "Add a label" }),
     ).toBeVisible();
-    await userEvent.click(approveOnLabel);
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Remove Rules 1" }),
+    );
     await save(dialog);
-    await expectClosed();
-    await expect(onSaveTurnedOff).toHaveBeenCalledWith(defaultsSummary.options);
+    await expectClosed(approveOnLabelCard);
+    await expect(onSaveRuleRemoved).toHaveBeenCalledWith(
+      defaultsSummary.options,
+    );
   },
 };
 
@@ -237,7 +257,7 @@ export const ArchivedRepositoryStory: StoryObj<typeof meta> = {
   },
   play: async ({ canvasElement }) => {
     onSaveArchived.mockClear();
-    const dialog = await openEditor(canvasElement);
+    const dialog = await openEditor(canvasElement, titlesCard);
     await save(dialog);
     await expect(await within(dialog).findByText(archivedError)).toBeVisible();
     await expect(onSaveArchived).not.toHaveBeenCalled();
@@ -255,7 +275,7 @@ export const ArchivedRepositoryStory: StoryObj<typeof meta> = {
       { timeout: 6000 },
     );
     await save(dialog);
-    await expectClosed();
+    await expectClosed(titlesCard);
     await expect(onSaveArchived).toHaveBeenCalledWith({
       ...defaultsSummary.options,
       lintPullRequestTitleWithConventionalCommit: [{ id: 1, name: "api" }],

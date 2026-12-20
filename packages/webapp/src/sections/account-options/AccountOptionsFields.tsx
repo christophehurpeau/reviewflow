@@ -1,9 +1,6 @@
-import type {
-  AccountOptionsAccountType,
-  RepositoryRef,
-  TeamRef,
-} from "@reviewflow/modules";
+import type { RepositoryRef, TeamRef } from "@reviewflow/modules";
 import {
+  Box,
   Checkbox,
   FormField,
   FormFieldArray,
@@ -12,13 +9,13 @@ import {
   RadioGroup,
   Text,
   View,
-  WarningMessage,
 } from "alouette";
 import type { ReactNode } from "react";
 import type { Control } from "react-hook-form";
 import { Controller, useWatch } from "react-hook-form";
 import { RefsPicker } from "./RefsPicker.tsx";
 import type { AccountOptionsFormValues } from "./accountOptionsForm.ts";
+import { emptyApproveOnLabelRule } from "./accountOptionsForm.ts";
 import type { AccountRepository } from "./accountRepository.ts";
 import {
   archivedFlag,
@@ -39,28 +36,12 @@ type FormControl = Control<AccountOptionsFormValues>;
 const pickAtLeastOneTeam = (teams: TeamRef[]): string | undefined =>
   teams.length > 0 ? undefined : "Pick at least one team.";
 
-interface FieldsGroupProps {
-  title: string;
-  description?: string;
-  children: ReactNode;
+interface FieldsDescriptionProps {
+  children: string;
 }
 
-function FieldsGroup({
-  title,
-  description,
-  children,
-}: FieldsGroupProps): ReactNode {
-  return (
-    <View className="gap-sm">
-      <View className="gap-xxs">
-        <Text className="font-heading-bold text-lg">{title}</Text>
-        {description ? (
-          <Text className="text-sm text-muted">{description}</Text>
-        ) : null}
-      </View>
-      {children}
-    </View>
-  );
+function FieldsDescription({ children }: FieldsDescriptionProps): ReactNode {
+  return <Text className="text-sm text-muted">{children}</Text>;
 }
 
 interface ControlProps {
@@ -72,7 +53,7 @@ interface RepositoriesControlProps extends ControlProps {
 }
 
 interface RepositoriesFieldProps extends RepositoriesControlProps {
-  name: "approveOnLabelRepositories" | "lintTitleRepositories";
+  name: `approveOnLabelRules.${number}.repositories` | "lintTitleRepositories";
   label: string;
 }
 
@@ -117,8 +98,7 @@ function RepositoriesField({
 }
 
 type BooleanFieldName =
-  | "approveOnLabelEnabled"
-  | "approveOnLabelRestrictToTeams"
+  | `approveOnLabelRules.${number}.restrictToTeams`
   | "autoApproveLabelEnabled"
   | "autoAssignToCreator"
   | "requiresReviewRequest";
@@ -149,9 +129,9 @@ function CheckboxField({
   );
 }
 
-function PullRequestFields({ control }: ControlProps): ReactNode {
+export function PullRequestFields({ control }: ControlProps): ReactNode {
   return (
-    <FieldsGroup title="Pull requests">
+    <View className="gap-sm">
       <CheckboxField
         control={control}
         name="autoAssignToCreator"
@@ -166,7 +146,7 @@ function PullRequestFields({ control }: ControlProps): ReactNode {
       <Text className="text-sm text-muted">
         {requiresReviewRequestDescription}
       </Text>
-    </FieldsGroup>
+    </View>
   );
 }
 
@@ -187,12 +167,12 @@ function LintTitleRepositoriesField({
   );
 }
 
-function TitleFields({
+export function TitleFields({
   control,
   repositories,
 }: RepositoriesControlProps): ReactNode {
   return (
-    <FieldsGroup title="Titles">
+    <View className="gap-m">
       <FormField
         control={control}
         name="cleanTitle"
@@ -235,28 +215,34 @@ function TitleFields({
         control={control}
         repositories={repositories}
       />
-    </FieldsGroup>
+    </View>
   );
 }
 
-interface CommitAuthorsTeamsFieldsProps extends ControlProps {
+interface ApproveOnLabelRuleControlProps extends ControlProps {
+  /** the rule's path prefix, `approveOnLabelRules.<index>` */
+  name: `approveOnLabelRules.${number}`;
+}
+
+interface CommitAuthorsTeamsFieldsProps extends ApproveOnLabelRuleControlProps {
   teams: TeamRef[];
 }
 
 function CommitAuthorsTeamsFields({
   control,
+  name,
   teams,
 }: CommitAuthorsTeamsFieldsProps): ReactNode {
   const restrictToTeams = useWatch({
     control,
-    name: "approveOnLabelRestrictToTeams",
+    name: `${name}.restrictToTeams`,
   });
 
   return (
     <>
       <CheckboxField
         control={control}
-        name="approveOnLabelRestrictToTeams"
+        name={`${name}.restrictToTeams`}
         label="Only commits of members of some teams"
       />
       <Text className="text-sm text-muted">
@@ -265,7 +251,7 @@ function CommitAuthorsTeamsFields({
       {restrictToTeams ? (
         <FormField
           control={control}
-          name="approveOnLabelTeams"
+          name={`${name}.teams`}
           label="Teams"
           validate={pickAtLeastOneTeam}
           render={({ field, labelId, describedBy, invalid }) => (
@@ -287,77 +273,97 @@ function CommitAuthorsTeamsFields({
   );
 }
 
+interface ApproveOnLabelRuleFieldsProps
+  extends ApproveOnLabelRuleControlProps, RepositoriesControlProps {
+  /** `Rules <n>`, naming the rule's fields */
+  label: string;
+  /** absent on a personal account, which has no teams */
+  teams: TeamRef[] | undefined;
+}
+
+function ApproveOnLabelRuleFields({
+  control,
+  name,
+  label,
+  repositories,
+  teams,
+}: ApproveOnLabelRuleFieldsProps): ReactNode {
+  return (
+    <Box className="lowered gap-sm rounded-md p-m">
+      <Text className="font-body-bold">{label}</Text>
+      <FormFieldArray
+        control={control}
+        name={`${name}.labelNames`}
+        label="Labels"
+        emptyValue=""
+        minSize={1}
+        addLabel="Add a label"
+        render={({ name: labelName, label: labelLabel }) => (
+          <FormField
+            control={control}
+            name={labelName}
+            label={labelLabel}
+            required="Name the label."
+            render={({ field, labelId, describedBy, invalid, required }) => (
+              <InputText
+                ref={field.ref}
+                value={field.value}
+                aria-labelledby={labelId}
+                aria-describedby={describedBy}
+                aria-required={required}
+                invalid={invalid}
+                placeholder="risk: low"
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+              />
+            )}
+          />
+        )}
+      />
+      <RepositoriesField
+        control={control}
+        repositories={repositories}
+        name={`${name}.repositories`}
+        label="Repositories"
+      />
+      {teams ? (
+        <CommitAuthorsTeamsFields control={control} name={name} teams={teams} />
+      ) : null}
+    </Box>
+  );
+}
+
 interface ApproveOnLabelFieldsProps extends RepositoriesControlProps {
   /** absent on a personal account, which has no teams */
   teams: TeamRef[] | undefined;
 }
 
-function ApproveOnLabelFields({
+export function ApproveOnLabelFields({
   control,
   repositories,
   teams,
 }: ApproveOnLabelFieldsProps): ReactNode {
-  const enabled = useWatch({ control, name: "approveOnLabelEnabled" });
-
   return (
-    <FieldsGroup
-      title="Approve on label"
-      description={approveOnLabelDescription}
-    >
-      <CheckboxField
+    <View className="gap-m">
+      <FieldsDescription>{approveOnLabelDescription}</FieldsDescription>
+      <FormFieldArray
         control={control}
-        name="approveOnLabelEnabled"
-        label="Approve when one of these labels is added"
-      />
-      {enabled ? (
-        <>
-          <FormFieldArray
+        name="approveOnLabelRules"
+        label="Rules"
+        details="Each rule approves on its own: one holding is enough."
+        emptyValue={emptyApproveOnLabelRule}
+        addLabel="Add a rule"
+        render={({ name, label }) => (
+          <ApproveOnLabelRuleFields
             control={control}
-            name="approveOnLabelNames"
-            label="Labels"
-            emptyValue=""
-            minSize={1}
-            addLabel="Add a label"
-            render={({ name, label }) => (
-              <FormField
-                control={control}
-                name={name}
-                label={label}
-                required="Name the label."
-                render={({
-                  field,
-                  labelId,
-                  describedBy,
-                  invalid,
-                  required,
-                }) => (
-                  <InputText
-                    ref={field.ref}
-                    value={field.value}
-                    aria-labelledby={labelId}
-                    aria-describedby={describedBy}
-                    aria-required={required}
-                    invalid={invalid}
-                    placeholder="risk: low"
-                    onChangeText={field.onChange}
-                    onBlur={field.onBlur}
-                  />
-                )}
-              />
-            )}
-          />
-          <RepositoriesField
-            control={control}
+            name={name}
+            label={label}
             repositories={repositories}
-            name="approveOnLabelRepositories"
-            label="Repositories"
+            teams={teams}
           />
-          {teams ? (
-            <CommitAuthorsTeamsFields control={control} teams={teams} />
-          ) : null}
-        </>
-      ) : null}
-    </FieldsGroup>
+        )}
+      />
+    </View>
   );
 }
 
@@ -422,14 +428,12 @@ function AllowedFilesFields({ control }: ControlProps): ReactNode {
   );
 }
 
-function AutoApproveLabelFields({ control }: ControlProps): ReactNode {
+export function AutoApproveLabelFields({ control }: ControlProps): ReactNode {
   const enabled = useWatch({ control, name: "autoApproveLabelEnabled" });
 
   return (
-    <FieldsGroup
-      title="Auto-approve label"
-      description={autoApproveLabelDescription}
-    >
+    <View className="gap-sm">
+      <FieldsDescription>{autoApproveLabelDescription}</FieldsDescription>
       <CheckboxField
         control={control}
         name="autoApproveLabelEnabled"
@@ -476,38 +480,6 @@ function AutoApproveLabelFields({ control }: ControlProps): ReactNode {
           <AllowedFilesFields control={control} />
         </>
       ) : null}
-    </FieldsGroup>
-  );
-}
-
-interface AccountOptionsFieldsProps extends ControlProps {
-  accountType: AccountOptionsAccountType;
-  repositories: AccountRepository[];
-  teams: TeamRef[];
-  /** set while a divergence of the sync repository refuses every save */
-  savesBlockedText: string | undefined;
-}
-
-export function AccountOptionsFields({
-  control,
-  accountType,
-  repositories,
-  teams,
-  savesBlockedText,
-}: AccountOptionsFieldsProps): ReactNode {
-  return (
-    <View className="gap-l">
-      {savesBlockedText ? (
-        <WarningMessage variant="flat">{savesBlockedText}</WarningMessage>
-      ) : null}
-      <PullRequestFields control={control} />
-      <TitleFields control={control} repositories={repositories} />
-      <ApproveOnLabelFields
-        control={control}
-        repositories={repositories}
-        teams={accountType === "Organization" ? teams : undefined}
-      />
-      <AutoApproveLabelFields control={control} />
     </View>
   );
 }

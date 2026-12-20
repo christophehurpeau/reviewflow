@@ -2,6 +2,7 @@ import type {
   AccountOptions,
   AccountOptionsAccountType,
   AccountOptionsInput,
+  ApproveOnLabel,
   AuthorInput,
   RepositoryRef,
   TeamRef,
@@ -11,8 +12,22 @@ export type CleanTitleChoice = "conventionalCommit" | "off" | "on";
 export type LintTitleChoice = "all" | "none" | "selected";
 export type AllowedFilesChoice = "custom" | "default";
 
+export interface ApproveOnLabelRuleFormValues {
+  labelNames: string[];
+  repositories: RepositoryRef[];
+  restrictToTeams: boolean;
+  teams: TeamRef[];
+}
+
+export const emptyApproveOnLabelRule: ApproveOnLabelRuleFormValues = {
+  labelNames: [""],
+  repositories: [],
+  restrictToTeams: false,
+  teams: [],
+};
+
 /**
- * An empty list of teams or of allowed files restricts everything, unlike an
+ * No rule turns approving on label off. An empty list of teams or of allowed files restricts everything, unlike an
  * absent one: each is a choice of its own, so a save never widens it silently.
  */
 export interface AccountOptionsFormValues {
@@ -21,16 +36,23 @@ export interface AccountOptionsFormValues {
   cleanTitle: CleanTitleChoice;
   lintTitle: LintTitleChoice;
   lintTitleRepositories: RepositoryRef[];
-  approveOnLabelEnabled: boolean;
-  approveOnLabelNames: string[];
-  approveOnLabelRepositories: RepositoryRef[];
-  approveOnLabelRestrictToTeams: boolean;
-  approveOnLabelTeams: TeamRef[];
+  approveOnLabelRules: ApproveOnLabelRuleFormValues[];
   autoApproveLabelEnabled: boolean;
   autoApproveLabelAuthors: string[];
   autoApproveLabelAllowedFiles: AllowedFilesChoice;
   autoApproveLabelAllowedFilesList: string[];
 }
+
+const toApproveOnLabelRuleFormValues = ({
+  labelNames,
+  repositories,
+  commitAuthorsTeams,
+}: ApproveOnLabel): ApproveOnLabelRuleFormValues => ({
+  labelNames,
+  repositories,
+  restrictToTeams: commitAuthorsTeams !== undefined,
+  teams: commitAuthorsTeams ?? [],
+});
 
 const toCleanTitleChoice = (
   cleanTitle: AccountOptions["cleanTitle"],
@@ -72,12 +94,9 @@ export const toAccountOptionsFormValues = (
     cleanTitle: toCleanTitleChoice(options.cleanTitle),
     lintTitle: toLintTitleChoice(lint),
     lintTitleRepositories: Array.isArray(lint) ? lint : [],
-    approveOnLabelEnabled: approveOnLabel !== undefined,
-    approveOnLabelNames: approveOnLabel?.labelNames ?? [],
-    approveOnLabelRepositories: approveOnLabel?.repositories ?? [],
-    approveOnLabelRestrictToTeams:
-      approveOnLabel?.commitAuthorsTeams !== undefined,
-    approveOnLabelTeams: approveOnLabel?.commitAuthorsTeams ?? [],
+    approveOnLabelRules: (approveOnLabel ?? []).map(
+      toApproveOnLabelRuleFormValues,
+    ),
     autoApproveLabelEnabled: autoApproveLabel !== undefined,
     autoApproveLabelAuthors:
       autoApproveLabel?.authors.map(({ login }) => login) ?? [],
@@ -104,6 +123,20 @@ const toAuthorInputs = (
   });
 };
 
+const toApproveOnLabelRule = (
+  values: ApproveOnLabelRuleFormValues,
+  accountType: AccountOptionsAccountType,
+): ApproveOnLabel => {
+  const rule: ApproveOnLabel = {
+    labelNames: trimAll(values.labelNames),
+    repositories: values.repositories,
+  };
+  if (accountType === "Organization" && values.restrictToTeams) {
+    rule.commitAuthorsTeams = values.teams;
+  }
+  return rule;
+};
+
 interface ToAccountOptionsInputParams {
   values: AccountOptionsFormValues;
   storedOptions: AccountOptions;
@@ -124,17 +157,10 @@ export const toAccountOptionsInput = ({
     ),
     requiresReviewRequest: values.requiresReviewRequest,
   };
-  if (values.approveOnLabelEnabled) {
-    input.approveOnLabel = {
-      labelNames: trimAll(values.approveOnLabelNames),
-      repositories: values.approveOnLabelRepositories,
-    };
-    if (
-      accountType === "Organization" &&
-      values.approveOnLabelRestrictToTeams
-    ) {
-      input.approveOnLabel.commitAuthorsTeams = values.approveOnLabelTeams;
-    }
+  if (values.approveOnLabelRules.length > 0) {
+    input.approveOnLabel = values.approveOnLabelRules.map((rule) =>
+      toApproveOnLabelRule(rule, accountType),
+    );
   }
   if (values.autoApproveLabelEnabled) {
     input.autoApproveLabel = {

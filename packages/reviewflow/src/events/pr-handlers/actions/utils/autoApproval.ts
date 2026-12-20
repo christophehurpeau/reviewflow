@@ -1,5 +1,5 @@
 import type { ApproveOnLabel } from "@reviewflow/modules";
-import { isApproveOnLabelRepository } from "./autoApproveLabel.ts";
+import { getLabeledApproveOnLabelRules } from "./autoApproveLabel.ts";
 import { formatNames } from "./autoApproveLabelChanges.ts";
 
 /**
@@ -17,8 +17,8 @@ export const createAwaitingHumanReviewBody = (reason: string): string =>
   `${AWAITING_HUMAN_REVIEW}: ${reason}.`;
 
 interface GetAwaitingHumanReviewReasonParams {
-  approveOnLabel: ApproveOnLabel | undefined;
-  repositoryId: number;
+  /** the rules of the pull request's repository */
+  approveOnLabelRules: ApproveOnLabel[];
   labelNames: string[];
   autoApproveLabelName: string | undefined;
   /**
@@ -32,37 +32,34 @@ interface GetAwaitingHumanReviewReasonParams {
    */
   autoApproveLabelIneligibilityReason?: string | null;
   /**
-   * read only when the pull request carries an `approveOnLabel` label and
-   * `approveOnLabel.commitAuthorsTeams` is set
+   * read only when the pull request carries a label of `approveOnLabelRules`
+   * and every rule of such a label sets `commitAuthorsTeams`: `null` when one
+   * of them holds
    */
   commitAuthorsTeamsIneligibilityReason: string | null;
 }
 
 /**
  * Why the bot cannot approve on its own anymore, or `null` while what made it
- * approve still holds: one of the `approveOnLabel` labels, on a pull request
- * made and pushed by `commitAuthorsTeams` when it is set, or the auto-approve
+ * approve still holds: one of the `approveOnLabel` rules, its label on a pull
+ * request made and pushed by its `commitAuthorsTeams` when it sets them, or the auto-approve
  * label on a pull request of a bot that only it pushed to (renovate rebasing
  * its branch keeps it so, a person pushing a commit does not).
  */
 export const getAwaitingHumanReviewReason = ({
-  approveOnLabel,
-  repositoryId,
+  approveOnLabelRules,
   labelNames,
   autoApproveLabelName,
   botPullRequestIneligibilityReason,
   autoApproveLabelIneligibilityReason,
   commitAuthorsTeamsIneligibilityReason,
 }: GetAwaitingHumanReviewReasonParams): string | null => {
-  const approveOnLabelNames = isApproveOnLabelRepository(
-    approveOnLabel,
-    repositoryId,
-  )
-    ? approveOnLabel.labelNames
-    : [];
-
-  if (approveOnLabelNames.some((name) => labelNames.includes(name))) {
-    if (!approveOnLabel?.commitAuthorsTeams) return null;
+  const labeledRules = getLabeledApproveOnLabelRules(
+    approveOnLabelRules,
+    labelNames,
+  );
+  if (labeledRules.length > 0) {
+    if (labeledRules.some((rule) => !rule.commitAuthorsTeams)) return null;
     return commitAuthorsTeamsIneligibilityReason;
   }
 
@@ -73,6 +70,9 @@ export const getAwaitingHumanReviewReason = ({
     return botPullRequestIneligibilityReason;
   }
 
+  const approveOnLabelNames = [
+    ...new Set(approveOnLabelRules.flatMap((rule) => rule.labelNames)),
+  ];
   if (approveOnLabelNames.length > 0) {
     return `the ${formatNames(approveOnLabelNames)} label was removed`;
   }

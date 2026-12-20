@@ -354,11 +354,13 @@ describe("setAccountOptions", () => {
         lintPullRequestTitleWithConventionalCommit: [
           { id: 11, name: "old-name" },
         ],
-        approveOnLabel: {
-          labelNames: ["risk: low"],
-          repositories: [{ id: 10, name: "reviewflow" }],
-          commitAuthorsTeams: [{ id: 100, name: "old-devs" }],
-        },
+        approveOnLabel: [
+          {
+            labelNames: ["risk: low"],
+            repositories: [{ id: 10, name: "reviewflow" }],
+            commitAuthorsTeams: [{ id: 100, name: "old-devs" }],
+          },
+        ],
         autoApproveLabel: { authors: [{ login: "renovate[bot]" }] },
       }),
     );
@@ -373,11 +375,13 @@ describe("setAccountOptions", () => {
             lintPullRequestTitleWithConventionalCommit: [
               { id: 11, name: "renamed" },
             ],
-            approveOnLabel: {
-              labelNames: ["risk: low"],
-              repositories: [{ id: 10, name: "reviewflow" }],
-              commitAuthorsTeams: [{ id: 100, name: "devs" }],
-            },
+            approveOnLabel: [
+              {
+                labelNames: ["risk: low"],
+                repositories: [{ id: 10, name: "reviewflow" }],
+                commitAuthorsTeams: [{ id: 100, name: "devs" }],
+              },
+            ],
             autoApproveLabel: { authors: [{ login: "renovate[bot]" }] },
           },
           changedBy: { id: loggedInUser.id, login: loggedInUser.login },
@@ -442,10 +446,12 @@ describe("setAccountOptions", () => {
         mongoStores,
         orgId,
         options({
-          approveOnLabel: {
-            labelNames: ["risk: low"],
-            repositories: [{ id: 20, name: "secret" }],
-          },
+          approveOnLabel: [
+            {
+              labelNames: ["risk: low"],
+              repositories: [{ id: 20, name: "secret" }],
+            },
+          ],
         }),
       ),
     ).rejects.toMatchObject({
@@ -489,13 +495,15 @@ describe("setAccountOptions", () => {
           lintPullRequestTitleWithConventionalCommit: [
             { id: 12, name: "legacy" },
           ],
-          approveOnLabel: {
-            labelNames: ["risk: low"],
-            repositories: [
-              { id: 13, name: "old" },
-              { id: 12, name: "legacy" },
-            ],
-          },
+          approveOnLabel: [
+            {
+              labelNames: ["risk: low"],
+              repositories: [
+                { id: 13, name: "old" },
+                { id: 12, name: "legacy" },
+              ],
+            },
+          ],
         }),
       ),
     ).rejects.toMatchObject({
@@ -527,11 +535,13 @@ describe("setAccountOptions", () => {
         mongoStores,
         orgId,
         options({
-          approveOnLabel: {
-            labelNames: ["risk: low"],
-            repositories: [{ id: 10, name: "reviewflow" }],
-            commitAuthorsTeams: [{ id: 200, name: "other devs" }],
-          },
+          approveOnLabel: [
+            {
+              labelNames: ["risk: low"],
+              repositories: [{ id: 10, name: "reviewflow" }],
+              commitAuthorsTeams: [{ id: 200, name: "other devs" }],
+            },
+          ],
         }),
       ),
     ).rejects.toMatchObject({
@@ -550,11 +560,13 @@ describe("setAccountOptions", () => {
         mongoStores,
         loggedInUser.id,
         options({
-          approveOnLabel: {
-            labelNames: ["risk: low"],
-            repositories: [{ id: 30, name: "own" }],
-            commitAuthorsTeams: [{ id: 100, name: "devs" }],
-          },
+          approveOnLabel: [
+            {
+              labelNames: ["risk: low"],
+              repositories: [{ id: 30, name: "own" }],
+              commitAuthorsTeams: [{ id: 100, name: "devs" }],
+            },
+          ],
         }),
       ),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });

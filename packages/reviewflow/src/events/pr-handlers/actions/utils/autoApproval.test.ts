@@ -6,16 +6,16 @@ import {
   isAwaitingHumanReviewBody,
 } from "./autoApproval.ts";
 
-const approveOnLabel = {
+const rule = {
   labelNames: ["risk: low"],
   repositories: [{ id: 1, name: "aquastats" }],
 };
+const devs = [{ id: 10, name: "devs" }];
 const autoApproveLabelName = ":white_check_mark: bot approval";
 
 describe("getAwaitingHumanReviewReason", () => {
   const params = {
-    approveOnLabel,
-    repositoryId: 1,
+    approveOnLabelRules: [rule],
     autoApproveLabelName,
     botPullRequestIneligibilityReason: "bot reason",
     commitAuthorsTeamsIneligibilityReason: "teams reason",
@@ -33,14 +33,40 @@ describe("getAwaitingHumanReviewReason", () => {
     );
   });
 
-  test("ignores approveOnLabel on another repository", () => {
+  test("names the auto-approve label without rules for the repository", () => {
     expect(
       getAwaitingHumanReviewReason({
         ...params,
-        repositoryId: 2,
+        approveOnLabelRules: [],
         labelNames: ["risk: low"],
       }),
     ).toBe("the `:white_check_mark: bot approval` label was removed");
+  });
+
+  test("names the labels of every rule once all removed", () => {
+    expect(
+      getAwaitingHumanReviewReason({
+        ...params,
+        approveOnLabelRules: [
+          rule,
+          { ...rule, labelNames: ["risk: low", "risk: none"] },
+        ],
+        labelNames: [],
+      }),
+    ).toBe("the `risk: low` or `risk: none` label was removed");
+  });
+
+  test("holds under a label of a rule without teams, whatever the other rules", () => {
+    expect(
+      getAwaitingHumanReviewReason({
+        ...params,
+        approveOnLabelRules: [
+          { ...rule, commitAuthorsTeams: devs },
+          { ...rule, labelNames: ["risk: none"] },
+        ],
+        labelNames: ["risk: low", "risk: none"],
+      }),
+    ).toBe(null);
   });
 
   test.each([null, "bot reason"])(
@@ -49,7 +75,7 @@ describe("getAwaitingHumanReviewReason", () => {
       expect(
         getAwaitingHumanReviewReason({
           ...params,
-          approveOnLabel: undefined,
+          approveOnLabelRules: [],
           labelNames: [autoApproveLabelName],
           botPullRequestIneligibilityReason: reason,
         }),
@@ -61,7 +87,7 @@ describe("getAwaitingHumanReviewReason", () => {
     expect(
       getAwaitingHumanReviewReason({
         ...params,
-        approveOnLabel: undefined,
+        approveOnLabelRules: [],
         labelNames: [autoApproveLabelName],
         autoApproveLabelIneligibilityReason: null,
       }),
@@ -74,10 +100,7 @@ describe("getAwaitingHumanReviewReason", () => {
       expect(
         getAwaitingHumanReviewReason({
           ...params,
-          approveOnLabel: {
-            ...approveOnLabel,
-            commitAuthorsTeams: [{ id: 10, name: "devs" }],
-          },
+          approveOnLabelRules: [{ ...rule, commitAuthorsTeams: devs }],
           labelNames: ["risk: low", autoApproveLabelName],
           commitAuthorsTeamsIneligibilityReason: reason,
         }),

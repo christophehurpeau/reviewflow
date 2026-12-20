@@ -235,7 +235,7 @@ const repositoryRefsOf = (options: AccountOptions): RepositoryRef[] => [
   ...(Array.isArray(options.lintPullRequestTitleWithConventionalCommit)
     ? options.lintPullRequestTitleWithConventionalCommit
     : []),
-  ...(options.approveOnLabel?.repositories ?? []),
+  ...(options.approveOnLabel ?? []).flatMap(({ repositories }) => repositories),
 ];
 
 /** an archived repository takes no pull request: the options cannot name one */

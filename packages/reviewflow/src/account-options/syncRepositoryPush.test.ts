@@ -58,11 +58,13 @@ const pushedOptions: AccountOptions = {
     { id: aquastatsId, name: "aquastats" },
   ],
   requiresReviewRequest: true,
-  approveOnLabel: {
-    labelNames: ["risk: low"],
-    repositories: [{ id: aquastatsId, name: "aquastats" }],
-    commitAuthorsTeams: [{ id: devsTeamId, name: "devs" }],
-  },
+  approveOnLabel: [
+    {
+      labelNames: ["risk: low"],
+      repositories: [{ id: aquastatsId, name: "aquastats" }],
+      commitAuthorsTeams: [{ id: devsTeamId, name: "devs" }],
+    },
+  ],
   autoApproveLabel: { authors: [{ id: renovateId, login: "renovate[bot]" }] },
 };
 const pushedContent = serializeAccountOptionsFile(pushedOptions);
@@ -554,13 +556,15 @@ describe("handleSyncRepositoryPush", () => {
           { name: "legacy" },
           { id: aquastatsId, name: "aquastats" },
         ],
-        approveOnLabel: {
-          labelNames: ["risk: low"],
-          repositories: [
-            { id: 301, name: "old" },
-            { id: 300, name: "legacy" },
-          ],
-        },
+        approveOnLabel: [
+          {
+            labelNames: ["risk: low"],
+            repositories: [
+              { id: 301, name: "old" },
+              { id: 300, name: "legacy" },
+            ],
+          },
+        ],
       },
       "reviewflow.json is invalid: repositories `legacy`, `old` are archived",
     ],
@@ -603,11 +607,13 @@ describe("handleSyncRepositoryPush", () => {
     await stores.accountOptions.insertOne(syncedDocument());
     const content = JSON.stringify({
       lintPullRequestTitleWithConventionalCommit: [{ name: "AquaStats" }],
-      approveOnLabel: {
-        labelNames: ["risk: low"],
-        repositories: [{ id: aquastatsId, name: "old-name" }],
-        commitAuthorsTeams: [{ name: "devs" }],
-      },
+      approveOnLabel: [
+        {
+          labelNames: ["risk: low"],
+          repositories: [{ id: aquastatsId, name: "old-name" }],
+          commitAuthorsTeams: [{ name: "devs" }],
+        },
+      ],
       autoApproveLabel: { authors: [{ login: "renovate[bot]" }] },
     });
     const { octokit, createOrUpdateFileContents } = createGithub({
@@ -624,11 +630,13 @@ describe("handleSyncRepositoryPush", () => {
         { id: aquastatsId, name: "aquastats" },
       ],
       requiresReviewRequest: false,
-      approveOnLabel: {
-        labelNames: ["risk: low"],
-        repositories: [{ id: aquastatsId, name: "aquastats" }],
-        commitAuthorsTeams: [{ id: devsTeamId, name: "devs" }],
-      },
+      approveOnLabel: [
+        {
+          labelNames: ["risk: low"],
+          repositories: [{ id: aquastatsId, name: "aquastats" }],
+          commitAuthorsTeams: [{ id: devsTeamId, name: "devs" }],
+        },
+      ],
       autoApproveLabel: {
         authors: [{ id: renovateId, login: "renovate[bot]" }],
       },

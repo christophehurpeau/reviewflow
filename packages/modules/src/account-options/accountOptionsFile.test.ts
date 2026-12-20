@@ -26,11 +26,14 @@ const fullOptions: AccountOptions = {
   cleanTitle: "conventionalCommit",
   lintPullRequestTitleWithConventionalCommit: [aquastats],
   requiresReviewRequest: true,
-  approveOnLabel: {
-    labelNames: ["risk: low"],
-    repositories: [aquastats],
-    commitAuthorsTeams: [devs],
-  },
+  approveOnLabel: [
+    {
+      labelNames: ["risk: low"],
+      repositories: [aquastats],
+      commitAuthorsTeams: [devs],
+    },
+    { labelNames: ["risk: none"], repositories: [aquastats] },
+  ],
   autoApproveLabel: { authors: [renovate] },
 };
 
@@ -69,8 +72,8 @@ describe("parseAccountOptionsFile", () => {
     [[], "the file must hold an object"],
     [{ autoMerge: true }, "`autoMerge` is not an option"],
     [
-      { approveOnLabel: { labelNames: [], repositories: [], teams: [] } },
-      "`approveOnLabel.teams` is not an option",
+      { approveOnLabel: [{ labelNames: [], repositories: [], teams: [] }] },
+      "`approveOnLabel[0].teams` is not an option",
     ],
     [
       { autoApproveLabel: { authors: [{ login: "a", type: "Bot" }] } },
@@ -101,8 +104,12 @@ describe("parseAccountOptionsFile", () => {
       "`lintPullRequestTitleWithConventionalCommit[0].id` must be a positive integer",
     ],
     [
-      { approveOnLabel: { labelNames: ["risk: low"] } },
-      "`approveOnLabel.repositories` must be an array",
+      { approveOnLabel: [{ labelNames: ["risk: low"] }] },
+      "`approveOnLabel[0].repositories` must be an array",
+    ],
+    [
+      { approveOnLabel: [{ labelNames: [""], repositories: [] }] },
+      "`approveOnLabel[0].labelNames[0]` must be a non-empty string",
     ],
     [
       { approveOnLabel: { labelNames: [""], repositories: [] } },
@@ -112,7 +119,7 @@ describe("parseAccountOptionsFile", () => {
       { autoApproveLabel: { authors: [{ id: 1 }] } },
       "`autoApproveLabel.authors[0].login` must be a non-empty string",
     ],
-    [{ approveOnLabel: null }, "`approveOnLabel` must be an object"],
+    [{ approveOnLabel: null }, "`approveOnLabel` must be an array"],
   ])("refuses a wrong type: %j", (json, reason) => {
     expect(parseAccountOptionsFile(JSON.stringify(json))).toEqual({
       valid: false,
@@ -123,15 +130,31 @@ describe("parseAccountOptionsFile", () => {
   test("keeps an entry written with a name only, without an id", () => {
     expect(
       parseFile({
+        approveOnLabel: [
+          { labelNames: ["risk: low"], repositories: [{ name: "aquastats" }] },
+        ],
+      }).approveOnLabel,
+    ).toEqual([
+      { labelNames: ["risk: low"], repositories: [{ name: "aquastats" }] },
+    ]);
+  });
+
+  test("reads a single rule written as an object as a list of one", () => {
+    expect(
+      parseFile({
         approveOnLabel: {
           labelNames: ["risk: low"],
-          repositories: [{ name: "aquastats" }],
+          repositories: [aquastats],
+          commitAuthorsTeams: [devs],
         },
       }).approveOnLabel,
-    ).toEqual({
-      labelNames: ["risk: low"],
-      repositories: [{ name: "aquastats" }],
-    });
+    ).toEqual([
+      {
+        labelNames: ["risk: low"],
+        repositories: [aquastats],
+        commitAuthorsTeams: [devs],
+      },
+    ]);
   });
 });
 
@@ -147,23 +170,36 @@ describe("serializeAccountOptionsFile", () => {
     }
   ],
   "requiresReviewRequest": true,
-  "approveOnLabel": {
-    "labelNames": [
-      "risk: low"
-    ],
-    "repositories": [
-      {
-        "id": 360665669,
-        "name": "aquastats"
-      }
-    ],
-    "commitAuthorsTeams": [
-      {
-        "id": 9061546,
-        "name": "devs"
-      }
-    ]
-  },
+  "approveOnLabel": [
+    {
+      "labelNames": [
+        "risk: low"
+      ],
+      "repositories": [
+        {
+          "id": 360665669,
+          "name": "aquastats"
+        }
+      ],
+      "commitAuthorsTeams": [
+        {
+          "id": 9061546,
+          "name": "devs"
+        }
+      ]
+    },
+    {
+      "labelNames": [
+        "risk: none"
+      ],
+      "repositories": [
+        {
+          "id": 360665669,
+          "name": "aquastats"
+        }
+      ]
+    }
+  ],
   "autoApproveLabel": {
     "authors": [
       {
@@ -187,11 +223,13 @@ describe("resolveAccountOptionsFile", () => {
   test("resolves the entries written with a name only", () => {
     const file = parseFile({
       lintPullRequestTitleWithConventionalCommit: [{ name: "AquaStats" }],
-      approveOnLabel: {
-        labelNames: ["risk: low"],
-        repositories: [{ name: "aquastats" }],
-        commitAuthorsTeams: [{ name: "devs" }],
-      },
+      approveOnLabel: [
+        {
+          labelNames: ["risk: low"],
+          repositories: [{ name: "aquastats" }],
+          commitAuthorsTeams: [{ name: "devs" }],
+        },
+      ],
       autoApproveLabel: { authors: [{ login: "renovate[bot]" }] },
     });
 
@@ -203,11 +241,13 @@ describe("resolveAccountOptionsFile", () => {
       options: {
         ...defaultAccountOptions,
         lintPullRequestTitleWithConventionalCommit: [aquastats],
-        approveOnLabel: {
-          labelNames: ["risk: low"],
-          repositories: [aquastats],
-          commitAuthorsTeams: [devs],
-        },
+        approveOnLabel: [
+          {
+            labelNames: ["risk: low"],
+            repositories: [aquastats],
+            commitAuthorsTeams: [devs],
+          },
+        ],
         autoApproveLabel: { authors: [renovate] },
       },
     });
@@ -215,12 +255,14 @@ describe("resolveAccountOptionsFile", () => {
 
   test("matches an entry with an id by its id, over a stale name", () => {
     const file = parseFile({
-      approveOnLabel: {
-        labelNames: ["risk: low"],
-        // renamed since, and its old name now taken by another repository
-        repositories: [{ id: aquastats.id, name: "other" }],
-        commitAuthorsTeams: [{ id: devs.id, name: "developers" }],
-      },
+      approveOnLabel: [
+        {
+          labelNames: ["risk: low"],
+          // renamed since, and its old name now taken by another repository
+          repositories: [{ id: aquastats.id, name: "other" }],
+          commitAuthorsTeams: [{ id: devs.id, name: "developers" }],
+        },
+      ],
       autoApproveLabel: { authors: [renovate] },
     });
 
@@ -231,11 +273,13 @@ describe("resolveAccountOptionsFile", () => {
       hasResolvedNames: false,
       options: {
         ...defaultAccountOptions,
-        approveOnLabel: {
-          labelNames: ["risk: low"],
-          repositories: [aquastats],
-          commitAuthorsTeams: [devs],
-        },
+        approveOnLabel: [
+          {
+            labelNames: ["risk: low"],
+            repositories: [aquastats],
+            commitAuthorsTeams: [devs],
+          },
+        ],
         autoApproveLabel: { authors: [renovate] },
       },
     });
@@ -273,11 +317,14 @@ describe("resolveAccountOptionsFile", () => {
     ],
     [
       {
-        approveOnLabel: {
-          labelNames: [],
-          repositories: [],
-          commitAuthorsTeams: [{ id: 42, name: "foreign" }],
-        },
+        approveOnLabel: [
+          { labelNames: [], repositories: [] },
+          {
+            labelNames: [],
+            repositories: [],
+            commitAuthorsTeams: [{ id: 42, name: "foreign" }],
+          },
+        ],
       },
       "team 42 (`foreign`) is not one of the account",
     ],

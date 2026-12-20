@@ -176,11 +176,13 @@ describe("resolveAccountOptionsInput", () => {
       octokit,
       parse({
         lintPullRequestTitleWithConventionalCommit: true,
-        approveOnLabel: {
-          labelNames: ["risk: low"],
-          repositories: [{ id: 1, name: "aquastats" }],
-          commitAuthorsTeams: [{ id: 2, name: "devs" }],
-        },
+        approveOnLabel: [
+          {
+            labelNames: ["risk: low"],
+            repositories: [{ id: 1, name: "aquastats" }],
+            commitAuthorsTeams: [{ id: 2, name: "devs" }],
+          },
+        ],
       }),
     );
 
@@ -189,11 +191,13 @@ describe("resolveAccountOptionsInput", () => {
       cleanTitle: true,
       lintPullRequestTitleWithConventionalCommit: true,
       requiresReviewRequest: false,
-      approveOnLabel: {
-        labelNames: ["risk: low"],
-        repositories: [{ id: 1, name: "aquastats" }],
-        commitAuthorsTeams: [{ id: 2, name: "devs" }],
-      },
+      approveOnLabel: [
+        {
+          labelNames: ["risk: low"],
+          repositories: [{ id: 1, name: "aquastats" }],
+          commitAuthorsTeams: [{ id: 2, name: "devs" }],
+        },
+      ],
     });
   });
 });

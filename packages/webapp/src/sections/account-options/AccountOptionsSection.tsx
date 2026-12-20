@@ -3,20 +3,28 @@ import type {
   AccountOptionsChangedBySummary,
   AccountOptionsInput,
   AccountOptionsSummary,
+  ApproveOnLabel,
   RepositoryRef,
   TeamRef,
 } from "@reviewflow/modules";
 import {
   FormEditableSection,
   FormValidationError,
+  SectionTitle,
   Text,
   View,
   WarningMessage,
 } from "alouette";
 import type { ReactNode } from "react";
+import type { Control } from "react-hook-form";
 import { SettingsSection } from "#/components/settings-section.tsx";
 import { errorToMessage } from "#/errorToMessage.ts";
-import { AccountOptionsFields } from "./AccountOptionsFields.tsx";
+import {
+  ApproveOnLabelFields,
+  AutoApproveLabelFields,
+  PullRequestFields,
+  TitleFields,
+} from "./AccountOptionsFields.tsx";
 import type { AccountOptionsFormValues } from "./accountOptionsForm.ts";
 import {
   toAccountOptionsFormValues,
@@ -34,8 +42,6 @@ import {
   requiresReviewRequestDescription,
   savesBlockedText,
 } from "./optionDescriptions.ts";
-
-const sectionTitle = "Options";
 
 const submitErrorToMessage = (error: unknown): string =>
   error instanceof FormValidationError
@@ -114,26 +120,33 @@ function OptionValue({ children }: OptionValueProps): ReactNode {
   return <Text className="font-body text-sm">{children}</Text>;
 }
 
-interface ApproveOnLabelValueProps {
-  approveOnLabel: AccountOptions["approveOnLabel"];
+interface ApproveOnLabelRulesValueProps {
+  rules: ApproveOnLabel[];
   archivedIds: ReadonlySet<number>;
 }
 
-function ApproveOnLabelValue({
-  approveOnLabel,
+function ApproveOnLabelRulesValue({
+  rules,
   archivedIds,
-}: ApproveOnLabelValueProps): ReactNode {
-  if (!approveOnLabel) return <OptionValue>Off</OptionValue>;
-  const { labelNames, repositories, commitAuthorsTeams } = approveOnLabel;
+}: ApproveOnLabelRulesValueProps): ReactNode {
+  if (rules.length === 0) return <OptionValue>Off</OptionValue>;
 
   return (
-    <>
-      <OptionValue>{`Labels: ${listText(labelNames)}`}</OptionValue>
-      <OptionValue>{`Repositories: ${repositoryNamesOf(repositories, archivedIds)}`}</OptionValue>
-      {commitAuthorsTeams ? (
-        <OptionValue>{`Commits of the teams: ${namesOf(commitAuthorsTeams)}`}</OptionValue>
-      ) : null}
-    </>
+    <View className="gap-sm">
+      {rules.map(({ labelNames, repositories, commitAuthorsTeams }, index) => (
+        <OptionRow
+          // oxlint-disable-next-line react/no-array-index-key -- a rule has no id: its position is its identity
+          key={index}
+          label={`Rule ${index + 1}`}
+        >
+          <OptionValue>{`Labels: ${listText(labelNames)}`}</OptionValue>
+          <OptionValue>{`Repositories: ${repositoryNamesOf(repositories, archivedIds)}`}</OptionValue>
+          {commitAuthorsTeams ? (
+            <OptionValue>{`Commits of the teams: ${namesOf(commitAuthorsTeams)}`}</OptionValue>
+          ) : null}
+        </OptionRow>
+      ))}
+    </View>
   );
 }
 
@@ -157,72 +170,69 @@ function AutoApproveLabelValue({
   );
 }
 
-interface AccountOptionsBodyProps {
+interface OptionsCardProps {
+  title: string;
+  editAriaLabel: string;
+  accountLogin: string;
   summary: AccountOptionsSummary;
-  archivedIds: ReadonlySet<number>;
   blockedText: string | undefined;
+  onSave: (options: AccountOptionsInput) => Promise<void>;
+  /** the fields of the card's editor, shown to the owners only */
+  renderFields: (control: Control<AccountOptionsFormValues>) => ReactNode;
+  /** the read-only value of the card */
+  children: ReactNode;
 }
 
-function AccountOptionsBody({
+/**
+ * Each card edits its own options in a modal, the form holding every option
+ * so that a save keeps the others as stored.
+ */
+function OptionsCard({
+  title,
+  editAriaLabel,
+  accountLogin,
   summary,
-  archivedIds,
   blockedText,
-}: AccountOptionsBodyProps): ReactNode {
-  const { options } = summary;
+  onSave,
+  renderFields,
+  children,
+}: OptionsCardProps): ReactNode {
+  if (!summary.viewerCanEdit) {
+    return <SettingsSection title={title}>{children}</SettingsSection>;
+  }
 
   return (
-    <View className="gap-m">
-      {blockedText ? (
-        <WarningMessage variant="flat">{blockedText}</WarningMessage>
-      ) : null}
-      <Text className="text-sm text-muted">
-        {summary.changedBy
-          ? changedByText(summary.changedBy)
-          : "The defaults: no option was changed yet."}
-      </Text>
-      <OptionRow
-        label="Assign to the author"
-        description={autoAssignDescription}
-      >
-        <OptionValue>{onOff(options.autoAssignToCreator)}</OptionValue>
-      </OptionRow>
-      <OptionRow
-        label="Require a review on every pull request"
-        description={requiresReviewRequestDescription}
-      >
-        <OptionValue>{onOff(options.requiresReviewRequest)}</OptionValue>
-      </OptionRow>
-      <OptionRow label="Clean titles">
-        <OptionValue>{cleanTitleText(options.cleanTitle)}</OptionValue>
-      </OptionRow>
-      <OptionRow label="Lint titles with conventional commit">
-        <OptionValue>
-          {lintTitleText(
-            options.lintPullRequestTitleWithConventionalCommit,
-            archivedIds,
-          )}
-        </OptionValue>
-      </OptionRow>
-      <OptionRow
-        label="Approve on label"
-        description={
-          summary.accountType === "Organization"
-            ? `${approveOnLabelDescription} ${commitAuthorsTeamsDescription}`
-            : approveOnLabelDescription
-        }
-      >
-        <ApproveOnLabelValue
-          approveOnLabel={options.approveOnLabel}
-          archivedIds={archivedIds}
-        />
-      </OptionRow>
-      <OptionRow
-        label="Auto-approve label"
-        description={autoApproveLabelDescription}
-      >
-        <AutoApproveLabelValue autoApproveLabel={options.autoApproveLabel} />
-      </OptionRow>
-    </View>
+    <FormEditableSection<AccountOptionsFormValues>
+      className="surface surface-md"
+      title={title}
+      editAriaLabel={editAriaLabel}
+      modalTitle={`${title} in ${accountLogin}`}
+      modalSize="lg"
+      cancelLabel="Cancel"
+      submitLabel="Save"
+      submitExpectedDurationMs={1000}
+      submitErrorToMessage={submitErrorToMessage}
+      defaultValues={toAccountOptionsFormValues(summary.options)}
+      render={({ control }) => (
+        <View className="gap-l">
+          {blockedText ? (
+            <WarningMessage variant="flat">{blockedText}</WarningMessage>
+          ) : null}
+          {renderFields(control)}
+        </View>
+      )}
+      onSubmit={(values) =>
+        onSave(
+          toAccountOptionsInput({
+            values,
+            storedOptions: summary.options,
+            accountType: summary.accountType,
+          }),
+        )
+      }
+    >
+      <View className="gap-sm">{children}</View>
+    </FormEditableSection>
   );
 }
 
@@ -237,9 +247,9 @@ export interface AccountOptionsSectionProps {
 }
 
 /**
- * Any member reads the options; the owners edit them in a modal. A divergence
- * of the sync repository refuses every save until it is resolved, which the
- * section and the form both say.
+ * Any member reads the options; the owners edit each card in a modal. A
+ * divergence of the sync repository refuses every save until it is resolved,
+ * which the section and each form say.
  */
 export function AccountOptionsSection({
   accountLogin,
@@ -255,57 +265,97 @@ export function AccountOptionsSection({
   const blockedText = divergence
     ? savesBlockedText(divergence.reason)
     : undefined;
+  const isOrganization = summary.accountType === "Organization";
 
   const archivedIds = archivedRepositoryIdsOf(repositories);
-
-  if (!summary.viewerCanEdit) {
-    return (
-      <SettingsSection title={sectionTitle}>
-        <AccountOptionsBody
-          summary={summary}
-          archivedIds={archivedIds}
-          blockedText={blockedText}
-        />
-      </SettingsSection>
-    );
-  }
+  const { options } = summary;
+  const cardProps = { accountLogin, summary, blockedText, onSave };
 
   return (
-    <FormEditableSection<AccountOptionsFormValues>
-      className="surface surface-md"
-      title={sectionTitle}
-      editAriaLabel="Edit the options"
-      modalTitle={`Options of ${accountLogin}`}
-      modalSize="lg"
-      cancelLabel="Cancel"
-      submitLabel="Save"
-      submitExpectedDurationMs={1000}
-      submitErrorToMessage={submitErrorToMessage}
-      defaultValues={toAccountOptionsFormValues(summary.options)}
-      render={({ control }) => (
-        <AccountOptionsFields
-          control={control}
-          accountType={summary.accountType}
-          repositories={repositories}
-          teams={teams}
-          savesBlockedText={blockedText}
+    <View className="gap-m">
+      <View className="gap-xxs">
+        <SectionTitle>Options</SectionTitle>
+        <Text className="text-sm text-muted">
+          {summary.changedBy
+            ? changedByText(summary.changedBy)
+            : "The defaults: no option was changed yet."}
+        </Text>
+      </View>
+      {blockedText ? (
+        <WarningMessage variant="flat">{blockedText}</WarningMessage>
+      ) : null}
+      <OptionsCard
+        {...cardProps}
+        title="Pull requests"
+        editAriaLabel="Edit the pull request options"
+        renderFields={(control) => <PullRequestFields control={control} />}
+      >
+        <OptionRow
+          label="Assign to the author"
+          description={autoAssignDescription}
+        >
+          <OptionValue>{onOff(options.autoAssignToCreator)}</OptionValue>
+        </OptionRow>
+        <OptionRow
+          label="Require a review on every pull request"
+          description={requiresReviewRequestDescription}
+        >
+          <OptionValue>{onOff(options.requiresReviewRequest)}</OptionValue>
+        </OptionRow>
+      </OptionsCard>
+      <OptionsCard
+        {...cardProps}
+        title="Titles"
+        editAriaLabel="Edit the title options"
+        renderFields={(control) => (
+          <TitleFields control={control} repositories={repositories} />
+        )}
+      >
+        <OptionRow label="Clean titles">
+          <OptionValue>{cleanTitleText(options.cleanTitle)}</OptionValue>
+        </OptionRow>
+        <OptionRow label="Lint titles with conventional commit">
+          <OptionValue>
+            {lintTitleText(
+              options.lintPullRequestTitleWithConventionalCommit,
+              archivedIds,
+            )}
+          </OptionValue>
+        </OptionRow>
+      </OptionsCard>
+      <OptionsCard
+        {...cardProps}
+        title="Approve on label"
+        editAriaLabel="Edit the approve on label rules"
+        renderFields={(control) => (
+          <ApproveOnLabelFields
+            control={control}
+            repositories={repositories}
+            teams={isOrganization ? teams : undefined}
+          />
+        )}
+      >
+        <ApproveOnLabelRulesValue
+          rules={options.approveOnLabel ?? []}
+          archivedIds={archivedIds}
         />
-      )}
-      onSubmit={(values) =>
-        onSave(
-          toAccountOptionsInput({
-            values,
-            storedOptions: summary.options,
-            accountType: summary.accountType,
-          }),
-        )
-      }
-    >
-      <AccountOptionsBody
-        summary={summary}
-        archivedIds={archivedIds}
-        blockedText={blockedText}
-      />
-    </FormEditableSection>
+        <Text className="text-sm text-muted">
+          {isOrganization
+            ? `${approveOnLabelDescription} ${commitAuthorsTeamsDescription}`
+            : approveOnLabelDescription}
+        </Text>
+      </OptionsCard>
+      <OptionsCard
+        {...cardProps}
+        title="Auto-approve label"
+        editAriaLabel="Edit the auto-approve label"
+        renderFields={(control) => <AutoApproveLabelFields control={control} />}
+      >
+        <AutoApproveLabelValue autoApproveLabel={options.autoApproveLabel} />
+        <Text className="text-sm text-muted">
+          {autoApproveLabelDescription}
+        </Text>
+      </OptionsCard>
+    </View>
   );
 }

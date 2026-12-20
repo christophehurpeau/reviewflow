@@ -57,11 +57,13 @@ describe("migrateAccountOptions", () => {
           { id: 360_665_669, name: "aquastats" },
         ],
         requiresReviewRequest: true,
-        approveOnLabel: {
-          labelNames: ["risk: low"],
-          repositories: [{ id: 360_665_669, name: "aquastats" }],
-          commitAuthorsTeams: [{ id: 9_061_546, name: "devs" }],
-        },
+        approveOnLabel: [
+          {
+            labelNames: ["risk: low"],
+            repositories: [{ id: 360_665_669, name: "aquastats" }],
+            commitAuthorsTeams: [{ id: 9_061_546, name: "devs" }],
+          },
+        ],
         autoApproveLabel: {
           authors: [{ id: 29_139_614, login: "renovate[bot]" }],
         },

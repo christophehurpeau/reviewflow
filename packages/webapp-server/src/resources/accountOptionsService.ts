@@ -9,6 +9,7 @@ import type {
   AccountOptionsInput,
   AccountOptionsService,
   AccountOptionsSummary,
+  ApproveOnLabel,
   RepositoryRef,
   TeamRef,
 } from "@reviewflow/modules";
@@ -190,14 +191,24 @@ const validateOptionsInput = async (
   const lintSetting =
     typeof lint === "boolean" ? lint : requireIds(lint, "repository");
   const lintRepositories = typeof lintSetting === "boolean" ? [] : lintSetting;
-  const approveOnLabelRepositories = file.approveOnLabel
-    ? requireIds(file.approveOnLabel.repositories, "repository")
-    : [];
-  const commitAuthorsTeams = file.approveOnLabel?.commitAuthorsTeams
-    ? requireIds(file.approveOnLabel.commitAuthorsTeams, "team")
-    : undefined;
+  const approveOnLabelRules = (file.approveOnLabel ?? []).map((rule) => ({
+    labelNames: rule.labelNames,
+    repositories: requireIds(rule.repositories, "repository"),
+    commitAuthorsTeams: rule.commitAuthorsTeams
+      ? requireIds(rule.commitAuthorsTeams, "team")
+      : undefined,
+  }));
+  const approveOnLabelRepositories = approveOnLabelRules.flatMap(
+    ({ repositories }) => repositories,
+  );
+  const commitAuthorsTeams = approveOnLabelRules.flatMap(
+    ({ commitAuthorsTeams: teams }) => teams ?? [],
+  );
 
-  if (commitAuthorsTeams && accountType === "User") {
+  if (
+    accountType === "User" &&
+    approveOnLabelRules.some((rule) => rule.commitAuthorsTeams)
+  ) {
     throw badRequest(
       "Commit authors teams are only available to organizations",
     );
@@ -212,7 +223,7 @@ const validateOptionsInput = async (
     findOrgTeams(
       mongoStores,
       accountId,
-      (commitAuthorsTeams ?? []).map(({ id }) => id),
+      commitAuthorsTeams.map(({ id }) => id),
     ),
   ]);
   const toRepositoryRefs = (entries: { id: number; name: string }[]) =>
@@ -232,17 +243,22 @@ const validateOptionsInput = async (
     requiresReviewRequest: file.requiresReviewRequest,
   };
   if (file.approveOnLabel) {
-    input.approveOnLabel = {
-      labelNames: file.approveOnLabel.labelNames,
-      repositories: toRepositoryRefs(approveOnLabelRepositories),
-    };
-    if (commitAuthorsTeams) {
-      input.approveOnLabel.commitAuthorsTeams = replaceByKnown(
-        commitAuthorsTeams,
-        teamsById,
-        (name) => `\`${name}\` is not a team of this organization`,
-      );
-    }
+    input.approveOnLabel = approveOnLabelRules.map(
+      ({ labelNames, repositories, commitAuthorsTeams: teams }) => {
+        const rule: ApproveOnLabel = {
+          labelNames,
+          repositories: toRepositoryRefs(repositories),
+        };
+        if (teams) {
+          rule.commitAuthorsTeams = replaceByKnown(
+            teams,
+            teamsById,
+            (name) => `\`${name}\` is not a team of this organization`,
+          );
+        }
+        return rule;
+      },
+    );
   }
   if (file.autoApproveLabel) input.autoApproveLabel = file.autoApproveLabel;
   refuseArchivedRepositories(

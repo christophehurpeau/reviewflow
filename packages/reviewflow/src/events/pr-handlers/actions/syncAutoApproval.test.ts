@@ -87,10 +87,12 @@ const repoContext = {
   config: {},
   options: {
     ...defaultAccountOptions,
-    approveOnLabel: {
-      labelNames: ["risk: low"],
-      repositories: [aquastats],
-    },
+    approveOnLabel: [
+      {
+        labelNames: ["risk: low"],
+        repositories: [aquastats],
+      },
+    ],
   },
   repoEmbed: aquastats,
   labels: { "review/auto-approve": autoApproveLabel },
@@ -296,11 +298,13 @@ describe("syncAutoApproval", () => {
       ...repoContext,
       options: {
         ...defaultAccountOptions,
-        approveOnLabel: {
-          labelNames: ["risk: low"],
-          repositories: [aquastats],
-          commitAuthorsTeams: [devsTeam, opsTeam],
-        },
+        approveOnLabel: [
+          {
+            labelNames: ["risk: low"],
+            repositories: [aquastats],
+            commitAuthorsTeams: [devsTeam, opsTeam],
+          },
+        ],
       },
       getGithubTeamIdsForUser: (userId: number) =>
         teamIdsByUserId[userId] ?? [],
@@ -326,6 +330,83 @@ describe("syncAutoApproval", () => {
         }),
       ).resolves.toBe("APPROVE");
       expect(createReview).toHaveBeenCalledWith({ event: "APPROVE" });
+    });
+
+    describe("with a rule per team", () => {
+      const repoContextWithRulePerTeam = {
+        ...repoContextWithTeam,
+        options: {
+          ...defaultAccountOptions,
+          approveOnLabel: [
+            {
+              labelNames: ["risk: low"],
+              repositories: [aquastats],
+              commitAuthorsTeams: [devsTeam],
+            },
+            {
+              labelNames: ["risk: low", "risk: none"],
+              repositories: [aquastats],
+              commitAuthorsTeams: [opsTeam],
+            },
+          ],
+        },
+      } as unknown as RepoContext;
+
+      test("approves on label once one rule holds", async () => {
+        const { context, createReview } = createContext(
+          [],
+          [opsUser],
+          [createHeadRefActivity("branch_creation", opsUser)],
+        );
+        await expect(
+          syncAutoApproval({
+            pullRequest: createPullRequest(["risk: low"], opsUser),
+            context,
+            ...createPersistence(),
+            repoContext: repoContextWithRulePerTeam,
+            canStartApproving: true,
+          }),
+        ).resolves.toBe("APPROVE");
+        expect(createReview).toHaveBeenCalledWith({ event: "APPROVE" });
+      });
+
+      test("does not mix the teams of two rules", async () => {
+        const { context, createReview } = createContext(
+          reviews,
+          [devUser, opsUser],
+          [createHeadRefActivity("branch_creation", devUser)],
+        );
+        await expect(
+          syncAutoApproval({
+            pullRequest: createPullRequest(["risk: low"], devUser),
+            context,
+            ...createPersistence(),
+            repoContext: repoContextWithRulePerTeam,
+          }),
+        ).resolves.toBe("REQUEST_CHANGES");
+        expect(createReview).toHaveBeenCalledWith({
+          event: "REQUEST_CHANGES",
+          body: "Waiting for another human review: commits not made by a member of the `devs` team were pushed.",
+        });
+      });
+
+      test("checks only the rules of the labels on the pull request", async () => {
+        const { context, createReview } = createContext(
+          [],
+          [devUser],
+          [createHeadRefActivity("branch_creation", devUser)],
+        );
+        await expect(
+          syncAutoApproval({
+            pullRequest: createPullRequest(["risk: none"], devUser),
+            context,
+            ...createPersistence(),
+            repoContext: repoContextWithRulePerTeam,
+            canStartApproving: true,
+          }),
+        ).resolves.toBe(null);
+        expect(createReview).not.toHaveBeenCalled();
+      });
     });
 
     test("does not approve on label a pull request with a commit of someone outside the team", async () => {

@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { isApproveOnLabel } from "./autoApproveLabel.ts";
 
-const approveOnLabel = {
+const rule = {
   labelNames: ["risk: low", "risk: none"],
   repositories: [{ id: 1, name: "aquastats" }],
 };
+const approveOnLabel = [rule];
 
 describe("isApproveOnLabel", () => {
   test("matches each configured label on a configured repository", () => {
@@ -37,11 +38,26 @@ describe("isApproveOnLabel", () => {
   test("matches a configured repository by id, whatever its name now", () => {
     expect(
       isApproveOnLabel({
-        approveOnLabel: {
-          ...approveOnLabel,
-          repositories: [{ id: 1, name: "renamed-since" }],
-        },
+        approveOnLabel: [
+          { ...rule, repositories: [{ id: 1, name: "renamed-since" }] },
+        ],
         labelName: "risk: low",
+        repositoryId: 1,
+      }),
+    ).toBe(true);
+  });
+
+  test("matches the label of any rule of the repository", () => {
+    expect(
+      isApproveOnLabel({
+        approveOnLabel: [
+          { labelNames: ["risk: high"], repositories: [{ id: 2, name: "x" }] },
+          {
+            labelNames: ["risk: medium"],
+            repositories: [{ id: 1, name: "y" }],
+          },
+        ],
+        labelName: "risk: medium",
         repositoryId: 1,
       }),
     ).toBe(true);

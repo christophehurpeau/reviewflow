@@ -35,11 +35,13 @@ const migratedAccounts: readonly MigratedAccount[] = [
       cleanTitle: "conventionalCommit",
       lintPullRequestTitleWithConventionalCommit: [aquastats],
       requiresReviewRequest: true,
-      approveOnLabel: {
-        labelNames: ["risk: low"],
-        repositories: [aquastats],
-        commitAuthorsTeams: [devsTeam],
-      },
+      approveOnLabel: [
+        {
+          labelNames: ["risk: low"],
+          repositories: [aquastats],
+          commitAuthorsTeams: [devsTeam],
+        },
+      ],
       autoApproveLabel: { authors: [renovateBot] },
     },
   },

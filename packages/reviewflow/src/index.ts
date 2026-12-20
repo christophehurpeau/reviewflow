@@ -4,6 +4,7 @@ import {
   initErrorReporting,
   isStoreRelayDisabled,
   migrateAccountOptions,
+  migrateApproveOnLabelRules,
   mongoInit,
 } from "@reviewflow/core";
 import Express from "express";
@@ -42,6 +43,7 @@ const mongoStores = mongoInit();
 // before any event: an account context built earlier would read the default
 // options of an account about to be migrated
 await migrateAccountOptions(mongoStores);
+await migrateApproveOnLabelRules(mongoStores);
 
 const expressApp = Express();
 

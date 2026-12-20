@@ -1,4 +1,4 @@
-import type { TeamRef } from "@reviewflow/modules";
+import type { ApproveOnLabel, TeamRef } from "@reviewflow/modules";
 import type { AppContext } from "../../../context/AppContext.ts";
 import type {
   EventsWithRepository,
@@ -23,7 +23,10 @@ import {
   decideBotReview,
   getAwaitingHumanReviewReason,
 } from "./utils/autoApproval.ts";
-import { isApproveOnLabel } from "./utils/autoApproveLabel.ts";
+import {
+  getLabeledApproveOnLabelRules,
+  getRepositoryApproveOnLabelRules,
+} from "./utils/autoApproveLabel.ts";
 import type { Pusher } from "./utils/autoApproveLabelChanges.ts";
 import {
   formatNames,
@@ -137,6 +140,41 @@ const readCommitAuthorsTeamsIneligibilityReason = async <
     allowedPushers: `a member of the ${teams} team`,
   });
 };
+
+interface ReadRestrictedRulesIneligibilityReasonParams<
+  Name extends EventsWithRepository,
+> extends Omit<
+  ReadCommitAuthorsTeamsIneligibilityReasonParams<Name>,
+  "commitAuthorsTeams"
+> {
+  rules: (ApproveOnLabel & { commitAuthorsTeams: TeamRef[] })[];
+}
+
+/** `null` once one rule holds, the reason of the first rule otherwise */
+const readRestrictedRulesIneligibilityReason = async <
+  Name extends EventsWithRepository,
+>({
+  rules,
+  ...params
+}: ReadRestrictedRulesIneligibilityReasonParams<Name>): Promise<
+  string | null
+> => {
+  let firstReason: string | null = null;
+  for (const { commitAuthorsTeams } of rules) {
+    const reason = await readCommitAuthorsTeamsIneligibilityReason({
+      ...params,
+      commitAuthorsTeams,
+    });
+    if (reason === null) return null;
+    firstReason ??= reason;
+  }
+  return firstReason;
+};
+
+const isRestrictedRule = (
+  rule: ApproveOnLabel,
+): rule is ApproveOnLabel & { commitAuthorsTeams: TeamRef[] } =>
+  rule.commitAuthorsTeams !== undefined;
 
 interface ReadBotPullRequestIneligibilityReasonParams<
   Name extends EventsWithRepository,
@@ -304,12 +342,19 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
 
   const { approveOnLabel, autoApproveLabel } = repoContext.options;
   const repositoryId = repoContext.repoEmbed.id;
-  const commitAuthorsTeams = approveOnLabel?.commitAuthorsTeams;
-  const hasApproveOnLabel = labelNames.some((labelName) =>
-    isApproveOnLabel({ approveOnLabel, labelName, repositoryId }),
+  const approveOnLabelRules = getRepositoryApproveOnLabelRules(
+    approveOnLabel,
+    repositoryId,
   );
-  const hasRestrictedApproveOnLabel =
-    commitAuthorsTeams !== undefined && hasApproveOnLabel;
+  const labeledRules = getLabeledApproveOnLabelRules(
+    approveOnLabelRules,
+    labelNames,
+  );
+  const hasApproveOnLabel = labeledRules.length > 0;
+  const restrictedRules = labeledRules.every(isRestrictedRule)
+    ? labeledRules
+    : [];
+  const hasRestrictedApproveOnLabel = restrictedRules.length > 0;
 
   const isAutoApproveLabelChecked =
     hasAutoApproveLabel && autoApproveLabel !== undefined;
@@ -336,16 +381,15 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
     });
   })();
 
-  const commitAuthorsTeamsIneligibilityReason =
-    hasRestrictedApproveOnLabel && commitAuthorsTeams
-      ? await readCommitAuthorsTeamsIneligibilityReason({
-          context,
-          pullRequest,
-          repoContext,
-          commits,
-          commitAuthorsTeams,
-        })
-      : null;
+  const commitAuthorsTeamsIneligibilityReason = hasRestrictedApproveOnLabel
+    ? await readRestrictedRulesIneligibilityReason({
+        context,
+        pullRequest,
+        repoContext,
+        commits,
+        rules: restrictedRules,
+      })
+    : null;
   const botPullRequestIneligibilityReason = isBotPullRequestChecked
     ? await readBotPullRequestIneligibilityReason({
         context,
@@ -356,8 +400,7 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
     : null;
 
   const awaitingHumanReviewReason = getAwaitingHumanReviewReason({
-    approveOnLabel,
-    repositoryId,
+    approveOnLabelRules,
     labelNames,
     autoApproveLabelName,
     botPullRequestIneligibilityReason,

@@ -6,10 +6,10 @@ export const autoAssignDescription =
 export const requiresReviewRequestDescription =
   "Every pull request waits in the code review step until approved, even when no review is requested.";
 
-export const approveOnLabelDescription = `${reviewflowName} approves a pull request of the selected repositories as soon as anyone, its author included, adds one of these labels, and requests changes once they are all removed: whoever can add the label is trusted to approve.`;
+export const approveOnLabelDescription = `${reviewflowName} approves a pull request of a rule's repositories as soon as anyone, its author included, adds one of the rule's labels, and requests changes once no rule holds anymore: whoever can add a label is trusted to approve.`;
 
 export const commitAuthorsTeamsDescription =
-  "The label then approves only while every commit is authored, and every push made, by a member of these teams.";
+  "The rule then holds only while every commit is authored, and every push made, by a member of these teams.";
 
 export const autoApproveLabelDescription = `The review/auto-approve label makes ${reviewflowName} approve a pull request of one of these authors on the default branch, only while it is a single signed commit of theirs changing the allowed files alone, package.json files moving devDependencies within their major: whoever can add the label is trusted to request that approval.`;
 

@@ -20,17 +20,19 @@ export type RepositoryRefInFile = WithOptionalId<RepositoryRef>;
 export type TeamRefInFile = WithOptionalId<TeamRef>;
 export type UserRefInFile = WithOptionalId<UserRef>;
 
+export interface ApproveOnLabelInFile {
+  labelNames: string[];
+  repositories: RepositoryRefInFile[];
+  commitAuthorsTeams?: TeamRefInFile[];
+}
+
 /** `reviewflow.json` once parsed, before its entries without an id are resolved */
 export interface AccountOptionsFile {
   autoAssignToCreator: boolean;
   cleanTitle: boolean | "conventionalCommit";
   lintPullRequestTitleWithConventionalCommit: boolean | RepositoryRefInFile[];
   requiresReviewRequest: boolean;
-  approveOnLabel?: {
-    labelNames: string[];
-    repositories: RepositoryRefInFile[];
-    commitAuthorsTeams?: TeamRefInFile[];
-  };
+  approveOnLabel?: ApproveOnLabelInFile[];
   autoApproveLabel?: {
     authors: UserRefInFile[];
     allowedFiles?: string[];
@@ -150,16 +152,16 @@ const readLintTitle = (
   );
 };
 
-const readApproveOnLabel = (
+const readApproveOnLabelRule = (
   value: unknown,
   path: string,
-): NonNullable<AccountOptionsFile["approveOnLabel"]> => {
+): ApproveOnLabelInFile => {
   const object = readObject(value, path, [
     "labelNames",
     "repositories",
     "commitAuthorsTeams",
   ]);
-  const approveOnLabel: NonNullable<AccountOptionsFile["approveOnLabel"]> = {
+  const approveOnLabel: ApproveOnLabelInFile = {
     labelNames: readArray(
       object.labelNames,
       `${path}.labelNames`,
@@ -180,6 +182,18 @@ const readApproveOnLabel = (
   }
   return approveOnLabel;
 };
+
+/**
+ * A single rule written as an object is read as a list of one: files of sync
+ * repositories hold that form until the bot next writes them.
+ */
+const readApproveOnLabel = (
+  value: unknown,
+  path: string,
+): ApproveOnLabelInFile[] =>
+  isJsonObject(value)
+    ? [readApproveOnLabelRule(value, path)]
+    : readArray(value, path, readApproveOnLabelRule);
 
 const readAutoApproveLabel = (
   value: unknown,
@@ -276,6 +290,19 @@ export const parseAccountOptionsFile = (
   }
 };
 
+const serializeApproveOnLabelRule = (rule: ApproveOnLabel): ApproveOnLabel => {
+  const serialized: ApproveOnLabel = {
+    labelNames: rule.labelNames,
+    repositories: rule.repositories.map(({ id, name }) => ({ id, name })),
+  };
+  if (rule.commitAuthorsTeams) {
+    serialized.commitAuthorsTeams = rule.commitAuthorsTeams.map(
+      ({ id, name }) => ({ id, name }),
+    );
+  }
+  return serialized;
+};
+
 /** every key written, in the order of the model, so that a diff stays minimal */
 export const serializeAccountOptionsFile = (
   options: AccountOptions,
@@ -297,19 +324,7 @@ export const serializeAccountOptionsFile = (
     requiresReviewRequest: options.requiresReviewRequest,
   };
   if (approveOnLabel) {
-    const serialized: ApproveOnLabel = {
-      labelNames: approveOnLabel.labelNames,
-      repositories: approveOnLabel.repositories.map(({ id, name }) => ({
-        id,
-        name,
-      })),
-    };
-    if (approveOnLabel.commitAuthorsTeams) {
-      serialized.commitAuthorsTeams = approveOnLabel.commitAuthorsTeams.map(
-        ({ id, name }) => ({ id, name }),
-      );
-    }
-    file.approveOnLabel = serialized;
+    file.approveOnLabel = approveOnLabel.map(serializeApproveOnLabelRule);
   }
   if (autoApproveLabel) {
     const serialized: AutoApproveLabel = {
@@ -426,16 +441,18 @@ export const resolveAccountOptionsFile = (
       requiresReviewRequest: file.requiresReviewRequest,
     };
     if (file.approveOnLabel) {
-      const { labelNames, repositories, commitAuthorsTeams } =
-        file.approveOnLabel;
-      options.approveOnLabel = {
-        labelNames,
-        repositories: repositories.map(resolveRepository),
-      };
-      if (commitAuthorsTeams) {
-        options.approveOnLabel.commitAuthorsTeams =
-          commitAuthorsTeams.map(resolveTeam);
-      }
+      options.approveOnLabel = file.approveOnLabel.map(
+        ({ labelNames, repositories, commitAuthorsTeams }) => {
+          const rule: ApproveOnLabel = {
+            labelNames,
+            repositories: repositories.map(resolveRepository),
+          };
+          if (commitAuthorsTeams) {
+            rule.commitAuthorsTeams = commitAuthorsTeams.map(resolveTeam);
+          }
+          return rule;
+        },
+      );
     }
     if (file.autoApproveLabel) {
       const { authors, allowedFiles } = file.autoApproveLabel;
