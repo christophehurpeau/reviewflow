@@ -55,6 +55,7 @@ const pullRequest = (
   assignees: { nodes: [] },
   reviewRequests: { nodes: [] },
   latestOpinionatedReviews: { nodes: [] },
+  dismissedReviews: { nodes: [] },
   commits: { totalCount: 0 },
   ...overrides,
 });
@@ -152,6 +153,39 @@ describe("parsePullRequestDetail", () => {
     expect(requestedReviewers).toEqual([
       { kind: "user", login: "carol", avatarUrl: null },
       { kind: "team", slug: "frontend", name: "Frontend" },
+    ]);
+  });
+
+  it("lists a reviewer whose latest decision was dismissed, by their last dismissal", () => {
+    const review = (author: string, state: string, submittedAt: string) => ({
+      author: { login: author },
+      state,
+      submittedAt,
+    });
+    const { reviews } = parse({
+      latestOpinionatedReviews: {
+        nodes: [review("carol", "APPROVED", "2026-10-03T00:00:00Z")],
+      },
+      dismissedReviews: {
+        nodes: [
+          review("carol", "DISMISSED", "2026-10-01T00:00:00Z"),
+          review("dave", "DISMISSED", "2026-10-01T00:00:00Z"),
+          review("dave", "DISMISSED", "2026-10-02T00:00:00Z"),
+        ],
+      },
+    }).pullRequest;
+
+    expect(reviews).toEqual([
+      {
+        author: "carol",
+        state: "approved",
+        submittedAt: "2026-10-03T00:00:00Z",
+      },
+      {
+        author: "dave",
+        state: "dismissed",
+        submittedAt: "2026-10-02T00:00:00Z",
+      },
     ]);
   });
 

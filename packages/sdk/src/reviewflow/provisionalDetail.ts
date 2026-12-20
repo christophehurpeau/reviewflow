@@ -35,7 +35,7 @@ const toRequestedReviewers = (
   ...teams.map((name) => ({ kind: "team" as const, slug: name, name })),
 ];
 
-/** GitHub's `latestOpinionatedReviews`: a decision, not a comment nor a pending request */
+/** As the detail's `reviews`: a decision or a dismissed one, not a comment nor a pending request */
 const toReviews = (reviewers: ReviewflowReviewer[]): PullRequestReview[] =>
   reviewers.flatMap(({ login, state, submittedAt }) =>
     state === "approved" ||

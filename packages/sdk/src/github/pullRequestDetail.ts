@@ -27,6 +27,7 @@ import type {
   PullRequestRead,
   PullRequestRef,
   PullRequestRequestedReviewer,
+  PullRequestReview,
   PullRequestReviewState,
   PullRequestTimelineItem,
   PullRequestTimelineResponse,
@@ -155,6 +156,7 @@ export const pullRequestDetailQuery = pullRequestQuery({
         }
       }
       latestOpinionatedReviews(first: 50) { nodes { author { login } state submittedAt } }
+      dismissedReviews: reviews(states: [DISMISSED], last: 50) { nodes { author { login } state submittedAt } }
       commits { totalCount }`,
 });
 
@@ -444,6 +446,16 @@ type GhTimelineNode =
     })
   | (GhReview & { __typename: "PullRequestReview" });
 
+interface GhReviewSummary {
+  author: { login: string } | null;
+  state: string;
+  submittedAt: string | null;
+}
+
+interface GhReviewSummaries {
+  nodes: (GhReviewSummary | null)[] | null;
+}
+
 export interface GhPullRequestDetail extends GhReactable {
   number: number;
   url: string;
@@ -485,15 +497,8 @@ export interface GhPullRequestDetail extends GhReactable {
   reviewRequests: {
     nodes: ({ requestedReviewer: GhRequestedReviewer | null } | null)[] | null;
   } | null;
-  latestOpinionatedReviews: {
-    nodes:
-      | ({
-          author: { login: string } | null;
-          state: string;
-          submittedAt: string | null;
-        } | null)[]
-      | null;
-  } | null;
+  latestOpinionatedReviews: GhReviewSummaries | null;
+  dismissedReviews: GhReviewSummaries | null;
   commits: { totalCount: number };
 }
 
@@ -606,6 +611,31 @@ const reviewStates = new Map<string, PullRequestReviewState>([
   ["DISMISSED", "dismissed"],
   ["PENDING", "pending"],
 ]);
+
+const toReview = (review: GhReviewSummary): PullRequestReview => ({
+  author: review.author?.login ?? "ghost",
+  state: reviewStates.get(review.state) ?? "commented",
+  submittedAt: review.submittedAt,
+});
+
+/**
+ * GitHub's `latestOpinionatedReviews` drops a review once dismissed, so a
+ * reviewer whose latest decision was dismissed is added back from their last
+ * dismissed review, as GitHub's reviewers list shows them.
+ */
+const toReviews = (pullRequest: GhPullRequestDetail): PullRequestReview[] => {
+  const opinionated = present(pullRequest.latestOpinionatedReviews?.nodes).map(
+    toReview,
+  );
+  const opinionatedAuthors = new Set(opinionated.map(({ author }) => author));
+  const lastDismissedByAuthor = new Map(
+    present(pullRequest.dismissedReviews?.nodes)
+      .map(toReview)
+      .filter(({ author }) => !opinionatedAuthors.has(author))
+      .map((review) => [review.author, review]),
+  );
+  return [...opinionated, ...lastDismissedByAuthor.values()];
+};
 
 const fileChanges = new Map<string, PullRequestFileChange>([
   ["ADDED", "added"],
@@ -1092,13 +1122,7 @@ const toDetail = (
   labels: present(pullRequest.labels?.nodes).map(toLabel),
   assignees: present(pullRequest.assignees?.nodes).map(toPerson),
   requestedReviewers: toRequestedReviewers(pullRequest),
-  reviews: present(pullRequest.latestOpinionatedReviews?.nodes).map(
-    (review) => ({
-      author: review.author?.login ?? "ghost",
-      state: reviewStates.get(review.state) ?? "commented",
-      submittedAt: review.submittedAt,
-    }),
-  ),
+  reviews: toReviews(pullRequest),
   commitsTotal: pullRequest.commits.totalCount,
 });
 

@@ -486,8 +486,12 @@ const ACCOUNT_OPTIONS_KEYS = [
   "allowedBaseBranches",
 ] as const satisfies readonly (keyof AccountOptions)[];
 
+/** names the JSON Schema of the file for editors: read, never applied */
+const SCHEMA_KEY = "$schema";
+
 const readAccountOptionsFile = (value: unknown): AccountOptionsFile => {
-  const object = readObject(value, "", ACCOUNT_OPTIONS_KEYS);
+  const object = readObject(value, "", [...ACCOUNT_OPTIONS_KEYS, SCHEMA_KEY]);
+  if (object[SCHEMA_KEY] !== undefined) readString(object[SCHEMA_KEY], SCHEMA_KEY);
   const readOr = <T>(
     key: (typeof ACCOUNT_OPTIONS_KEYS)[number],
     read: (value: unknown, path: string) => T,
@@ -689,13 +693,18 @@ const serializeAllowedBaseBranches = ({
 }: AllowedBaseBranches): AllowedBaseBranches =>
   helpUrl === undefined ? { patterns } : { patterns, helpUrl };
 
-/** every key written, in the order of the model, so that a diff stays minimal */
+/**
+ * Every key written, in the order of the model, so that a diff stays minimal,
+ * after `$schema`: `schemaUrl`, the url of the schema served by the webapp.
+ */
 export const serializeAccountOptionsFile = (
   options: AccountOptions,
+  schemaUrl: string,
 ): string => {
   const lint = options.lintPullRequestTitleWithConventionalCommit;
   const { prDefaultOptions, experimentalFeatures } = options;
-  const file: AccountOptions = {
+  const file: AccountOptions & { [SCHEMA_KEY]: string } = {
+    [SCHEMA_KEY]: schemaUrl,
     autoAssignToCreator: options.autoAssignToCreator,
     cleanTitle: options.cleanTitle,
     lintPullRequestTitleWithConventionalCommit: Array.isArray(lint)
