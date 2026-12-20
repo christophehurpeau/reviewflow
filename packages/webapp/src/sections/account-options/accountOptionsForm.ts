@@ -156,6 +156,7 @@ export const toAccountOptionsInput = ({
       values.lintTitleRepositories,
     ),
     requiresReviewRequest: values.requiresReviewRequest,
+    labels: storedOptions.labels,
   };
   if (values.approveOnLabelRules.length > 0) {
     input.approveOnLabel = values.approveOnLabelRules.map((rule) =>

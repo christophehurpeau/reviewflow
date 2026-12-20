@@ -3,6 +3,7 @@ import type { Probot } from "probot";
 import pullRequestEdited from "../__fixtures__/pull_request_30.edited.json";
 import pullRequestCommits from "../__fixtures__/pull_request_30_commits.json";
 import {
+  fixturesLabelRoles,
   initializeProbotApp,
   mockAccessToken,
   mockLabels,
@@ -30,6 +31,7 @@ const repositoryOwnedByPreviousAccount = {
     deleteBranchOnMerge: true,
     lastUpdated: new Date(2099, 0, 1),
   },
+  labelRoles: fixturesLabelRoles,
 };
 
 const currentAccount = {

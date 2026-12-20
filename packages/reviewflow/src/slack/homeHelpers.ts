@@ -1,10 +1,9 @@
-import type { ReviewflowPr } from "@reviewflow/core";
-import { toPrSummary } from "@reviewflow/core";
+import type { PrSummaryWithoutAutoMerge, ReviewflowPr } from "@reviewflow/core";
+import { toPrSummaryWithoutAutoMerge } from "@reviewflow/core";
 import type {
   PrOwners,
   PrRowDisplayOptions,
   PrRowStatus,
-  PrSummary,
 } from "@reviewflow/modules";
 import {
   formatPrChanges,
@@ -151,7 +150,7 @@ const createRowContextBlock = (
 };
 
 const createBlocksForPrSummary = (
-  pr: PrSummary,
+  pr: PrSummaryWithoutAutoMerge,
   userLogin: string,
   {
     showStartReview = false,
@@ -202,7 +201,7 @@ export const createBlocksForDataFromMongoPr = (
   userLogin: string,
   options?: PrRowOptions,
 ): KnownBlock[] =>
-  createBlocksForPrSummary(toPrSummary(pr), userLogin, options);
+  createBlocksForPrSummary(toPrSummaryWithoutAutoMerge(pr), userLogin, options);
 
 /**
  * How many rows each section may render to keep the whole view under the block

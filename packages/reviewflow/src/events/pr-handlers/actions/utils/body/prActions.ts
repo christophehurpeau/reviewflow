@@ -1,3 +1,5 @@
+import type { LabelRole } from "@reviewflow/modules";
+
 export type ActionKeys = "updateBranch" | "updateChecks";
 
 export const actions: ActionKeys[] = ["updateChecks", "updateBranch"];
@@ -11,7 +13,7 @@ export const actionRegexps: {
 
 interface ActionDisplay {
   key: ActionKeys;
-  labelKey?: string;
+  labelKey?: LabelRole;
   icon?: string;
   description: string;
 }

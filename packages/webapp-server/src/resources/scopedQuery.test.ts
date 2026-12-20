@@ -74,6 +74,7 @@ const createHarness = (members: OrgMember[]): Harness => {
   const user = createLoggedInUser();
 
   const mongoStores: any = {
+    accountOptions: { findAll: () => Promise.resolve([]) },
     // every org active
     orgs: {
       findByKey: () => Promise.resolve(undefined),

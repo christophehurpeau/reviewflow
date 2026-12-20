@@ -1,8 +1,8 @@
 import {
-  automergeLabel,
   createHealthChecker,
   createToPrDetail,
   healthHttpStatus,
+  readAutomergeLabels,
   resolveMergeBy,
 } from "@reviewflow/core";
 import type { Request, RequestHandler, Response } from "express";
@@ -200,7 +200,7 @@ export default function apiRouter(
 
     const notFound = new ApiError("notFound", "Pull request not found");
     if (resolved.status !== "ok" || prNumber === null) throw notFound;
-    const [pr, mergeBy] = await Promise.all([
+    const [pr, mergeBy, automergeLabels] = await Promise.all([
       mongoStores.prs.findOne({
         "account.id": resolved.account.id,
         "repo.id": resolved.repository._id,
@@ -210,6 +210,7 @@ export default function apiRouter(
         account: resolved.account,
         userId: auth.user.id,
       }),
+      readAutomergeLabels(mongoStores, [resolved.account.id]),
     ]);
     if (!pr) throw notFound;
 
@@ -225,7 +226,7 @@ export default function apiRouter(
         resolved.repository.settings,
         detail.baseRef,
       ),
-      automergeLabel: automergeLabel(resolved.account.id),
+      automergeLabel: automergeLabels[resolved.account.id],
       autoMergeCommitMessage: pr.autoMergeCommitMessage ?? null,
       mergeBy: mergeBy ?? null,
     });

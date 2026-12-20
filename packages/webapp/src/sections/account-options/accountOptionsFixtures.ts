@@ -1,4 +1,5 @@
 import type {
+  AccountLabels,
   AccountOptions,
   AccountOptionsRepositorySyncSummary,
   AccountOptionsSummary,
@@ -18,6 +19,31 @@ export const orgTeams: TeamRef[] = [
   { id: 11, name: "devs" },
   { id: 12, name: "ops" },
 ];
+
+export const allOrgLabels: AccountLabels = {
+  roles: {
+    "review/auto-approve": {
+      name: ":white_check_mark: bot approval",
+      color: "#238636",
+      description: "Approves the pull requests of bots",
+    },
+    "checks/failed": { name: ":green_heart: checks/fail", color: "#da3633" },
+    "merge/automerge": { name: ":soon: automerge", color: "#238636" },
+    "merge/skip-ci": {
+      name: ":vertical_traffic_light: skip-ci",
+      color: "#a5d6ff",
+    },
+    "breaking-changes": {
+      name: ":warning: Breaking Changes",
+      color: "#9e6a03",
+    },
+  },
+  extra: [
+    { name: "bug", color: "#d44148", description: "Something isn't working" },
+    { name: "documentation", color: "#d6baf9" },
+  ],
+  toRemove: [":green_heart: checks/in-progress", "wontfix"],
+};
 
 export const allOrgOptions: AccountOptions = {
   autoAssignToCreator: true,
@@ -43,6 +69,7 @@ export const allOrgOptions: AccountOptions = {
     authors: [{ id: 29_139_614, login: "renovate[bot]" }],
     allowedFiles: ["**/package.json", "pnpm-lock.yaml"],
   },
+  labels: allOrgLabels,
 };
 
 const changedAt = new Date("2026-12-14T09:30:00Z");

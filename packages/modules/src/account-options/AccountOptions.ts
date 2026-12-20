@@ -1,3 +1,6 @@
+import type { AccountLabels } from "./AccountLabels.ts";
+import { defaultAccountLabels } from "./AccountLabels.ts";
+
 /** matched by `id`: a repository can be renamed, `name` is for display */
 export interface RepositoryRef {
   id: number;
@@ -73,6 +76,7 @@ export interface AccountOptions {
   /** each rule approves on its own: a pull request needs only one to hold */
   approveOnLabel?: ApproveOnLabel[];
   autoApproveLabel?: AutoApproveLabel;
+  labels: AccountLabels;
 }
 
 /** the options of an account that has none stored */
@@ -81,4 +85,5 @@ export const defaultAccountOptions: Readonly<AccountOptions> = Object.freeze({
   cleanTitle: true,
   lintPullRequestTitleWithConventionalCommit: false,
   requiresReviewRequest: false,
+  labels: defaultAccountLabels,
 });

@@ -318,7 +318,11 @@ const readPushedOptions = async (
     context,
     parsed.file,
   );
-  const resolved = resolveAccountOptionsFile(parsed.file, known);
+  const resolved = resolveAccountOptionsFile(
+    parsed.file,
+    known,
+    context.document.options.labels,
+  );
   if (!resolved.resolved) {
     return {
       applicable: false,

@@ -92,7 +92,7 @@ describe("store relay load on the webapp server", () => {
         criteria,
         sort,
         limit: 100,
-        transformer: toPrSummary,
+        transformer: (pr) => toPrSummary(pr, null),
       })
       .fetchAndSubscribe((error, changes) => {
         if (error) throw error;

@@ -61,6 +61,7 @@ const createApp = (
     JSON.stringify({ $ne: userId });
 
   const mongoStores = {
+    accountOptions: { findAll: () => Promise.resolve([]) },
     personalTokens: {
       findOne: () => Promise.resolve(createToken(tokenId, userId)),
       partialUpdateByKey: () => Promise.resolve(),

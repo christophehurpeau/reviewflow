@@ -1,4 +1,6 @@
 import { describe, expect, test } from "vitest";
+import type { AccountLabels } from "./AccountLabels.ts";
+import { defaultAccountLabels } from "./AccountLabels.ts";
 import type { AccountOptions } from "./AccountOptions.ts";
 import { defaultAccountOptions } from "./AccountOptions.ts";
 import type {
@@ -21,6 +23,21 @@ const known: AccountOptionsKnownRefs = {
   users: [],
 };
 
+const { labels: _defaultLabels, ...defaultFile } = defaultAccountOptions;
+
+const labels: AccountLabels = {
+  roles: {
+    "merge/automerge": { name: ":soon: automerge", color: "#238636" },
+    "review/auto-approve": {
+      name: "bot approval",
+      color: "#238636",
+      description: "Approves pull requests of bots",
+    },
+  },
+  extra: [{ name: "bug", color: "#d44148" }],
+  toRemove: ["old"],
+};
+
 const fullOptions: AccountOptions = {
   autoAssignToCreator: true,
   cleanTitle: "conventionalCommit",
@@ -35,6 +52,7 @@ const fullOptions: AccountOptions = {
     { labelNames: ["risk: none"], repositories: [aquastats] },
   ],
   autoApproveLabel: { authors: [renovate] },
+  labels,
 };
 
 const parseFile = (json: unknown): AccountOptionsFile => {
@@ -44,13 +62,13 @@ const parseFile = (json: unknown): AccountOptionsFile => {
 };
 
 describe("parseAccountOptionsFile", () => {
-  test("gives the defaults for an empty object", () => {
-    expect(parseFile({})).toEqual(defaultAccountOptions);
+  test("gives the defaults for an empty object, without labels", () => {
+    expect(parseFile({})).toEqual(defaultFile);
   });
 
   test("takes the default of a missing key only", () => {
     expect(parseFile({ requiresReviewRequest: true })).toEqual({
-      ...defaultAccountOptions,
+      ...defaultFile,
       requiresReviewRequest: true,
     });
   });
@@ -120,6 +138,48 @@ describe("parseAccountOptionsFile", () => {
       "`autoApproveLabel.authors[0].login` must be a non-empty string",
     ],
     [{ approveOnLabel: null }, "`approveOnLabel` must be an array"],
+    [
+      { labels: { roles: { "merge/merge": { name: "a", color: "#000000" } } } },
+      "`labels.roles.merge/merge` is not a label role",
+    ],
+    [
+      { labels: { extra: [{ name: "a", color: "red" }] } },
+      "`labels.extra[0].color` must be a color written #rrggbb",
+    ],
+    [
+      { labels: { extra: [{ name: "a", color: "#000000", url: "" }] } },
+      "`labels.extra[0].url` is not an option",
+    ],
+    [
+      {
+        labels: {
+          roles: { "merge/automerge": { name: "Merge", color: "#000000" } },
+          extra: [{ name: "merge", color: "#000000" }],
+        },
+      },
+      "`labels.extra[0]` has the name of `labels.roles.merge/automerge`: `Merge`",
+    ],
+    [
+      {
+        labels: {
+          extra: [{ name: "bug", color: "#000000" }],
+          toRemove: ["Bug"],
+        },
+      },
+      "`labels.toRemove[0]` is the name of `labels.extra[0]`: `Bug`",
+    ],
+    [
+      { labels: { extra: [{ name: "x".repeat(51), color: "#000000" }] } },
+      "`labels.extra[0].name` must be at most 50 characters",
+    ],
+    [
+      {
+        labels: {
+          extra: [{ name: "a", color: "#000000", description: "x".repeat(78) }],
+        },
+      },
+      "`labels.extra[0].description` must be at most 77 characters",
+    ],
   ])("refuses a wrong type: %j", (json, reason) => {
     expect(parseAccountOptionsFile(JSON.stringify(json))).toEqual({
       valid: false,
@@ -137,6 +197,18 @@ describe("parseAccountOptionsFile", () => {
     ).toEqual([
       { labelNames: ["risk: low"], repositories: [{ name: "aquastats" }] },
     ]);
+  });
+
+  test("takes empty lists for the missing keys of the labels, and drops an empty description", () => {
+    expect(
+      parseFile({
+        labels: { extra: [{ name: "bug", color: "#d44148", description: "" }] },
+      }).labels,
+    ).toEqual({
+      roles: {},
+      extra: [{ name: "bug", color: "#d44148" }],
+      toRemove: [],
+    });
   });
 
   test("reads a single rule written as an object as a list of one", () => {
@@ -207,6 +279,28 @@ describe("serializeAccountOptionsFile", () => {
         "login": "renovate[bot]"
       }
     ]
+  },
+  "labels": {
+    "roles": {
+      "merge/automerge": {
+        "name": ":soon: automerge",
+        "color": "#238636"
+      },
+      "review/auto-approve": {
+        "name": "bot approval",
+        "color": "#238636",
+        "description": "Approves pull requests of bots"
+      }
+    },
+    "extra": [
+      {
+        "name": "bug",
+        "color": "#d44148"
+      }
+    ],
+    "toRemove": [
+      "old"
+    ]
   }
 }
 `);
@@ -234,7 +328,11 @@ describe("resolveAccountOptionsFile", () => {
     });
 
     expect(
-      resolveAccountOptionsFile(file, { ...known, users: [renovate] }),
+      resolveAccountOptionsFile(
+        file,
+        { ...known, users: [renovate] },
+        defaultAccountLabels,
+      ),
     ).toEqual({
       resolved: true,
       hasResolvedNames: true,
@@ -264,15 +362,21 @@ describe("resolveAccountOptionsFile", () => {
         },
       ],
       autoApproveLabel: { authors: [renovate] },
+      labels,
     });
 
     expect(
-      resolveAccountOptionsFile(file, { ...known, users: [renovate] }),
+      resolveAccountOptionsFile(
+        file,
+        { ...known, users: [renovate] },
+        defaultAccountLabels,
+      ),
     ).toEqual({
       resolved: true,
       hasResolvedNames: false,
       options: {
         ...defaultAccountOptions,
+        labels,
         approveOnLabel: [
           {
             labelNames: ["risk: low"],
@@ -291,7 +395,11 @@ describe("resolveAccountOptionsFile", () => {
     });
 
     expect(
-      resolveAccountOptionsFile(file, { ...known, users: [renovate] }),
+      resolveAccountOptionsFile(
+        file,
+        { ...known, users: [renovate] },
+        defaultAccountLabels,
+      ),
     ).toEqual({
       resolved: true,
       hasResolvedNames: true,
@@ -299,6 +407,14 @@ describe("resolveAccountOptionsFile", () => {
         ...defaultAccountOptions,
         autoApproveLabel: { authors: [renovate] },
       },
+    });
+  });
+
+  test("keeps the stored labels of a file without labels, to write back", () => {
+    expect(resolveAccountOptionsFile(parseFile({}), known, labels)).toEqual({
+      resolved: true,
+      hasResolvedNames: true,
+      options: { ...defaultAccountOptions, labels },
     });
   });
 
@@ -337,7 +453,9 @@ describe("resolveAccountOptionsFile", () => {
       "no account has the id 29139614 (`renovate[bot]`)",
     ],
   ])("refuses an entry it cannot resolve: %j", (json, reason) => {
-    expect(resolveAccountOptionsFile(parseFile(json), known)).toEqual({
+    expect(
+      resolveAccountOptionsFile(parseFile(json), known, defaultAccountLabels),
+    ).toEqual({
       resolved: false,
       reason,
     });

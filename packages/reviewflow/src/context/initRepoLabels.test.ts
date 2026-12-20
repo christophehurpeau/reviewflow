@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import type { Config } from "@reviewflow/core";
+import type { AccountLabels } from "@reviewflow/modules";
 import type { ProbotEvent } from "../events/probot-types.ts";
 import type { LabelResponse } from "./initRepoLabels.ts";
 import { initRepoLabels } from "./initRepoLabels.ts";
@@ -19,15 +19,29 @@ const createLabel = (
   default: false,
 });
 
-const createConfig = (labels: Config["labels"]): Config<string> =>
-  ({ labels }) as unknown as Config<string>;
+const createLabels = (labels: Partial<AccountLabels>): AccountLabels => ({
+  roles: {},
+  extra: [],
+  toRemove: [],
+  ...labels,
+});
+
+const automergeRole: AccountLabels["roles"] = {
+  "merge/automerge": {
+    name: "automerge",
+    color: "#238636",
+    description: "Auto merge",
+  },
+};
 
 const createContext = (repoLabels: LabelResponse[]) => {
-  const createLabelMock = vi.fn((options: { name: string; color: string }) =>
-    Promise.resolve({
-      data: createLabel(999, options.name, null, options.color),
-    }),
-  );
+  let createdId = 998;
+  const createLabelMock = vi.fn((options: { name: string; color: string }) => {
+    createdId += 1;
+    return Promise.resolve({
+      data: createLabel(createdId, options.name, null, options.color),
+    });
+  });
   const updateLabelMock = vi.fn(
     (options: { new_name: string; color: string; description: string }) =>
       Promise.resolve({
@@ -74,83 +88,114 @@ describe("initRepoLabels", () => {
       createLabel(2, "dependencies"),
     ]);
 
-    const { labelsRecord, allLabels } = await initRepoLabels(
-      context,
-      createConfig({
-        list: {
-          "merge/automerge": {
-            name: "automerge",
-            color: "#238636",
-            description: "Auto merge",
-          },
-        },
-      }),
-    );
+    const { labelsRecord, allLabels } = await initRepoLabels(context, {
+      labels: createLabels({ roles: automergeRole }),
+      storedLabelRoles: undefined,
+    });
 
     expect(Object.keys(labelsRecord)).toEqual(["merge/automerge"]);
     expect(allLabels.map((label) => label.id)).toEqual([1, 2]);
   });
 
-  test("returns the new name of a renamed label", async () => {
+  test("leaves a label differing only by the case of its color", async () => {
+    const { context, updateLabelMock } = createContext([
+      createLabel(1, "bug", "Synced by reviewflow", "d44148"),
+    ]);
+
+    await initRepoLabels(context, {
+      labels: createLabels({ extra: [{ name: "bug", color: "#D44148" }] }),
+      storedLabelRoles: undefined,
+    });
+
+    expect(updateLabelMock).not.toHaveBeenCalled();
+  });
+
+  test("renames a role's label found by the id it was last synced with", async () => {
     const { context, updateLabelMock } = createContext([
       createLabel(1, "previous-name", "Auto merge - Synced by reviewflow"),
     ]);
 
-    const { allLabels } = await initRepoLabels(
-      context,
-      createConfig({
-        list: {
-          "merge/automerge": {
-            name: "automerge",
-            color: "#238636",
-            description: "Auto merge",
-          },
-        },
-      }),
-    );
+    const { labelsRecord, allLabels } = await initRepoLabels(context, {
+      labels: createLabels({ roles: automergeRole }),
+      storedLabelRoles: { "merge/automerge": 1 },
+    });
 
-    expect(updateLabelMock).toHaveBeenCalled();
+    expect(updateLabelMock).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "previous-name", new_name: "automerge" }),
+    );
+    expect(labelsRecord["merge/automerge"]?.id).toBe(1);
     expect(allLabels).toEqual([
       expect.objectContaining({ id: 1, name: "automerge" }),
     ]);
   });
 
-  test("returns a created label", async () => {
-    const { context } = createContext([]);
+  test("renames a role's label found by the description older syncs wrote", async () => {
+    const { context, updateLabelMock } = createContext([
+      createLabel(
+        1,
+        "previous-name",
+        "Synced by reviewflow for merge/automerge",
+      ),
+    ]);
 
-    const { allLabels } = await initRepoLabels(
-      context,
-      createConfig({
-        list: {
-          "merge/automerge": {
-            name: "automerge",
-            color: "#238636",
-            description: "Auto merge",
-          },
-        },
+    await initRepoLabels(context, {
+      labels: createLabels({ roles: automergeRole }),
+      storedLabelRoles: undefined,
+    });
+
+    expect(updateLabelMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "previous-name",
+        new_name: "automerge",
+        description: "Auto merge - Synced by reviewflow",
       }),
     );
-
-    expect(allLabels).toEqual([
-      expect.objectContaining({ id: 999, name: "automerge" }),
-    ]);
   });
 
-  test("excludes a label removed as legacy", async () => {
+  test("creates the labels missing, a role's without description naming it", async () => {
+    const { context, createLabelMock } = createContext([]);
+
+    const { allLabels } = await initRepoLabels(context, {
+      labels: createLabels({
+        roles: { "merge/skip-ci": { name: "skip-ci", color: "#A5D6FF" } },
+        extra: [{ name: "bug", color: "#d44148" }],
+      }),
+      storedLabelRoles: undefined,
+    });
+
+    expect(createLabelMock.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          name: "skip-ci",
+          color: "a5d6ff",
+          description: "Synced by reviewflow for merge/skip-ci",
+        }),
+      ],
+      [
+        expect.objectContaining({
+          name: "bug",
+          color: "d44148",
+          description: "Synced by reviewflow",
+        }),
+      ],
+    ]);
+    expect(allLabels).toHaveLength(2);
+  });
+
+  test("deletes the labels to remove, whatever the case of their name", async () => {
     const { context, deleteLabelMock } = createContext([
-      createLabel(1, "legacy-label"),
+      createLabel(1, "Legacy-Label"),
       createLabel(2, "dependencies"),
     ]);
 
-    const { allLabels } = await initRepoLabels(
-      context,
-      createConfig({
-        list: {},
-        legacyToRemove: { legacy: { name: "legacy-label", color: "#238636" } },
-      }),
-    );
+    const { allLabels } = await initRepoLabels(context, {
+      labels: createLabels({ toRemove: ["legacy-label"] }),
+      storedLabelRoles: undefined,
+    });
 
-    expect(deleteLabelMock).toHaveBeenCalled();
+    expect(deleteLabelMock).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Legacy-Label" }),
+    );
     expect(allLabels.map((label) => label.id)).toEqual([2]);
   });
 });

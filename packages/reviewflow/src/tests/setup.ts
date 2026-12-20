@@ -1,4 +1,5 @@
-import type { AccountOptions } from "@reviewflow/modules";
+import type { Repository } from "@reviewflow/core";
+import type { AccountLabels, AccountOptions } from "@reviewflow/modules";
 import nock from "nock";
 import { Probot, ProbotOctokit } from "probot";
 import repoLabels from "../__fixtures__/labels.json";
@@ -21,6 +22,64 @@ export const storedPrIdentity = {
   pr: { number: 30 },
 };
 
+/** the labels the fixtures' owner, `reviewflow`, was migrated with */
+const fixturesLabels: AccountLabels = {
+  roles: {
+    "review/auto-approve": {
+      name: ":white_check_mark: bot approval",
+      color: "#238636",
+    },
+    "checks/failed": { name: ":green_heart: checks/fail", color: "#da3633" },
+    "checks/passed": { name: ":green_heart: checks/passed", color: "#238636" },
+    "code/needs-review": {
+      name: ":ok_hand: code/needs-review",
+      color: "#9e6a03",
+    },
+    "code/review-requested": {
+      name: ":ok_hand: code/review-requested",
+      color: "#57606a",
+    },
+    "code/changes-requested": {
+      name: ":ok_hand: code/changes-requested",
+      color: "#da3633",
+    },
+    "code/approved": { name: ":ok_hand: code/approved", color: "#238636" },
+    "merge/automerge": {
+      name: ":vertical_traffic_light: automerge",
+      color: "#238636",
+    },
+    "merge/skip-ci": {
+      name: ":vertical_traffic_light: skip-ci",
+      color: "#a5d6ff",
+    },
+    "merge/update-branch": {
+      name: ":arrows_counterclockwise: update branch",
+      color: "#1f6feb",
+    },
+    "breaking-changes": {
+      name: ":warning: Breaking Changes",
+      color: "#9e6a03",
+    },
+  },
+  extra: [{ name: "feature-branch", color: "#1f6feb" }],
+  toRemove: [":green_heart: checks/in-progress"],
+};
+
+/** the ids of `fixturesLabels`' roles in the fixtures' repository labels */
+export const fixturesLabelRoles: Repository["labelRoles"] = {
+  "merge/update-branch": 2_362_665_907,
+  "checks/failed": 4_930_607_708,
+  "checks/passed": 4_930_607_742,
+  "code/approved": 1_210_432_963,
+  "review/auto-approve": 1_210_432_964,
+  "code/changes-requested": 1_210_432_962,
+  "code/needs-review": 1_210_432_920,
+  "code/review-requested": 1_210_432_937,
+  "merge/automerge": 1_285_313_520,
+  "merge/skip-ci": 1_517_089_313,
+  "breaking-changes": 1_526_652_856,
+};
+
 /** the options the fixtures' owner, `reviewflow`, was migrated with */
 export const fixturesAccountOptions: AccountOptions = {
   autoAssignToCreator: true,
@@ -28,6 +87,7 @@ export const fixturesAccountOptions: AccountOptions = {
   lintPullRequestTitleWithConventionalCommit: true,
   requiresReviewRequest: true,
   autoApproveLabel: { authors: [{ id: 29_139_614, login: "renovate[bot]" }] },
+  labels: fixturesLabels,
 };
 
 export const initializeProbotApp = async (
@@ -92,8 +152,10 @@ export const initializeProbotApp = async (
             deleteBranchOnMerge: true,
             lastUpdated: new Date(2099, 0, 1),
           },
+          labelRoles: fixturesLabelRoles,
         }),
       findAll: () => Promise.resolve([]),
+      partialUpdateByKey: () => Promise.resolve(),
       deleteByKey: () => Promise.resolve(),
       deleteMany: () => Promise.resolve(),
       ...repositories,

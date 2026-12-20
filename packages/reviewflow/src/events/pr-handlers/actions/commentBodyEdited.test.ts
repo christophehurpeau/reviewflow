@@ -28,13 +28,15 @@ const repoContext = {
     defaultBranchProtectionRules: { requiresStatusChecks: true },
   },
   config: {
+    prDefaultOptions: defaultOptions,
+  },
+  options: {
     labels: {
-      list: {
+      roles: {
         "merge/automerge": { name: ":vertical_traffic_light: automerge" },
         "merge/skip-ci": { name: ":vertical_traffic_light: skip-ci" },
       },
     },
-    prDefaultOptions: defaultOptions,
   },
   appContext,
 } as unknown as RepoContext;

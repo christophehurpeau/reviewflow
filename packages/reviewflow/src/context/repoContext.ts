@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { EmitterWebhookEventName } from "@octokit/webhooks";
 import type {
   BasicUser,
@@ -36,7 +37,7 @@ import type {
   LabelResponse,
   LabelsRecord,
 } from "./initRepoLabels.ts";
-import { initRepoLabels } from "./initRepoLabels.ts";
+import { initRepoLabels, toLabelRoles } from "./initRepoLabels.ts";
 import { syncRepositoryLabels } from "./syncRepositoryLabels.ts";
 
 export interface LockedMergePr {
@@ -265,11 +266,13 @@ async function initRepoContext<
     allLabels: [],
   };
 
-  const [{ labelsRecord: repoLabels, allLabels }, repository] =
-    await Promise.all([
-      shouldIgnore ? emptyLabelsResult : initRepoLabels(context, config),
-      findOrCreateRepository(),
-    ]);
+  const repository = await findOrCreateRepository();
+  const { labelsRecord: repoLabels, allLabels } = shouldIgnore
+    ? emptyLabelsResult
+    : await initRepoLabels(context, {
+        labels: accountContext.options.labels,
+        storedLabelRoles: repository.labelRoles,
+      });
 
   if (!shouldIgnore) {
     await syncRepositoryLabels({
@@ -278,24 +281,23 @@ async function initRepoContext<
       repo: { id, name },
       labels: allLabels,
     });
+    const labelRoles = toLabelRoles(repoLabels);
+    if (!isDeepStrictEqual(labelRoles, repository.labelRoles ?? {})) {
+      await appContext.mongoStores.repositories.partialUpdateByKey(
+        id,
+        { $set: { labelRoles } },
+        undefined,
+        { touchUpdated: false },
+      );
+    }
   }
 
-  const getReviewLabel = (name?: string) =>
-    name ? repoLabels[name] : undefined;
-
-  const needsReviewLabel = getReviewLabel(config.labels.review?.needsReview);
-  const requestedReviewLabel = getReviewLabel(config.labels.review?.requested);
-  const changesRequestedLabel = getReviewLabel(
-    config.labels.review?.changesRequested,
-  );
-  const approvedReviewLabel = getReviewLabel(config.labels.review?.approved);
-
   const protectedLabelIds = [
-    needsReviewLabel?.id,
-    requestedReviewLabel?.id,
-    changesRequestedLabel?.id,
-    approvedReviewLabel?.id,
-  ].filter(Boolean);
+    repoLabels["code/needs-review"]?.id,
+    repoLabels["code/review-requested"]?.id,
+    repoLabels["code/changes-requested"]?.id,
+    repoLabels["code/approved"]?.id,
+  ].filter((labelId) => labelId !== undefined);
 
   // const updateStatusCheck = (context, reviewGroup, statusInfo) => {};
 

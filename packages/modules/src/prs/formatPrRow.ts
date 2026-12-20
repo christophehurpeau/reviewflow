@@ -141,7 +141,14 @@ interface FormatReviewRequestsOptions extends FormatLoginsOptions {
  * the section a pull request is filed under.
  */
 const formatReviewRequests = (
-  { requestedReviewers, reRequestedReviewers, requestedTeams }: PrSummary,
+  {
+    requestedReviewers,
+    reRequestedReviewers,
+    requestedTeams,
+  }: Pick<
+    PrSummary,
+    "reRequestedReviewers" | "requestedReviewers" | "requestedTeams"
+  >,
   { verb, showReRequests, ...loginsOptions }: FormatReviewRequestsOptions,
 ): string | undefined => {
   const reviewers = [
@@ -159,7 +166,7 @@ const formatReviewRequests = (
 };
 
 export const selectPrRowStatus = (
-  pr: PrSummary,
+  pr: Omit<PrSummary, "canEnableAutoMerge">,
   {
     currentUserLogin,
     selfLabel = "you",

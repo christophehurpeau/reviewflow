@@ -71,7 +71,10 @@ const toSummary = (
 const badRequest = (message: string): ResourcesServerError =>
   new ResourcesServerError("BAD_REQUEST", message);
 
-const parseOptionsInput = (options: unknown): AccountOptionsFile => {
+type OptionsInputFile = AccountOptionsFile &
+  Pick<AccountOptionsInput, "labels">;
+
+const parseOptionsInput = (options: unknown): OptionsInputFile => {
   if (
     typeof options !== "object" ||
     options === null ||
@@ -81,7 +84,9 @@ const parseOptionsInput = (options: unknown): AccountOptionsFile => {
   }
   const parsed = parseAccountOptionsFile(JSON.stringify(options));
   if (!parsed.valid) throw badRequest(`Invalid options: ${parsed.reason}`);
-  return parsed.file;
+  const { labels, ...file } = parsed.file;
+  if (!labels) throw badRequest("Invalid options: `labels` is required");
+  return { ...file, labels };
 };
 
 interface NamedEntry {
@@ -185,7 +190,7 @@ const validateOptionsInput = async (
   mongoStores: MongoStores,
   accountId: number,
   accountType: AccountOptionsAccountType,
-  file: AccountOptionsFile,
+  file: OptionsInputFile,
 ): Promise<AccountOptionsInput> => {
   const lint = file.lintPullRequestTitleWithConventionalCommit;
   const lintSetting =
@@ -241,6 +246,7 @@ const validateOptionsInput = async (
         ? lintSetting
         : toRepositoryRefs(lintSetting),
     requiresReviewRequest: file.requiresReviewRequest,
+    labels: file.labels,
   };
   if (file.approveOnLabel) {
     input.approveOnLabel = approveOnLabelRules.map(

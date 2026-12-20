@@ -14,7 +14,6 @@ export type Group = Record<string, string | null>;
 
 export interface Team {
   githubTeamName?: string;
-  labels?: string[];
 }
 
 interface PrInfo {
@@ -39,28 +38,6 @@ export interface ParsePR {
   body?: ParsePRRule[];
   head?: ParsePRRule[];
   base?: ParsePRRule[];
-}
-
-export interface LabelDescriptor {
-  name: string;
-  description?: string;
-  color: string;
-}
-
-export type ReviewLabels =
-  | "approved"
-  | "changesRequested"
-  | "needsReview"
-  | "requested";
-
-export type ReviewConfig = Record<ReviewLabels, string>;
-
-export type LabelList = Record<string, LabelDescriptor>;
-
-export interface LabelsConfig {
-  legacyToRemove?: LabelList;
-  list: LabelList;
-  review?: ReviewConfig;
 }
 
 interface ExperimentalFeatures {
@@ -100,6 +77,5 @@ export interface Config<TeamNames extends string = any> {
   trustedApprovalApps?: string[];
   teams: Record<TeamNames, Team>;
 
-  labels: LabelsConfig;
   defaultDmSettings?: Partial<Record<MessageCategory, boolean>>;
 }

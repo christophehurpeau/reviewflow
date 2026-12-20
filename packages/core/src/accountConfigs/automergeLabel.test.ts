@@ -1,18 +1,22 @@
 import { describe, expect, it } from "vitest";
+import type { AccountLabels } from "@reviewflow/modules";
+import { defaultAccountLabels } from "@reviewflow/modules";
 import { automergeLabel } from "./automergeLabel.ts";
-import { accountConfigs } from "./index.ts";
 
 const christophehurpeauId = 302_891;
 
+const labels: AccountLabels = {
+  roles: { "merge/automerge": { name: "automerge", color: "#238636" } },
+  extra: [],
+  toRemove: [],
+};
+
 describe("automergeLabel", () => {
-  it("is the account config's automerge label", () => {
-    const configured =
-      accountConfigs[christophehurpeauId]?.labels.list["merge/automerge"]?.name;
-    expect(configured).toEqual(expect.any(String));
-    expect(automergeLabel(christophehurpeauId)).toBe(configured);
+  it("is the name of the labels' automerge role", () => {
+    expect(automergeLabel(christophehurpeauId, labels)).toBe("automerge");
   });
 
-  it("is null for an account on the default config, which has none", () => {
-    expect(automergeLabel(1)).toBeNull();
+  it("is null for labels without an automerge role", () => {
+    expect(automergeLabel(1, defaultAccountLabels)).toBeNull();
   });
 });

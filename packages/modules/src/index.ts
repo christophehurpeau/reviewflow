@@ -1,3 +1,4 @@
+export * from "./account-options/AccountLabels.ts";
 export * from "./account-options/AccountOptions.ts";
 export type * from "./account-options/AccountOptionsService.ts";
 export * from "./account-options/accountOptionsFile.ts";

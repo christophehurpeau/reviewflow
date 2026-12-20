@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { defaultAccountLabels } from "@reviewflow/modules";
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import type { Probot } from "probot";
@@ -17,6 +18,8 @@ import { syncUser } from "./events/account-handlers/actions/syncUser.ts";
 import { syncRepository } from "./events/repository-handlers/actions/syncRepository.ts";
 import { deleteRepositoryData } from "./events/repository-handlers/utils/deleteRepositoryData.ts";
 import { callApp } from "./tests/callRouter.ts";
+
+const labels = structuredClone(defaultAccountLabels);
 
 vi.mock("./context/accountContext.ts", () => ({
   getExistingAccountContext: vi.fn(() => null),
@@ -705,9 +708,12 @@ describe("account options", () => {
 
   describe("POST /account/options", () => {
     it.each([
-      ["accountId", { options: {}, changedBy }],
+      ["accountId", { options: { labels }, changedBy }],
       ["changedBy", { accountId: 1, options: {} }],
-      ["changedBy.login", { accountId: 1, options: {}, changedBy: { id: 7 } }],
+      [
+        "changedBy.login",
+        { accountId: 1, options: { labels }, changedBy: { id: 7 } },
+      ],
     ])("rejects a missing %s", async (_field, body) => {
       const { app } = createApp({ org });
 
@@ -725,7 +731,7 @@ describe("account options", () => {
 
       const response = await post(app, "", {
         accountId: 1,
-        options: { cleanTitle: "yes" },
+        options: { cleanTitle: "yes", labels },
         changedBy,
       });
 
@@ -745,7 +751,7 @@ describe("account options", () => {
 
       const response = await post(app, "", {
         accountId: 1,
-        options: {},
+        options: { labels },
         changedBy,
       });
 
@@ -762,7 +768,7 @@ describe("account options", () => {
 
       const response = await post(app, "", {
         accountId: 1,
-        options: { requiresReviewRequest: true },
+        options: { requiresReviewRequest: true, labels },
         changedBy,
       });
 
@@ -778,8 +784,24 @@ describe("account options", () => {
           cleanTitle: true,
           lintPullRequestTitleWithConventionalCommit: false,
           requiresReviewRequest: true,
+          labels,
         },
         changedBy: storedChangedBy,
+      });
+    });
+
+    it("refuses options without labels", async () => {
+      const { app } = createApp({ org });
+
+      const response = await post(app, "", {
+        accountId: 1,
+        options: {},
+        changedBy,
+      });
+
+      expect(response).toEqual({
+        status: 400,
+        body: { error: "Invalid options: `labels` is required" },
       });
     });
 
@@ -788,7 +810,7 @@ describe("account options", () => {
 
       const response = await post(app, "", {
         accountId: 5,
-        options: {},
+        options: { labels },
         changedBy,
       });
 
@@ -810,6 +832,7 @@ describe("account options", () => {
         accountId: 1,
         options: {
           autoApproveLabel: { authors: [{ id: 404, login: "renovate[bot]" }] },
+          labels,
         },
         changedBy,
       });
@@ -835,7 +858,7 @@ describe("account options", () => {
 
       const response = await post(app, "", {
         accountId: 1,
-        options: {},
+        options: { labels },
         changedBy,
       });
 

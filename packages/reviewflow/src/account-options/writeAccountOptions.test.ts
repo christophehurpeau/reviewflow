@@ -13,7 +13,11 @@ import type {
 } from "@reviewflow/core";
 import type { TestMongoStores } from "@reviewflow/core/tests";
 import type { AccountOptions } from "@reviewflow/modules";
-import { serializeAccountOptionsFile } from "@reviewflow/modules";
+import {
+  defaultAccountLabels,
+  defaultAccountOptions,
+  serializeAccountOptionsFile,
+} from "@reviewflow/modules";
 import { computeGitBlobSha } from "./gitBlobSha.ts";
 import type { AccountOptionsOctokit } from "./syncRepositoryGithub.ts";
 
@@ -73,6 +77,7 @@ const previousOptions: AccountOptions = {
   cleanTitle: true,
   lintPullRequestTitleWithConventionalCommit: false,
   requiresReviewRequest: false,
+  labels: defaultAccountLabels,
 };
 
 const newOptions: AccountOptions = {
@@ -527,12 +532,7 @@ describe("enableRepositorySync", () => {
     await enable(octokit);
 
     const document = await storedDocument();
-    expect(document?.options).toEqual({
-      autoAssignToCreator: true,
-      cleanTitle: true,
-      lintPullRequestTitleWithConventionalCommit: false,
-      requiresReviewRequest: false,
-    });
+    expect(document?.options).toEqual(defaultAccountOptions);
     expect(document?.changedBy).toEqual(changedBy);
     expect(document?.repositorySync?.repository.id).toBe(repositoryId);
   });

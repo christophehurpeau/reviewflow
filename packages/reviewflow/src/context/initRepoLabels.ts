@@ -1,5 +1,15 @@
 import type { EmitterWebhookEventName } from "@octokit/webhooks";
-import type { Config } from "@reviewflow/core";
+import type { Repository } from "@reviewflow/core";
+import type {
+  AccountLabels,
+  LabelDefinition,
+  LabelRole,
+} from "@reviewflow/modules";
+import {
+  isSameLabelName,
+  isSyncedRoleDescription,
+  toGithubLabelDescription,
+} from "@reviewflow/modules";
 import type { ProbotEvent } from "../events/probot-types";
 import type { RestEndpointMethodTypes } from "../octokit.ts";
 
@@ -12,8 +22,6 @@ export interface LabelResponse {
   color: string;
   default: boolean;
 }
-
-export type LabelsRecord = Record<string, LabelResponse>;
 
 type LabelData =
   RestEndpointMethodTypes["issues"]["getLabel"]["response"]["data"];
@@ -33,120 +41,143 @@ export const getLabelsForRepo = async <T extends EmitterWebhookEventName>(
   return labels.map(toLabelResponse);
 };
 
+export type LabelsRecord = Partial<Record<LabelRole, LabelResponse>>;
+
 export interface InitRepoLabelsResult {
   labelsRecord: LabelsRecord;
   /** every label of the repository, with the changes made below applied */
   allLabels: LabelResponse[];
 }
 
-export const initRepoLabels = async <
-  T extends EmitterWebhookEventName,
-  TeamNames extends string,
->(
-  context: ProbotEvent<T>,
-  config: Config<TeamNames>,
-): Promise<InitRepoLabelsResult> => {
-  const labels = await getLabelsForRepo<T>(context);
-  const finalLabels: Record<string, LabelResponse> = {};
-  const allLabels = new Map<number, LabelResponse>(
-    labels.map((label) => [label.id, label]),
-  );
+/** the name a role's label had in older code configs */
+const legacyRoleLabelName = (
+  role: LabelRole,
+  definition: LabelDefinition,
+): string | undefined => {
+  if (role === "merge/skip-ci") return "automerge/skip-ci";
+  if (role.startsWith("checks/")) {
+    return definition.name.replace("checks/", "ci/");
+  }
+  return undefined;
+};
 
-  if (config.labels.legacyToRemove) {
-    for (const labelConfig of Object.values(config.labels.legacyToRemove)) {
-      const existingLabel = labels.find(
-        (label) => label.name === labelConfig.name,
+interface InitRepoLabelsOptions {
+  labels: AccountLabels;
+  /** see `Repository.labelRoles` */
+  storedLabelRoles: Repository["labelRoles"];
+}
+
+/**
+ * Deletes the labels to remove, then creates each label of `labels` or brings
+ * the repository's up to date. A role's label is found by its name, then by
+ * the id it was last synced with, then by the description older syncs wrote:
+ * renamed, it keeps its pull requests.
+ */
+export const initRepoLabels = async <T extends EmitterWebhookEventName>(
+  context: ProbotEvent<T>,
+  { labels, storedLabelRoles }: InitRepoLabelsOptions,
+): Promise<InitRepoLabelsResult> => {
+  const repoLabels = await getLabelsForRepo<T>(context);
+  const allLabels = new Map<number, LabelResponse>(
+    repoLabels.map((label) => [label.id, label]),
+  );
+  const matchedIds = new Set<number>();
+  const findUnmatched = (
+    predicate: (label: LabelResponse) => boolean,
+  ): LabelResponse | undefined =>
+    [...allLabels.values()].find(
+      (label) => !matchedIds.has(label.id) && predicate(label),
+    );
+
+  for (const name of labels.toRemove) {
+    const existingLabel = findUnmatched((label) =>
+      isSameLabelName(label.name, name),
+    );
+    if (existingLabel) {
+      await context.octokit.rest.issues.deleteLabel(
+        context.repo({ name: existingLabel.name }),
       );
-      if (existingLabel) {
-        await context.octokit.rest.issues.deleteLabel(
-          context.repo({
-            name: labelConfig.name,
-          }),
-        );
-        allLabels.delete(existingLabel.id);
-      }
+      allLabels.delete(existingLabel.id);
     }
   }
 
-  for (const [labelKey, labelConfig] of Object.entries(config.labels.list)) {
-    const labelColor = labelConfig.color.slice(1);
-    const description = labelConfig.description
-      ? `${labelConfig.description} - Synced by reviewflow`
-      : `Synced by reviewflow for ${labelKey}`;
-
-    let existingLabel = labels.find((label) => label.name === labelConfig.name);
-    if (!existingLabel) {
-      existingLabel = labels.find((label) => label.description === description);
-    }
-    if (!existingLabel) {
-      if (labelKey === "design/needs-review") {
-        existingLabel = labels.find(
-          (label) => label.name === "needs-design-review",
-        );
-      }
-      if (labelKey === "design/approved") {
-        existingLabel = labels.find(
-          (label) => label.name === "design-reviewed",
-        );
-      }
-      if (labelKey === "teams/ops") {
-        existingLabel = labels.find((label) => label.name === "archi");
-      }
-      if (labelKey === "merge/skip-ci") {
-        existingLabel = labels.find(
-          (label) => label.name === "automerge/skip-ci",
-        );
-      }
-      if (labelKey.includes("checks/")) {
-        existingLabel = labels.find(
-          (label) => label.name === labelConfig.name.replace("checks/", "ci/"),
-        );
-      }
-    }
+  const syncLabel = async (
+    definition: LabelDefinition,
+    existingLabel: LabelResponse | undefined,
+    role?: LabelRole,
+  ): Promise<LabelResponse> => {
+    const color = definition.color.slice(1).toLowerCase();
+    const description = toGithubLabelDescription(definition, role);
 
     if (!existingLabel) {
       const result = await context.octokit.rest.issues.createLabel(
-        context.repo({
-          name: labelConfig.name,
-          color: labelColor,
-          description,
-        }),
+        context.repo({ name: definition.name, color, description }),
       );
-      const label = toLabelResponse(result.data);
-      finalLabels[labelKey] = label;
-      allLabels.set(label.id, label);
-    } else if (
-      existingLabel.name !== labelConfig.name ||
-      existingLabel.color !== labelColor ||
-      existingLabel.description !== description
-    ) {
-      context.log.info(
-        {
-          current_name: existingLabel.name,
-          name: existingLabel.name !== labelConfig.name && labelConfig.name,
-          color: existingLabel.color !== labelColor && labelColor,
-          description: existingLabel.description !== description && description,
-          existingLabel,
-          labelColor,
-        },
-        "Needs to update label",
-      );
-
-      const result = await context.octokit.rest.issues.updateLabel(
-        context.repo({
-          name: existingLabel.name,
-          new_name: labelConfig.name,
-          color: labelColor,
-          description,
-        }),
-      );
-      const label = toLabelResponse(result.data);
-      finalLabels[labelKey] = label;
-      allLabels.set(label.id, label);
-    } else {
-      finalLabels[labelKey] = existingLabel;
+      return toLabelResponse(result.data);
     }
+
+    if (
+      existingLabel.name === definition.name &&
+      existingLabel.color.toLowerCase() === color &&
+      existingLabel.description === description
+    ) {
+      return existingLabel;
+    }
+
+    context.log.info(
+      { existingLabel, name: definition.name, color, description },
+      "Needs to update label",
+    );
+    const result = await context.octokit.rest.issues.updateLabel(
+      context.repo({
+        name: existingLabel.name,
+        new_name: definition.name,
+        color,
+        description,
+      }),
+    );
+    return toLabelResponse(result.data);
+  };
+
+  const record = (label: LabelResponse): LabelResponse => {
+    matchedIds.add(label.id);
+    allLabels.set(label.id, label);
+    return label;
+  };
+
+  const labelsRecord: LabelsRecord = {};
+  for (const [role, definition] of Object.entries(labels.roles) as [
+    LabelRole,
+    LabelDefinition,
+  ][]) {
+    const storedId = storedLabelRoles?.[role];
+    const legacyName = legacyRoleLabelName(role, definition);
+    const existingLabel =
+      findUnmatched((label) => isSameLabelName(label.name, definition.name)) ??
+      findUnmatched((label) => label.id === storedId) ??
+      findUnmatched((label) =>
+        isSyncedRoleDescription(label.description, role),
+      ) ??
+      findUnmatched((label) => label.name === legacyName);
+    labelsRecord[role] = record(
+      await syncLabel(definition, existingLabel, role),
+    );
   }
 
-  return { labelsRecord: finalLabels, allLabels: [...allLabels.values()] };
+  for (const definition of labels.extra) {
+    const existingLabel = findUnmatched((label) =>
+      isSameLabelName(label.name, definition.name),
+    );
+    record(await syncLabel(definition, existingLabel));
+  }
+
+  return { labelsRecord, allLabels: [...allLabels.values()] };
 };
+
+/** see `Repository.labelRoles` */
+export const toLabelRoles = (
+  labelsRecord: LabelsRecord,
+): NonNullable<Repository["labelRoles"]> =>
+  Object.fromEntries(
+    Object.entries(labelsRecord).map(([role, label]) => [role, label.id]),
+  );

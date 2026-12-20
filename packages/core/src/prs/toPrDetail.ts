@@ -20,7 +20,7 @@ import type { PrChecksAndStatuses } from "./toPrSummary.ts";
 import {
   readPrChecksAndStatuses,
   toChecksSummary,
-  toPrSummary,
+  toPrSummaryWithoutAutoMerge,
 } from "./toPrSummary.ts";
 
 const toIso = (date: Date | undefined): string | null =>
@@ -136,9 +136,8 @@ export const createToPrDetail = (
       approvedAt,
       closedAt,
       isMerged,
-      canEnableAutoMerge,
       ...summary
-    } = toPrSummary(pr);
+    } = toPrSummaryWithoutAutoMerge(pr);
 
     return {
       ...summary,

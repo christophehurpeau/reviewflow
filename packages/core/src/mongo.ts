@@ -1,5 +1,6 @@
 import type {
   AccountOptions,
+  LabelRole,
   MergeBy,
   MessageCategory,
   PrMergeable,
@@ -101,6 +102,11 @@ export interface Repository extends MongoBaseModel<number> {
   settings: RepositorySettings;
   /** archived on github: kept, without its pull requests */
   archived?: boolean;
+  /**
+   * the id of the label the bot last synced for each role of the account's
+   * labels: a role's label renamed meanwhile is found again by it
+   */
+  labelRoles?: Partial<Record<LabelRole, number>>;
 }
 
 interface RepoEmbed {

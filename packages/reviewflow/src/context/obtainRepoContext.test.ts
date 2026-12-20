@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { AccountInfo } from "@reviewflow/core";
+import { defaultAccountOptions } from "@reviewflow/modules";
 import type { AppContext } from "./AppContext.ts";
 import { deleteRepoContext, obtainRepoContext } from "./repoContext.ts";
 import { voidTeamSlack } from "./slack/voidTeamSlack.ts";
@@ -41,7 +42,15 @@ const appContext = {
         }),
     },
     orgMembers: { findAll: () => Promise.resolve([]) },
-    accountOptions: { findByKey: () => Promise.resolve(undefined) },
+    accountOptions: {
+      findByKey: () =>
+        Promise.resolve({
+          options: {
+            ...defaultAccountOptions,
+            labels: { roles: {}, extra: [], toRemove: [] },
+          },
+        }),
+    },
     repositories: {
       findByKey: () =>
         Promise.resolve({

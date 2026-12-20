@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { LabelList, Options, RepositorySettings } from "@reviewflow/core";
+import type { Options, RepositorySettings } from "@reviewflow/core";
+import type { AccountLabels } from "@reviewflow/modules";
 import initialSimpleV1 from "./mocks/commentBody-v1-initial-simple.ts";
 import initialAfterEditSimpleV1 from "./mocks/commentBody-v1-initialAfterEdit-simple.ts";
 import initialAfterEditSimpleWithInfosV1 from "./mocks/commentBody-v1-initialAfterEdit-simpleWithInfos.ts";
@@ -29,7 +30,7 @@ const defaultConfig: Options = {
 };
 
 const repoLinkMock = "https://github.com/christophehurpeau/reviewflow";
-const labels: LabelList = {
+const labels: AccountLabels["roles"] = {
   /* auto merge */
   "merge/automerge": {
     name: ":vertical_traffic_light: automerge",

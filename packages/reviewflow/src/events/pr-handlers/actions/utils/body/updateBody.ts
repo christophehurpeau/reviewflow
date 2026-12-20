@@ -1,8 +1,5 @@
-import type {
-  LabelList,
-  RepositorySettings,
-  StatusInfo,
-} from "@reviewflow/core";
+import type { RepositorySettings, StatusInfo } from "@reviewflow/core";
+import type { AccountLabels } from "@reviewflow/modules";
 import type { StepState } from "../steps/BaseStepState.ts";
 import { steps } from "../steps/calcStepsState.ts";
 import type { StepsState } from "../steps/calcStepsState.ts";
@@ -17,7 +14,7 @@ export const defaultCommentBody = "This will be auto filled by reviewflow.";
 const toMarkdownOptions = (
   repositorySettings: RepositorySettings,
   repoLink: string,
-  labelsConfig: LabelList,
+  labelsConfig: AccountLabels["roles"],
   options: Options,
   defaultOptions: Options,
 ): string => {
@@ -68,7 +65,7 @@ const toMarkdownOptions = (
 
 const toMarkdownActions = (
   repoLink: string,
-  labelsConfig: LabelList,
+  labelsConfig: AccountLabels["roles"],
 ): string => {
   return actionDescriptions
     .map(({ key, labelKey, description, icon: iconValue }) => {
@@ -157,7 +154,7 @@ const updateOptions = (
 const internalUpdateBodyOptionsAndInfos = (
   repositorySettings: RepositorySettings,
   repoLink: string,
-  labelsConfig: LabelList,
+  labelsConfig: AccountLabels["roles"],
   body: string,
   options: Options,
   defaultOptions: Options,
@@ -181,7 +178,7 @@ const internalUpdateBodyOptionsAndInfos = (
 export const createCommentBody = (
   repositorySettings: RepositorySettings,
   repoLink: string,
-  labelsConfig: LabelList,
+  labelsConfig: AccountLabels["roles"],
   defaultOptions: Options,
   stepsState?: StepsState,
   infos?: StatusInfo[],
@@ -200,7 +197,7 @@ export const createCommentBody = (
 export const updateCommentOptions = (
   repositorySettings: RepositorySettings,
   repoLink: string,
-  labelsConfig: LabelList,
+  labelsConfig: AccountLabels["roles"],
   commentBody: string,
   defaultOptions: Options,
   optionsToUpdate?: Partial<Options>,

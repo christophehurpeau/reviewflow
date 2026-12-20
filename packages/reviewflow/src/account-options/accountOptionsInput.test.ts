@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { defaultAccountLabels } from "@reviewflow/modules";
 import { AccountOptionsWriteRefusalError } from "./AccountOptionsWriteRefusalError.ts";
 import {
   parseAccountOptionsInput,
@@ -43,8 +44,11 @@ const createOctokit = (
   };
 };
 
-const parse = (value: unknown) => {
-  const result = parseAccountOptionsInput(value);
+const parse = (value: Record<string, unknown>) => {
+  const result = parseAccountOptionsInput({
+    labels: defaultAccountLabels,
+    ...value,
+  });
   if (!result.valid) throw new Error(result.reason);
   return result.input;
 };
@@ -64,8 +68,20 @@ describe("parseAccountOptionsInput", () => {
     });
   });
 
-  it("gives the defaults of missing keys", () => {
+  it("refuses options without labels", () => {
     expect(parseAccountOptionsInput({ cleanTitle: false })).toEqual({
+      valid: false,
+      reason: "`labels` is required",
+    });
+  });
+
+  it("gives the defaults of missing keys", () => {
+    expect(
+      parseAccountOptionsInput({
+        cleanTitle: false,
+        labels: defaultAccountLabels,
+      }),
+    ).toEqual({
       valid: true,
       input: expect.objectContaining({
         cleanTitle: false,
@@ -191,6 +207,7 @@ describe("resolveAccountOptionsInput", () => {
       cleanTitle: true,
       lintPullRequestTitleWithConventionalCommit: true,
       requiresReviewRequest: false,
+      labels: defaultAccountLabels,
       approveOnLabel: [
         {
           labelNames: ["risk: low"],

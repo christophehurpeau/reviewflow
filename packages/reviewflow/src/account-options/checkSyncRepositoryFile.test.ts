@@ -9,6 +9,7 @@ import {
 } from "vitest";
 import type { AccountOptionsDocument } from "@reviewflow/core";
 import type { TestMongoStores } from "@reviewflow/core/tests";
+import { defaultAccountLabels } from "@reviewflow/modules";
 import type { AccountOptions } from "@reviewflow/modules";
 import type { AccountOptionsOctokit } from "./syncRepositoryGithub.ts";
 
@@ -31,6 +32,7 @@ const storedOptions: AccountOptions = {
   cleanTitle: true,
   lintPullRequestTitleWithConventionalCommit: false,
   requiresReviewRequest: false,
+  labels: defaultAccountLabels,
 };
 
 let stores: TestMongoStores;

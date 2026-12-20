@@ -10,7 +10,10 @@ import {
 import type { AccountOptionsDocument, AccountType } from "@reviewflow/core";
 import type { TestMongoStores } from "@reviewflow/core/tests";
 import type { AccountOptions } from "@reviewflow/modules";
-import { serializeAccountOptionsFile } from "@reviewflow/modules";
+import {
+  defaultAccountLabels,
+  serializeAccountOptionsFile,
+} from "@reviewflow/modules";
 import { computeGitBlobSha } from "./gitBlobSha.ts";
 import type {
   PushSender,
@@ -49,6 +52,7 @@ const storedOptions: AccountOptions = {
   cleanTitle: true,
   lintPullRequestTitleWithConventionalCommit: false,
   requiresReviewRequest: false,
+  labels: defaultAccountLabels,
 };
 
 const pushedOptions: AccountOptions = {
@@ -66,6 +70,7 @@ const pushedOptions: AccountOptions = {
     },
   ],
   autoApproveLabel: { authors: [{ id: renovateId, login: "renovate[bot]" }] },
+  labels: defaultAccountLabels,
 };
 const pushedContent = serializeAccountOptionsFile(pushedOptions);
 const pushedBlobSha = computeGitBlobSha(pushedContent);
@@ -640,6 +645,7 @@ describe("handleSyncRepositoryPush", () => {
       autoApproveLabel: {
         authors: [{ id: renovateId, login: "renovate[bot]" }],
       },
+      labels: defaultAccountLabels,
     };
     const resolvedContent = serializeAccountOptionsFile(resolved);
     expect(createOrUpdateFileContents).toHaveBeenCalledWith(

@@ -449,7 +449,7 @@ export const editOpenedPR = async <
     ? createCommentBody(
         repoContext.settings,
         context.payload.repository.html_url,
-        repoContext.config.labels.list,
+        repoContext.options.labels.roles,
         calcDefaultOptions(repoContext, pullRequestLabels),
         stepsState,
         commentBodyInfos,

@@ -9,6 +9,7 @@ import {
 } from "vitest";
 import type { TestMongoStores } from "@reviewflow/core/tests";
 import { createTestMongoStores } from "@reviewflow/core/tests";
+import { defaultAccountLabels } from "@reviewflow/modules";
 import { syncUser } from "../events/account-handlers/actions/syncUser.ts";
 import type { OctokitRestCompat } from "../octokit.ts";
 import { releaseStaleLogin, syncAccountLogin } from "./syncAccountLogin.ts";
@@ -246,6 +247,7 @@ describe("syncUser", () => {
         cleanTitle: true,
         lintPullRequestTitleWithConventionalCommit: false,
         requiresReviewRequest: false,
+        labels: defaultAccountLabels,
       },
       changedBy: { id: 6, login: "dev", at: new Date(), via: "webapp" },
       repositorySync: {

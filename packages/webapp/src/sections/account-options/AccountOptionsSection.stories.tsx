@@ -1,3 +1,4 @@
+import { defaultAccountLabels } from "@reviewflow/modules";
 import type { Meta, StoryObj } from "@storybook/react-native";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { Story } from "#storybook/Story.tsx";
@@ -29,6 +30,7 @@ const meta = {
         cleanTitle: true,
         lintPullRequestTitleWithConventionalCommit: false,
         requiresReviewRequest: false,
+        labels: defaultAccountLabels,
       },
       viewerCanEdit: true,
     },

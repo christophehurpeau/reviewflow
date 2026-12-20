@@ -1,4 +1,10 @@
 import type {
+  AccountLabels,
+  LabelDefinition,
+  LabelRole,
+} from "./AccountLabels.ts";
+import { checkAccountLabels, isLabelRole } from "./AccountLabels.ts";
+import type {
   AccountOptions,
   ApproveOnLabel,
   AutoApproveLabel,
@@ -37,6 +43,8 @@ export interface AccountOptionsFile {
     authors: UserRefInFile[];
     allowedFiles?: string[];
   };
+  /** absent: the stored labels are kept, see `resolveAccountOptionsFile` */
+  labels?: AccountLabels;
 }
 
 export type ParseAccountOptionsFileResult =
@@ -212,6 +220,67 @@ const readAutoApproveLabel = (
   return autoApproveLabel;
 };
 
+const readString = (value: unknown, path: string): string => {
+  if (typeof value !== "string") {
+    throw new InvalidFileError(`\`${path}\` must be a string`);
+  }
+  return value;
+};
+
+const readLabelDefinition = (value: unknown, path: string): LabelDefinition => {
+  const object = readObject(value, path, ["name", "color", "description"]);
+  const definition: LabelDefinition = {
+    name: readNonEmptyString(object.name, `${path}.name`),
+    color: readNonEmptyString(object.color, `${path}.color`),
+  };
+  if (object.description !== undefined) {
+    const description = readString(object.description, `${path}.description`);
+    if (description !== "") definition.description = description;
+  }
+  return definition;
+};
+
+const readLabelRoles = (
+  value: unknown,
+  path: string,
+): AccountLabels["roles"] => {
+  if (!isJsonObject(value)) {
+    throw new InvalidFileError(`\`${path}\` must be an object`);
+  }
+  const roles: AccountLabels["roles"] = {};
+  for (const [role, definition] of Object.entries(value)) {
+    if (!isLabelRole(role)) {
+      throw new InvalidFileError(`\`${path}.${role}\` is not a label role`);
+    }
+    roles[role satisfies LabelRole] = readLabelDefinition(
+      definition,
+      `${path}.${role}`,
+    );
+  }
+  return roles;
+};
+
+const readLabels = (value: unknown, path: string): AccountLabels => {
+  const object = readObject(value, path, ["roles", "extra", "toRemove"]);
+  const labels: AccountLabels = {
+    roles:
+      object.roles === undefined
+        ? {}
+        : readLabelRoles(object.roles, `${path}.roles`),
+    extra:
+      object.extra === undefined
+        ? []
+        : readArray(object.extra, `${path}.extra`, readLabelDefinition),
+    toRemove:
+      object.toRemove === undefined
+        ? []
+        : readArray(object.toRemove, `${path}.toRemove`, readNonEmptyString),
+  };
+  const refusal = checkAccountLabels(labels, path);
+  if (refusal) throw new InvalidFileError(refusal);
+  return labels;
+};
+
 const ACCOUNT_OPTIONS_KEYS = [
   "autoAssignToCreator",
   "cleanTitle",
@@ -219,6 +288,7 @@ const ACCOUNT_OPTIONS_KEYS = [
   "requiresReviewRequest",
   "approveOnLabel",
   "autoApproveLabel",
+  "labels",
 ] as const satisfies readonly (keyof AccountOptions)[];
 
 const readAccountOptionsFile = (value: unknown): AccountOptionsFile => {
@@ -263,6 +333,9 @@ const readAccountOptionsFile = (value: unknown): AccountOptionsFile => {
       "autoApproveLabel",
     );
   }
+  if (object.labels !== undefined) {
+    file.labels = readLabels(object.labels, "labels");
+  }
   return file;
 };
 
@@ -303,12 +376,34 @@ const serializeApproveOnLabelRule = (rule: ApproveOnLabel): ApproveOnLabel => {
   return serialized;
 };
 
+const serializeLabelDefinition = ({
+  name,
+  color,
+  description,
+}: LabelDefinition): LabelDefinition =>
+  description === undefined ? { name, color } : { name, color, description };
+
+const serializeLabels = ({
+  roles,
+  extra,
+  toRemove,
+}: AccountLabels): AccountLabels => ({
+  roles: Object.fromEntries(
+    Object.entries(roles).map(([role, definition]) => [
+      role,
+      serializeLabelDefinition(definition),
+    ]),
+  ),
+  extra: extra.map(serializeLabelDefinition),
+  toRemove,
+});
+
 /** every key written, in the order of the model, so that a diff stays minimal */
 export const serializeAccountOptionsFile = (
   options: AccountOptions,
 ): string => {
   const { approveOnLabel, autoApproveLabel } = options;
-  const file: AccountOptions = {
+  const file: Omit<AccountOptions, "labels"> & { labels?: AccountLabels } = {
     autoAssignToCreator: options.autoAssignToCreator,
     cleanTitle: options.cleanTitle,
     lintPullRequestTitleWithConventionalCommit: Array.isArray(
@@ -335,6 +430,7 @@ export const serializeAccountOptionsFile = (
     }
     file.autoApproveLabel = serialized;
   }
+  file.labels = serializeLabels(options.labels);
   return `${JSON.stringify(file, null, 2)}\n`;
 };
 
@@ -356,8 +452,8 @@ export type ResolveAccountOptionsFileResult =
       resolved: true;
       options: AccountOptions;
       /**
-       * an entry had no id, or an author's login is not GitHub's: writing the
-       * options back records it
+       * an entry had no id, an author's login is not GitHub's, or the labels
+       * were absent: writing the options back records them
        */
       hasResolvedNames: boolean;
     }
@@ -371,12 +467,15 @@ const isSameName = (a: string, b: string): boolean =>
  * name refreshed from `known`; an entry with a name only is looked up by name.
  * An id that is not in `known` is refused, as is a name matching nothing. An
  * author's login is GitHub's, read by its id: the file's may be stale or false.
+ * A file without `labels` keeps `storedLabels`: files written before labels
+ * were options hold none.
  */
 export const resolveAccountOptionsFile = (
   file: AccountOptionsFile,
   known: AccountOptionsKnownRefs,
+  storedLabels: AccountLabels,
 ): ResolveAccountOptionsFileResult => {
-  let hasResolvedNames = false;
+  let hasResolvedNames = file.labels === undefined;
 
   const resolveNamed = <Ref extends RepositoryRef | TeamRef>(
     entry: WithOptionalId<Ref>,
@@ -439,6 +538,7 @@ export const resolveAccountOptionsFile = (
         ? file.lintPullRequestTitleWithConventionalCommit.map(resolveRepository)
         : file.lintPullRequestTitleWithConventionalCommit,
       requiresReviewRequest: file.requiresReviewRequest,
+      labels: file.labels ?? storedLabels,
     };
     if (file.approveOnLabel) {
       options.approveOnLabel = file.approveOnLabel.map(

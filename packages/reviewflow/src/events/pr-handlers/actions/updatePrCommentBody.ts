@@ -58,7 +58,7 @@ export const updatePrCommentBodyOptions = async <
   const { commentBody: newBody } = updateCommentOptions(
     repoContext.settings,
     context.payload.repository.html_url,
-    repoContext.config.labels.list,
+    repoContext.options.labels.roles,
     reviewflowPrContext.commentBody,
     repoContext.config.prDefaultOptions,
     updateOptions,

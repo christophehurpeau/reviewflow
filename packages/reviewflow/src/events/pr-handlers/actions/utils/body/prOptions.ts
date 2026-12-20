@@ -4,6 +4,7 @@ import type {
   RepositorySettings,
 } from "@reviewflow/core";
 import { options } from "@reviewflow/core";
+import type { LabelRole } from "@reviewflow/modules";
 import type { RepoContext } from "../../../../../context/repoContext.ts";
 import type { PullRequestLabels } from "../../../utils/PullRequestData.ts";
 import hasLabelInPR from "../labels/hasLabelInPR.ts";
@@ -18,7 +19,7 @@ export const optionsRegexps: {
 
 interface OptionDisplay {
   key: OptionsKeys;
-  labelKey?: string;
+  labelKey?: LabelRole;
   icon?: string;
   description: string;
   shouldAllow?: (settings: RepositorySettings) => boolean;

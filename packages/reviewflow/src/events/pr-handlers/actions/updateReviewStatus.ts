@@ -1,5 +1,3 @@
-import type { ReviewLabels } from "@reviewflow/core";
-import type { LabelResponse } from "../../../context/initRepoLabels.ts";
 import type {
   EventsWithRepository,
   RepoContext,
@@ -11,7 +9,6 @@ import type {
 } from "../utils/PullRequestData.ts";
 import type { ReviewflowPrContext } from "../utils/createPullRequestContext.ts";
 import type { StepsState } from "./utils/steps/calcStepsState.ts";
-import type { LabelToSync } from "./utils/syncLabel.ts";
 import { syncLabels } from "./utils/syncLabel.ts";
 
 export const updateReviewStatus = async <
@@ -24,56 +21,28 @@ export const updateReviewStatus = async <
   stepsState: StepsState,
   reviewflowPrContext: ReviewflowPrContext | null,
 ): Promise<PullRequestLabels> => {
-  const getLabelFromKey = (key: ReviewLabels): LabelResponse | undefined => {
-    const reviewConfig = repoContext.config.labels.review;
-    if (!reviewConfig) return undefined;
-
-    return reviewConfig[key] && repoContext.labels[reviewConfig[key]]
-      ? repoContext.labels[reviewConfig[key]]
-      : undefined;
-  };
-
-  // TODO move that elsewhere
-  const teamLabels: LabelToSync[] = [];
-  if (pullRequest.user) {
-    repoContext
-      .getTeamsForUser(Number(pullRequest.user.id))
-      .forEach((teamName) => {
-        const team = repoContext.config.teams[teamName];
-        if (team.labels) {
-          team.labels.forEach((labelKey) => {
-            const label = repoContext.labels[labelKey];
-            if (label) {
-              teamLabels.push({ shouldHaveLabel: true, label });
-            }
-          });
-        }
-      });
-  }
-
   return syncLabels(
     pullRequest,
     context,
     [
       {
-        label: getLabelFromKey("needsReview"),
+        label: repoContext.labels["code/needs-review"],
         shouldHaveLabel: stepsState.codeReview.isMissingReview,
       },
       {
-        label: getLabelFromKey("requested"),
+        label: repoContext.labels["code/review-requested"],
         shouldHaveLabel:
           stepsState.codeReview.hasRequestedReviewers ||
           stepsState.codeReview.hasRequestedTeams,
       },
       {
-        label: getLabelFromKey("changesRequested"),
+        label: repoContext.labels["code/changes-requested"],
         shouldHaveLabel: stepsState.codeReview.hasChangesRequested,
       },
       {
-        label: getLabelFromKey("approved"),
+        label: repoContext.labels["code/approved"],
         shouldHaveLabel: stepsState.codeReview.isApproved,
       },
-      ...teamLabels,
     ],
     reviewflowPrContext
       ? {

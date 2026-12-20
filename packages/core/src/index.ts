@@ -2,6 +2,7 @@ export * from "./accountConfigs/index.ts";
 export * from "./accountConfigs/automergeLabel.ts";
 export * from "./accountOptionsMigration.ts";
 export * from "./approveOnLabelRulesMigration.ts";
+export * from "./labelsMigration.ts";
 export type * from "./accountConfigs/types.ts";
 export * from "./buildPullRequestUrl.ts";
 export * from "./checksAndStatuses/getFailedOrWaitingChecksAndStatuses.ts";

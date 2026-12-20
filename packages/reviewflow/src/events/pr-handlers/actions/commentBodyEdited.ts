@@ -45,7 +45,7 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
   const { commentBody, options, actions } = updateCommentOptions(
     repoContext.settings,
     context.payload.repository.html_url,
-    repoContext.config.labels.list,
+    repoContext.options.labels.roles,
     reviewflowPrContext.commentBody,
     calcDefaultOptions(repoContext, pullRequest.labels),
   );

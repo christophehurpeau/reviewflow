@@ -682,9 +682,16 @@ const createMergeByContext = (): ProbotEvent<"check_suite.completed"> => {
 
 const createMergeByRepoContext = (): RepoContext => {
   const repoContext = createRepoContext();
-  Object.assign(repoContext.config, {
-    labels: { list: { "merge/automerge": { name: autoMergeLabel.name } } },
-  });
+  repoContext.options = {
+    ...repoContext.options,
+    labels: {
+      roles: {
+        "merge/automerge": { name: autoMergeLabel.name, color: "#238636" },
+      },
+      extra: [],
+      toRemove: [],
+    },
+  };
   Object.assign(repoContext.appContext.mongoStores, {
     users: { findByKey: findUserByKey },
     orgs: { findByKey: findOrgByKey },

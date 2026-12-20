@@ -2,6 +2,7 @@ import {
   buildClosedPrsQuery,
   buildPrBucketQuery,
   buildPullRequestUrl,
+  readAutomergeLabels,
   reviewedWithReviewer,
   reviewsAfterRequestingAgain,
   toPrSummary,
@@ -168,6 +169,12 @@ const enableAutoMergeForUser = async (
   await enableAutoMergeAsUser(user.accessToken, pr, pr.autoMergeCommitMessage);
 };
 
+interface MyPrsScope {
+  accounts: PrBucketAccount[];
+  /** by account id: see `automergeLabel` */
+  automergeLabels: Record<number, string | null>;
+}
+
 export const createPrsService = (
   { mongoStores }: ResourcesContext,
   scopes: MembershipScopes,
@@ -194,8 +201,18 @@ export const createPrsService = (
           loggedInUser,
         );
 
-        const createQuery = (scope: PrBucketAccount[] | undefined) => {
-          const context = { userId: user.id, accounts: scope ?? [] };
+        const resolveScope = async (
+          scopeAccounts: PrBucketAccount[],
+        ): Promise<MyPrsScope> => ({
+          accounts: scopeAccounts,
+          automergeLabels: await readAutomergeLabels(
+            mongoStores,
+            scopeAccounts.map((account) => account.accountId),
+          ),
+        });
+
+        const createQuery = (scope: MyPrsScope | undefined) => {
+          const context = { userId: user.id, accounts: scope?.accounts ?? [] };
           const { criteria, sort } =
             bucket === "closed"
               ? buildClosedPrsQuery(context)
@@ -204,19 +221,22 @@ export const createPrsService = (
             criteria: scope ? criteria : matchNothing,
             sort,
             limit: 100,
-            transformer: toPrSummary,
+            transformer: (pr) =>
+              toPrSummary(pr, scope?.automergeLabels[pr.account.id] ?? null),
           });
         };
 
-        if (accountId === user.id) return createQuery(accounts);
+        if (accountId === user.id) {
+          return createQuery(await resolveScope(accounts));
+        }
 
         return createScopedQuery({
           user,
           scopes,
           resolveScope: () =>
             toScopeOrUndefined(async () =>
-              requireAccounts(mongoStores, accountId, user).then(
-                (resolved) => resolved.accounts,
+              requireAccounts(mongoStores, accountId, user).then((resolved) =>
+                resolveScope(resolved.accounts),
               ),
             ),
           createQuery,

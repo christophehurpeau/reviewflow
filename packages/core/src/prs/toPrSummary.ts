@@ -4,7 +4,6 @@ import type {
   PrSummary,
   PrUserSummary,
 } from "@reviewflow/modules";
-import { automergeLabel } from "../accountConfigs/automergeLabel.ts";
 import { accountConfigs } from "../accountConfigs/index.ts";
 import { buildPullRequestUrl } from "../buildPullRequestUrl.ts";
 import type { FailedOrWaitingChecksAndStatuses } from "../checksAndStatuses/getFailedOrWaitingChecksAndStatuses.ts";
@@ -124,23 +123,12 @@ const selectRequestedReviewers = (
       reviewedBefore,
   );
 
-/**
- * The automerge label is on the pull request from a request (label, checkbox)
- * to its end, and the bot mirrors it on a GitHub auto-merge set by anyone.
- * Without that label in the account's config, reviewflow cannot tell.
- */
-const canEnableAutoMerge = (pr: ReviewflowPr): boolean => {
-  const label = automergeLabel(pr.account.id);
-  return (
-    !pr.isClosed &&
-    !pr.isDraft &&
-    pr.autoMergeCommitMessage !== undefined &&
-    label !== null &&
-    !(pr.labels ?? []).some(({ name }) => name === label)
-  );
-};
+export type PrSummaryWithoutAutoMerge = Omit<PrSummary, "canEnableAutoMerge">;
 
-export const toPrSummary = (pr: ReviewflowPr): PrSummary => ({
+/** what a pull request shows without its account's labels */
+export const toPrSummaryWithoutAutoMerge = (
+  pr: ReviewflowPr,
+): PrSummaryWithoutAutoMerge => ({
   _id: pr._id,
   orgLogin: pr.account.login,
   repoName: pr.repo.name,
@@ -190,5 +178,28 @@ export const toPrSummary = (pr: ReviewflowPr): PrSummary => ({
   approvedAt: pr.flowDates?.approvedAt,
   closedAt: pr.isClosed ? pr.flowDates?.closedAt : undefined,
   isMerged: pr.isMerged,
-  canEnableAutoMerge: canEnableAutoMerge(pr),
+});
+
+/**
+ * The automerge label is on the pull request from a request (label, checkbox)
+ * to its end, and the bot mirrors it on a GitHub auto-merge set by anyone.
+ * Without that label in the account's labels, reviewflow cannot tell.
+ */
+const canEnableAutoMerge = (
+  pr: ReviewflowPr,
+  automergeLabelName: string | null,
+): boolean =>
+  !pr.isClosed &&
+  !pr.isDraft &&
+  pr.autoMergeCommitMessage !== undefined &&
+  automergeLabelName !== null &&
+  !(pr.labels ?? []).some(({ name }) => name === automergeLabelName);
+
+/** `automergeLabelName`: see `automergeLabel` */
+export const toPrSummary = (
+  pr: ReviewflowPr,
+  automergeLabelName: string | null,
+): PrSummary => ({
+  ...toPrSummaryWithoutAutoMerge(pr),
+  canEnableAutoMerge: canEnableAutoMerge(pr, automergeLabelName),
 });

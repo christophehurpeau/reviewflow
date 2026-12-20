@@ -3,6 +3,7 @@ import {
   getRelayedStores,
   initErrorReporting,
   isStoreRelayDisabled,
+  migrateAccountLabels,
   migrateAccountOptions,
   migrateApproveOnLabelRules,
   mongoInit,
@@ -44,6 +45,7 @@ const mongoStores = mongoInit();
 // options of an account about to be migrated
 await migrateAccountOptions(mongoStores);
 await migrateApproveOnLabelRules(mongoStores);
+await migrateAccountLabels(mongoStores);
 
 const expressApp = Express();
 

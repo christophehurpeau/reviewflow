@@ -18,8 +18,11 @@ import type {
 } from "./syncRepositoryGithub.ts";
 import { readGithubAccountById } from "./syncRepositoryGithub.ts";
 
+type AccountOptionsInputFile = AccountOptionsFile &
+  Pick<AccountOptions, "labels">;
+
 export type ParseAccountOptionsInputResult =
-  | { valid: true; input: AccountOptionsFile }
+  | { valid: true; input: AccountOptionsInputFile }
   | { valid: false; reason: string };
 
 /**
@@ -33,9 +36,11 @@ export const parseAccountOptionsInput = (
     return { valid: false, reason: "options must be an object" };
   }
   const result = parseAccountOptionsFile(JSON.stringify(value));
-  return result.valid
-    ? { valid: true, input: result.file }
-    : { valid: false, reason: result.reason };
+  if (!result.valid) return { valid: false, reason: result.reason };
+  const { labels, ...input } = result.file;
+  // the webapp sends the whole options: a file may leave the labels out, not it
+  if (!labels) return { valid: false, reason: "`labels` is required" };
+  return { valid: true, input: { ...input, labels } };
 };
 
 const requireId = (
@@ -131,7 +136,7 @@ const resolveAuthors = (
  */
 export const resolveAccountOptionsInput = async (
   octokit: AuthorsOctokit,
-  input: AccountOptionsFile,
+  input: AccountOptionsInputFile,
 ): Promise<AccountOptions> => {
   const options: AccountOptions = {
     autoAssignToCreator: input.autoAssignToCreator,
@@ -142,6 +147,7 @@ export const resolveAccountOptionsInput = async (
       ? input.lintPullRequestTitleWithConventionalCommit.map(readRepository)
       : input.lintPullRequestTitleWithConventionalCommit,
     requiresReviewRequest: input.requiresReviewRequest,
+    labels: input.labels,
   };
   if (input.approveOnLabel) {
     options.approveOnLabel = input.approveOnLabel.map(readApproveOnLabelRule);

@@ -5,14 +5,15 @@ interface MigratedAccount {
   id: number;
   login: string;
   type: AccountType;
-  options: AccountOptions;
+  /** the labels are migrated after, by `migrateAccountLabels` */
+  options: Omit<AccountOptions, "labels">;
 }
 
 const aquastats = { id: 360_665_669, name: "aquastats" };
 const devsTeam = { id: 9_061_546, name: "devs" };
 const renovateBot = { id: 29_139_614, login: "renovate[bot]" };
 
-const christophehurpeauOptions: AccountOptions = {
+const christophehurpeauOptions: MigratedAccount["options"] = {
   autoAssignToCreator: true,
   cleanTitle: true,
   lintPullRequestTitleWithConventionalCommit: true,
@@ -91,7 +92,7 @@ export const migrateAccountOptions = async (
     await mongoStores.accountOptions.insertOne({
       _id: account.id,
       accountType: account.type,
-      options: structuredClone(account.options),
+      options: structuredClone(account.options) as AccountOptions,
       // nobody changed them: the account stands for its own code config
       changedBy: {
         id: account.id,
