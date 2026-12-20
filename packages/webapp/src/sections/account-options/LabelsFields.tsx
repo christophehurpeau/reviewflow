@@ -22,11 +22,7 @@ import { ListItemTextField } from "./ListItemTextField.tsx";
 import type { AccountOptionsFormValues } from "./accountOptionsForm.ts";
 import { emptyLabel } from "./accountOptionsForm.ts";
 import { labelRoleDescription, labelRoleTitle } from "./labelRoleTexts.ts";
-import {
-  extraLabelsDescription,
-  labelsDescription,
-  labelsToRemoveDescription,
-} from "./optionDescriptions.ts";
+import { optionDocs } from "./optionDescriptions.ts";
 
 type FormControl = Control<AccountOptionsFormValues>;
 
@@ -77,7 +73,7 @@ function LabelDefinitionFields({
           <FormField
             control={control}
             name={`${name}.name`}
-            label="Name"
+            label={optionDocs.labelDefinition.name.title}
             validate={validateName}
             render={({ field, labelId, describedBy, invalid }) => (
               <InputText
@@ -97,7 +93,7 @@ function LabelDefinitionFields({
           <FormField
             control={control}
             name={`${name}.color`}
-            label="Color"
+            label={optionDocs.labelDefinition.color.title}
             validate={validateColor}
             render={({ field, labelId, describedBy, invalid }) => (
               <InputText
@@ -188,7 +184,9 @@ interface LabelsFieldsProps {
 export function LabelsFields({ control }: LabelsFieldsProps): ReactNode {
   return (
     <View className="gap-l">
-      <Text className="text-sm text-muted">{labelsDescription}</Text>
+      <Text className="text-sm text-muted">
+        {optionDocs.options.labels.description}
+      </Text>
       <View className="gap-sm">
         <Text className="font-body-bold">Roles</Text>
         {labelRoles.map((role) => (
@@ -199,7 +197,7 @@ export function LabelsFields({ control }: LabelsFieldsProps): ReactNode {
         control={control}
         name="extraLabels"
         label="Other labels"
-        details={extraLabelsDescription}
+        details={optionDocs.labels.extra.description}
         emptyValue={emptyLabel}
         addLabel="Add a label"
         render={({ name, label }) => (
@@ -219,8 +217,8 @@ export function LabelsFields({ control }: LabelsFieldsProps): ReactNode {
       <FormFieldArray
         control={control}
         name="labelsToRemove"
-        label="Labels to remove"
-        details={labelsToRemoveDescription}
+        label={optionDocs.labels.toRemove.title}
+        details={optionDocs.labels.toRemove.description}
         emptyValue=""
         addLabel="Add a label to remove"
         render={({ name, label }) => (

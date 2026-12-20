@@ -2,6 +2,7 @@ import type {
   AccountOptionsRepositorySyncSummary,
   RepositoryRef,
 } from "@reviewflow/modules";
+import { ACCOUNT_OPTIONS_DOCS_URL } from "@reviewflow/modules";
 import {
   ActionButton,
   Badge,
@@ -255,7 +256,12 @@ export function RepositorySyncSection({
   return (
     <SettingsSection title="Repository sync">
       <Text className="text-sm text-muted">
-        {`Keeps the options in ${fileName} at the root of a private repository of ${accountLogin}: saving them here commits the file, and a push of an owner to its default branch applies it.`}
+        {`Keeps the options in ${fileName} at the root of a private repository of ${accountLogin}: saving them here commits the file, and a push of an owner to its default branch applies it. `}
+        <ExternalLinkText
+          size="sm"
+          href={ACCOUNT_OPTIONS_DOCS_URL}
+          text={`Documentation of ${fileName}`}
+        />
       </Text>
       {repositorySync ? (
         <SyncStatus

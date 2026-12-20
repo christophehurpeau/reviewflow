@@ -9,7 +9,10 @@ import type {
   RepositoryRef,
   TeamRef,
 } from "@reviewflow/modules";
-import { labelRoles } from "@reviewflow/modules";
+import {
+  defaultAllowedFilesDescription,
+  labelRoles,
+} from "@reviewflow/modules";
 import {
   FormEditableSection,
   FormValidationError,
@@ -51,26 +54,7 @@ import type { AccountRepository } from "./accountRepository.ts";
 import { archivedFlag, archivedRepositoryIdsOf } from "./accountRepository.ts";
 import { formatDateTime } from "./formatDateTime.ts";
 import { labelRoleTitle } from "./labelRoleTexts.ts";
-import {
-  approveOnLabelDescription,
-  autoApproveLabelDescription,
-  autoAssignDescription,
-  autoReviewersDescription,
-  botUsersDescription,
-  checksAllowedToFailDescription,
-  commitAuthorsTeamsDescription,
-  defaultAllowedFilesDescription,
-  defaultDmSettingsDescription,
-  ignoredRepositoriesDescription,
-  labelsDescription,
-  prDefaultAutoMergeLabel,
-  prDefaultAutoMergeWithSkipCiLabel,
-  prDefaultDeleteAfterMergeLabel,
-  prDefaultOptionsDescription,
-  requiresReviewRequestDescription,
-  savesBlockedText,
-  trustedApprovalAppsDescription,
-} from "./optionDescriptions.ts";
+import { optionDocs, savesBlockedText } from "./optionDescriptions.ts";
 
 const submitErrorToMessage = (error: unknown): string =>
   error instanceof FormValidationError
@@ -291,7 +275,7 @@ function LabelsValue({ labels }: LabelsValueProps): ReactNode {
           </View>
         )}
       </OptionRow>
-      <OptionRow label="Labels to remove">
+      <OptionRow label={optionDocs.labels.toRemove.title}>
         <OptionValue>{listText(labels.toRemove)}</OptionValue>
       </OptionRow>
     </>
@@ -421,41 +405,43 @@ export function AccountOptionsSection({
         renderFields={(control) => <PullRequestFields control={control} />}
       >
         <OptionRow
-          label="Assign to the author"
-          description={autoAssignDescription}
+          label={optionDocs.options.autoAssignToCreator.title}
+          description={optionDocs.options.autoAssignToCreator.description}
         >
           <OptionValue>{onOff(options.autoAssignToCreator)}</OptionValue>
         </OptionRow>
         <OptionRow
-          label="Require a review on every pull request"
-          description={requiresReviewRequestDescription}
+          label={optionDocs.options.requiresReviewRequest.title}
+          description={optionDocs.options.requiresReviewRequest.description}
         >
           <OptionValue>{onOff(options.requiresReviewRequest)}</OptionValue>
         </OptionRow>
       </OptionsCard>
       <OptionsCard
         {...cardProps}
-        title="Pull request comment"
+        title={optionDocs.options.prDefaultOptions.title}
         editAriaLabel="Edit the default options of the pull request comment"
         renderFields={(control) => (
           <PullRequestDefaultOptionsFields control={control} />
         )}
       >
-        <OptionRow label={prDefaultAutoMergeLabel}>
+        <OptionRow label={optionDocs.prDefaultOptions.autoMerge.title}>
           <OptionValue>{onOff(options.prDefaultOptions.autoMerge)}</OptionValue>
         </OptionRow>
-        <OptionRow label={prDefaultAutoMergeWithSkipCiLabel}>
+        <OptionRow
+          label={optionDocs.prDefaultOptions.autoMergeWithSkipCi.title}
+        >
           <OptionValue>
             {onOff(options.prDefaultOptions.autoMergeWithSkipCi)}
           </OptionValue>
         </OptionRow>
-        <OptionRow label={prDefaultDeleteAfterMergeLabel}>
+        <OptionRow label={optionDocs.prDefaultOptions.deleteAfterMerge.title}>
           <OptionValue>
             {onOff(options.prDefaultOptions.deleteAfterMerge)}
           </OptionValue>
         </OptionRow>
         <Text className="text-sm text-muted">
-          {prDefaultOptionsDescription}
+          {optionDocs.options.prDefaultOptions.description}
         </Text>
       </OptionsCard>
       <OptionsCard
@@ -466,10 +452,14 @@ export function AccountOptionsSection({
           <TitleFields control={control} repositories={repositories} />
         )}
       >
-        <OptionRow label="Clean titles">
+        <OptionRow label={optionDocs.options.cleanTitle.title}>
           <OptionValue>{cleanTitleText(options.cleanTitle)}</OptionValue>
         </OptionRow>
-        <OptionRow label="Lint titles with conventional commit">
+        <OptionRow
+          label={
+            optionDocs.options.lintPullRequestTitleWithConventionalCommit.title
+          }
+        >
           <OptionValue>
             {lintTitleText(
               options.lintPullRequestTitleWithConventionalCommit,
@@ -480,7 +470,7 @@ export function AccountOptionsSection({
       </OptionsCard>
       <OptionsCard
         {...cardProps}
-        title="Approve on label"
+        title={optionDocs.options.approveOnLabel.title}
         editAriaLabel="Edit the approve on label rules"
         renderFields={(control) => (
           <ApproveOnLabelFields
@@ -496,29 +486,31 @@ export function AccountOptionsSection({
         />
         <Text className="text-sm text-muted">
           {isOrganization
-            ? `${approveOnLabelDescription} ${commitAuthorsTeamsDescription}`
-            : approveOnLabelDescription}
+            ? `${optionDocs.options.approveOnLabel.description} ${optionDocs.approveOnLabel.commitAuthorsTeams.description}`
+            : optionDocs.options.approveOnLabel.description}
         </Text>
       </OptionsCard>
       <OptionsCard
         {...cardProps}
-        title="Auto-approve label"
+        title={optionDocs.options.autoApproveLabel.title}
         editAriaLabel="Edit the auto-approve label"
         renderFields={(control) => <AutoApproveLabelFields control={control} />}
       >
         <AutoApproveLabelValue autoApproveLabel={options.autoApproveLabel} />
         <Text className="text-sm text-muted">
-          {autoApproveLabelDescription}
+          {optionDocs.options.autoApproveLabel.description}
         </Text>
       </OptionsCard>
       <OptionsCard
         {...cardProps}
-        title="Labels"
+        title={optionDocs.options.labels.title}
         editAriaLabel="Edit the labels"
         renderFields={(control) => <LabelsFields control={control} />}
       >
         <LabelsValue labels={options.labels} />
-        <Text className="text-sm text-muted">{labelsDescription}</Text>
+        <Text className="text-sm text-muted">
+          {optionDocs.options.labels.description}
+        </Text>
       </OptionsCard>
       <OptionsCard
         {...cardProps}
@@ -529,13 +521,13 @@ export function AccountOptionsSection({
         <OptionRow label="Ticket at the end of titles">
           <TitleTicketValue ticket={options.titleTicket} />
         </OptionRow>
-        <OptionRow label="Require a description">
+        <OptionRow label={optionDocs.options.requireDescription.title}>
           <OptionValue>{onOff(options.requireDescription)}</OptionValue>
         </OptionRow>
-        <OptionRow label="Suggest the branch name">
+        <OptionRow label={optionDocs.options.suggestBranchName.title}>
           <OptionValue>{onOff(options.suggestBranchName)}</OptionValue>
         </OptionRow>
-        <OptionRow label="Allowed base branches">
+        <OptionRow label={optionDocs.allowedBaseBranches.patterns.title}>
           <OptionValue>
             {options.allowedBaseBranches
               ? listText(options.allowedBaseBranches.patterns)
@@ -552,8 +544,8 @@ export function AccountOptionsSection({
         )}
       >
         <OptionRow
-          label="Ignored repositories"
-          description={ignoredRepositoriesDescription}
+          label={optionDocs.options.ignoredRepositories.title}
+          description={optionDocs.options.ignoredRepositories.description}
         >
           <OptionValue>{listText(options.ignoredRepositories)}</OptionValue>
         </OptionRow>
@@ -574,17 +566,21 @@ export function AccountOptionsSection({
               : "anyone"}
           </OptionValue>
         </OptionRow>
-        <OptionRow label="Skip the CI of renovate's automerge">
+        <OptionRow label={optionDocs.options.autoMergeRenovateWithSkipCi.title}>
           <OptionValue>
             {onOff(options.autoMergeRenovateWithSkipCi)}
           </OptionValue>
         </OptionRow>
-        <OptionRow label="Enforce the progress only while automerge is on">
+        <OptionRow
+          label={
+            optionDocs.options.onlyEnforceProgressWhenAutomergeEnabled.title
+          }
+        >
           <OptionValue>
             {onOff(options.onlyEnforceProgressWhenAutomergeEnabled)}
           </OptionValue>
         </OptionRow>
-        <OptionRow label="Repositories without bypass">
+        <OptionRow label={optionDocs.options.disableBypassMergeFor.title}>
           <OptionValue>{listText(options.disableBypassMergeFor)}</OptionValue>
         </OptionRow>
       </OptionsCard>
@@ -594,10 +590,15 @@ export function AccountOptionsSection({
         editAriaLabel="Edit the review options"
         renderFields={(control) => <ReviewsFields control={control} />}
       >
-        <OptionRow label="Reviewers" description={autoReviewersDescription}>
+        <OptionRow
+          label={optionDocs.options.autoReviewers.title}
+          description={optionDocs.options.autoReviewers.description}
+        >
           <OptionValue>{listText(loginsOf(options.autoReviewers))}</OptionValue>
         </OptionRow>
-        <OptionRow label="Warn on a force-push after the review started">
+        <OptionRow
+          label={optionDocs.options.warnOnForcePushAfterReviewStarted.title}
+        >
           <ForcePushWarningValue
             warning={options.warnOnForcePushAfterReviewStarted}
           />
@@ -610,8 +611,8 @@ export function AccountOptionsSection({
         renderFields={(control) => <ChecksFields control={control} />}
       >
         <OptionRow
-          label="Checks allowed to fail"
-          description={checksAllowedToFailDescription}
+          label={optionDocs.options.checksAllowedToFail.title}
+          description={optionDocs.options.checksAllowedToFail.description}
         >
           <OptionValue>{listText(options.checksAllowedToFail)}</OptionValue>
         </OptionRow>
@@ -622,12 +623,15 @@ export function AccountOptionsSection({
         editAriaLabel="Edit the bots and apps"
         renderFields={(control) => <BotsFields control={control} />}
       >
-        <OptionRow label="Bot accounts" description={botUsersDescription}>
+        <OptionRow
+          label={optionDocs.options.botUsers.title}
+          description={optionDocs.options.botUsers.description}
+        >
           <OptionValue>{listText(loginsOf(options.botUsers))}</OptionValue>
         </OptionRow>
         <OptionRow
-          label="Trusted approval apps"
-          description={trustedApprovalAppsDescription}
+          label={optionDocs.options.trustedApprovalApps.title}
+          description={optionDocs.options.trustedApprovalApps.description}
         >
           <OptionValue>
             {listText(loginsOf(options.trustedApprovalApps))}
@@ -636,7 +640,7 @@ export function AccountOptionsSection({
       </OptionsCard>
       <OptionsCard
         {...cardProps}
-        title="Direct messages"
+        title={optionDocs.options.defaultDmSettings.title}
         editAriaLabel="Edit the default direct messages"
         renderFields={(control) => (
           <DefaultDmSettingsFields control={control} />
@@ -644,7 +648,7 @@ export function AccountOptionsSection({
       >
         <OptionRow
           label="Changed from reviewflow's defaults"
-          description={defaultDmSettingsDescription}
+          description={optionDocs.options.defaultDmSettings.description}
         >
           <OptionValue>
             {dmSettingsChangesText(options.defaultDmSettings)}
@@ -653,20 +657,27 @@ export function AccountOptionsSection({
       </OptionsCard>
       <OptionsCard
         {...cardProps}
-        title="Experimental features"
+        title={optionDocs.options.experimentalFeatures.title}
         editAriaLabel="Edit the experimental features"
         renderFields={(control) => (
           <ExperimentalFeaturesFields control={control} />
         )}
       >
-        <OptionRow label="Mark breaking changes in conventional commit titles">
+        <OptionRow
+          label={
+            optionDocs.experimentalFeatures.conventionalCommitBangBreakingChange
+              .title
+          }
+        >
           <OptionValue>
             {onOff(
               options.experimentalFeatures.conventionalCommitBangBreakingChange,
             )}
           </OptionValue>
         </OptionRow>
-        <OptionRow label="Close abandoned renovate pull requests">
+        <OptionRow
+          label={optionDocs.experimentalFeatures.autoCloseAbandonedPrs.title}
+        >
           <OptionValue>
             {onOff(options.experimentalFeatures.autoCloseAbandonedPrs)}
           </OptionValue>

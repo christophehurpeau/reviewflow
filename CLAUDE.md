@@ -36,6 +36,13 @@ The account options (`AccountOptions` in `modules`) are stored per account
 (`accountOptions` store), edited in the webapp by the account's owners, and
 optionally synced both ways with `reviewflow.json` in a private repository of
 the account. The bot is their only writer: there are no code configs any more.
+Each option is documented once, in `modules`' `accountOptionsDocs.ts`: the
+webapp's labels and descriptions read it, and `pnpm --filter
+@reviewflow/modules run build:docs` generates from it
+[docs/account-options.md](docs/account-options.md) and the JSON Schema
+`packages/webapp/public/reviewflow.schema.json`, served by the webapp and named
+by the `$schema` the bot writes in `reviewflow.json`. Both generated, committed
+and never edited by hand; a test fails when they are stale.
 Repositories, teams and GitHub
 accounts in the options are stored by id, the name for display only; options
 that target repositories or checks by name take name patterns

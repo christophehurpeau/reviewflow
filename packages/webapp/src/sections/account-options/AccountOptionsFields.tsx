@@ -5,6 +5,7 @@ import type {
   RepositoryRef,
   TeamRef,
 } from "@reviewflow/modules";
+import { defaultAllowedFilesDescription } from "@reviewflow/modules";
 import {
   Box,
   Checkbox,
@@ -28,18 +29,7 @@ import {
   archivedRepositoryIdsOf,
   toPickableRepositories,
 } from "./accountRepository.ts";
-import {
-  approveOnLabelDescription,
-  autoApproveLabelDescription,
-  autoAssignDescription,
-  commitAuthorsTeamsDescription,
-  defaultAllowedFilesDescription,
-  prDefaultAutoMergeLabel,
-  prDefaultAutoMergeWithSkipCiLabel,
-  prDefaultDeleteAfterMergeLabel,
-  prDefaultOptionsDescription,
-  requiresReviewRequestDescription,
-} from "./optionDescriptions.ts";
+import { optionDocs } from "./optionDescriptions.ts";
 
 type FormControl = Control<AccountOptionsFormValues>;
 
@@ -157,16 +147,18 @@ export function PullRequestFields({ control }: ControlProps): ReactNode {
       <CheckboxField
         control={control}
         name="autoAssignToCreator"
-        label="Assign to the author"
+        label={optionDocs.options.autoAssignToCreator.title}
       />
-      <Text className="text-sm text-muted">{autoAssignDescription}</Text>
+      <Text className="text-sm text-muted">
+        {optionDocs.options.autoAssignToCreator.description}
+      </Text>
       <CheckboxField
         control={control}
         name="requiresReviewRequest"
-        label="Require a review on every pull request"
+        label={optionDocs.options.requiresReviewRequest.title}
       />
       <Text className="text-sm text-muted">
-        {requiresReviewRequestDescription}
+        {optionDocs.options.requiresReviewRequest.description}
       </Text>
     </View>
   );
@@ -177,21 +169,23 @@ export function PullRequestDefaultOptionsFields({
 }: ControlProps): ReactNode {
   return (
     <View className="gap-sm">
-      <FieldsDescription>{prDefaultOptionsDescription}</FieldsDescription>
+      <FieldsDescription>
+        {optionDocs.options.prDefaultOptions.description}
+      </FieldsDescription>
       <CheckboxField
         control={control}
         name="prDefaultOptions.autoMerge"
-        label={prDefaultAutoMergeLabel}
+        label={optionDocs.prDefaultOptions.autoMerge.title}
       />
       <CheckboxField
         control={control}
         name="prDefaultOptions.autoMergeWithSkipCi"
-        label={prDefaultAutoMergeWithSkipCiLabel}
+        label={optionDocs.prDefaultOptions.autoMergeWithSkipCi.title}
       />
       <CheckboxField
         control={control}
         name="prDefaultOptions.deleteAfterMerge"
-        label={prDefaultDeleteAfterMergeLabel}
+        label={optionDocs.prDefaultOptions.deleteAfterMerge.title}
       />
     </View>
   );
@@ -223,7 +217,7 @@ export function TitleFields({
       <FormField
         control={control}
         name="cleanTitle"
-        label="Clean titles"
+        label={optionDocs.options.cleanTitle.title}
         render={({ field, labelId }) => (
           <RadioGroup
             aria-labelledby={labelId}
@@ -245,7 +239,9 @@ export function TitleFields({
       <FormField
         control={control}
         name="lintTitle"
-        label="Lint titles with conventional commit"
+        label={
+          optionDocs.options.lintPullRequestTitleWithConventionalCommit.title
+        }
         render={({ field, labelId }) => (
           <RadioGroup
             aria-labelledby={labelId}
@@ -290,10 +286,10 @@ function CommitAuthorsTeamsFields({
       <CheckboxField
         control={control}
         name={`${name}.restrictToTeams`}
-        label="Only commits of members of some teams"
+        label={optionDocs.approveOnLabel.commitAuthorsTeams.title}
       />
       <Text className="text-sm text-muted">
-        {commitAuthorsTeamsDescription}
+        {optionDocs.approveOnLabel.commitAuthorsTeams.description}
       </Text>
       {restrictToTeams ? (
         <FormField
@@ -344,7 +340,7 @@ function ApproveOnLabelRuleFields({
       <FormFieldArray
         control={control}
         name={`${name}.labelNames`}
-        label="Labels"
+        label={optionDocs.approveOnLabel.labelNames.title}
         emptyValue=""
         minSize={1}
         addLabel="Add a label"
@@ -362,7 +358,7 @@ function ApproveOnLabelRuleFields({
         control={control}
         repositories={repositories}
         name={`${name}.repositories`}
-        label="Repositories"
+        label={optionDocs.approveOnLabel.repositories.title}
       />
       {teams ? (
         <CommitAuthorsTeamsFields control={control} name={name} teams={teams} />
@@ -383,12 +379,13 @@ export function ApproveOnLabelFields({
 }: ApproveOnLabelFieldsProps): ReactNode {
   return (
     <View className="gap-m">
-      <FieldsDescription>{approveOnLabelDescription}</FieldsDescription>
+      <FieldsDescription>
+        {optionDocs.options.approveOnLabel.description}
+      </FieldsDescription>
       <FormFieldArray
         control={control}
         name="approveOnLabelRules"
         label="Rules"
-        details="Each rule approves on its own: one holding is enough."
         emptyValue={emptyApproveOnLabelRule}
         addLabel="Add a rule"
         render={({ name, label }) => (
@@ -416,7 +413,7 @@ function AllowedFilesFields({ control }: ControlProps): ReactNode {
       <FormField
         control={control}
         name="autoApproveLabelAllowedFiles"
-        label="Allowed files"
+        label={optionDocs.autoApproveLabel.allowedFiles.title}
         render={({ field, labelId }) => (
           <RadioGroup
             aria-labelledby={labelId}
@@ -459,11 +456,13 @@ export function AutoApproveLabelFields({ control }: ControlProps): ReactNode {
 
   return (
     <View className="gap-sm">
-      <FieldsDescription>{autoApproveLabelDescription}</FieldsDescription>
+      <FieldsDescription>
+        {optionDocs.options.autoApproveLabel.description}
+      </FieldsDescription>
       <CheckboxField
         control={control}
         name="autoApproveLabelEnabled"
-        label="Approve the pull requests of these authors"
+        label={optionDocs.autoApproveLabel.authors.title}
       />
       {enabled ? (
         <>

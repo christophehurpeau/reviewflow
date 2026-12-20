@@ -491,7 +491,9 @@ const SCHEMA_KEY = "$schema";
 
 const readAccountOptionsFile = (value: unknown): AccountOptionsFile => {
   const object = readObject(value, "", [...ACCOUNT_OPTIONS_KEYS, SCHEMA_KEY]);
-  if (object[SCHEMA_KEY] !== undefined) readString(object[SCHEMA_KEY], SCHEMA_KEY);
+  if (object[SCHEMA_KEY] !== undefined) {
+    readString(object[SCHEMA_KEY], SCHEMA_KEY);
+  }
   const readOr = <T>(
     key: (typeof ACCOUNT_OPTIONS_KEYS)[number],
     read: (value: unknown, path: string) => T,

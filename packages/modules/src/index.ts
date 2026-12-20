@@ -1,8 +1,11 @@
 export * from "./account-options/AccountLabels.ts";
 export * from "./account-options/AccountOptions.ts";
 export type * from "./account-options/AccountOptionsService.ts";
+export * from "./account-options/accountOptionsDocs.ts";
 export * from "./account-options/accountOptionsFile.ts";
+export * from "./account-options/accountOptionsSchema.ts";
 export * from "./account-options/namePattern.ts";
+export * from "./account-options/syncRepositoryReadme.ts";
 export type * from "./admin/AdminService.ts";
 export type * from "./auth-sessions/AuthSessionsService.ts";
 export type * from "./auth/AuthenticatedUser.ts";

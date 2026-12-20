@@ -1,0 +1,795 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "reviewflow options",
+  "description": "The options of a GitHub account in reviewflow, the bot that drives pull requests from opening to merging. Saving the options in the webapp commits this file; a push of an owner to the default branch applies it. A missing option takes its default. Documentation: https://github.com/christophehurpeau/reviewflow/blob/main/docs/account-options.md",
+  "type": "object",
+  "additionalProperties": false,
+  "definitions": {
+    "repositoryRef": {
+      "description": "A repository of the account, `{ \"id\": 123, \"name\": \"api\" }`. It is matched by its id, the name kept for reading: a repository can be renamed. Written by hand, the name alone is enough: the id is looked up on the next push and written back.",
+      "markdownDescription": "A repository of the account, `{ \"id\": 123, \"name\": \"api\" }`. It is matched by its id, the name kept for reading: a repository can be renamed. Written by hand, the name alone is enough: the id is looked up on the next push and written back.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    },
+    "teamRef": {
+      "description": "A team of the org, `{ \"id\": 123, \"name\": \"backend\" }`, matched by its id like a repository. Written by hand, the name alone is enough.",
+      "markdownDescription": "A team of the org, `{ \"id\": 123, \"name\": \"backend\" }`, matched by its id like a repository. Written by hand, the name alone is enough.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    },
+    "userRef": {
+      "description": "A GitHub account, `{ \"id\": 123, \"login\": \"octocat\" }`. It is matched by its id: a login can be renamed, then registered by another account. Written by hand, the login alone is enough: the id is looked up on the next push and written back.",
+      "markdownDescription": "A GitHub account, `{ \"id\": 123, \"login\": \"octocat\" }`. It is matched by its id: a login can be renamed, then registered by another account. Written by hand, the login alone is enough: the id is looked up on the next push and written back.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "login": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "required": ["login"],
+      "additionalProperties": false
+    },
+    "namePatterns": {
+      "description": "`*` stands for any characters, none included: `infra-*` matches infra-api and infra-, not old-infra-api. A pattern without `*` matches that name only. Case does not matter.",
+      "markdownDescription": "`*` stands for any characters, none included: `infra-*` matches infra-api and infra-, not old-infra-api. A pattern without `*` matches that name only. Case does not matter.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "labelDefinition": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "description": "At most 50 characters, without leading or trailing spaces, unique among the labels case aside. GitHub emoji codes such as `:warning:` are allowed.",
+          "markdownDescription": "At most 50 characters, without leading or trailing spaces, unique among the labels case aside. GitHub emoji codes such as `:warning:` are allowed.",
+          "type": "string",
+          "maxLength": 50,
+          "pattern": "^\\S(.*\\S)?$"
+        },
+        "color": {
+          "title": "Color",
+          "description": "Written `#rrggbb`.",
+          "markdownDescription": "Written `#rrggbb`.",
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "description": {
+          "title": "Description",
+          "description": "Shown on GitHub, followed by a mark of reviewflow.",
+          "markdownDescription": "Shown on GitHub, followed by a mark of reviewflow.",
+          "type": "string",
+          "maxLength": 77
+        }
+      },
+      "required": ["name", "color"],
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "$schema": {
+      "description": "The url of this schema.",
+      "markdownDescription": "The url of this schema.",
+      "type": "string"
+    },
+    "autoAssignToCreator": {
+      "title": "Assign to the author",
+      "description": "Assigns a pull request opened without assignee to its author, except from a fork.",
+      "markdownDescription": "Assigns a pull request opened without assignee to its author, except from a fork.",
+      "type": "boolean",
+      "default": true
+    },
+    "cleanTitle": {
+      "title": "Clean titles",
+      "description": "`true` normalizes the issue reference at the end of a pull request's title (`abc 123` becomes `ABC-123`), `\"conventionalCommit\"` also turns prefixes into conventional commit types (`Feat/` becomes `feat:`), `false` keeps titles as written.",
+      "markdownDescription": "`true` normalizes the issue reference at the end of a pull request's title (`abc 123` becomes `ABC-123`), `\"conventionalCommit\"` also turns prefixes into conventional commit types (`Feat/` becomes `feat:`), `false` keeps titles as written.",
+      "enum": [true, false, "conventionalCommit"],
+      "default": true
+    },
+    "lintPullRequestTitleWithConventionalCommit": {
+      "title": "Lint titles with conventional commit",
+      "description": "A commit status checks that the title of a pull request is a conventional commit: `true` in every repository, `false` in none, a list of repositories in those only.",
+      "markdownDescription": "A commit status checks that the title of a pull request is a conventional commit: `true` in every repository, `false` in none, a list of repositories in those only.",
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/repositoryRef"
+          }
+        }
+      ],
+      "default": false
+    },
+    "requiresReviewRequest": {
+      "title": "Require a review on every pull request",
+      "description": "Every pull request waits in the code review step until approved, even when no review is requested.",
+      "markdownDescription": "Every pull request waits in the code review step until approved, even when no review is requested.",
+      "type": "boolean",
+      "default": false
+    },
+    "approveOnLabel": {
+      "title": "Approve on label",
+      "description": "reviewflow approves a pull request of a rule's repositories as soon as anyone, its author included, adds one of the rule's labels, and requests changes once no rule holds anymore: whoever can add a label is trusted to approve. Each rule approves on its own: one holding is enough.",
+      "markdownDescription": "reviewflow approves a pull request of a rule's repositories as soon as anyone, its author included, adds one of the rule's labels, and requests changes once no rule holds anymore: whoever can add a label is trusted to approve. Each rule approves on its own: one holding is enough.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "labelNames": {
+            "title": "Labels",
+            "description": "Adding any of these labels approves.",
+            "markdownDescription": "Adding any of these labels approves.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "repositories": {
+            "title": "Repositories",
+            "description": "The repositories the rule applies to.",
+            "markdownDescription": "The repositories the rule applies to.",
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/repositoryRef"
+            }
+          },
+          "commitAuthorsTeams": {
+            "title": "Only commits of members of some teams",
+            "description": "The rule then holds only while every commit is authored, and every push made, by a member of these teams. Orgs only.",
+            "markdownDescription": "The rule then holds only while every commit is authored, and every push made, by a member of these teams. Orgs only.",
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/teamRef"
+            }
+          }
+        },
+        "required": ["labelNames", "repositories"],
+        "additionalProperties": false
+      }
+    },
+    "autoApproveLabel": {
+      "title": "Auto-approve label",
+      "description": "The review/auto-approve label makes reviewflow approve a pull request of one of these authors on the default branch, only while it is a single signed commit of theirs changing the allowed files alone, package.json files moving devDependencies within their major: whoever can add the label is trusted to request that approval. Without this option, the label approves the pull requests of bots (GitHub Apps, github-actions[bot] excepted, and the bot accounts) without these conditions.",
+      "markdownDescription": "The review/auto-approve label makes reviewflow approve a pull request of one of these authors on the default branch, only while it is a single signed commit of theirs changing the allowed files alone, package.json files moving devDependencies within their major: whoever can add the label is trusted to request that approval. Without this option, the label approves the pull requests of bots (GitHub Apps, github-actions[bot] excepted, and the bot accounts) without these conditions.",
+      "type": "object",
+      "properties": {
+        "authors": {
+          "title": "Approve the pull requests of these authors",
+          "description": "GitHub accounts, such as renovate[bot].",
+          "markdownDescription": "GitHub accounts, such as renovate[bot].",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/userRef"
+          }
+        },
+        "allowedFiles": {
+          "title": "Allowed files",
+          "description": "Glob patterns of the files the pull request may change. Absent: package.json files and the npm, yarn, pnpm and bun lockfiles.",
+          "markdownDescription": "Glob patterns of the files the pull request may change. Absent: package.json files and the npm, yarn, pnpm and bun lockfiles.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      },
+      "required": ["authors"],
+      "additionalProperties": false
+    },
+    "labels": {
+      "title": "Labels",
+      "description": "reviewflow creates these labels in every repository of the account and keeps their name, color and description: a label changed on GitHub is set back at the next sync of its repository. A change syncs the repositories one at a time. Absent: the stored labels are kept.",
+      "markdownDescription": "reviewflow creates these labels in every repository of the account and keeps their name, color and description: a label changed on GitHub is set back at the next sync of its repository. A change syncs the repositories one at a time. Absent: the stored labels are kept.",
+      "type": "object",
+      "properties": {
+        "roles": {
+          "title": "Labels with a behavior",
+          "description": "The label behind each behavior of reviewflow, by role. Without a role's label, reviewflow does not do what it stands for.",
+          "markdownDescription": "The label behind each behavior of reviewflow, by role. Without a role's label, reviewflow does not do what it stands for.",
+          "type": "object",
+          "properties": {
+            "review/auto-approve": {
+              "title": "Auto-approve",
+              "description": "Added, reviewflow approves the pull request as the auto-approve label option allows.",
+              "markdownDescription": "Added, reviewflow approves the pull request as the auto-approve label option allows.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/labelDefinition"
+                }
+              ]
+            },
+            "checks/in-progress": {
+              "title": "Checks in progress",
+              "description": "reviewflow adds it while checks run.",
+              "markdownDescription": "reviewflow adds it while checks run.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/labelDefinition"
+                }
+              ]
+            },
+            "checks/failed": {
+              "title": "Checks failed",
+              "description": "reviewflow adds it while a check fails.",
+              "markdownDescription": "reviewflow adds it while a check fails.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/labelDefinition"
+                }
+              ]
+            },
+            "checks/passed": {
+              "title": "Checks passed",
+              "description": "reviewflow adds it once every check passed.",
+              "markdownDescription": "reviewflow adds it once every check passed.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/labelDefinition"
+                }
+              ]
+            },
+            "code/needs-review": {
+              "title": "Needs review",
+              "description": "reviewflow adds it while the pull request misses a review.",
+              "markdownDescription": "reviewflow adds it while the pull request misses a review.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/labelDefinition"
+                }
+              ]
+            },
+            "code/review-requested": {
+              "title": "Review requested",
+              "description": "reviewflow adds it while a review is requested.",
+              "markdownDescription": "reviewflow adds it while a review is requested.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/labelDefinition"
+                }
+              ]
+            },
+            "code/changes-requested": {
+              "title": "Changes requested",
+              "description": "reviewflow adds it while changes are requested.",
+              "markdownDescription": "reviewflow adds it while changes are requested.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/labelDefinition"
+                }
+              ]
+            },
+            "code/approved": {
+              "title": "Approved",
+              "description": "reviewflow adds it once the pull request is approved.",
+              "markdownDescription": "reviewflow adds it once the pull request is approved.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/labelDefinition"
+                }
+              ]
+            },
+            "merge/automerge": {
+              "title": "Automerge",
+              "description": "Added, reviewflow merges the pull request once it is ready.",
+              "markdownDescription": "Added, reviewflow merges the pull request once it is ready.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/labelDefinition"
+                }
+              ]
+            },
+            "merge/skip-ci": {
+              "title": "Skip CI",
+              "description": "Added, the automerge commit skips the CI.",
+              "markdownDescription": "Added, the automerge commit skips the CI.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/labelDefinition"
+                }
+              ]
+            },
+            "merge/update-branch": {
+              "title": "Update branch",
+              "description": "Added, reviewflow updates the branch with its base, then removes it.",
+              "markdownDescription": "Added, reviewflow updates the branch with its base, then removes it.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/labelDefinition"
+                }
+              ]
+            },
+            "merge/bypass-progress": {
+              "title": "Bypass progress",
+              "description": "Added, the reviewflow status passes whatever the steps, letting the pull request be merged.",
+              "markdownDescription": "Added, the reviewflow status passes whatever the steps, letting the pull request be merged.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/labelDefinition"
+                }
+              ]
+            },
+            "breaking-changes": {
+              "title": "Breaking changes",
+              "description": "reviewflow adds it when a commit announces a breaking change.",
+              "markdownDescription": "reviewflow adds it when a commit announces a breaking change.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/labelDefinition"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "extra": {
+          "title": "Extra labels",
+          "description": "Labels without behavior, kept in every repository by name: renaming one creates the new label, and the old one stays until it is added to the labels to remove.",
+          "markdownDescription": "Labels without behavior, kept in every repository by name: renaming one creates the new label, and the old one stays until it is added to the labels to remove.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/labelDefinition"
+          }
+        },
+        "toRemove": {
+          "title": "Labels to remove",
+          "description": "reviewflow deletes the labels with these names from every repository, removing them from their issues and pull requests.",
+          "markdownDescription": "reviewflow deletes the labels with these names from every repository, removing them from their issues and pull requests.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "prDefaultOptions": {
+      "title": "Pull request comment",
+      "description": "Whether each option of the reviewflow comment of a new pull request starts checked. Adding the automerge or skip-ci label checks its option whatever its default.",
+      "markdownDescription": "Whether each option of the reviewflow comment of a new pull request starts checked. Adding the automerge or skip-ci label checks its option whatever its default.",
+      "type": "object",
+      "properties": {
+        "autoMerge": {
+          "title": "Automerge",
+          "description": "Merge once ready.",
+          "markdownDescription": "Merge once ready.",
+          "type": "boolean",
+          "default": false
+        },
+        "autoMergeWithSkipCi": {
+          "title": "Skip the CI of the automerge commit",
+          "description": "The merge commit skips the CI.",
+          "markdownDescription": "The merge commit skips the CI.",
+          "type": "boolean",
+          "default": false
+        },
+        "deleteAfterMerge": {
+          "title": "Delete the branch once merged, unless it comes from a fork",
+          "description": "The branch is deleted once merged, unless it comes from a fork.",
+          "markdownDescription": "The branch is deleted once merged, unless it comes from a fork.",
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "ignoredRepositories": {
+      "title": "Ignored repositories",
+      "description": "reviewflow leaves the repositories with these names alone: no label, no status, no comment.",
+      "markdownDescription": "reviewflow leaves the repositories with these names alone: no label, no status, no comment.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/namePatterns"
+        }
+      ],
+      "default": []
+    },
+    "autoReviewers": {
+      "title": "Reviewers",
+      "description": "Requested as reviewers of a pull request opened without any, its author excepted.",
+      "markdownDescription": "Requested as reviewers of a pull request opened without any, its author excepted.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/userRef"
+      },
+      "default": []
+    },
+    "disableAutoMerge": {
+      "title": "Turn automerge off",
+      "description": "reviewflow never merges a pull request, nor turns on GitHub's auto-merge.",
+      "markdownDescription": "reviewflow never merges a pull request, nor turns on GitHub's auto-merge.",
+      "type": "boolean",
+      "default": false
+    },
+    "restrictAutoMergeTo": {
+      "title": "Wait for the approval of some accounts",
+      "description": "Automerge waits for the approval of one of these accounts, requested as reviewers. Their own pull requests need none. Without this option, anyone's approval does.",
+      "markdownDescription": "Automerge waits for the approval of one of these accounts, requested as reviewers. Their own pull requests need none. Without this option, anyone's approval does.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/userRef"
+      }
+    },
+    "autoMergeRenovateWithSkipCi": {
+      "title": "Skip the CI of renovate's automerge",
+      "description": "Renovate adding the automerge label adds the skip-ci label too.",
+      "markdownDescription": "Renovate adding the automerge label adds the skip-ci label too.",
+      "type": "boolean",
+      "default": false
+    },
+    "disableBypassMergeFor": {
+      "title": "Repositories without bypass",
+      "description": "The bypass progress label is removed as soon as it is added in the repositories with these names.",
+      "markdownDescription": "The bypass progress label is removed as soon as it is added in the repositories with these names.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/namePatterns"
+        }
+      ],
+      "default": []
+    },
+    "warnOnForcePushAfterReviewStarted": {
+      "title": "Warn on a force-push after the review started",
+      "description": "Comments this message, mentioning the pusher, when a pull request is force-pushed once its review started.",
+      "markdownDescription": "Comments this message, mentioning the pusher, when a pull request is force-pushed once its review started.",
+      "type": "object",
+      "properties": {
+        "message": {
+          "title": "Message",
+          "description": "The comment, after the mention of the pusher.",
+          "markdownDescription": "The comment, after the mention of the pusher.",
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "repositories": {
+          "title": "Repositories warned",
+          "description": "Name patterns. Absent: every repository.",
+          "markdownDescription": "Name patterns. Absent: every repository.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/namePatterns"
+            }
+          ]
+        }
+      },
+      "required": ["message"],
+      "additionalProperties": false
+    },
+    "checksAllowedToFail": {
+      "title": "Checks allowed to fail",
+      "description": "Checks and statuses with these names do not hold a pull request back when they fail: `codecov/*` covers codecov/patch and codecov/project.",
+      "markdownDescription": "Checks and statuses with these names do not hold a pull request back when they fail: `codecov/*` covers codecov/patch and codecov/project.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/namePatterns"
+        }
+      ],
+      "default": []
+    },
+    "onlyEnforceProgressWhenAutomergeEnabled": {
+      "title": "Enforce the progress only while automerge is on",
+      "description": "The reviewflow status passes whatever the steps while automerge is off: it only holds back a pull request waiting to be merged.",
+      "markdownDescription": "The reviewflow status passes whatever the steps while automerge is off: it only holds back a pull request waiting to be merged.",
+      "type": "boolean",
+      "default": false
+    },
+    "experimentalFeatures": {
+      "title": "Experimental features",
+      "description": "Features that may change or go away.",
+      "markdownDescription": "Features that may change or go away.",
+      "type": "object",
+      "properties": {
+        "conventionalCommitBangBreakingChange": {
+          "title": "Mark breaking changes in conventional commit titles",
+          "description": "A breaking change announced in a commit adds `!` to a conventional commit title, so that a squash merge keeps it.",
+          "markdownDescription": "A breaking change announced in a commit adds `!` to a conventional commit title, so that a squash merge keeps it.",
+          "type": "boolean",
+          "default": false
+        },
+        "autoCloseAbandonedPrs": {
+          "title": "Close abandoned renovate pull requests",
+          "description": "Closes the pull requests renovate titles ` - abandoned`.",
+          "markdownDescription": "Closes the pull requests renovate titles ` - abandoned`.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "botUsers": {
+      "title": "Bot accounts",
+      "description": "Accounts treated as bots, as GitHub Apps are: the auto-approve label approves their pull requests without the auto-approve label option.",
+      "markdownDescription": "Accounts treated as bots, as GitHub Apps are: the auto-approve label approves their pull requests without the auto-approve label option.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/userRef"
+      },
+      "default": []
+    },
+    "trustedApprovalApps": {
+      "title": "Trusted approval apps",
+      "description": "GitHub Apps (`<app-slug>[bot]`) whose approval counts. No other app's approval does, reviewflow's excepted.",
+      "markdownDescription": "GitHub Apps (`<app-slug>[bot]`) whose approval counts. No other app's approval does, reviewflow's excepted.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/userRef"
+      },
+      "default": []
+    },
+    "defaultDmSettings": {
+      "title": "Direct messages",
+      "description": "The Slack direct messages a member gets until they choose in their preferences. By category: a category left out takes its default.",
+      "markdownDescription": "The Slack direct messages a member gets until they choose in their preferences. By category: a category left out takes its default.",
+      "type": "object",
+      "properties": {
+        "pr-checksAndStatuses": {
+          "description": "Your PR has failed checks or statuses",
+          "markdownDescription": "Your PR has failed checks or statuses",
+          "type": "boolean",
+          "default": true
+        },
+        "pr-lifecycle": {
+          "description": "Your PR is closed, merged, reopened",
+          "markdownDescription": "Your PR is closed, merged, reopened",
+          "type": "boolean",
+          "default": true
+        },
+        "pr-lifecycle-follow": {
+          "description": "Someone closed, merged, reopened a PR you're reviewing",
+          "markdownDescription": "Someone closed, merged, reopened a PR you're reviewing",
+          "type": "boolean",
+          "default": true
+        },
+        "pr-review": {
+          "description": "You are assigned to a review, someone reviewed your PR",
+          "markdownDescription": "You are assigned to a review, someone reviewed your PR",
+          "type": "boolean",
+          "default": true
+        },
+        "pr-review-follow": {
+          "description": "Someone reviewed a PR you're also reviewing",
+          "markdownDescription": "Someone reviewed a PR you're also reviewing",
+          "type": "boolean",
+          "default": true
+        },
+        "pr-comment": {
+          "description": "Someone commented on your PR",
+          "markdownDescription": "Someone commented on your PR",
+          "type": "boolean",
+          "default": true
+        },
+        "pr-comment-bots": {
+          "description": "A bot commented on your PR",
+          "markdownDescription": "A bot commented on your PR",
+          "type": "boolean",
+          "default": true
+        },
+        "pr-comment-follow": {
+          "description": "Someone commented on a PR you're reviewing",
+          "markdownDescription": "Someone commented on a PR you're reviewing",
+          "type": "boolean",
+          "default": true
+        },
+        "pr-comment-follow-bots": {
+          "description": "A bot commented on a PR you're reviewing",
+          "markdownDescription": "A bot commented on a PR you're reviewing",
+          "type": "boolean",
+          "default": false
+        },
+        "pr-comment-mention": {
+          "description": "Someone mentioned you in a PR",
+          "markdownDescription": "Someone mentioned you in a PR",
+          "type": "boolean",
+          "default": true
+        },
+        "pr-comment-thread": {
+          "description": "Someone replied to a discussion you're in",
+          "markdownDescription": "Someone replied to a discussion you're in",
+          "type": "boolean",
+          "default": true
+        },
+        "pr-merge-conflicts": {
+          "description": "Your PR has a merge conflict",
+          "markdownDescription": "Your PR has a merge conflict",
+          "type": "boolean",
+          "default": true
+        },
+        "commit-comment": {
+          "description": "Someone commented on your commit",
+          "markdownDescription": "Someone commented on your commit",
+          "type": "boolean",
+          "default": true
+        },
+        "commit-comment-bots": {
+          "description": "A bot commented on your commit",
+          "markdownDescription": "A bot commented on your commit",
+          "type": "boolean",
+          "default": true
+        },
+        "commit-comment-follow": {
+          "description": "Someone commented on a commit you also commented",
+          "markdownDescription": "Someone commented on a commit you also commented",
+          "type": "boolean",
+          "default": true
+        },
+        "commit-comment-follow-bots": {
+          "description": "A bot commented on a commit you also commented",
+          "markdownDescription": "A bot commented on a commit you also commented",
+          "type": "boolean",
+          "default": false
+        },
+        "commit-comment-mention": {
+          "description": "Someone mentioned you in a commit comment",
+          "markdownDescription": "Someone mentioned you in a commit comment",
+          "type": "boolean",
+          "default": true
+        },
+        "issue-comment-mention": {
+          "description": "Someone mentioned you in an issue (not implemented)",
+          "markdownDescription": "Someone mentioned you in an issue (not implemented)",
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "titleTicket": {
+      "title": "Require a ticket at the end of titles",
+      "description": "The title of a pull request ends with a ticket key (letters, a dash, digits: GEN-123) or a marker saying there is none. A commit status reports it, and the ticket is linked in the pull request's comment. Bots' pull requests pass.",
+      "markdownDescription": "The title of a pull request ends with a ticket key (letters, a dash, digits: GEN-123) or a marker saying there is none. A commit status reports it, and the ticket is linked in the pull request's comment. Bots' pull requests pass.",
+      "type": "object",
+      "properties": {
+        "statusName": {
+          "title": "Status name",
+          "description": "The name of the commit status, such as notion-ticket.",
+          "markdownDescription": "The name of the commit status, such as notion-ticket.",
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "toolName": {
+          "title": "Tool",
+          "description": "The ticket tool, shown in the status: Notion, Jira.",
+          "markdownDescription": "The ticket tool, shown in the status: Notion, Jira.",
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "noun": {
+          "title": "What a ticket is called",
+          "description": "What a ticket is called in the tool: ticket, issue.",
+          "markdownDescription": "What a ticket is called in the tool: ticket, issue.",
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "exampleKey": {
+          "title": "Example key",
+          "description": "Shown in the failure: GEN-0000.",
+          "markdownDescription": "Shown in the failure: GEN-0000.",
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "noTicketMarkers": {
+          "title": "Markers of no ticket",
+          "description": "Written at the end of the title instead of a key: `[no ticket]`.",
+          "markdownDescription": "Written at the end of the title instead of a key: `[no ticket]`.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "links": {
+          "title": "Links",
+          "description": "The first link whose key prefix the key starts with is used; an empty prefix matches every key. `{key}` in the URL is replaced by the key. None: the ticket is not linked.",
+          "markdownDescription": "The first link whose key prefix the key starts with is used; an empty prefix matches every key. `{key}` in the URL is replaced by the key. None: the ticket is not linked.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "keyPrefix": {
+                "title": "Key prefix",
+                "description": "Empty: any key.",
+                "markdownDescription": "Empty: any key.",
+                "type": "string"
+              },
+              "url": {
+                "title": "URL",
+                "description": "`{key}` is replaced by the key.",
+                "markdownDescription": "`{key}` is replaced by the key.",
+                "type": "string",
+                "pattern": "\\S"
+              }
+            },
+            "required": ["keyPrefix", "url"],
+            "additionalProperties": false
+          }
+        },
+        "excludedRepositories": {
+          "title": "Repositories without ticket",
+          "description": "Name patterns of the repositories not checked.",
+          "markdownDescription": "Name patterns of the repositories not checked.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/namePatterns"
+            }
+          ]
+        }
+      },
+      "required": ["statusName", "toolName", "noun", "exampleKey"],
+      "additionalProperties": false
+    },
+    "requireDescription": {
+      "title": "Require a description",
+      "description": "A person's pull request whose body holds nothing but headings and comments fails the lint.",
+      "markdownDescription": "A person's pull request whose body holds nothing but headings and comments fails the lint.",
+      "type": "boolean",
+      "default": false
+    },
+    "suggestBranchName": {
+      "title": "Suggest the branch name",
+      "description": "A branch-name status suggests the branch name matching the title, as type/scope/subject: `feat(api): add x` gives feat/api/add-x.",
+      "markdownDescription": "A branch-name status suggests the branch name matching the title, as type/scope/subject: `feat(api): add x` gives feat/api/add-x.",
+      "type": "boolean",
+      "default": false
+    },
+    "allowedBaseBranches": {
+      "title": "Restrict the base branches",
+      "description": "A pull request targeting another branch fails the lint.",
+      "markdownDescription": "A pull request targeting another branch fails the lint.",
+      "type": "object",
+      "properties": {
+        "patterns": {
+          "title": "Allowed base branches",
+          "description": "Name patterns of the branches a pull request may target.",
+          "markdownDescription": "Name patterns of the branches a pull request may target.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/namePatterns"
+            }
+          ]
+        },
+        "helpUrl": {
+          "title": "Help link (optional)",
+          "description": "Linked from the failure, to explain why.",
+          "markdownDescription": "Linked from the failure, to explain why.",
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "required": ["patterns"],
+      "additionalProperties": false
+    }
+  }
+}

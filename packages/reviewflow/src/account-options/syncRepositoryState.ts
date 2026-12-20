@@ -6,6 +6,7 @@ import type {
 import type { AccountOptions } from "@reviewflow/modules";
 import { serializeAccountOptionsFile } from "@reviewflow/modules";
 import type { LabelsSyncsMongoStores } from "../labels-sync/enqueueLabelsSyncs.ts";
+import { accountOptionsSchemaUrl } from "../webappUrl.ts";
 import { AccountOptionsWriteRefusalError } from "./AccountOptionsWriteRefusalError.ts";
 import { accountOptionsStored } from "./accountOptionsStored.ts";
 import { computeGitBlobSha } from "./gitBlobSha.ts";
@@ -153,7 +154,10 @@ export const writeOptionsToSyncRepository = async (
   const unsetOnStored: Record<string, true> = clearDivergence
     ? { "repositorySync.pending": true, "repositorySync.divergence": true }
     : { "repositorySync.pending": true };
-  const content = serializeAccountOptionsFile(options);
+  const content = serializeAccountOptionsFile(
+    options,
+    accountOptionsSchemaUrl(),
+  );
   const blobSha = computeGitBlobSha(content);
 
   if (blobSha === expectedBlobSha) {

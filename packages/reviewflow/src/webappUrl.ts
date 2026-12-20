@@ -1,3 +1,6 @@
+import type { AccountType } from "@reviewflow/core";
+import { ACCOUNT_OPTIONS_SCHEMA_PATH } from "@reviewflow/modules";
+
 /** Base url of the webapp, linked from slack messages and pull request bodies. */
 const baseUrl = (): string =>
   (process.env.REVIEWFLOW_APP_URL || "").replace(/\/+$/, "");
@@ -25,3 +28,15 @@ export const prsUrl = (): string => webappUrl("/prs");
 
 export const orgSettingsUrl = (orgLogin: string): string =>
   webappUrl(`/org/${encodeURIComponent(orgLogin)}`);
+
+export const accountOptionsUrl = (
+  accountType: AccountType,
+  login: string,
+): string =>
+  accountType === "Organization"
+    ? webappUrl(`/org/${encodeURIComponent(login)}/configuration`)
+    : webappUrl("/user");
+
+/** written in `reviewflow.json`, so that editors and readers find its schema */
+export const accountOptionsSchemaUrl = (): string =>
+  webappUrl(ACCOUNT_OPTIONS_SCHEMA_PATH);

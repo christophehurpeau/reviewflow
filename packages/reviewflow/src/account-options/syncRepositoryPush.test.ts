@@ -15,6 +15,7 @@ import {
   defaultAccountOptions,
   serializeAccountOptionsFile,
 } from "@reviewflow/modules";
+import { accountOptionsSchemaUrl } from "../webappUrl.ts";
 import { computeGitBlobSha } from "./gitBlobSha.ts";
 import type {
   PushSender,
@@ -75,7 +76,10 @@ const pushedOptions: AccountOptions = {
   autoApproveLabel: { authors: [{ id: renovateId, login: "renovate[bot]" }] },
   labels: defaultAccountLabels,
 };
-const pushedContent = serializeAccountOptionsFile(pushedOptions);
+const pushedContent = serializeAccountOptionsFile(
+  pushedOptions,
+  accountOptionsSchemaUrl(),
+);
 const pushedBlobSha = computeGitBlobSha(pushedContent);
 
 let stores: TestMongoStores;
@@ -340,7 +344,10 @@ describe("handleSyncRepositoryPush", () => {
   it("applies the file a personal account pushed to its own repository", async () => {
     await stores.accountOptions.insertOne(syncedDocument({}, "User"));
     const userOptions: AccountOptions = { ...storedOptions, cleanTitle: false };
-    const content = serializeAccountOptionsFile(userOptions);
+    const content = serializeAccountOptionsFile(
+      userOptions,
+      accountOptionsSchemaUrl(),
+    );
     const { octokit, getMembershipForUser } = createGithub({
       files: { after: content, main: content },
     });
@@ -460,10 +467,13 @@ describe("handleSyncRepositoryPush", () => {
 
   it("records a divergence for a push received after a later one", async () => {
     await stores.accountOptions.insertOne(syncedDocument());
-    const later = serializeAccountOptionsFile({
-      ...storedOptions,
-      requiresReviewRequest: true,
-    });
+    const later = serializeAccountOptionsFile(
+      {
+        ...storedOptions,
+        requiresReviewRequest: true,
+      },
+      accountOptionsSchemaUrl(),
+    );
     const { octokit, getMembershipForUser } = createGithub({
       headSha: "later",
       files: { after: pushedContent, main: later },
@@ -479,10 +489,13 @@ describe("handleSyncRepositoryPush", () => {
   });
 
   it("records no divergence for a stale push when the later file was already applied", async () => {
-    const later = serializeAccountOptionsFile({
-      ...storedOptions,
-      requiresReviewRequest: true,
-    });
+    const later = serializeAccountOptionsFile(
+      {
+        ...storedOptions,
+        requiresReviewRequest: true,
+      },
+      accountOptionsSchemaUrl(),
+    );
     await stores.accountOptions.insertOne(
       syncedDocument({ blobSha: computeGitBlobSha(later) }),
     );
@@ -651,7 +664,10 @@ describe("handleSyncRepositoryPush", () => {
       },
       labels: defaultAccountLabels,
     };
-    const resolvedContent = serializeAccountOptionsFile(resolved);
+    const resolvedContent = serializeAccountOptionsFile(
+      resolved,
+      accountOptionsSchemaUrl(),
+    );
     expect(createOrUpdateFileContents).toHaveBeenCalledWith(
       expect.objectContaining({
         content: Buffer.from(resolvedContent).toString("base64"),
@@ -691,7 +707,10 @@ describe("handleSyncRepositoryPush", () => {
         authors: [{ id: renovateId, login: "renovate[bot]" }],
       },
     };
-    const resolvedContent = serializeAccountOptionsFile(resolved);
+    const resolvedContent = serializeAccountOptionsFile(
+      resolved,
+      accountOptionsSchemaUrl(),
+    );
     expect(createOrUpdateFileContents).toHaveBeenCalledWith(
       expect.objectContaining({
         content: Buffer.from(resolvedContent).toString("base64"),

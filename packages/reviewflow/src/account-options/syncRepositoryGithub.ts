@@ -43,6 +43,7 @@ export interface AccountOptionsOctokit {
           commit: { sha?: string };
         };
       }>;
+      getReadme: (params: RepositoryParams) => Promise<unknown>;
       listCommits: (
         params: RepositoryParams & {
           sha: string;
@@ -267,4 +268,60 @@ export const commitOptionsFile = async (
     }
     throw error;
   }
+};
+
+const README_PATH = "README.md";
+/** beside a readme of the account's own, which the bot leaves alone */
+const OPTIONS_README_PATH = "reviewflow.md";
+const README_COMMIT_MESSAGE = "docs: explain the reviewflow options";
+
+const resolvesToFalseOnNotFound = (
+  request: Promise<unknown>,
+): Promise<boolean> =>
+  request.then(
+    () => true,
+    (error: unknown) => {
+      if (isNotFound(error)) return false;
+      throw error;
+    },
+  );
+
+/** `undefined`: the repository has a readme and a `reviewflow.md` already */
+const readReadmePathToCreate = async (
+  octokit: AccountOptionsOctokit,
+  repository: SyncRepositoryOnGithub,
+): Promise<string | undefined> => {
+  const hasReadme = await resolvesToFalseOnNotFound(
+    octokit.rest.repos.getReadme(toParams(repository)),
+  );
+  if (!hasReadme) return README_PATH;
+  const hasOptionsReadme = await resolvesToFalseOnNotFound(
+    octokit.rest.repos.getContent({
+      ...toParams(repository),
+      path: OPTIONS_README_PATH,
+      ref: repository.defaultBranch,
+    }),
+  );
+  return hasOptionsReadme ? undefined : OPTIONS_README_PATH;
+};
+
+/**
+ * Commits `content`, which links the documentation of the options, as
+ * `README.md` when the repository has no readme, or else as `reviewflow.md`.
+ * An existing file is never replaced.
+ */
+export const commitSyncRepositoryReadme = async (
+  octokit: AccountOptionsOctokit,
+  repository: SyncRepositoryOnGithub,
+  content: string,
+): Promise<void> => {
+  const path = await readReadmePathToCreate(octokit, repository);
+  if (!path) return;
+  await octokit.rest.repos.createOrUpdateFileContents({
+    ...toParams(repository),
+    path,
+    message: README_COMMIT_MESSAGE,
+    content: Buffer.from(content).toString("base64"),
+    branch: repository.defaultBranch,
+  });
 };

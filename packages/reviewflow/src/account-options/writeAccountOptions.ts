@@ -6,15 +6,19 @@ import type {
 import type { AccountOptions } from "@reviewflow/modules";
 import {
   defaultAccountOptions,
+  renderSyncRepositoryReadme,
   serializeAccountOptionsFile,
 } from "@reviewflow/modules";
+import { Logger } from "nightingale-logger";
 import { reloadAccountOptions } from "../context/accountContexts.ts";
+import { accountOptionsSchemaUrl, accountOptionsUrl } from "../webappUrl.ts";
 import { AccountOptionsWriteRefusalError } from "./AccountOptionsWriteRefusalError.ts";
 import { withAccountOptionsLock } from "./accountOptionsLock.ts";
 import { accountOptionsStored } from "./accountOptionsStored.ts";
 import { computeGitBlobSha } from "./gitBlobSha.ts";
 import {
   commitOptionsFile,
+  commitSyncRepositoryReadme,
   readOptionsFileBlobSha,
   readOptionsFileCommitSha,
   readSyncRepository,
@@ -29,6 +33,8 @@ import {
   settlePendingWrite,
   writeOptionsToSyncRepository,
 } from "./syncRepositoryState.ts";
+
+const logger = new Logger("reviewflow:writeAccountOptions");
 
 const refuseDivergence = (document: DocumentWithActiveSync): void => {
   const { divergence } = document.repositorySync;
@@ -96,6 +102,8 @@ export interface EnableRepositorySyncParams extends AccountOptionsWriteContext {
  * the file if there is one (git history keeps it), then syncs with it. A
  * protected default branch refuses it at once. No `pending` is stored: the
  * sync starts only once committed, and enabling again overwrites the file.
+ * A readme linking the documentation of the options follows, unless there is
+ * one already: the sync works without it, so failing to commit it is logged.
  */
 export const enableRepositorySync = (
   params: EnableRepositorySyncParams,
@@ -140,7 +148,10 @@ export const enableRepositorySync = (
         changedBy,
       }));
 
-    const content = serializeAccountOptionsFile(document.options);
+    const content = serializeAccountOptionsFile(
+      document.options,
+      accountOptionsSchemaUrl(),
+    );
     const blobSha = computeGitBlobSha(content);
     const fileBlobSha = await readOptionsFileBlobSha(octokit, repository);
 
@@ -177,6 +188,21 @@ export const enableRepositorySync = (
       },
     });
     await reloadAccountOptions(accountId);
+
+    await commitSyncRepositoryReadme(
+      octokit,
+      repository,
+      renderSyncRepositoryReadme({
+        accountLogin: repository.owner,
+        optionsUrl: accountOptionsUrl(accountType, repository.owner),
+      }),
+    ).catch((error: unknown) => {
+      logger.warn("could not commit the readme of the sync repository", {
+        accountId,
+        repositoryId: repository.id,
+        error,
+      });
+    });
   });
 
 /** stops the sync; the file stays in the repository */

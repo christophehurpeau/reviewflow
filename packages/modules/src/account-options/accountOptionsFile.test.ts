@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { Ajv } from "ajv";
 import type { AccountLabels } from "./AccountLabels.ts";
 import { defaultAccountLabels } from "./AccountLabels.ts";
 import type { AccountOptions } from "./AccountOptions.ts";
@@ -13,6 +14,7 @@ import {
   serializeAccountOptionsFile,
   userRefsInFile,
 } from "./accountOptionsFile.ts";
+import { createAccountOptionsSchema } from "./accountOptionsSchema.ts";
 
 const aquastats = { id: 360_665_669, name: "aquastats" };
 const devs = { id: 9_061_546, name: "devs" };
@@ -39,6 +41,8 @@ const labels: AccountLabels = {
   extra: [{ name: "bug", color: "#d44148" }],
   toRemove: ["old"],
 };
+
+const schemaUrl = "https://reviewflow.example/reviewflow.schema.json";
 
 const fullOptions: AccountOptions = {
   autoAssignToCreator: true,
@@ -116,8 +120,21 @@ describe("parseAccountOptionsFile", () => {
 
   test("reads back what the serializer writes", () => {
     expect(
-      parseFile(JSON.parse(serializeAccountOptionsFile(fullOptions))),
+      parseFile(
+        JSON.parse(serializeAccountOptionsFile(fullOptions, schemaUrl)),
+      ),
     ).toEqual(fullOptions);
+  });
+
+  test("ignores the url of the schema", () => {
+    expect(parseFile({ $schema: schemaUrl })).toEqual(defaultFile);
+  });
+
+  test("refuses a url of the schema that is not a string", () => {
+    expect(parseAccountOptionsFile('{ "$schema": 1 }')).toEqual({
+      valid: false,
+      reason: "`$schema` must be a string",
+    });
   });
 
   test("refuses content that is not JSON", () => {
@@ -307,7 +324,8 @@ describe("parseAccountOptionsFile", () => {
 
 describe("serializeAccountOptionsFile", () => {
   test("writes ids next to names, every key in the order of the model", () => {
-    expect(serializeAccountOptionsFile(fullOptions)).toBe(`{
+    expect(serializeAccountOptionsFile(fullOptions, schemaUrl)).toBe(`{
+  "$schema": "https://reviewflow.example/reviewflow.schema.json",
   "autoAssignToCreator": true,
   "cleanTitle": "conventionalCommit",
   "lintPullRequestTitleWithConventionalCommit": [
@@ -460,8 +478,8 @@ describe("serializeAccountOptionsFile", () => {
 
   test("leaves out the options that are not set", () => {
     expect(
-      JSON.parse(serializeAccountOptionsFile(defaultAccountOptions)),
-    ).toEqual(defaultAccountOptions);
+      JSON.parse(serializeAccountOptionsFile(defaultAccountOptions, schemaUrl)),
+    ).toEqual({ $schema: schemaUrl, ...defaultAccountOptions });
   });
 });
 
@@ -639,5 +657,34 @@ describe("resolveAccountOptionsFile", () => {
       resolved: false,
       reason,
     });
+  });
+});
+
+describe("the schema of the file", () => {
+  const ajv = new Ajv({ strict: true, allowUnionTypes: true });
+  // VS Code's keyword, rendering the description as markdown
+  ajv.addKeyword("markdownDescription");
+  const validate = ajv.compile(createAccountOptionsSchema("reviewflow"));
+
+  test.each([
+    ["the defaults", defaultAccountOptions],
+    ["every option", fullOptions],
+  ])("accepts what the serializer writes for %s", (_, options) => {
+    const file: unknown = JSON.parse(
+      serializeAccountOptionsFile(options, schemaUrl),
+    );
+    expect(validate(file), JSON.stringify(validate.errors)).toBe(true);
+  });
+
+  test.each([
+    ["an unknown key", { unknown: true }],
+    ["a wrong type", { cleanTitle: "yes" }],
+    ["a ref without its name", { autoReviewers: [{ id: 1 }] }],
+    ["a malformed color", { labels: { extra: [{ name: "a", color: "red" }] } }],
+    ["an unknown label role", { labels: { roles: { unknown: {} } } }],
+    ["an unknown message category", { defaultDmSettings: { unknown: true } }],
+  ])("refuses %s, as the parser does", (_, file) => {
+    expect(parseAccountOptionsFile(JSON.stringify(file)).valid).toBe(false);
+    expect(validate(file)).toBe(false);
   });
 });

@@ -16,8 +16,10 @@ import type { AccountOptions } from "@reviewflow/modules";
 import {
   defaultAccountLabels,
   defaultAccountOptions,
+  renderSyncRepositoryReadme,
   serializeAccountOptionsFile,
 } from "@reviewflow/modules";
+import { accountOptionsSchemaUrl, accountOptionsUrl } from "../webappUrl.ts";
 import { computeGitBlobSha } from "./gitBlobSha.ts";
 import type { AccountOptionsOctokit } from "./syncRepositoryGithub.ts";
 
@@ -88,7 +90,10 @@ const newOptions: AccountOptions = {
   requiresReviewRequest: true,
 };
 
-const newContent = serializeAccountOptionsFile(newOptions);
+const newContent = serializeAccountOptionsFile(
+  newOptions,
+  accountOptionsSchemaUrl(),
+);
 const newBlobSha = computeGitBlobSha(newContent);
 
 const unsyncedDocument = (options = previousOptions) => ({
@@ -126,6 +131,10 @@ interface FakeGithubOptions {
   fileBlobSha?: string | null;
   commitError?: { status: number; message: string };
   onCommit?: () => Promise<void>;
+  /** whether the repository has a readme */
+  readme?: boolean;
+  /** whether the repository has a `reviewflow.md` */
+  optionsReadme?: boolean;
 }
 
 const createGithub = ({
@@ -133,6 +142,8 @@ const createGithub = ({
   fileBlobSha = "stored-blob",
   commitError,
   onCommit,
+  readme = true,
+  optionsReadme = true,
 }: FakeGithubOptions = {}) => {
   const get = vi.fn(() =>
     repository === null
@@ -149,13 +160,26 @@ const createGithub = ({
           },
         }),
   );
-  const getContent = vi.fn(() => {
+  const getContent = vi.fn(({ path }: { path: string }) => {
+    if (path === "reviewflow.md") {
+      return optionsReadme
+        ? Promise.resolve({ data: { type: "file", sha: "readme-blob" } })
+        : Promise.reject(notFound());
+    }
     if (fileBlobSha === null) return Promise.reject(notFound());
     if (fileBlobSha === "directory") return Promise.resolve({ data: [] });
     return Promise.resolve({ data: { type: "file", sha: fileBlobSha } });
   });
+  const getReadme = vi.fn(() =>
+    readme
+      ? Promise.resolve({ data: { path: "README.md" } })
+      : Promise.reject(notFound()),
+  );
   const createOrUpdateFileContents = vi.fn(
-    async ({ content }: { content: string }) => {
+    async ({ path, content }: { path: string; content: string }) => {
+      if (path !== "reviewflow.json") {
+        return { data: { content: null, commit: { sha: "readme-commit" } } };
+      }
       await onCommit?.();
       if (commitError) {
         throw Object.assign(new Error(commitError.message), {
@@ -177,11 +201,24 @@ const createGithub = ({
   );
   const octokit = {
     rest: {
-      repos: { get, getContent, createOrUpdateFileContents, listCommits },
+      repos: {
+        get,
+        getContent,
+        getReadme,
+        createOrUpdateFileContents,
+        listCommits,
+      },
       users: { getByUsername: vi.fn() },
     },
   } as unknown as AccountOptionsOctokit;
-  return { octokit, get, getContent, createOrUpdateFileContents, listCommits };
+  return {
+    octokit,
+    get,
+    getContent,
+    getReadme,
+    createOrUpdateFileContents,
+    listCommits,
+  };
 };
 
 const save = (octokit: AccountOptionsOctokit, options = newOptions) =>
@@ -549,6 +586,61 @@ describe("enableRepositorySync", () => {
       commitSha: "file-commit",
       syncedAt: expect.any(Date),
     });
+  });
+
+  it("commits a README.md linking the docs when the repository has none", async () => {
+    await stores.accountOptions.insertOne(unsyncedDocument(newOptions));
+    const { octokit, createOrUpdateFileContents } = createGithub({
+      fileBlobSha: newBlobSha,
+      readme: false,
+    });
+
+    await enable(octokit);
+
+    expect(createOrUpdateFileContents).toHaveBeenCalledTimes(1);
+    expect(createOrUpdateFileContents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: "README.md",
+        branch: "main",
+        content: Buffer.from(
+          renderSyncRepositoryReadme({
+            accountLogin: "acme",
+            optionsUrl: accountOptionsUrl("Organization", "acme"),
+          }),
+        ).toString("base64"),
+      }),
+    );
+    expect(createOrUpdateFileContents).toHaveBeenCalledWith(
+      expect.not.objectContaining({ sha: expect.anything() }),
+    );
+  });
+
+  it("commits reviewflow.md beside a readme of the account's own", async () => {
+    await stores.accountOptions.insertOne(unsyncedDocument(newOptions));
+    const { octokit, createOrUpdateFileContents } = createGithub({
+      fileBlobSha: newBlobSha,
+      optionsReadme: false,
+    });
+
+    await enable(octokit);
+
+    expect(createOrUpdateFileContents).toHaveBeenCalledTimes(1);
+    expect(createOrUpdateFileContents).toHaveBeenCalledWith(
+      expect.objectContaining({ path: "reviewflow.md" }),
+    );
+  });
+
+  it("syncs even when the readme cannot be committed", async () => {
+    await stores.accountOptions.insertOne(unsyncedDocument(newOptions));
+    const { octokit, getReadme } = createGithub({ fileBlobSha: newBlobSha });
+    getReadme.mockRejectedValueOnce(
+      Object.assign(new Error("Server Error"), { status: 500 }),
+    );
+
+    await enable(octokit);
+
+    const stored = await storedDocument();
+    expect(stored?.repositorySync?.commitSha).toBe("file-commit");
   });
 
   it("stores the default options of an account without document", async () => {

@@ -14,28 +14,7 @@ import type { ControlProps } from "./AccountOptionsFields.tsx";
 import { CheckboxField } from "./AccountOptionsFields.tsx";
 import { ListItemTextField } from "./ListItemTextField.tsx";
 import { emptyTicketLink } from "./accountOptionsForm.ts";
-import {
-  allowedBaseBranchesDescription,
-  autoCloseAbandonedPrsDescription,
-  autoMergeRenovateWithSkipCiDescription,
-  autoReviewersDescription,
-  botUsersDescription,
-  checksAllowedToFailDescription,
-  conventionalCommitBangDescription,
-  defaultDmSettingsDescription,
-  disableAutoMergeDescription,
-  disableBypassMergeForDescription,
-  forcePushWarningDescription,
-  ignoredRepositoriesDescription,
-  namePatternDescription,
-  onlyEnforceProgressDescription,
-  requireDescriptionDescription,
-  restrictAutoMergeToDescription,
-  suggestBranchNameDescription,
-  ticketLinksDescription,
-  titleTicketDescription,
-  trustedApprovalAppsDescription,
-} from "./optionDescriptions.ts";
+import { optionDocs } from "./optionDescriptions.ts";
 
 type StringListName =
   | "allowedBaseBranchPatterns"
@@ -107,7 +86,7 @@ function PatternsField({
       control={control}
       name={name}
       label={label}
-      details={namePatternDescription}
+      details={optionDocs.namePattern}
       addLabel="Add a pattern"
       placeholder={placeholder}
       requiredMessage="Write the pattern."
@@ -153,11 +132,13 @@ export function IgnoredRepositoriesFields({
 }: ControlProps): ReactNode {
   return (
     <View className="gap-sm">
-      <Description>{ignoredRepositoriesDescription}</Description>
+      <Description>
+        {optionDocs.options.ignoredRepositories.description}
+      </Description>
       <PatternsField
         control={control}
         name="ignoredRepositories"
-        label="Ignored repositories"
+        label={optionDocs.options.ignoredRepositories.title}
         placeholder="infra-*"
       />
     </View>
@@ -184,41 +165,56 @@ export function AutomergeFields({ control }: ControlProps): ReactNode {
         <CheckboxField
           control={control}
           name="disableAutoMerge"
-          label="Turn automerge off"
+          label={optionDocs.options.disableAutoMerge.title}
         />
-        <Description>{disableAutoMergeDescription}</Description>
+        <Description>
+          {optionDocs.options.disableAutoMerge.description}
+        </Description>
       </View>
       <View className="gap-xxs">
         <CheckboxField
           control={control}
           name="restrictAutoMergeToEnabled"
-          label="Wait for the approval of some accounts"
+          label={optionDocs.options.restrictAutoMergeTo.title}
         />
-        <Description>{restrictAutoMergeToDescription}</Description>
+        <Description>
+          {optionDocs.options.restrictAutoMergeTo.description}
+        </Description>
         <RestrictAutoMergeToField control={control} />
       </View>
       <View className="gap-xxs">
         <CheckboxField
           control={control}
           name="autoMergeRenovateWithSkipCi"
-          label="Skip the CI of renovate's automerge"
+          label={optionDocs.options.autoMergeRenovateWithSkipCi.title}
         />
-        <Description>{autoMergeRenovateWithSkipCiDescription}</Description>
+        <Description>
+          {optionDocs.options.autoMergeRenovateWithSkipCi.description}
+        </Description>
       </View>
       <View className="gap-xxs">
         <CheckboxField
           control={control}
           name="onlyEnforceProgressWhenAutomergeEnabled"
-          label="Enforce the progress only while automerge is on"
+          label={
+            optionDocs.options.onlyEnforceProgressWhenAutomergeEnabled.title
+          }
         />
-        <Description>{onlyEnforceProgressDescription}</Description>
+        <Description>
+          {
+            optionDocs.options.onlyEnforceProgressWhenAutomergeEnabled
+              .description
+          }
+        </Description>
       </View>
       <View className="gap-xxs">
-        <Description>{disableBypassMergeForDescription}</Description>
+        <Description>
+          {optionDocs.options.disableBypassMergeFor.description}
+        </Description>
         <PatternsField
           control={control}
           name="disableBypassMergeFor"
-          label="Repositories without bypass"
+          label={optionDocs.options.disableBypassMergeFor.title}
           placeholder="shared-*"
         />
       </View>
@@ -238,7 +234,7 @@ function ForcePushWarningRepositoriesField({
     <PatternsField
       control={control}
       name="forcePushWarningRepositoryPatterns"
-      label="Repositories warned"
+      label={optionDocs.warnOnForcePushAfterReviewStarted.repositories.title}
       placeholder="kitt"
     />
   );
@@ -252,7 +248,7 @@ function ForcePushWarningFields({ control }: ControlProps): ReactNode {
       <FormField
         control={control}
         name="forcePushWarningMessage"
-        label="Message"
+        label={optionDocs.warnOnForcePushAfterReviewStarted.message.title}
         validate={(message: string) =>
           message.trim() ? undefined : "Write the message."
         }
@@ -294,11 +290,13 @@ export function ReviewsFields({ control }: ControlProps): ReactNode {
   return (
     <View className="gap-m">
       <View className="gap-xxs">
-        <Description>{autoReviewersDescription}</Description>
+        <Description>
+          {optionDocs.options.autoReviewers.description}
+        </Description>
         <LoginsField
           control={control}
           name="autoReviewers"
-          label="Reviewers"
+          label={optionDocs.options.autoReviewers.title}
           placeholder="octocat"
         />
       </View>
@@ -306,9 +304,11 @@ export function ReviewsFields({ control }: ControlProps): ReactNode {
         <CheckboxField
           control={control}
           name="forcePushWarningEnabled"
-          label="Warn on a force-push after the review started"
+          label={optionDocs.options.warnOnForcePushAfterReviewStarted.title}
         />
-        <Description>{forcePushWarningDescription}</Description>
+        <Description>
+          {optionDocs.options.warnOnForcePushAfterReviewStarted.description}
+        </Description>
         <ForcePushWarningFields control={control} />
       </View>
     </View>
@@ -318,11 +318,13 @@ export function ReviewsFields({ control }: ControlProps): ReactNode {
 export function ChecksFields({ control }: ControlProps): ReactNode {
   return (
     <View className="gap-sm">
-      <Description>{checksAllowedToFailDescription}</Description>
+      <Description>
+        {optionDocs.options.checksAllowedToFail.description}
+      </Description>
       <PatternsField
         control={control}
         name="checksAllowedToFail"
-        label="Checks allowed to fail"
+        label={optionDocs.options.checksAllowedToFail.title}
         placeholder="codecov/*"
       />
     </View>
@@ -333,20 +335,22 @@ export function BotsFields({ control }: ControlProps): ReactNode {
   return (
     <View className="gap-m">
       <View className="gap-xxs">
-        <Description>{botUsersDescription}</Description>
+        <Description>{optionDocs.options.botUsers.description}</Description>
         <LoginsField
           control={control}
           name="botUsers"
-          label="Bot accounts"
+          label={optionDocs.options.botUsers.title}
           placeholder="my-machine-user"
         />
       </View>
       <View className="gap-xxs">
-        <Description>{trustedApprovalAppsDescription}</Description>
+        <Description>
+          {optionDocs.options.trustedApprovalApps.description}
+        </Description>
         <LoginsField
           control={control}
           name="trustedApprovalApps"
-          label="Trusted approval apps"
+          label={optionDocs.options.trustedApprovalApps.title}
           placeholder="my-app[bot]"
         />
       </View>
@@ -363,17 +367,27 @@ export function ExperimentalFeaturesFields({
         <CheckboxField
           control={control}
           name="experimentalFeatures.conventionalCommitBangBreakingChange"
-          label="Mark breaking changes in conventional commit titles"
+          label={
+            optionDocs.experimentalFeatures.conventionalCommitBangBreakingChange
+              .title
+          }
         />
-        <Description>{conventionalCommitBangDescription}</Description>
+        <Description>
+          {
+            optionDocs.experimentalFeatures.conventionalCommitBangBreakingChange
+              .description
+          }
+        </Description>
       </View>
       <View className="gap-xxs">
         <CheckboxField
           control={control}
           name="experimentalFeatures.autoCloseAbandonedPrs"
-          label="Close abandoned renovate pull requests"
+          label={optionDocs.experimentalFeatures.autoCloseAbandonedPrs.title}
         />
-        <Description>{autoCloseAbandonedPrsDescription}</Description>
+        <Description>
+          {optionDocs.experimentalFeatures.autoCloseAbandonedPrs.description}
+        </Description>
       </View>
     </View>
   );
@@ -382,7 +396,9 @@ export function ExperimentalFeaturesFields({
 export function DefaultDmSettingsFields({ control }: ControlProps): ReactNode {
   return (
     <View className="gap-sm">
-      <Description>{defaultDmSettingsDescription}</Description>
+      <Description>
+        {optionDocs.options.defaultDmSettings.description}
+      </Description>
       {dmMessageCategories.map((category) => (
         <CheckboxField
           key={category}
@@ -454,7 +470,7 @@ function TitleTicketFields({ control }: ControlProps): ReactNode {
           <TextField
             control={control}
             name="titleTicket.toolName"
-            label="Tool"
+            label={optionDocs.titleTicket.toolName.title}
             placeholder="Jira"
           />
         </View>
@@ -462,7 +478,7 @@ function TitleTicketFields({ control }: ControlProps): ReactNode {
           <TextField
             control={control}
             name="titleTicket.noun"
-            label="What a ticket is called"
+            label={optionDocs.titleTicket.noun.title}
             placeholder="issue"
           />
         </View>
@@ -472,7 +488,7 @@ function TitleTicketFields({ control }: ControlProps): ReactNode {
           <TextField
             control={control}
             name="titleTicket.exampleKey"
-            label="Example key"
+            label={optionDocs.titleTicket.exampleKey.title}
             placeholder="PROJ-0000"
           />
         </View>
@@ -480,7 +496,7 @@ function TitleTicketFields({ control }: ControlProps): ReactNode {
           <TextField
             control={control}
             name="titleTicket.statusName"
-            label="Status name"
+            label={optionDocs.titleTicket.statusName.title}
             placeholder="jira-issue"
           />
         </View>
@@ -488,7 +504,7 @@ function TitleTicketFields({ control }: ControlProps): ReactNode {
       <StringListField
         control={control}
         name="titleTicket.noTicketMarkers"
-        label="Markers of no ticket"
+        label={optionDocs.titleTicket.noTicketMarkers.title}
         details="Written at the end of the title instead of a key."
         addLabel="Add a marker"
         placeholder="[no ticket]"
@@ -497,8 +513,8 @@ function TitleTicketFields({ control }: ControlProps): ReactNode {
       <FormFieldArray
         control={control}
         name="titleTicket.links"
-        label="Links"
-        details={ticketLinksDescription}
+        label={optionDocs.titleTicket.links.title}
+        details={optionDocs.titleTicket.links.description}
         emptyValue={emptyTicketLink}
         addLabel="Add a link"
         render={({ name, label }) => (
@@ -507,7 +523,7 @@ function TitleTicketFields({ control }: ControlProps): ReactNode {
               <TextField
                 control={control}
                 name={`${name}.keyPrefix`}
-                label="Key prefix"
+                label={optionDocs.ticketLink.keyPrefix.title}
                 placeholder="PROJ-"
                 required={false}
               />
@@ -516,7 +532,7 @@ function TitleTicketFields({ control }: ControlProps): ReactNode {
               <TextField
                 control={control}
                 name={`${name}.url`}
-                label="URL"
+                label={optionDocs.ticketLink.url.title}
                 placeholder="https://example.atlassian.net/browse/{key}"
               />
             </View>
@@ -526,7 +542,7 @@ function TitleTicketFields({ control }: ControlProps): ReactNode {
       <PatternsField
         control={control}
         name="titleTicket.excludedRepositories"
-        label="Repositories without ticket"
+        label={optionDocs.titleTicket.excludedRepositories.title}
         placeholder="sandbox-*"
       />
     </>
@@ -541,13 +557,13 @@ function AllowedBaseBranchesFields({ control }: ControlProps): ReactNode {
       <PatternsField
         control={control}
         name="allowedBaseBranchPatterns"
-        label="Allowed base branches"
+        label={optionDocs.allowedBaseBranches.patterns.title}
         placeholder="main"
       />
       <TextField
         control={control}
         name="allowedBaseBranchesHelpUrl"
-        label="Help link (optional)"
+        label={optionDocs.allowedBaseBranches.helpUrl.title}
         placeholder="https://example.com/why-target-main"
         required={false}
       />
@@ -562,34 +578,40 @@ export function PrLintFields({ control }: ControlProps): ReactNode {
         <CheckboxField
           control={control}
           name="titleTicketEnabled"
-          label="Require a ticket at the end of titles"
+          label={optionDocs.options.titleTicket.title}
         />
-        <Description>{titleTicketDescription}</Description>
+        <Description>{optionDocs.options.titleTicket.description}</Description>
         <TitleTicketFields control={control} />
       </View>
       <View className="gap-xxs">
         <CheckboxField
           control={control}
           name="requireDescription"
-          label="Require a description"
+          label={optionDocs.options.requireDescription.title}
         />
-        <Description>{requireDescriptionDescription}</Description>
+        <Description>
+          {optionDocs.options.requireDescription.description}
+        </Description>
       </View>
       <View className="gap-xxs">
         <CheckboxField
           control={control}
           name="suggestBranchName"
-          label="Suggest the branch name"
+          label={optionDocs.options.suggestBranchName.title}
         />
-        <Description>{suggestBranchNameDescription}</Description>
+        <Description>
+          {optionDocs.options.suggestBranchName.description}
+        </Description>
       </View>
       <View className="gap-xs">
         <CheckboxField
           control={control}
           name="allowedBaseBranchesEnabled"
-          label="Restrict the base branches"
+          label={optionDocs.options.allowedBaseBranches.title}
         />
-        <Description>{allowedBaseBranchesDescription}</Description>
+        <Description>
+          {optionDocs.options.allowedBaseBranches.description}
+        </Description>
         <AllowedBaseBranchesFields control={control} />
       </View>
     </View>
