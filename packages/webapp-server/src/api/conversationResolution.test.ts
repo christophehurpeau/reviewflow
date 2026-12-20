@@ -48,6 +48,15 @@ describe("conversationResolutionRequired", () => {
     ).toBeNull();
   });
 
+  it("is unknown while the settings were read from an empty repository", () => {
+    expect(
+      conversationResolutionRequired(
+        { defaultBranch: null, defaultBranchProtectionRules: null },
+        null,
+      ),
+    ).toBeNull();
+  });
+
   it("is unknown before the bot read the settings", () => {
     expect(conversationResolutionRequired(undefined, "main")).toBeNull();
     expect(

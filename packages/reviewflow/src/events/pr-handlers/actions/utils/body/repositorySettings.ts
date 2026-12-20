@@ -7,14 +7,13 @@ export function createRepositorySettings({
   repository,
   rulesets,
 }: RepositorySettingsQueryResult): RepositorySettings {
+  const defaultBranch = repository.defaultBranchRef?.name ?? null;
   const defaultBranchProtectionRules =
     repository.branchProtectionRules.nodes.find((node) =>
-      node.matchingRefs.nodes.some(
-        ({ name }) => name === repository.defaultBranchRef.name,
-      ),
+      node.matchingRefs.nodes.some(({ name }) => name === defaultBranch),
     );
   return {
-    defaultBranch: repository.defaultBranchRef.name,
+    defaultBranch,
     deleteBranchOnMerge: repository.deleteBranchOnMerge,
     allowAutoMerge: repository.autoMergeAllowed,
     allowRebaseMerge: repository.rebaseMergeAllowed,

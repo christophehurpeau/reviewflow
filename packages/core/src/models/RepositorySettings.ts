@@ -2,9 +2,10 @@ export interface RepositorySettingsQueryResult {
   repository: {
     autoMergeAllowed: boolean;
     deleteBranchOnMerge: boolean;
+    /** null for an empty repository, which has no branch yet */
     defaultBranchRef: {
       name: string;
-    };
+    } | null;
     mergeCommitAllowed: boolean;
     rebaseMergeAllowed: boolean;
     squashMergeAllowed: boolean;
@@ -24,7 +25,8 @@ export interface RepositorySettingsQueryResult {
 }
 
 export interface RepositorySettings {
-  defaultBranch: string;
+  /** null for an empty repository, which has no branch yet */
+  defaultBranch: string | null;
   deleteBranchOnMerge?: boolean;
   allowAutoMerge?: boolean;
   allowRebaseMerge?: boolean;

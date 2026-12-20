@@ -32,6 +32,7 @@ import reviewSubmittedHandler from "./events/pr-handlers/reviewSubmitted.ts";
 import reviewThreadsTracking from "./events/pr-handlers/reviewThreadsTracking.ts";
 import status from "./events/pr-handlers/status.ts";
 import synchronizeHandler from "./events/pr-handlers/synchronize.ts";
+import defaultBranchCreated from "./events/repository-handlers/defaultBranchCreated.ts";
 import protectionChanged from "./events/repository-handlers/protectionChanged.ts";
 import repoArchivedOrUnarchived from "./events/repository-handlers/repoArchivedOrUnarchived.ts";
 import repoCreated from "./events/repository-handlers/repoCreated.ts";
@@ -79,6 +80,7 @@ export default function initApp(app: Probot, appContext: AppContext): void {
   /* https://docs.github.com/en/developers/webhooks-and-events/webhooks/webhook-events-and-payloads#push */
   pushHandler(app, appContext);
   pushInvalidatesMergeable(app, appContext);
+  defaultBranchCreated(app, appContext);
   syncRepositoryPushed(app, appContext);
 
   // Commit

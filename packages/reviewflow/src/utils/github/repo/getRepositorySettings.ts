@@ -133,12 +133,13 @@ export const fetchRepositorySettings = async (
   const { repository } = await octokit.graphql<
     Pick<RepositorySettingsQueryResult, "repository">
   >(repositorySettingsQuery, { owner, repo });
-  const requiresConversationResolution =
-    await fetchRulesetsRequireConversationResolution(
-      octokit,
-      { owner, repo, branch: repository.defaultBranchRef.name },
-      log,
-    );
+  const requiresConversationResolution = repository.defaultBranchRef
+    ? await fetchRulesetsRequireConversationResolution(
+        octokit,
+        { owner, repo, branch: repository.defaultBranchRef.name },
+        log,
+      )
+    : false;
   return { repository, rulesets: { requiresConversationResolution } };
 };
 

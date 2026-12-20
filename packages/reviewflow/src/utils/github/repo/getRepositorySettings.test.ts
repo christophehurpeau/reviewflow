@@ -7,19 +7,23 @@ interface ClassicRule {
   requiresConversationResolution: boolean;
 }
 
+interface CreateOctokitOptions {
+  classicRules?: ClassicRule[];
+  defaultBranchRef?: { name: string } | null;
+  getBranchRules: RepositorySettingsOctokit["rest"]["repos"]["getBranchRules"];
+}
+
 const createOctokit = ({
   classicRules = [],
+  defaultBranchRef = { name: "main" },
   getBranchRules,
-}: {
-  classicRules?: ClassicRule[];
-  getBranchRules: RepositorySettingsOctokit["rest"]["repos"]["getBranchRules"];
-}): RepositorySettingsOctokit => ({
+}: CreateOctokitOptions): RepositorySettingsOctokit => ({
   graphql: vi.fn(() =>
     Promise.resolve({
       repository: {
         autoMergeAllowed: true,
         deleteBranchOnMerge: true,
-        defaultBranchRef: { name: "main" },
+        defaultBranchRef,
         mergeCommitAllowed: true,
         rebaseMergeAllowed: true,
         squashMergeAllowed: true,
@@ -131,5 +135,18 @@ describe("fetchRepositorySettings conversation resolution", (): void => {
     });
 
     expect(await requiresConversationResolution(octokit)).toBe(true);
+  });
+
+  test("an empty repository has no default branch and reads no branch rules", async () => {
+    const getBranchRules = vi.fn(noRules);
+    const octokit = createOctokit({ defaultBranchRef: null, getBranchRules });
+
+    const settings = createRepositorySettings(
+      await fetchRepositorySettings(octokit, { owner: "o", repo: "r" }),
+    );
+
+    expect(settings.defaultBranch).toBeNull();
+    expect(settings.defaultBranchProtectionRules).toBeNull();
+    expect(getBranchRules).not.toHaveBeenCalled();
   });
 });
