@@ -45,7 +45,7 @@ export const rateLimitReserveRatio = 0.5;
 
 export const maxAttempts = 5;
 
-const suspendedRetryMs = 60 * 60_000;
+export const suspendedRetryMs = 60 * 60_000;
 
 const isNotFound = (error: unknown): boolean =>
   typeof error === "object" &&
@@ -59,15 +59,15 @@ const nullIfNotFound = <T>(promise: Promise<T>): Promise<T | null> =>
     throw error;
   });
 
-type InstallationState = "current" | "gone" | "suspended";
+export type InstallationState = "current" | "gone" | "suspended";
 
 /**
  * An account with no document yet is current: the first event of an
  * installation may come before it is stored.
  */
-const readInstallationState = async (
-  mongoStores: MongoStores,
-  job: RepositoryImport,
+export const readInstallationState = async (
+  mongoStores: Pick<MongoStores, "orgs" | "users">,
+  job: Pick<RepositoryImport, "account" | "installationId">,
 ): Promise<InstallationState> => {
   const account =
     job.account.type === "Organization"
@@ -87,7 +87,8 @@ const readInstallationState = async (
   return "current";
 };
 
-const readRateLimitResumeAt = async (
+/** `null` while the installation's rate limit is over the reserve */
+export const readRateLimitResumeAt = async (
   octokit: InstallationOctokit,
 ): Promise<Date | null> => {
   const { data } = await octokit.rest.rateLimit.get();
@@ -116,7 +117,7 @@ const deleteJob = (
  * By id: the name the job was given with may have been renamed since. `null`
  * when the installation no longer reaches it.
  */
-const fetchRepository = async (
+export const fetchRepository = async (
   octokit: InstallationOctokit,
   repositoryId: number,
 ): Promise<ImportedRepository | null> => {

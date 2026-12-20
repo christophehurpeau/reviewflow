@@ -15,6 +15,7 @@ import type { AppContext } from "./context/AppContext.ts";
 import { healthRouter } from "./healthRouter.ts";
 import initApp from "./initApp.ts";
 import internalApiRouter from "./internalApi.ts";
+import { createLabelsSyncWorker } from "./labels-sync/createLabelsSyncWorker.ts";
 import { createRepositoryImportWorker } from "./repository-import/createRepositoryImportWorker.ts";
 import { createSlackHomeWorker } from "./slack/home.ts";
 import { createStoreRelayServer } from "./storeRelay.ts";
@@ -58,6 +59,7 @@ const probot = createProbot({
 await probot.ready();
 
 const slackHome = createSlackHomeWorker(mongoStores, probot.log);
+const labelsSyncWorker = createLabelsSyncWorker(probot, mongoStores);
 const repositoryImportWorker = createRepositoryImportWorker(
   probot,
   mongoStores,
@@ -90,6 +92,7 @@ const server = expressApp.listen(port, () => {
     probot.auth(id).then((octokit) => octokit.rest),
   );
   repositoryImportWorker.start(appContext);
+  labelsSyncWorker.start(appContext);
 });
 
 const internalApiServer = internalApiApp.listen(
@@ -129,6 +132,7 @@ await smeeClient?.start();
 const gracefulExit = function gracefulExit(): void {
   smeeClient?.stop().catch(console.error);
   repositoryImportWorker.stop();
+  labelsSyncWorker.stop();
   server.close();
   storeRelayServer?.close();
   internalApiServer.close();

@@ -7,8 +7,8 @@ import type { AppContext } from "./AppContext.ts";
 import {
   getExistingAccountContext,
   obtainAccountContext,
-  reloadAccountOptions,
 } from "./accountContext.ts";
+import { reloadAccountOptions } from "./accountContexts.ts";
 
 const storedOrgLogins = new Map<number, string>();
 

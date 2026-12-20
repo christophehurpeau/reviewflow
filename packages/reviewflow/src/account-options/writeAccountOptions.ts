@@ -8,9 +8,10 @@ import {
   defaultAccountOptions,
   serializeAccountOptionsFile,
 } from "@reviewflow/modules";
-import { reloadAccountOptions } from "../context/accountContext.ts";
+import { reloadAccountOptions } from "../context/accountContexts.ts";
 import { AccountOptionsWriteRefusalError } from "./AccountOptionsWriteRefusalError.ts";
 import { withAccountOptionsLock } from "./accountOptionsLock.ts";
+import { accountOptionsStored } from "./accountOptionsStored.ts";
 import { computeGitBlobSha } from "./gitBlobSha.ts";
 import {
   commitOptionsFile,
@@ -77,7 +78,11 @@ export const saveAccountOptions = (
       });
     }
 
-    await reloadAccountOptions(accountId);
+    await accountOptionsStored(
+      mongoStores,
+      accountId,
+      document?.options.labels ?? defaultAccountOptions.labels,
+    );
   });
 
 export interface EnableRepositorySyncParams extends AccountOptionsWriteContext {
@@ -225,5 +230,5 @@ export const overwriteSyncRepository = (
       expectedBlobSha: fileBlobSha,
       clearDivergence: true,
     });
-    await reloadAccountOptions(accountId);
+    await accountOptionsStored(mongoStores, accountId, document.options.labels);
   });

@@ -27,6 +27,7 @@ const deleteAccountRepositoriesData = async (
   // transfer are removed too
   await Promise.all([
     mongoStores.repositoryImports.deleteMany({ "account.id": accountId }),
+    mongoStores.labelsSyncs.deleteMany({ "account.id": accountId }),
     mongoStores.prs.deleteMany({ "account.id": accountId }),
     mongoStores.labels.deleteMany({ "account.id": accountId }),
     mongoStores.repositories.deleteMany({ "account.id": accountId }),

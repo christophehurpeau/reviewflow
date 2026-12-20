@@ -39,6 +39,7 @@ describe("installation", (): void => {
   const upsertUser = vi.fn(() => Promise.resolve({ _id: userAccount.id }));
   const deleteManyOrgMembers = vi.fn(() => Promise.resolve());
   const deleteManyRepositoryImports = vi.fn(() => Promise.resolve());
+  const deleteManyLabelsSyncs = vi.fn(() => Promise.resolve());
   const enqueueRepositoryImports = vi.fn(() => Promise.resolve());
 
   const receive = (payload: ProbotEvent<"installation">["payload"]) =>
@@ -62,6 +63,7 @@ describe("installation", (): void => {
         prs: { deleteMany: deleteManyPrs },
         labels: { deleteMany: deleteManyLabels },
         repositoryImports: { deleteMany: deleteManyRepositoryImports },
+        labelsSyncs: { deleteMany: deleteManyLabelsSyncs },
       },
       { repositoryImports: { enqueue: enqueueRepositoryImports } },
     );
@@ -82,6 +84,9 @@ describe("installation", (): void => {
     expect(deleteManyPrs).toHaveBeenCalledWith({ "account.id": account.id });
     expect(deleteManyLabels).toHaveBeenCalledWith({ "account.id": account.id });
     expect(deleteManyRepositories).toHaveBeenCalledWith({
+      "account.id": account.id,
+    });
+    expect(deleteManyLabelsSyncs).toHaveBeenCalledWith({
       "account.id": account.id,
     });
     expect(deleteManyRepositoryImports).toHaveBeenCalledWith({

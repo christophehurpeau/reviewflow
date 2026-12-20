@@ -29,6 +29,7 @@ describe("installation repositories removed", (): void => {
   const deleteManyLabels = vi.fn(() => Promise.resolve());
   const deleteManyRepositories = vi.fn(() => Promise.resolve());
   const deleteManyRepositoryImports = vi.fn(() => Promise.resolve());
+  const deleteManyLabelsSyncs = vi.fn(() => Promise.resolve());
   const countPrs = vi.fn(() => Promise.resolve(0));
   const scheduleUpdateOrg = vi.fn(() => Promise.resolve());
   const org = { _id: 64_312_233, login: "reviewflow", status: "active" };
@@ -42,6 +43,7 @@ describe("installation repositories removed", (): void => {
         labels: { deleteMany: deleteManyLabels },
         repositories: { deleteMany: deleteManyRepositories },
         repositoryImports: { deleteMany: deleteManyRepositoryImports },
+        labelsSyncs: { deleteMany: deleteManyLabelsSyncs },
       },
       { slackHome: { scheduleUpdateOrg } },
     );
@@ -65,6 +67,8 @@ describe("installation repositories removed", (): void => {
     expect(deleteManyRepositories).toHaveBeenCalledWith({ _id: 43 });
     expect(deleteManyRepositoryImports).toHaveBeenCalledWith({ _id: 42 });
     expect(deleteManyRepositoryImports).toHaveBeenCalledWith({ _id: 43 });
+    expect(deleteManyLabelsSyncs).toHaveBeenCalledWith({ _id: 42 });
+    expect(deleteManyLabelsSyncs).toHaveBeenCalledWith({ _id: 43 });
   });
 
   test("leaves the slack homes alone when no open pull request was removed", async (): Promise<void> => {

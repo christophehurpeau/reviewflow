@@ -5,7 +5,9 @@ import type {
 } from "@reviewflow/core";
 import type { AccountOptions } from "@reviewflow/modules";
 import { serializeAccountOptionsFile } from "@reviewflow/modules";
+import type { LabelsSyncsMongoStores } from "../labels-sync/enqueueLabelsSyncs.ts";
 import { AccountOptionsWriteRefusalError } from "./AccountOptionsWriteRefusalError.ts";
+import { accountOptionsStored } from "./accountOptionsStored.ts";
 import { computeGitBlobSha } from "./gitBlobSha.ts";
 import type {
   AccountOptionsOctokit,
@@ -27,7 +29,7 @@ export interface DocumentWithActiveSync extends AccountOptionsDocument {
 }
 
 export interface AccountOptionsWriteContext {
-  mongoStores: Pick<MongoStores, "accountOptions" | "repositories">;
+  mongoStores: LabelsSyncsMongoStores;
   octokit: AccountOptionsOctokit;
   accountId: number;
 }
@@ -106,16 +108,21 @@ export const settlePendingWrite = async (
   const commitSha =
     (await readOptionsFileCommitSha(octokit, repository)) ??
     document.repositorySync.commitSha;
-  return (await mongoStores.accountOptions.partialUpdateByKey(accountId, {
-    $set: {
-      options: pending.options,
-      changedBy: pending.changedBy,
-      "repositorySync.blobSha": pending.blobSha,
-      "repositorySync.commitSha": commitSha,
-      "repositorySync.syncedAt": new Date(),
+  const settled = (await mongoStores.accountOptions.partialUpdateByKey(
+    accountId,
+    {
+      $set: {
+        options: pending.options,
+        changedBy: pending.changedBy,
+        "repositorySync.blobSha": pending.blobSha,
+        "repositorySync.commitSha": commitSha,
+        "repositorySync.syncedAt": new Date(),
+      },
+      $unset: { "repositorySync.pending": true },
     },
-    $unset: { "repositorySync.pending": true },
-  })) as DocumentWithActiveSync;
+  )) as DocumentWithActiveSync;
+  await accountOptionsStored(mongoStores, accountId, document.options.labels);
+  return settled;
 };
 
 interface WriteOptionsToSyncRepositoryParams {

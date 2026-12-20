@@ -104,6 +104,7 @@ export const initializeProbotApp = async (
     userDmSettings,
     accountOptions,
     repositoryImports,
+    labelsSyncs,
   }: Partial<any> = {},
   appContextOverrides: Partial<any> = {},
 ): Promise<Probot> => {
@@ -228,6 +229,10 @@ export const initializeProbotApp = async (
     repositoryImports: {
       deleteMany: () => Promise.resolve(),
       ...repositoryImports,
+    },
+    labelsSyncs: {
+      deleteMany: () => Promise.resolve(),
+      ...labelsSyncs,
     },
   };
 

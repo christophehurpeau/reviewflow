@@ -17,7 +17,10 @@ export const deleteRepositoryData = async ({
   mongoStores,
   repositoryId,
 }: DeleteRepositoryDataOptions): Promise<{ hadOpenPrs: boolean }> => {
-  await mongoStores.repositoryImports.deleteMany({ _id: repositoryId });
+  await Promise.all([
+    mongoStores.repositoryImports.deleteMany({ _id: repositoryId }),
+    mongoStores.labelsSyncs.deleteMany({ _id: repositoryId }),
+  ]);
   // first: it awaits an in-flight context init, which would otherwise insert the
   // repository document back after the delete below
   await deleteRepoContext(repositoryId);

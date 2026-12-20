@@ -21,14 +21,14 @@ import type {
 } from "./syncRepositoryPush.ts";
 import type { SyncRepositoryPushOctokit } from "./syncRepositoryPushGithub.ts";
 
-vi.mock("../context/accountContext.ts", () => ({
+vi.mock("../context/accountContexts.ts", () => ({
   reloadAccountOptions: vi.fn(() => Promise.resolve()),
 }));
 
 // the test setup loads the app, which already evaluated the real account
 // context: only fresh copies import the mock
 vi.resetModules();
-const { reloadAccountOptions } = await import("../context/accountContext.ts");
+const { reloadAccountOptions } = await import("../context/accountContexts.ts");
 const { createTestMongoStores } = await import("@reviewflow/core/tests");
 const { disableSyncsWithRepository, handleSyncRepositoryPush } =
   await import("./syncRepositoryPush.ts");

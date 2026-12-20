@@ -407,6 +407,18 @@ export interface RepositoryImport extends MongoBaseModel<number> {
 }
 
 /**
+ * A repository whose labels the bot brings in line with the labels of its
+ * account, changed since. Run a repository at a time, paced per installation,
+ * and resumed from this document after a restart.
+ */
+export interface LabelsSync extends MongoBaseModel<number> {
+  installationId: number;
+  account: AccountEmbed;
+  attempts: number;
+  nextAttemptAt: Date;
+}
+
+/**
  * Store the webapp subscribes to: writes going through it notify the liwi
  * resources subscriptions, so a screen updates without a refetch.
  */
@@ -432,6 +444,7 @@ export interface MongoStores {
   authSessions: MongoSubscribeStore<AuthSession>;
   accountOptions: MongoSubscribeStore<AccountOptionsDocument>;
   repositoryImports: MongoStore<RepositoryImport>;
+  labelsSyncs: MongoStore<LabelsSync>;
   // prEvents: MongoStore<PrEventsModel>;
 }
 
@@ -638,6 +651,13 @@ export default function init(): InitializedMongoStores {
     },
   );
 
+  const labelsSyncs = new MongoStore<LabelsSync>(connection, "labelsSyncs");
+  const labelsSyncsReady = labelsSyncs.collection.then(async (coll) => {
+    await coll.createIndex({ nextAttemptAt: 1 });
+    await coll.createIndex({ installationId: 1 });
+    await coll.createIndex({ "account.id": 1 });
+  });
+
   const personalTokens = new MongoStore<PersonalToken>(
     connection,
     "personalTokens",
@@ -673,6 +693,7 @@ export default function init(): InitializedMongoStores {
     labelsReady,
     installationsEventsReady,
     repositoryImportsReady,
+    labelsSyncsReady,
     personalTokensReady,
     authSessionsReady,
     accountOptionsReady,
@@ -695,6 +716,7 @@ export default function init(): InitializedMongoStores {
     prs: createMongoSubscribeStore(prs),
     installationsEvents,
     repositoryImports,
+    labelsSyncs,
     personalTokens: createMongoSubscribeStore(personalTokens),
     authSessions: createMongoSubscribeStore(authSessions),
     accountOptions: createMongoSubscribeStore(accountOptions),

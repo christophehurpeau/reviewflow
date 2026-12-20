@@ -21,14 +21,14 @@ import {
 import { computeGitBlobSha } from "./gitBlobSha.ts";
 import type { AccountOptionsOctokit } from "./syncRepositoryGithub.ts";
 
-vi.mock("../context/accountContext.ts", () => ({
+vi.mock("../context/accountContexts.ts", () => ({
   reloadAccountOptions: vi.fn(() => Promise.resolve()),
 }));
 
 // the test setup loads the app, which already evaluated the real account
 // context: only fresh copies import the mock
 vi.resetModules();
-const { reloadAccountOptions } = await import("../context/accountContext.ts");
+const { reloadAccountOptions } = await import("../context/accountContexts.ts");
 const { createTestMongoStores } = await import("@reviewflow/core/tests");
 const {
   enableRepositorySync,
@@ -55,6 +55,8 @@ beforeEach(async () => {
   await Promise.all([
     stores.accountOptions.deleteMany({}),
     stores.db.collection("repositories").deleteMany({}),
+    stores.orgs.deleteMany({}),
+    stores.labelsSyncs.deleteMany({}),
   ]);
   await stores.repositories.insertOne({
     _id: repositoryId,
@@ -208,6 +210,28 @@ describe("saveAccountOptions", () => {
     });
     expect(createOrUpdateFileContents).not.toHaveBeenCalled();
     expect(reloadAccountOptions).toHaveBeenCalledWith(accountId);
+  });
+
+  it("syncs the repositories of the account with the labels it changed", async () => {
+    await stores.orgs.insertOne({
+      _id: accountId,
+      login: "acme",
+      installationId: 7,
+      status: "active",
+    } as any);
+    await stores.accountOptions.insertOne(unsyncedDocument());
+    const { octokit } = createGithub();
+
+    await save(octokit, newOptions);
+    expect(await stores.labelsSyncs.findAll({})).toEqual([]);
+
+    await save(octokit, {
+      ...newOptions,
+      labels: { roles: {}, extra: [], toRemove: [] },
+    });
+    expect(await stores.labelsSyncs.findAll({})).toEqual([
+      expect.objectContaining({ _id: repositoryId, installationId: 7 }),
+    ]);
   });
 
   it("stores the options without committing when the sync is disabled", async () => {

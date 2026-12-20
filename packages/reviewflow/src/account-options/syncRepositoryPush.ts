@@ -15,11 +15,12 @@ import {
   parseAccountOptionsFile,
   resolveAccountOptionsFile,
 } from "@reviewflow/modules";
-import { reloadAccountOptions } from "../context/accountContext.ts";
+import type { LabelsSyncsMongoStores } from "../labels-sync/enqueueLabelsSyncs.ts";
 import { checkIfIsThisBot } from "../utils/github/isBotUser.ts";
 import { readOrgMemberRole } from "../utils/github/readOrgMemberRole.ts";
 import { AccountOptionsWriteRefusalError } from "./AccountOptionsWriteRefusalError.ts";
 import { withAccountOptionsLock } from "./accountOptionsLock.ts";
+import { accountOptionsStored } from "./accountOptionsStored.ts";
 import type { SyncRepositoryOnGithub } from "./syncRepositoryGithub.ts";
 import {
   isNotFound,
@@ -47,10 +48,8 @@ import {
   writeOptionsToSyncRepository,
 } from "./syncRepositoryState.ts";
 
-type SyncRepositoryStores = Pick<
-  MongoStores,
-  "accountOptions" | "repositories" | "orgTeams"
->;
+type SyncRepositoryStores = LabelsSyncsMongoStores &
+  Pick<MongoStores, "orgTeams">;
 
 export interface PushSender {
   id: number;
@@ -440,7 +439,7 @@ const applyPushToAccount = async (
       "repositorySync.divergence": true,
     },
   });
-  await reloadAccountOptions(accountId);
+  await accountOptionsStored(mongoStores, accountId, document.options.labels);
 
   if (pushed.hasResolvedNames) {
     await writeResolvedIdsBack(context, {

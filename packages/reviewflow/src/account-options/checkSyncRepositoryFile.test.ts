@@ -13,7 +13,7 @@ import { defaultAccountLabels } from "@reviewflow/modules";
 import type { AccountOptions } from "@reviewflow/modules";
 import type { AccountOptionsOctokit } from "./syncRepositoryGithub.ts";
 
-vi.mock("../context/accountContext.ts", () => ({
+vi.mock("../context/accountContexts.ts", () => ({
   reloadAccountOptions: vi.fn(() => Promise.resolve()),
 }));
 

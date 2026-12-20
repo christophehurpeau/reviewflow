@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { AccountInfo } from "@reviewflow/core";
 import { defaultAccountOptions } from "@reviewflow/modules";
 import type { AppContext } from "./AppContext.ts";
-import { deleteRepoContext, obtainRepoContext } from "./repoContext.ts";
+import {
+  deleteRepoContext,
+  obtainRepoContext,
+  syncRepoContextLabels,
+} from "./repoContext.ts";
 import { voidTeamSlack } from "./slack/voidTeamSlack.ts";
 
 vi.mock("./slack/initTeamSlack", () => ({
@@ -161,5 +165,31 @@ describe("obtainRepoContext", () => {
 
     expect(beforeTransfer.accountEmbed.id).toBe(previousOwner.id);
     expect(afterTransfer.accountEmbed.id).toBe(newOwner.id);
+  });
+
+  test("syncs the labels of a built context in place, keeping it", async () => {
+    const built = await obtainRepoContext(
+      appContext,
+      createEvent(previousOwner),
+    );
+    expect(built.labels).toEqual({});
+    built.options = {
+      ...built.options,
+      labels: {
+        roles: { "code/approved": { name: "approved", color: "#238636" } },
+        extra: [],
+        toRemove: [],
+      },
+    };
+
+    await syncRepoContextLabels(appContext, createEvent(previousOwner));
+
+    expect(
+      await obtainRepoContext(appContext, createEvent(previousOwner)),
+    ).toBe(built);
+    expect(built.labels["code/approved"]).toMatchObject({ name: "approved" });
+    expect(built.protectedLabelIds).toEqual([
+      built.labels["code/approved"]?.id,
+    ]);
   });
 });

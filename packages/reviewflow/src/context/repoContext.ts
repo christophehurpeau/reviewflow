@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from "node:util";
 import type { EmitterWebhookEventName } from "@octokit/webhooks";
 import type {
   BasicUser,
@@ -32,13 +31,8 @@ import { getRepositorySettings } from "../utils/github/repo/getRepositorySetting
 import type { AppContext } from "./AppContext.ts";
 import type { AccountContext } from "./accountContext.ts";
 import { obtainAccountContext } from "./accountContext.ts";
-import type {
-  InitRepoLabelsResult,
-  LabelResponse,
-  LabelsRecord,
-} from "./initRepoLabels.ts";
-import { initRepoLabels, toLabelRoles } from "./initRepoLabels.ts";
-import { syncRepositoryLabels } from "./syncRepositoryLabels.ts";
+import type { LabelResponse, LabelsRecord } from "./initRepoLabels.ts";
+import { syncRepoLabels, toProtectedLabelIds } from "./syncRepoLabels.ts";
 
 export interface LockedMergePr {
   id: number;
@@ -261,43 +255,18 @@ async function initRepoContext<
     });
   };
 
-  const emptyLabelsResult: InitRepoLabelsResult = {
-    labelsRecord: {},
-    allLabels: [],
-  };
-
   const repository = await findOrCreateRepository();
-  const { labelsRecord: repoLabels, allLabels } = shouldIgnore
-    ? emptyLabelsResult
-    : await initRepoLabels(context, {
-        labels: accountContext.options.labels,
+  const repoLabels: LabelsRecord = shouldIgnore
+    ? {}
+    : await syncRepoLabels({
+        appContext,
+        context,
+        account: accountContext.accountEmbed,
+        repo: { id, name },
         storedLabelRoles: repository.labelRoles,
+        labels: accountContext.options.labels,
       });
-
-  if (!shouldIgnore) {
-    await syncRepositoryLabels({
-      mongoStores: appContext.mongoStores,
-      account: accountContext.accountEmbed,
-      repo: { id, name },
-      labels: allLabels,
-    });
-    const labelRoles = toLabelRoles(repoLabels);
-    if (!isDeepStrictEqual(labelRoles, repository.labelRoles ?? {})) {
-      await appContext.mongoStores.repositories.partialUpdateByKey(
-        id,
-        { $set: { labelRoles } },
-        undefined,
-        { touchUpdated: false },
-      );
-    }
-  }
-
-  const protectedLabelIds = [
-    repoLabels["code/needs-review"]?.id,
-    repoLabels["code/review-requested"]?.id,
-    repoLabels["code/changes-requested"]?.id,
-    repoLabels["code/approved"]?.id,
-  ].filter((labelId) => labelId !== undefined);
+  const protectedLabelIds = toProtectedLabelIds(repoLabels);
 
   // const updateStatusCheck = (context, reviewGroup, statusInfo) => {};
 
@@ -522,4 +491,36 @@ export const deleteRepoContext = async (
   if (existingPromise) await existingPromise.catch(() => undefined);
   repoContextsPromise.delete(repositoryId);
   repoContexts.delete(repositoryId);
+};
+
+/**
+ * Brings the labels of the repository in line with its account's: those of
+ * its built context, which keeps the rest of its state, or of the context
+ * built for it.
+ */
+export const syncRepoContextLabels = async <T extends EventsWithRepository>(
+  appContext: AppContext,
+  context: ProbotEvent<T>,
+): Promise<void> => {
+  const { id, name, owner } = context.payload.repository;
+  const existingRepoContext = repoContexts.get(id);
+  if (existingRepoContext?.accountEmbed.id !== owner!.id) {
+    await obtainRepoContext(appContext, context);
+    return;
+  }
+  if (existingRepoContext.shouldIgnore) return;
+
+  const repository = await appContext.mongoStores.repositories.findByKey(id);
+  const labels = await syncRepoLabels({
+    appContext,
+    context,
+    account: existingRepoContext.accountEmbed,
+    repo: { id, name },
+    storedLabelRoles: repository?.labelRoles,
+    labels: existingRepoContext.options.labels,
+  });
+  Object.assign(existingRepoContext, {
+    labels,
+    protectedLabelIds: toProtectedLabelIds(labels),
+  });
 };

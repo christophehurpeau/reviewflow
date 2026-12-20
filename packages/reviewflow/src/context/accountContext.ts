@@ -15,6 +15,7 @@ import { Lock } from "lock";
 import type { EventsWithOrganisation } from "../events/account-handlers/utils/createHandlerOrgChange";
 import type { ProbotEvent } from "../events/probot-types";
 import type { AppContext } from "./AppContext.ts";
+import { accountContexts, accountContextsPromise } from "./accountContexts.ts";
 import { getOrCreateAccount } from "./getOrCreateAccount.ts";
 import type { EventsWithRepository } from "./repoContext.ts";
 import type { TeamSlack } from "./slack/initTeamSlack.ts";
@@ -200,11 +201,6 @@ const initAccountContext = async <
   return accountContext;
 };
 
-// keyed by the immutable account id: a login can be renamed, then registered
-// by another account
-const accountContextsPromise = new Map<number, Promise<AccountContext>>();
-const accountContexts = new Map<number, AccountContext>();
-
 export const getExistingAccountContext = (
   accountInfo: AccountInfo,
 ): Promise<AccountContext> | null => {
@@ -224,26 +220,6 @@ export const getExistingAccountContext = (
 export const deleteAccountContext = (accountId: number): void => {
   accountContextsPromise.delete(accountId);
   accountContexts.delete(accountId);
-};
-
-/**
- * Makes the account's context, and the repo contexts inheriting it, read the
- * options stored since it was built. A context still initialising may have
- * read them before they were stored: it reads them again once built. Without
- * a context, the next one reads them anyway.
- */
-export const reloadAccountOptions = async (
-  accountId: number,
-): Promise<void> => {
-  const builtAccountContext = accountContexts.get(accountId);
-  if (builtAccountContext) {
-    await builtAccountContext.reloadOptions();
-    return;
-  }
-  const initialisingAccountContext = await accountContextsPromise
-    .get(accountId)
-    ?.catch(() => undefined);
-  await initialisingAccountContext?.reloadOptions();
 };
 
 export const obtainAccountContext = <
