@@ -214,7 +214,9 @@ function OptionsCard({
       submitErrorToMessage={submitErrorToMessage}
       defaultValues={toAccountOptionsFormValues(summary.options)}
       render={({ control }) => (
-        <View className="gap-l">
+        // pb: the modal's opaque sticky footer follows the body with no gap
+        // and would cut the shadow of the last button (Add a rule)
+        <View className="gap-l pb-xs">
           {blockedText ? (
             <WarningMessage variant="flat">{blockedText}</WarningMessage>
           ) : null}

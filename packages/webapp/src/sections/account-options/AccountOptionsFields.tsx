@@ -4,7 +4,6 @@ import {
   Checkbox,
   FormField,
   FormFieldArray,
-  InputText,
   Radio,
   RadioGroup,
   Text,
@@ -13,6 +12,7 @@ import {
 import type { ReactNode } from "react";
 import type { Control } from "react-hook-form";
 import { Controller, useWatch } from "react-hook-form";
+import { ListItemTextField } from "./ListItemTextField.tsx";
 import { RefsPicker } from "./RefsPicker.tsx";
 import type { AccountOptionsFormValues } from "./accountOptionsForm.ts";
 import { emptyApproveOnLabelRule } from "./accountOptionsForm.ts";
@@ -289,8 +289,11 @@ function ApproveOnLabelRuleFields({
   teams,
 }: ApproveOnLabelRuleFieldsProps): ReactNode {
   return (
-    <Box className="lowered gap-sm rounded-md p-m">
-      <Text className="font-body-bold">{label}</Text>
+    <Box
+      role="group"
+      aria-label={label}
+      className="lowered gap-sm rounded-md p-m"
+    >
       <FormFieldArray
         control={control}
         name={`${name}.labelNames`}
@@ -299,24 +302,12 @@ function ApproveOnLabelRuleFields({
         minSize={1}
         addLabel="Add a label"
         render={({ name: labelName, label: labelLabel }) => (
-          <FormField
+          <ListItemTextField
             control={control}
             name={labelName}
             label={labelLabel}
-            required="Name the label."
-            render={({ field, labelId, describedBy, invalid, required }) => (
-              <InputText
-                ref={field.ref}
-                value={field.value}
-                aria-labelledby={labelId}
-                aria-describedby={describedBy}
-                aria-required={required}
-                invalid={invalid}
-                placeholder="risk: low"
-                onChangeText={field.onChange}
-                onBlur={field.onBlur}
-              />
-            )}
+            requiredMessage="Name the label."
+            placeholder="risk: low"
           />
         )}
       />
@@ -402,24 +393,12 @@ function AllowedFilesFields({ control }: ControlProps): ReactNode {
           minSize={1}
           addLabel="Add a pattern"
           render={({ name, label }) => (
-            <FormField
+            <ListItemTextField
               control={control}
               name={name}
               label={label}
-              required="Write the pattern."
-              render={({ field, labelId, describedBy, invalid, required }) => (
-                <InputText
-                  ref={field.ref}
-                  value={field.value}
-                  aria-labelledby={labelId}
-                  aria-describedby={describedBy}
-                  aria-required={required}
-                  invalid={invalid}
-                  placeholder="**/package.json"
-                  onChangeText={field.onChange}
-                  onBlur={field.onBlur}
-                />
-              )}
+              requiredMessage="Write the pattern."
+              placeholder="**/package.json"
             />
           )}
         />
@@ -450,30 +429,12 @@ export function AutoApproveLabelFields({ control }: ControlProps): ReactNode {
             minSize={1}
             addLabel="Add an author"
             render={({ name, label }) => (
-              <FormField
+              <ListItemTextField
                 control={control}
                 name={name}
                 label={label}
-                required="Write the login."
-                render={({
-                  field,
-                  labelId,
-                  describedBy,
-                  invalid,
-                  required,
-                }) => (
-                  <InputText
-                    ref={field.ref}
-                    value={field.value}
-                    aria-labelledby={labelId}
-                    aria-describedby={describedBy}
-                    aria-required={required}
-                    invalid={invalid}
-                    placeholder="renovate[bot]"
-                    onChangeText={field.onChange}
-                    onBlur={field.onBlur}
-                  />
-                )}
+                requiredMessage="Write the login."
+                placeholder="renovate[bot]"
               />
             )}
           />
