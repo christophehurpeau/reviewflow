@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
+import { useCallback } from "react";
 import { useResource } from "react-liwi";
 import { RepositoryScreen } from "#/sections/repositories/RepositoryScreen.tsx";
 import { useAuthenticatedUser } from "#/services/AuthenticatedUserProvider.tsx";
@@ -17,10 +18,21 @@ export default function UserRepositoryPage(): ReactNode {
     [user.id, repo],
   );
 
+  // stable: the labels are read again whenever it changes
+  const loadLabels = useCallback(
+    (repositoryId: number) =>
+      repositoriesService.operations.getRepositoryLabels({
+        accountId: user.id,
+        repositoryId,
+      }),
+    [repositoriesService, user.id],
+  );
+
   return (
     <RepositoryScreen
       repositoryName={repo}
       repository={repository}
+      loadLabels={loadLabels}
       onBack={() => {
         router.navigate("/user/repositories");
       }}

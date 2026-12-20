@@ -33,10 +33,13 @@ notifications, and follow your pull requests.
 
 An account's owners (an organization's GitHub owners, or you for your personal
 account) set its pull request options there: assigning the creator, cleaning
-and linting titles, requiring a review request, and approving on a label. They
-can keep them in sync, both ways, with a `reviewflow.json` file in a private
-repository of the account. Labels, teams and review rules still come from
-reviewflow's code ([packages/core/src/accountConfigs](packages/core/src/accountConfigs)).
+and linting titles, requiring a review request, approving on a label, and the
+labels reviewflow keeps in every repository (those behind its behaviors, the
+others, and those to delete). They can keep them in sync, both ways, with a
+`reviewflow.json` file in a private repository of the account. Each
+repository's page shows its labels and what the account's labels make of
+them. Teams and review rules still come from reviewflow's code
+([packages/core/src/accountConfigs](packages/core/src/accountConfigs)).
 
 <h3>Review pull requests locally: the app</h3>
 

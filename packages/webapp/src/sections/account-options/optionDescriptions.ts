@@ -18,3 +18,10 @@ export const defaultAllowedFilesDescription =
 
 export const savesBlockedText = (reason: string): string =>
   `Saves are blocked: the repository's reviewflow.json diverged from these options (${reason}). An owner's push that applies, or overwriting the repository from the repository sync, lifts it.`;
+
+export const labelsDescription = `${reviewflowName} creates these labels in every repository of the account and keeps their name, color and description: a label changed on GitHub is set back at the next sync of its repository. A change here syncs the repositories one at a time.`;
+
+export const extraLabelsDescription =
+  "Labels without behavior, kept in every repository by name: renaming one here creates the new label, and the old one stays until it is added to the labels to remove.";
+
+export const labelsToRemoveDescription = `${reviewflowName} deletes the labels with these names from every repository, removing them from their issues and pull requests.`;

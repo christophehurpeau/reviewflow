@@ -60,7 +60,7 @@ const createAccountOptionsServiceClient =
 const createRepositoriesServiceClient =
   createResourceClientService<RepositoriesService>("repositories", {
     queries: { queryAccountRepositories: null, queryRepository: null },
-    operations: { syncRepository: null },
+    operations: { syncRepository: null, getRepositoryLabels: null },
   });
 
 const createPrsServiceClient = createResourceClientService<PrsService>("prs", {

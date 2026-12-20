@@ -284,3 +284,52 @@ export const ArchivedRepositoryStory: StoryObj<typeof meta> = {
     });
   },
 };
+
+const labelsCard: OptionsCard = {
+  editLabel: "Edit the labels",
+  modalName: "Labels in reviewflow",
+};
+
+const onSaveLabelsRoundTrip = fn(() => Promise.resolve());
+
+export const LabelsRoundTripStory: StoryObj<typeof meta> = {
+  name: "AccountOptionsSection Labels saved as stored",
+  args: { summary: allOptionsSummary, onSave: onSaveLabelsRoundTrip },
+  play: async ({ canvasElement }) => {
+    onSaveLabelsRoundTrip.mockClear();
+    await save(await openEditor(canvasElement, labelsCard));
+    await expectClosed(labelsCard);
+    await expect(onSaveLabelsRoundTrip).toHaveBeenCalledWith(allOrgOptions);
+  },
+};
+
+const onSaveRoleEnabled = fn(() => Promise.resolve());
+
+export const LabelRoleEnabledStory: StoryObj<typeof meta> = {
+  name: "AccountOptionsSection Label role enabled",
+  args: { summary: defaultsSummary, onSave: onSaveRoleEnabled },
+  play: async ({ canvasElement }) => {
+    onSaveRoleEnabled.mockClear();
+    const dialog = await openEditor(canvasElement, labelsCard);
+    const role = within(dialog).getByRole("group", { name: "Update branch" });
+    await userEvent.click(within(role).getByRole("checkbox"));
+    await userEvent.type(
+      await within(role).findByLabelText("Name"),
+      "update branch",
+    );
+    await userEvent.clear(within(role).getByLabelText("Color"));
+    await userEvent.type(within(role).getByLabelText("Color"), "#1F6FEB");
+    await save(dialog);
+    await expectClosed(labelsCard);
+    await expect(onSaveRoleEnabled).toHaveBeenCalledWith({
+      ...defaultsSummary.options,
+      labels: {
+        ...defaultsSummary.options.labels,
+        roles: {
+          ...defaultsSummary.options.labels.roles,
+          "merge/update-branch": { name: "update branch", color: "#1f6feb" },
+        },
+      },
+    });
+  },
+};

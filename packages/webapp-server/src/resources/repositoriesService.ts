@@ -4,6 +4,10 @@ import type {
   RepositoriesService,
   RepositorySummary,
 } from "@reviewflow/modules";
+import {
+  defaultAccountLabels,
+  describeRepositoryLabels,
+} from "@reviewflow/modules";
 import type { ServiceResource } from "liwi-resources-server";
 import { ResourcesServerError } from "liwi-resources-server";
 import type { ResourcesContext } from "../ResourcesContext.ts";
@@ -111,6 +115,32 @@ export const createRepositoriesService = (
       await syncGate(`repository:${repository._id}`, () =>
         callBotApi("/sync/repository", { repositoryId: repository._id }),
       );
+    },
+
+    getRepositoryLabels: async ({ accountId, repositoryId }, loggedInUser) => {
+      await requireAccount(mongoStores, accountId, loggedInUser);
+
+      const repository = await mongoStores.repositories.findByKey(repositoryId);
+      if (repository?.account.id !== accountId) {
+        throw new ResourcesServerError("NOT_FOUND", "Unknown repository");
+      }
+
+      const [labels, accountOptions, labelsSync] = await Promise.all([
+        mongoStores.labels.findAll({ "repo.id": repositoryId }),
+        mongoStores.accountOptions.findByKey(accountId),
+        mongoStores.labelsSyncs.findByKey(repositoryId),
+      ]);
+      return describeRepositoryLabels({
+        labels: labels.map(({ _id, name, color, description }) => ({
+          id: _id,
+          name,
+          color,
+          description,
+        })),
+        labelRoles: repository.labelRoles,
+        accountLabels: accountOptions?.options.labels ?? defaultAccountLabels,
+        syncPending: labelsSync !== undefined,
+      });
     },
   },
 });

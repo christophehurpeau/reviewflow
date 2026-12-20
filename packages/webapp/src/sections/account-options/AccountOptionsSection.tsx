@@ -1,4 +1,5 @@
 import type {
+  AccountLabels,
   AccountOptions,
   AccountOptionsChangedBySummary,
   AccountOptionsInput,
@@ -7,6 +8,7 @@ import type {
   RepositoryRef,
   TeamRef,
 } from "@reviewflow/modules";
+import { labelRoles } from "@reviewflow/modules";
 import {
   FormEditableSection,
   FormValidationError,
@@ -17,6 +19,7 @@ import {
 } from "alouette";
 import type { ReactNode } from "react";
 import type { Control } from "react-hook-form";
+import { LabelPill } from "#/components/label-pill.tsx";
 import { SettingsSection } from "#/components/settings-section.tsx";
 import { errorToMessage } from "#/errorToMessage.ts";
 import {
@@ -25,6 +28,7 @@ import {
   PullRequestFields,
   TitleFields,
 } from "./AccountOptionsFields.tsx";
+import { LabelsFields } from "./LabelsFields.tsx";
 import type { AccountOptionsFormValues } from "./accountOptionsForm.ts";
 import {
   toAccountOptionsFormValues,
@@ -33,12 +37,14 @@ import {
 import type { AccountRepository } from "./accountRepository.ts";
 import { archivedFlag, archivedRepositoryIdsOf } from "./accountRepository.ts";
 import { formatDateTime } from "./formatDateTime.ts";
+import { labelRoleTitle } from "./labelRoleTexts.ts";
 import {
   approveOnLabelDescription,
   autoApproveLabelDescription,
   autoAssignDescription,
   commitAuthorsTeamsDescription,
   defaultAllowedFilesDescription,
+  labelsDescription,
   requiresReviewRequestDescription,
   savesBlockedText,
 } from "./optionDescriptions.ts";
@@ -166,6 +172,51 @@ function AutoApproveLabelValue({
       <OptionValue>
         {`Allowed files: ${allowedFiles ? listText(allowedFiles) : defaultAllowedFilesDescription}`}
       </OptionValue>
+    </>
+  );
+}
+
+interface LabelsValueProps {
+  labels: AccountLabels;
+}
+
+function LabelsValue({ labels }: LabelsValueProps): ReactNode {
+  const enabledRoles = labelRoles.filter((role) => labels.roles[role]);
+  const disabledRoles = labelRoles.filter((role) => !labels.roles[role]);
+
+  return (
+    <>
+      <OptionRow label="Roles">
+        {enabledRoles.length === 0 ? <OptionValue>none</OptionValue> : null}
+        {enabledRoles.map((role) => (
+          <View key={role} className="flex-row flex-wrap items-center gap-sm">
+            <Text className="w-[160px] text-sm">{labelRoleTitle(role)}</Text>
+            <LabelPill
+              name={labels.roles[role]!.name}
+              color={labels.roles[role]!.color}
+            />
+          </View>
+        ))}
+        {disabledRoles.length > 0 ? (
+          <Text className="text-sm text-muted">
+            {`Off: ${listText(disabledRoles.map(labelRoleTitle))}`}
+          </Text>
+        ) : null}
+      </OptionRow>
+      <OptionRow label="Other labels">
+        {labels.extra.length === 0 ? (
+          <OptionValue>none</OptionValue>
+        ) : (
+          <View className="flex-row flex-wrap gap-xs">
+            {labels.extra.map(({ name, color }) => (
+              <LabelPill key={name} name={name} color={color} />
+            ))}
+          </View>
+        )}
+      </OptionRow>
+      <OptionRow label="Labels to remove">
+        <OptionValue>{listText(labels.toRemove)}</OptionValue>
+      </OptionRow>
     </>
   );
 }
@@ -357,6 +408,15 @@ export function AccountOptionsSection({
         <Text className="text-sm text-muted">
           {autoApproveLabelDescription}
         </Text>
+      </OptionsCard>
+      <OptionsCard
+        {...cardProps}
+        title="Labels"
+        editAriaLabel="Edit the labels"
+        renderFields={(control) => <LabelsFields control={control} />}
+      >
+        <LabelsValue labels={options.labels} />
+        <Text className="text-sm text-muted">{labelsDescription}</Text>
       </OptionsCard>
     </View>
   );

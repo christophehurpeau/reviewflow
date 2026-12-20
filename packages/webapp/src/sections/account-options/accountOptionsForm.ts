@@ -1,12 +1,16 @@
 import type {
+  AccountLabels,
   AccountOptions,
   AccountOptionsAccountType,
   AccountOptionsInput,
   ApproveOnLabel,
   AuthorInput,
+  LabelDefinition,
+  LabelRole,
   RepositoryRef,
   TeamRef,
 } from "@reviewflow/modules";
+import { labelRoles } from "@reviewflow/modules";
 
 export type CleanTitleChoice = "conventionalCommit" | "off" | "on";
 export type LintTitleChoice = "all" | "none" | "selected";
@@ -26,6 +30,24 @@ export const emptyApproveOnLabelRule: ApproveOnLabelRuleFormValues = {
   teams: [],
 };
 
+/** an empty description is none */
+export interface LabelFormValues {
+  name: string;
+  color: string;
+  description: string;
+}
+
+export interface LabelRoleFormValues extends LabelFormValues {
+  /** off: the role has no label, and the bot does not do what it stands for */
+  enabled: boolean;
+}
+
+export const emptyLabel: LabelFormValues = {
+  name: "",
+  color: "#ededed",
+  description: "",
+};
+
 /**
  * No rule turns approving on label off. An empty list of teams or of allowed files restricts everything, unlike an
  * absent one: each is a choice of its own, so a save never widens it silently.
@@ -41,7 +63,60 @@ export interface AccountOptionsFormValues {
   autoApproveLabelAuthors: string[];
   autoApproveLabelAllowedFiles: AllowedFilesChoice;
   autoApproveLabelAllowedFilesList: string[];
+  labelRoles: Record<LabelRole, LabelRoleFormValues>;
+  extraLabels: LabelFormValues[];
+  labelsToRemove: string[];
 }
+
+const toLabelFormValues = ({
+  name,
+  color,
+  description,
+}: LabelDefinition): LabelFormValues => ({
+  name,
+  color,
+  description: description ?? "",
+});
+
+const toLabelRolesFormValues = (
+  roles: AccountLabels["roles"],
+): AccountOptionsFormValues["labelRoles"] =>
+  Object.fromEntries(
+    labelRoles.map((role) => {
+      const definition = roles[role];
+      return [
+        role,
+        definition
+          ? { enabled: true, ...toLabelFormValues(definition) }
+          : { enabled: false, ...emptyLabel },
+      ];
+    }),
+  ) as AccountOptionsFormValues["labelRoles"];
+
+const fromLabelFormValues = ({
+  name,
+  color,
+  description,
+}: LabelFormValues): LabelDefinition => {
+  const definition: LabelDefinition = {
+    name: name.trim(),
+    color: color.trim().toLowerCase(),
+  };
+  if (description.trim()) definition.description = description.trim();
+  return definition;
+};
+
+const fromLabelsFormValues = (
+  values: AccountOptionsFormValues,
+): AccountLabels => ({
+  roles: Object.fromEntries(
+    labelRoles
+      .filter((role) => values.labelRoles[role].enabled)
+      .map((role) => [role, fromLabelFormValues(values.labelRoles[role])]),
+  ),
+  extra: values.extraLabels.map(fromLabelFormValues),
+  toRemove: values.labelsToRemove.map((name) => name.trim()),
+});
 
 const toApproveOnLabelRuleFormValues = ({
   labelNames,
@@ -103,6 +178,9 @@ export const toAccountOptionsFormValues = (
     autoApproveLabelAllowedFiles:
       autoApproveLabel?.allowedFiles === undefined ? "default" : "custom",
     autoApproveLabelAllowedFilesList: autoApproveLabel?.allowedFiles ?? [],
+    labelRoles: toLabelRolesFormValues(options.labels.roles),
+    extraLabels: options.labels.extra.map(toLabelFormValues),
+    labelsToRemove: options.labels.toRemove,
   };
 };
 
@@ -156,7 +234,7 @@ export const toAccountOptionsInput = ({
       values.lintTitleRepositories,
     ),
     requiresReviewRequest: values.requiresReviewRequest,
-    labels: storedOptions.labels,
+    labels: fromLabelsFormValues(values),
   };
   if (values.approveOnLabelRules.length > 0) {
     input.approveOnLabel = values.approveOnLabelRules.map((rule) =>

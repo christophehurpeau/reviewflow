@@ -1,4 +1,5 @@
 import type { ServiceQuery } from "liwi-resources-client";
+import type { RepositoryLabels } from "./RepositoryLabels.ts";
 
 export interface RepositorySummary {
   _id: number;
@@ -25,6 +26,11 @@ export interface SyncRepositoryParams {
   repositoryId: number;
 }
 
+export interface GetRepositoryLabelsParams {
+  accountId: number;
+  repositoryId: number;
+}
+
 export interface RepositoriesService {
   queries: {
     queryAccountRepositories: ServiceQuery<
@@ -38,5 +44,8 @@ export interface RepositoriesService {
   };
   operations: {
     syncRepository: (params: SyncRepositoryParams) => Promise<void>;
+    getRepositoryLabels: (
+      params: GetRepositoryLabelsParams,
+    ) => Promise<RepositoryLabels>;
   };
 }
