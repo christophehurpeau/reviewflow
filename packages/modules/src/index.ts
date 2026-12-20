@@ -23,3 +23,4 @@ export * from "./prs/prFilters.ts";
 export * from "./prs/selectPrOwners.ts";
 export type * from "./repositories/RepositoriesService.ts";
 export type * from "./users/UsersService.ts";
+export * from "./users/pickMergeBy.ts";

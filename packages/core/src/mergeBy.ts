@@ -1,4 +1,5 @@
 import type { MergeBy } from "@reviewflow/modules";
+import { pickMergeBy } from "@reviewflow/modules";
 import type { AccountEmbed, MongoStores } from "./mongo.ts";
 
 export interface ResolveMergeByParams {
@@ -7,10 +8,10 @@ export interface ResolveMergeByParams {
 }
 
 /**
- * Who merges a pull request of `account` whose merge `userId` decides, from
- * the most specific choice to the least: the member's choice in the org, the
- * user's own choice, the org's default. Undefined = nothing chosen anywhere,
- * reviewflow merges in its own name.
+ * Who merges a pull request of `account` whose merge `userId` decides. In an
+ * org, `pickMergeBy` orders the choices, as it does for the webapp, which
+ * shows the one that applies. Undefined = nothing chosen anywhere, reviewflow
+ * merges in its own name.
  */
 export const resolveMergeBy = async (
   mongoStores: Pick<MongoStores, "orgMembers" | "orgs" | "users">,
@@ -29,10 +30,10 @@ export const resolveMergeBy = async (
     mongoStores.users.findByKey(userId),
     mongoStores.orgs.findByKey(account.id),
   ]);
-  return (
-    orgMember?.mergeBy ??
-    user?.mergeBy ??
+  return pickMergeBy({
+    orgMember: orgMember?.mergeBy,
+    user: user?.mergeBy,
     // `syncOrg` upserts orgs without a config
-    org?.config?.mergeBy
-  );
+    orgDefault: org?.config?.mergeBy,
+  })?.mergeBy;
 };
