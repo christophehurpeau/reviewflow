@@ -44,6 +44,14 @@ export interface AccountOptionsOctokit {
         };
       }>;
       getReadme: (params: RepositoryParams) => Promise<unknown>;
+      getBranchRules: (
+        params: RepositoryParams & { branch: string; per_page: number },
+      ) => Promise<{ data: { type: string; ruleset_id?: number }[] }>;
+      getRepoRuleset: (
+        params: RepositoryParams & { ruleset_id: number },
+      ) => Promise<{
+        data: { name: string; current_user_can_bypass?: string };
+      }>;
       listCommits: (
         params: RepositoryParams & {
           sha: string;
@@ -82,6 +90,35 @@ const readStatus = (error: unknown): number | undefined =>
 
 export const isNotFound = (error: unknown): boolean =>
   readStatus(error) === 404;
+
+const readResponseMessage = (error: unknown): string | undefined => {
+  if (typeof error !== "object" || error === null) return undefined;
+  if (!("response" in error)) return undefined;
+  const { response } = error;
+  if (typeof response !== "object" || response === null) return undefined;
+  if (!("data" in response)) return undefined;
+  const { data } = response;
+  if (typeof data !== "object" || data === null) return undefined;
+  return "message" in data && typeof data.message === "string"
+    ? data.message
+    : undefined;
+};
+
+/**
+ * GitHub's message on one line, without the link to its documentation octokit
+ * appends: shown in the webapp as part of a sentence.
+ */
+export const readGithubErrorReason = (error: unknown): string => {
+  const message =
+    readResponseMessage(error) ??
+    (error instanceof Error ? error.message : String(error));
+  const [first = "", ...rest] = message
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "" && !line.startsWith("- http"));
+  const reason = rest.length === 0 ? first : `${first}: ${rest.join(" ")}`;
+  return reason.replace(/\.$/, "");
+};
 
 export interface GithubAccountByIdOctokit {
   request: (
@@ -168,6 +205,60 @@ export const readSyncRepository = async (
       defaultBranch: data.default_branch,
     },
   };
+};
+
+/** rule types that refuse any commit pushed straight to the branch */
+const directCommitRefusingRuleTypes = new Set([
+  "merge_queue",
+  "pull_request",
+  "required_deployments",
+  "required_status_checks",
+  "update",
+]);
+const bypassingValues = new Set(["always", "exempt"]);
+
+/**
+ * Why the rulesets of the default branch refuse the commits of the bot,
+ * `undefined` when none does. A ruleset the bot cannot read counts as
+ * refusing: GitHub listed it among the rules of the branch.
+ */
+export const readDefaultBranchCommitRefusal = async (
+  octokit: AccountOptionsOctokit,
+  repository: SyncRepositoryOnGithub,
+): Promise<string | undefined> => {
+  const { data: rules } = await octokit.rest.repos.getBranchRules({
+    ...toParams(repository),
+    branch: repository.defaultBranch,
+    per_page: 100,
+  });
+  const ruleTypesByRulesetId = new Map<number, string[]>();
+  for (const { type, ruleset_id: rulesetId } of rules) {
+    if (rulesetId === undefined) continue;
+    if (!directCommitRefusingRuleTypes.has(type)) continue;
+    ruleTypesByRulesetId.set(rulesetId, [
+      ...(ruleTypesByRulesetId.get(rulesetId) ?? []),
+      type,
+    ]);
+  }
+
+  for (const [rulesetId, ruleTypes] of ruleTypesByRulesetId) {
+    const ruleset = await octokit.rest.repos
+      .getRepoRuleset({ ...toParams(repository), ruleset_id: rulesetId })
+      .then((response) => response.data)
+      .catch((error: unknown) => {
+        if (isNotFound(error)) return undefined;
+        throw error;
+      });
+    if (
+      ruleset?.current_user_can_bypass &&
+      bypassingValues.has(ruleset.current_user_can_bypass)
+    ) {
+      continue;
+    }
+    const name = ruleset ? `"${ruleset.name}"` : String(rulesetId);
+    return `the ruleset ${name} refuses commits pushed straight to ${repository.defaultBranch} (${ruleTypes.join(", ")}): add the reviewflow app to its bypass list`;
+  }
+  return undefined;
 };
 
 const readFileSha = (data: unknown): string | undefined => {
@@ -261,10 +352,7 @@ export const commitOptionsFile = async (
     };
   } catch (error) {
     if (isRefusedCommit(error)) {
-      return {
-        committed: false,
-        reason: error instanceof Error ? error.message : String(error),
-      };
+      return { committed: false, reason: readGithubErrorReason(error) };
     }
     throw error;
   }

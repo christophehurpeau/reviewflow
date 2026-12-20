@@ -280,6 +280,16 @@ export function RepositorySyncSection({
           {`The sync stopped ${formatDateTime(disabled.at)}: ${disabled.reason}. ${fileName} is no longer read nor written.`}
         </WarningMessage>
       ) : null}
+      {repositorySync && !disabled && repositorySync.writeFailure ? (
+        <WarningMessage variant="flat">
+          {`GitHub refused to commit ${fileName} ${formatDateTime(repositorySync.writeFailure.at)}: ${repositorySync.writeFailure.reason}. Saving the options here fails as long as GitHub refuses the commits of reviewflow to the default branch of ${repositorySync.repository.name}.`}
+        </WarningMessage>
+      ) : null}
+      {repositorySync && !disabled && repositorySync.readmeFailure ? (
+        <WarningMessage variant="flat">
+          {`The readme linking the documentation of ${fileName} could not be committed ${formatDateTime(repositorySync.readmeFailure.at)}: ${repositorySync.readmeFailure.reason}. Stop syncing then sync again to retry: the sync works without it.`}
+        </WarningMessage>
+      ) : null}
       {repositorySync && divergence ? (
         <Divergence
           accountLogin={accountLogin}

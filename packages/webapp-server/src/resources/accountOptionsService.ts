@@ -40,6 +40,8 @@ const toRepositorySyncSummary = ({
   syncedAt,
   divergence,
   disabled,
+  writeFailure,
+  readmeFailure,
   pending,
 }: RepositorySync): AccountOptionsSummary["repositorySync"] => ({
   repository,
@@ -47,6 +49,8 @@ const toRepositorySyncSummary = ({
   syncedAt,
   divergence,
   disabled,
+  writeFailure,
+  readmeFailure,
   pending: pending !== undefined,
 });
 

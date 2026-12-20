@@ -19,6 +19,8 @@ import { computeGitBlobSha } from "./gitBlobSha.ts";
 import {
   commitOptionsFile,
   commitSyncRepositoryReadme,
+  readDefaultBranchCommitRefusal,
+  readGithubErrorReason,
   readOptionsFileBlobSha,
   readOptionsFileCommitSha,
   readSyncRepository,
@@ -102,8 +104,12 @@ export interface EnableRepositorySyncParams extends AccountOptionsWriteContext {
  * the file if there is one (git history keeps it), then syncs with it. A
  * protected default branch refuses it at once. No `pending` is stored: the
  * sync starts only once committed, and enabling again overwrites the file.
+ * A ruleset refusing the bot's commits to the default branch refuses it too:
+ * the first commit of an empty repository creates the branch, which such a
+ * ruleset lets through, then refuses every save after it.
  * A readme linking the documentation of the options follows, unless there is
- * one already: the sync works without it, so failing to commit it is logged.
+ * one already: the sync works without it, so failing to commit it is kept as
+ * `readmeFailure` for the webapp.
  */
 export const enableRepositorySync = (
   params: EnableRepositorySyncParams,
@@ -138,6 +144,16 @@ export const enableRepositorySync = (
       );
     }
     const { repository } = result;
+    const commitRefusal = await readDefaultBranchCommitRefusal(
+      octokit,
+      repository,
+    );
+    if (commitRefusal) {
+      throw new AccountOptionsWriteRefusalError(
+        400,
+        `Cannot sync the options with this repository: ${commitRefusal}`,
+      );
+    }
 
     const document =
       (await mongoStores.accountOptions.findByKey(accountId)) ??
@@ -196,11 +212,19 @@ export const enableRepositorySync = (
         accountLogin: repository.owner,
         optionsUrl: accountOptionsUrl(accountType, repository.owner),
       }),
-    ).catch((error: unknown) => {
+    ).catch(async (error: unknown) => {
       logger.warn("could not commit the readme of the sync repository", {
         accountId,
         repositoryId: repository.id,
         error,
+      });
+      await mongoStores.accountOptions.partialUpdateByKey(accountId, {
+        $set: {
+          "repositorySync.readmeFailure": {
+            reason: readGithubErrorReason(error),
+            at: new Date(),
+          },
+        },
       });
     });
   });

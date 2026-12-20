@@ -151,6 +151,40 @@ export const VariantsStory: StoryObj<typeof meta> = {
           onOverwriteRepository={onOverwriteRepository}
         />
       </Story.Section>
+      <Story.Section title="commit refused by GitHub">
+        <RepositorySyncSection
+          viewerCanEdit
+          accountLogin="reviewflow"
+          repositorySync={{
+            ...activeSync,
+            writeFailure: {
+              reason:
+                "Repository rule violations found: Changes must be made through a pull request",
+              at: new Date("2026-12-14T16:40:00Z"),
+            },
+          }}
+          repositories={accountRepositories}
+          onSetRepositorySync={onSetRepositorySync}
+          onOverwriteRepository={onOverwriteRepository}
+        />
+      </Story.Section>
+      <Story.Section title="readme not committed">
+        <RepositorySyncSection
+          viewerCanEdit
+          accountLogin="reviewflow"
+          repositorySync={{
+            ...activeSync,
+            readmeFailure: {
+              reason:
+                "Repository rule violations found: Changes must be made through a pull request",
+              at: new Date("2026-12-14T16:40:00Z"),
+            },
+          }}
+          repositories={accountRepositories}
+          onSetRepositorySync={onSetRepositorySync}
+          onOverwriteRepository={onOverwriteRepository}
+        />
+      </Story.Section>
       <Story.Section title="synced with a repository archived since">
         <RepositorySyncSection
           viewerCanEdit

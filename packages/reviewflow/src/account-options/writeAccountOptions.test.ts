@@ -135,6 +135,13 @@ interface FakeGithubOptions {
   readme?: boolean;
   /** whether the repository has a `reviewflow.md` */
   optionsReadme?: boolean;
+  /** the rules of the default branch */
+  branchRules?: { type: string; ruleset_id?: number }[];
+  /** the rulesets by id, absent ones answer 404 */
+  rulesets?: Record<
+    number,
+    { name: string; current_user_can_bypass?: string } | undefined
+  >;
 }
 
 const createGithub = ({
@@ -144,7 +151,16 @@ const createGithub = ({
   onCommit,
   readme = true,
   optionsReadme = true,
+  branchRules = [],
+  rulesets = {},
 }: FakeGithubOptions = {}) => {
+  const getBranchRules = vi.fn(() => Promise.resolve({ data: branchRules }));
+  const getRepoRuleset = vi.fn(({ ruleset_id }: { ruleset_id: number }) => {
+    const ruleset = rulesets[ruleset_id];
+    return ruleset
+      ? Promise.resolve({ data: ruleset })
+      : Promise.reject(notFound());
+  });
   const get = vi.fn(() =>
     repository === null
       ? Promise.reject(notFound())
@@ -205,6 +221,8 @@ const createGithub = ({
         get,
         getContent,
         getReadme,
+        getBranchRules,
+        getRepoRuleset,
         createOrUpdateFileContents,
         listCommits,
       },
@@ -216,6 +234,8 @@ const createGithub = ({
     get,
     getContent,
     getReadme,
+    getBranchRules,
+    getRepoRuleset,
     createOrUpdateFileContents,
     listCommits,
   };
@@ -358,9 +378,31 @@ describe("saveAccountOptions", () => {
       expect(document?.repositorySync?.pending).toBeUndefined();
       expect(document?.repositorySync?.blobSha).toBe("stored-blob");
       expect(document?.repositorySync?.syncedAt).toBeUndefined();
+      expect(document?.repositorySync?.writeFailure).toEqual({
+        reason: message,
+        at: expect.any(Date),
+      });
       expect(reloadAccountOptions).not.toHaveBeenCalled();
     },
   );
+
+  it("clears the refused commit once a commit is stored", async () => {
+    await stores.accountOptions.insertOne(
+      syncedDocument({
+        writeFailure: {
+          reason: "Repository rule violations found",
+          at: new Date(),
+        },
+      }),
+    );
+    const { octokit } = createGithub();
+
+    await save(octokit);
+
+    const document = await storedDocument();
+    expect(document?.repositorySync?.writeFailure).toBeUndefined();
+    expect(document?.repositorySync?.commitSha).toBe("new-commit");
+  });
 
   it("keeps pending when the commit fails for another reason: it may have happened", async () => {
     await stores.accountOptions.insertOne(syncedDocument());
@@ -630,18 +672,93 @@ describe("enableRepositorySync", () => {
     );
   });
 
-  it("syncs even when the readme cannot be committed", async () => {
+  it("syncs even when the readme cannot be committed, keeping GitHub's reason on one line", async () => {
     await stores.accountOptions.insertOne(unsyncedDocument(newOptions));
     const { octokit, getReadme } = createGithub({ fileBlobSha: newBlobSha });
     getReadme.mockRejectedValueOnce(
-      Object.assign(new Error("Server Error"), { status: 500 }),
+      Object.assign(
+        new Error(
+          "Repository rule violations found\n\nChanges must be made through a pull request.\n\n - https://docs.github.com/rest/repos/contents#create-or-update-file-contents",
+        ),
+        {
+          status: 422,
+          response: {
+            data: {
+              message:
+                "Repository rule violations found\n\nChanges must be made through a pull request.\n\n",
+            },
+          },
+        },
+      ),
     );
 
     await enable(octokit);
 
     const stored = await storedDocument();
     expect(stored?.repositorySync?.commitSha).toBe("file-commit");
+    expect(stored?.repositorySync?.readmeFailure).toEqual({
+      reason:
+        "Repository rule violations found: Changes must be made through a pull request",
+      at: expect.any(Date),
+    });
   });
+
+  it("refuses a default branch a ruleset closes to the bot's commits, without syncing", async () => {
+    await stores.accountOptions.insertOne(unsyncedDocument());
+    const { octokit, createOrUpdateFileContents, getRepoRuleset } =
+      createGithub({
+        fileBlobSha: null,
+        branchRules: [
+          { type: "deletion", ruleset_id: 1 },
+          { type: "non_fast_forward", ruleset_id: 1 },
+          { type: "pull_request", ruleset_id: 2 },
+          { type: "required_signatures", ruleset_id: 2 },
+        ],
+        rulesets: {
+          2: { name: "Protect main", current_user_can_bypass: "never" },
+        },
+      });
+
+    await expect(enable(octokit)).rejects.toMatchObject({
+      status: 400,
+      message:
+        'Cannot sync the options with this repository: the ruleset "Protect main" refuses commits pushed straight to main (pull_request): add the reviewflow app to its bypass list',
+    });
+    expect(getRepoRuleset).toHaveBeenCalledTimes(1);
+    expect(createOrUpdateFileContents).not.toHaveBeenCalled();
+    const stored = await storedDocument();
+    expect(stored?.repositorySync).toBeUndefined();
+  });
+
+  it("refuses a default branch closed by a ruleset the bot cannot read", async () => {
+    const { octokit } = createGithub({
+      branchRules: [{ type: "update", ruleset_id: 3 }],
+    });
+
+    await expect(enable(octokit)).rejects.toMatchObject({
+      status: 400,
+      message:
+        "Cannot sync the options with this repository: the ruleset 3 refuses commits pushed straight to main (update): add the reviewflow app to its bypass list",
+    });
+  });
+
+  it.each(["always", "exempt"])(
+    "syncs when the bot bypasses the ruleset (%s)",
+    async (bypass) => {
+      const { octokit } = createGithub({
+        fileBlobSha: null,
+        branchRules: [{ type: "pull_request", ruleset_id: 2 }],
+        rulesets: {
+          2: { name: "Protect main", current_user_can_bypass: bypass },
+        },
+      });
+
+      await enable(octokit);
+
+      const stored = await storedDocument();
+      expect(stored?.repositorySync?.commitSha).toBe("new-commit");
+    },
+  );
 
   it("stores the default options of an account without document", async () => {
     const { octokit } = createGithub({ fileBlobSha: null });

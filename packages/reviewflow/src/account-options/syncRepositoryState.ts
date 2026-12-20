@@ -139,7 +139,8 @@ interface WriteOptionsToSyncRepositoryParams {
  * Commits the options to the sync repository, then stores them. `pending` is
  * stored first, so that a crash between the commit and storing it is recovered
  * by `settlePendingWrite`. A commit GitHub refuses refuses the write with its
- * reason.
+ * reason, kept as `writeFailure` for the webapp: a write the push of an owner
+ * triggers has no one to tell.
  */
 export const writeOptionsToSyncRepository = async (
   { mongoStores, octokit, accountId }: AccountOptionsWriteContext,
@@ -151,9 +152,11 @@ export const writeOptionsToSyncRepository = async (
     clearDivergence = false,
   }: WriteOptionsToSyncRepositoryParams,
 ): Promise<void> => {
-  const unsetOnStored: Record<string, true> = clearDivergence
-    ? { "repositorySync.pending": true, "repositorySync.divergence": true }
-    : { "repositorySync.pending": true };
+  const unsetOnStored: Record<string, true> = {
+    "repositorySync.pending": true,
+    "repositorySync.writeFailure": true,
+    ...(clearDivergence ? { "repositorySync.divergence": true } : {}),
+  };
   const content = serializeAccountOptionsFile(
     options,
     accountOptionsSchemaUrl(),
@@ -185,6 +188,12 @@ export const writeOptionsToSyncRepository = async (
 
   if (!result.committed) {
     await mongoStores.accountOptions.partialUpdateByKey(accountId, {
+      $set: {
+        "repositorySync.writeFailure": {
+          reason: result.reason,
+          at: new Date(),
+        },
+      },
       $unset: { "repositorySync.pending": true },
     });
     throw new AccountOptionsWriteRefusalError(

@@ -378,6 +378,10 @@ export interface AccountOptionsDocument extends MongoBaseModel<number> {
     };
     divergence?: { reason: string; at: Date; commitSha?: string };
     disabled?: { reason: string; at: Date };
+    /** the last commit of `reviewflow.json` GitHub refused, cleared once one is stored */
+    writeFailure?: { reason: string; at: Date };
+    /** the readme linking the docs, committed when the sync is enabled, could not be */
+    readmeFailure?: { reason: string; at: Date };
   };
 }
 

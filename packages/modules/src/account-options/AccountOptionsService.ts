@@ -27,6 +27,10 @@ export interface AccountOptionsRepositorySyncSummary {
   divergence?: { reason: string; at: Date; commitSha?: string };
   /** the sync stopped: the file is no longer read nor written */
   disabled?: { reason: string; at: Date };
+  /** the last commit of `reviewflow.json` GitHub refused, cleared once one is stored */
+  writeFailure?: { reason: string; at: Date };
+  /** the readme linking the docs, committed when the sync is enabled, could not be */
+  readmeFailure?: { reason: string; at: Date };
   /** a write to the repository started and is not stored yet */
   pending: boolean;
 }
