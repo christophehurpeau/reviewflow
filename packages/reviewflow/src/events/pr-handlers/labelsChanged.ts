@@ -1,3 +1,4 @@
+import { matchesAnyNamePattern } from "@reviewflow/modules";
 import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext.ts";
 import type { LabelResponse } from "../../context/initRepoLabels.ts";
@@ -143,7 +144,7 @@ export default function labelsChanged(
             let labels: PullRequestLabels = updatedPr.labels;
             const autoMergeWithSkipCi =
               autoMergeSkipCiLabel &&
-              repoContext.config.autoMergeRenovateWithSkipCi;
+              repoContext.options.autoMergeRenovateWithSkipCi;
             if (autoMergeWithSkipCi) {
               labels = await addLabels([autoMergeSkipCiLabel.name]);
             }
@@ -247,7 +248,8 @@ export default function labelsChanged(
       if (label.id === bypassProgressLabel?.id) {
         if (
           context.payload.action === "labeled" &&
-          repoContext.config.disableBypassMergeFor?.test(
+          matchesAnyNamePattern(
+            repoContext.options.disableBypassMergeFor,
             repoContext.repoEmbed.name,
           )
         ) {

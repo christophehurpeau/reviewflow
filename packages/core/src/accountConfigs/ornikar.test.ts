@@ -1,14 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shouldIgnoreRepo } from "../shouldIgnoreRepo.ts";
 import ornikarConfig from "./ornikar.ts";
-
-describe("ignoreRepoPattern", () => {
-  it("should ignore some repositories", () => {
-    expect(shouldIgnoreRepo("shared-config", ornikarConfig)).toBe(false);
-    expect(shouldIgnoreRepo("infra-config", ornikarConfig)).toBe(true);
-    expect(shouldIgnoreRepo("devenv", ornikarConfig)).toBe(true);
-  });
-});
 
 describe("parsePR.body", () => {
   it("should fail with empty description", () => {

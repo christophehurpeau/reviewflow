@@ -130,9 +130,9 @@ const resolveAuthors = (
 
 /**
  * Repositories and teams come with their id, checked by the webapp server
- * against the account's. An author's login is read from GitHub, by its id when
- * it has one, the sent login being only display: an unknown id or login
- * refuses the save.
+ * against the account's. A GitHub account's login is read from GitHub, by its
+ * id when it has one, the sent login being only display: an unknown id or
+ * login refuses the save.
  */
 export const resolveAccountOptionsInput = async (
   octokit: AuthorsOctokit,
@@ -149,7 +149,32 @@ export const resolveAccountOptionsInput = async (
     requiresReviewRequest: input.requiresReviewRequest,
     labels: input.labels,
     prDefaultOptions: input.prDefaultOptions,
+    ignoredRepositories: input.ignoredRepositories,
+    autoReviewers: await resolveAuthors(octokit, input.autoReviewers),
+    disableAutoMerge: input.disableAutoMerge,
+    autoMergeRenovateWithSkipCi: input.autoMergeRenovateWithSkipCi,
+    disableBypassMergeFor: input.disableBypassMergeFor,
+    checksAllowedToFail: input.checksAllowedToFail,
+    onlyEnforceProgressWhenAutomergeEnabled:
+      input.onlyEnforceProgressWhenAutomergeEnabled,
+    experimentalFeatures: input.experimentalFeatures,
+    botUsers: await resolveAuthors(octokit, input.botUsers),
+    trustedApprovalApps: await resolveAuthors(
+      octokit,
+      input.trustedApprovalApps,
+    ),
+    defaultDmSettings: input.defaultDmSettings,
   };
+  if (input.restrictAutoMergeTo) {
+    options.restrictAutoMergeTo = await resolveAuthors(
+      octokit,
+      input.restrictAutoMergeTo,
+    );
+  }
+  if (input.warnOnForcePushAfterReviewStarted) {
+    options.warnOnForcePushAfterReviewStarted =
+      input.warnOnForcePushAfterReviewStarted;
+  }
   if (input.approveOnLabel) {
     options.approveOnLabel = input.approveOnLabel.map(readApproveOnLabelRule);
   }

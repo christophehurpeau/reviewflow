@@ -4,7 +4,7 @@ import type {
   PrBucketContext,
   ReviewflowPr,
 } from "@reviewflow/core";
-import { buildPrStreamCriteria, createToPrDetail } from "@reviewflow/core";
+import { buildPrStreamCriteria } from "@reviewflow/core";
 import type { PrDetail } from "@reviewflow/modules";
 import type { Response } from "express";
 import type { Query, QuerySubscription } from "liwi-store";
@@ -12,6 +12,7 @@ import { Logger } from "nightingale-logger";
 import type { SubscriptionSlots } from "../resources/subscriptionLimits.ts";
 import { ApiError } from "./apiErrors.ts";
 import type { ApiAuth } from "./authenticatePersonalToken.ts";
+import { createReaderToPrDetail } from "./readerToPrDetail.ts";
 
 const logger = new Logger("reviewflow:webapp-server:stream");
 
@@ -323,7 +324,7 @@ export const serveStream = async (
   });
 
   const context: PrBucketContext = { userId: auth.user.id, accounts };
-  const toPrDetail = createToPrDetail(context);
+  const toPrDetail = await createReaderToPrDetail(mongoStores, context);
   const closedSince =
     closedWithinDays > 0
       ? new Date(Date.now() - closedWithinDays * dayMs)

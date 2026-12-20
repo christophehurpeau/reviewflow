@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import type { UserRef } from "@reviewflow/modules";
+import { defaultAccountOptions } from "@reviewflow/modules";
 import { readCountedApproverIds } from "./countedApprovals.ts";
 import type { ReviewerWithState } from "./reviews.ts";
 
@@ -23,8 +25,9 @@ const buildContext = (permissions: Record<string, string>): any => ({
   repo: (params: Record<string, unknown>) => params,
 });
 
-const repoContext = (trustedApprovalApps?: string[]): any => ({
-  config: { trustedApprovalApps },
+const repoContext = (trustedApprovalApps: UserRef[] = []): any => ({
+  config: {},
+  options: { ...defaultAccountOptions, trustedApprovalApps },
 });
 
 const approver = (
@@ -43,7 +46,7 @@ const approver = (
 const readCounted = (
   context: any,
   approvers: ReviewerWithState[],
-  trustedApprovalApps?: string[],
+  trustedApprovalApps?: UserRef[],
 ): Promise<Set<number>> =>
   readCountedApproverIds({
     context,
@@ -104,7 +107,8 @@ describe("readCountedApproverIds", () => {
           approver(2, "renovate-approve[bot]", "Bot", "NONE"),
           approver(3, "other-app[bot]", "Bot", "MEMBER"),
         ],
-        ["renovate-approve[bot]"],
+        // matched by id: the login is display only
+        [{ id: 2, login: "renamed[bot]" }],
       ),
     ).resolves.toEqual(new Set([1, 2]));
   });
@@ -116,7 +120,8 @@ describe("readCountedApproverIds", () => {
       readCounted(
         context,
         [approver(1, "renovate-approve[bot]", "User", "NONE")],
-        ["renovate-approve[bot]"],
+        // matched by id: the login is display only
+        [{ id: 2, login: "renamed[bot]" }],
       ),
     ).resolves.toEqual(new Set());
   });

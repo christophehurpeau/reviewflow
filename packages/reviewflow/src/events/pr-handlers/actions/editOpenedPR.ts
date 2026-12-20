@@ -519,7 +519,7 @@ export const editOpenedPR = async <
 
   if (
     isRenovatePr &&
-    repoContext.config.experimentalFeatures?.autoCloseAbandonedPrs &&
+    repoContext.options.experimentalFeatures.autoCloseAbandonedPrs &&
     pullRequest.title.endsWith(" - abandoned")
   ) {
     await context.octokit.rest.pulls.update(

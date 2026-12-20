@@ -248,7 +248,26 @@ const validateOptionsInput = async (
     requiresReviewRequest: file.requiresReviewRequest,
     labels: file.labels,
     prDefaultOptions: file.prDefaultOptions,
+    ignoredRepositories: file.ignoredRepositories,
+    autoReviewers: file.autoReviewers,
+    disableAutoMerge: file.disableAutoMerge,
+    autoMergeRenovateWithSkipCi: file.autoMergeRenovateWithSkipCi,
+    disableBypassMergeFor: file.disableBypassMergeFor,
+    checksAllowedToFail: file.checksAllowedToFail,
+    onlyEnforceProgressWhenAutomergeEnabled:
+      file.onlyEnforceProgressWhenAutomergeEnabled,
+    experimentalFeatures: file.experimentalFeatures,
+    botUsers: file.botUsers,
+    trustedApprovalApps: file.trustedApprovalApps,
+    defaultDmSettings: file.defaultDmSettings,
   };
+  if (file.restrictAutoMergeTo) {
+    input.restrictAutoMergeTo = file.restrictAutoMergeTo;
+  }
+  if (file.warnOnForcePushAfterReviewStarted) {
+    input.warnOnForcePushAfterReviewStarted =
+      file.warnOnForcePushAfterReviewStarted;
+  }
   if (file.approveOnLabel) {
     input.approveOnLabel = approveOnLabelRules.map(
       ({ labelNames, repositories, commitAuthorsTeams: teams }) => {

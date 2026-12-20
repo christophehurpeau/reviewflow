@@ -1,9 +1,16 @@
+import type { UserRef } from "@reviewflow/modules";
 import { isThisBotLogin } from "../../../../utils/github/isBotUser.ts";
 
+/** matched by id: a renamed login can be registered by another account */
+const isRestrictedApprover = (
+  restrictAutoMergeTo: UserRef[],
+  accountId: number | undefined,
+): boolean => restrictAutoMergeTo.some(({ id }) => id === accountId);
+
 interface CheckIsMissingRestrictedApprobationOptions {
-  restrictAutoMergeTo: string[] | undefined;
-  authorLogin: string | undefined;
-  approvedLogins: string[];
+  restrictAutoMergeTo: UserRef[] | undefined;
+  authorId: number | undefined;
+  approverIds: number[];
   /** the bot's approval on the auto-approve label holds for the head commit, see `checkIsAutoApprovedForHead` */
   isAutoApprovedForHead: boolean;
 }
@@ -11,31 +18,32 @@ interface CheckIsMissingRestrictedApprobationOptions {
 // a restricted approver cannot approve their own pull request, opening it is their approbation
 export const checkIsMissingRestrictedApprobation = ({
   restrictAutoMergeTo,
-  authorLogin,
-  approvedLogins,
+  authorId,
+  approverIds,
   isAutoApprovedForHead,
 }: CheckIsMissingRestrictedApprobationOptions): boolean => {
   if (!restrictAutoMergeTo) return false;
   if (isAutoApprovedForHead) return false;
-  if (authorLogin && restrictAutoMergeTo.includes(authorLogin)) return false;
-  return !approvedLogins.some((login) => restrictAutoMergeTo.includes(login));
+  if (isRestrictedApprover(restrictAutoMergeTo, authorId)) return false;
+  return !approverIds.some((id) =>
+    isRestrictedApprover(restrictAutoMergeTo, id),
+  );
 };
 
 interface GetRestrictedReviewersToRequestOptions {
-  restrictAutoMergeTo: string[] | undefined;
-  authorLogin: string | undefined;
-  requestedReviewerLogins: string[];
+  restrictAutoMergeTo: UserRef[] | undefined;
+  authorId: number | undefined;
+  requestedReviewerIds: number[];
 }
 
 export const getRestrictedReviewersToRequest = ({
   restrictAutoMergeTo,
-  authorLogin,
-  requestedReviewerLogins,
-}: GetRestrictedReviewersToRequestOptions): string[] => {
+  authorId,
+  requestedReviewerIds,
+}: GetRestrictedReviewersToRequestOptions): UserRef[] => {
   if (!restrictAutoMergeTo) return [];
   return restrictAutoMergeTo.filter(
-    (login) =>
-      login !== authorLogin && !requestedReviewerLogins.includes(login),
+    ({ id }) => id !== authorId && !requestedReviewerIds.includes(id),
   );
 };
 

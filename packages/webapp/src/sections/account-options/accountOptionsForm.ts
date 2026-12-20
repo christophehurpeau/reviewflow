@@ -5,17 +5,25 @@ import type {
   AccountOptionsInput,
   ApproveOnLabel,
   AuthorInput,
+  ExperimentalFeatures,
   LabelDefinition,
   LabelRole,
+  MessageCategory,
   PullRequestDefaultOptions,
   RepositoryRef,
   TeamRef,
+  UserRef,
 } from "@reviewflow/modules";
-import { labelRoles } from "@reviewflow/modules";
+import {
+  defaultDmSettings,
+  labelRoles,
+  messageCategories,
+} from "@reviewflow/modules";
 
 export type CleanTitleChoice = "conventionalCommit" | "off" | "on";
 export type LintTitleChoice = "all" | "none" | "selected";
 export type AllowedFilesChoice = "custom" | "default";
+export type RepositoriesChoice = "all" | "matching";
 
 export interface ApproveOnLabelRuleFormValues {
   labelNames: string[];
@@ -68,6 +76,25 @@ export interface AccountOptionsFormValues {
   labelRoles: Record<LabelRole, LabelRoleFormValues>;
   extraLabels: LabelFormValues[];
   labelsToRemove: string[];
+  ignoredRepositories: string[];
+  /** logins: stored ones keep their id, see `toUserInputs` */
+  autoReviewers: string[];
+  disableAutoMerge: boolean;
+  restrictAutoMergeToEnabled: boolean;
+  restrictAutoMergeTo: string[];
+  autoMergeRenovateWithSkipCi: boolean;
+  disableBypassMergeFor: string[];
+  forcePushWarningEnabled: boolean;
+  forcePushWarningMessage: string;
+  forcePushWarningRepositories: RepositoriesChoice;
+  forcePushWarningRepositoryPatterns: string[];
+  checksAllowedToFail: string[];
+  onlyEnforceProgressWhenAutomergeEnabled: boolean;
+  experimentalFeatures: ExperimentalFeatures;
+  botUsers: string[];
+  trustedApprovalApps: string[];
+  /** every category, the account's defaults over reviewflow's */
+  defaultDmSettings: Record<MessageCategory, boolean>;
 }
 
 const toLabelFormValues = ({
@@ -160,11 +187,15 @@ const fromLintTitleChoice = (
   return choice === "all";
 };
 
+const loginsOf = (users: UserRef[]): string[] =>
+  users.map(({ login }) => login);
+
 export const toAccountOptionsFormValues = (
   options: AccountOptions,
 ): AccountOptionsFormValues => {
   const lint = options.lintPullRequestTitleWithConventionalCommit;
   const { approveOnLabel, autoApproveLabel } = options;
+  const forcePushWarning = options.warnOnForcePushAfterReviewStarted;
   return {
     autoAssignToCreator: options.autoAssignToCreator,
     requiresReviewRequest: options.requiresReviewRequest,
@@ -184,6 +215,26 @@ export const toAccountOptionsFormValues = (
     labelRoles: toLabelRolesFormValues(options.labels.roles),
     extraLabels: options.labels.extra.map(toLabelFormValues),
     labelsToRemove: options.labels.toRemove,
+    ignoredRepositories: options.ignoredRepositories,
+    autoReviewers: loginsOf(options.autoReviewers),
+    disableAutoMerge: options.disableAutoMerge,
+    restrictAutoMergeToEnabled: options.restrictAutoMergeTo !== undefined,
+    restrictAutoMergeTo: loginsOf(options.restrictAutoMergeTo ?? []),
+    autoMergeRenovateWithSkipCi: options.autoMergeRenovateWithSkipCi,
+    disableBypassMergeFor: options.disableBypassMergeFor,
+    forcePushWarningEnabled: forcePushWarning !== undefined,
+    forcePushWarningMessage: forcePushWarning?.message ?? "",
+    forcePushWarningRepositories: forcePushWarning?.repositories
+      ? "matching"
+      : "all",
+    forcePushWarningRepositoryPatterns: forcePushWarning?.repositories ?? [],
+    checksAllowedToFail: options.checksAllowedToFail,
+    onlyEnforceProgressWhenAutomergeEnabled:
+      options.onlyEnforceProgressWhenAutomergeEnabled,
+    experimentalFeatures: { ...options.experimentalFeatures },
+    botUsers: loginsOf(options.botUsers),
+    trustedApprovalApps: loginsOf(options.trustedApprovalApps),
+    defaultDmSettings: { ...defaultDmSettings, ...options.defaultDmSettings },
   };
 };
 
@@ -191,18 +242,26 @@ const trimAll = (values: string[]): string[] =>
   values.map((value) => value.trim());
 
 /** a login already stored keeps its id; a new one is resolved by the bot */
-const toAuthorInputs = (
+const toUserInputs = (
   logins: string[],
-  storedOptions: AccountOptions,
-): AuthorInput[] => {
-  const storedAuthors = storedOptions.autoApproveLabel?.authors ?? [];
-  return trimAll(logins).map((login) => {
-    const stored = storedAuthors.find(
-      (author) => author.login.toLowerCase() === login.toLowerCase(),
+  storedUsers: UserRef[],
+): AuthorInput[] =>
+  trimAll(logins).map((login) => {
+    const stored = storedUsers.find(
+      (user) => user.login.toLowerCase() === login.toLowerCase(),
     );
     return stored ? { id: stored.id, login: stored.login } : { login };
   });
-};
+
+/** only what differs from reviewflow's defaults: a later change of them applies */
+const toAccountDefaultDmSettings = (
+  settings: Record<MessageCategory, boolean>,
+): Partial<Record<MessageCategory, boolean>> =>
+  Object.fromEntries(
+    messageCategories
+      .filter((category) => settings[category] !== defaultDmSettings[category])
+      .map((category) => [category, settings[category]]),
+  );
 
 const toApproveOnLabelRule = (
   values: ApproveOnLabelRuleFormValues,
@@ -239,7 +298,39 @@ export const toAccountOptionsInput = ({
     requiresReviewRequest: values.requiresReviewRequest,
     labels: fromLabelsFormValues(values),
     prDefaultOptions: { ...values.prDefaultOptions },
+    ignoredRepositories: trimAll(values.ignoredRepositories),
+    autoReviewers: toUserInputs(
+      values.autoReviewers,
+      storedOptions.autoReviewers,
+    ),
+    disableAutoMerge: values.disableAutoMerge,
+    autoMergeRenovateWithSkipCi: values.autoMergeRenovateWithSkipCi,
+    disableBypassMergeFor: trimAll(values.disableBypassMergeFor),
+    checksAllowedToFail: trimAll(values.checksAllowedToFail),
+    onlyEnforceProgressWhenAutomergeEnabled:
+      values.onlyEnforceProgressWhenAutomergeEnabled,
+    experimentalFeatures: { ...values.experimentalFeatures },
+    botUsers: toUserInputs(values.botUsers, storedOptions.botUsers),
+    trustedApprovalApps: toUserInputs(
+      values.trustedApprovalApps,
+      storedOptions.trustedApprovalApps,
+    ),
+    defaultDmSettings: toAccountDefaultDmSettings(values.defaultDmSettings),
   };
+  if (values.restrictAutoMergeToEnabled) {
+    input.restrictAutoMergeTo = toUserInputs(
+      values.restrictAutoMergeTo,
+      storedOptions.restrictAutoMergeTo ?? [],
+    );
+  }
+  if (values.forcePushWarningEnabled) {
+    input.warnOnForcePushAfterReviewStarted = {
+      message: values.forcePushWarningMessage.trim(),
+      ...(values.forcePushWarningRepositories === "matching" && {
+        repositories: trimAll(values.forcePushWarningRepositoryPatterns),
+      }),
+    };
+  }
   if (values.approveOnLabelRules.length > 0) {
     input.approveOnLabel = values.approveOnLabelRules.map((rule) =>
       toApproveOnLabelRule(rule, accountType),
@@ -247,7 +338,10 @@ export const toAccountOptionsInput = ({
   }
   if (values.autoApproveLabelEnabled) {
     input.autoApproveLabel = {
-      authors: toAuthorInputs(values.autoApproveLabelAuthors, storedOptions),
+      authors: toUserInputs(
+        values.autoApproveLabelAuthors,
+        storedOptions.autoApproveLabel?.authors ?? [],
+      ),
     };
     if (values.autoApproveLabelAllowedFiles === "custom") {
       input.autoApproveLabel.allowedFiles = trimAll(

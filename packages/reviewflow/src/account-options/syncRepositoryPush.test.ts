@@ -49,15 +49,16 @@ const thisBot: PushSender = {
 };
 
 const storedOptions: AccountOptions = {
+  ...defaultAccountOptions,
   autoAssignToCreator: true,
   cleanTitle: true,
   lintPullRequestTitleWithConventionalCommit: false,
   requiresReviewRequest: false,
   labels: defaultAccountLabels,
-  prDefaultOptions: defaultAccountOptions.prDefaultOptions,
 };
 
 const pushedOptions: AccountOptions = {
+  ...defaultAccountOptions,
   autoAssignToCreator: false,
   cleanTitle: "conventionalCommit",
   lintPullRequestTitleWithConventionalCommit: [
@@ -73,7 +74,6 @@ const pushedOptions: AccountOptions = {
   ],
   autoApproveLabel: { authors: [{ id: renovateId, login: "renovate[bot]" }] },
   labels: defaultAccountLabels,
-  prDefaultOptions: defaultAccountOptions.prDefaultOptions,
 };
 const pushedContent = serializeAccountOptionsFile(pushedOptions);
 const pushedBlobSha = computeGitBlobSha(pushedContent);
@@ -632,6 +632,7 @@ describe("handleSyncRepositoryPush", () => {
     await receivePush(octokit);
 
     const resolved: AccountOptions = {
+      ...defaultAccountOptions,
       autoAssignToCreator: true,
       cleanTitle: true,
       lintPullRequestTitleWithConventionalCommit: [
@@ -649,7 +650,6 @@ describe("handleSyncRepositoryPush", () => {
         authors: [{ id: renovateId, login: "renovate[bot]" }],
       },
       labels: defaultAccountLabels,
-      prDefaultOptions: defaultAccountOptions.prDefaultOptions,
     };
     const resolvedContent = serializeAccountOptionsFile(resolved);
     expect(createOrUpdateFileContents).toHaveBeenCalledWith(

@@ -11,11 +11,13 @@ import {
   parseAccountOptionsFile,
   resolveAccountOptionsFile,
   serializeAccountOptionsFile,
+  userRefsInFile,
 } from "./accountOptionsFile.ts";
 
 const aquastats = { id: 360_665_669, name: "aquastats" };
 const devs = { id: 9_061_546, name: "devs" };
 const renovate = { id: 29_139_614, login: "renovate[bot]" };
+const chris = { id: 302_891, login: "christophehurpeau" };
 
 const known: AccountOptionsKnownRefs = {
   repositories: [aquastats, { id: 1, name: "other" }],
@@ -58,6 +60,25 @@ const fullOptions: AccountOptions = {
     autoMergeWithSkipCi: false,
     deleteAfterMerge: true,
   },
+  ignoredRepositories: ["infra-*"],
+  autoReviewers: [chris],
+  disableAutoMerge: false,
+  restrictAutoMergeTo: [chris],
+  autoMergeRenovateWithSkipCi: true,
+  disableBypassMergeFor: ["*-configs*"],
+  warnOnForcePushAfterReviewStarted: {
+    repositories: ["kitt"],
+    message: "Force-pushing after the review started is a bad practice",
+  },
+  checksAllowedToFail: ["codecov/*"],
+  onlyEnforceProgressWhenAutomergeEnabled: true,
+  experimentalFeatures: {
+    conventionalCommitBangBreakingChange: true,
+    autoCloseAbandonedPrs: false,
+  },
+  botUsers: [{ id: 14_128_401, login: "michael-robot" }],
+  trustedApprovalApps: [],
+  defaultDmSettings: { "pr-comment-bots": false },
 };
 
 const parseFile = (json: unknown): AccountOptionsFile => {
@@ -143,6 +164,22 @@ describe("parseAccountOptionsFile", () => {
       "`autoApproveLabel.authors[0].login` must be a non-empty string",
     ],
     [{ approveOnLabel: null }, "`approveOnLabel` must be an array"],
+    [
+      { ignoredRepositories: [""] },
+      "`ignoredRepositories[0]` must be a non-empty string",
+    ],
+    [
+      { warnOnForcePushAfterReviewStarted: { repositories: ["a"] } },
+      "`warnOnForcePushAfterReviewStarted.message` must be a non-empty string",
+    ],
+    [
+      { defaultDmSettings: { "pr-unknown": true } },
+      "`defaultDmSettings.pr-unknown` is not a message category",
+    ],
+    [
+      { experimentalFeatures: { betterSlackify: true } },
+      "`experimentalFeatures.betterSlackify` is not an option",
+    ],
     [
       { prDefaultOptions: { autoMerge: "yes" } },
       "`prDefaultOptions.autoMerge` must be true or false",
@@ -329,6 +366,50 @@ describe("serializeAccountOptionsFile", () => {
     "autoMerge": true,
     "autoMergeWithSkipCi": false,
     "deleteAfterMerge": true
+  },
+  "ignoredRepositories": [
+    "infra-*"
+  ],
+  "autoReviewers": [
+    {
+      "id": 302891,
+      "login": "christophehurpeau"
+    }
+  ],
+  "disableAutoMerge": false,
+  "restrictAutoMergeTo": [
+    {
+      "id": 302891,
+      "login": "christophehurpeau"
+    }
+  ],
+  "autoMergeRenovateWithSkipCi": true,
+  "disableBypassMergeFor": [
+    "*-configs*"
+  ],
+  "warnOnForcePushAfterReviewStarted": {
+    "repositories": [
+      "kitt"
+    ],
+    "message": "Force-pushing after the review started is a bad practice"
+  },
+  "checksAllowedToFail": [
+    "codecov/*"
+  ],
+  "onlyEnforceProgressWhenAutomergeEnabled": true,
+  "experimentalFeatures": {
+    "conventionalCommitBangBreakingChange": true,
+    "autoCloseAbandonedPrs": false
+  },
+  "botUsers": [
+    {
+      "id": 14128401,
+      "login": "michael-robot"
+    }
+  ],
+  "trustedApprovalApps": [],
+  "defaultDmSettings": {
+    "pr-comment-bots": false
   }
 }
 `);
@@ -434,6 +515,34 @@ describe("resolveAccountOptionsFile", () => {
       options: {
         ...defaultAccountOptions,
         autoApproveLabel: { authors: [renovate] },
+      },
+    });
+  });
+
+  test("resolves every list of GitHub accounts, and lists them to look up", () => {
+    const file = parseFile({
+      autoReviewers: [{ login: "christophehurpeau" }],
+      restrictAutoMergeTo: [{ id: chris.id, login: "chris" }],
+      botUsers: [{ login: "renovate[bot]" }],
+      trustedApprovalApps: [{ id: renovate.id, login: "renovate[bot]" }],
+    });
+
+    expect(userRefsInFile(file)).toHaveLength(4);
+    expect(
+      resolveAccountOptionsFile(
+        file,
+        { ...known, users: [chris, renovate] },
+        defaultAccountLabels,
+      ),
+    ).toEqual({
+      resolved: true,
+      hasResolvedNames: true,
+      options: {
+        ...defaultAccountOptions,
+        autoReviewers: [chris],
+        restrictAutoMergeTo: [chris],
+        botUsers: [renovate],
+        trustedApprovalApps: [renovate],
       },
     });
   });

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { ReviewflowPr } from "@reviewflow/core";
+import { defaultAccountOptions } from "@reviewflow/modules";
 import type { RepoContext } from "../../../../context/repoContext.ts";
 import {
   checkIfSameCoAuthors,
@@ -103,7 +104,10 @@ describe("findCommitCoAuthors with co-authored-by trailers", (): void => {
 });
 
 describe("getSquashCoAuthors", (): void => {
-  const repoContext = { config: {} } as unknown as RepoContext;
+  const repoContext = {
+    config: {},
+    options: defaultAccountOptions,
+  } as unknown as RepoContext;
   const createReviewflowPr = (
     approved: { id: number; login: string; type: string }[],
   ): ReviewflowPr =>

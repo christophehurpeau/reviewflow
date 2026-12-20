@@ -37,12 +37,12 @@ const meta = {
       _id: 100,
       accountType: "Organization",
       options: {
+        ...defaultAccountOptions,
         autoAssignToCreator: true,
         cleanTitle: true,
         lintPullRequestTitleWithConventionalCommit: false,
         requiresReviewRequest: false,
         labels: defaultAccountLabels,
-        prDefaultOptions: defaultAccountOptions.prDefaultOptions,
       },
       viewerCanEdit: true,
     },
@@ -376,5 +376,60 @@ export const CommentDefaultsChangedStory: StoryObj<typeof meta> = {
         deleteAfterMerge: false,
       },
     });
+  },
+};
+
+const repositoriesCard: OptionsCard = {
+  editLabel: "Edit the ignored repositories",
+  modalName: "Repositories in reviewflow",
+};
+
+const onSaveIgnoredRepository = fn(() => Promise.resolve());
+
+export const IgnoredRepositoryAddedStory: StoryObj<typeof meta> = {
+  name: "AccountOptionsSection Ignored repository pattern added",
+  args: { summary: allOptionsSummary, onSave: onSaveIgnoredRepository },
+  play: async ({ canvasElement }) => {
+    onSaveIgnoredRepository.mockClear();
+    const dialog = await openEditor(canvasElement, repositoriesCard);
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Add a pattern" }),
+    );
+    await userEvent.type(
+      await within(dialog).findByLabelText("Ignored repositories 3"),
+      "legacy-*",
+    );
+    await save(dialog);
+    await expectClosed(repositoriesCard);
+    await expect(onSaveIgnoredRepository).toHaveBeenCalledWith({
+      ...allOrgOptions,
+      ignoredRepositories: ["infra-*", "devenv", "legacy-*"],
+    });
+  },
+};
+
+const automergeCard: OptionsCard = {
+  editLabel: "Edit the automerge options",
+  modalName: "Automerge in reviewflow",
+};
+
+const onSaveRestrictionRemoved = fn(() => Promise.resolve());
+
+export const AutomergeRestrictionRemovedStory: StoryObj<typeof meta> = {
+  name: "AccountOptionsSection Automerge restriction removed",
+  args: { summary: allOptionsSummary, onSave: onSaveRestrictionRemoved },
+  play: async ({ canvasElement }) => {
+    onSaveRestrictionRemoved.mockClear();
+    const dialog = await openEditor(canvasElement, automergeCard);
+    await userEvent.click(
+      within(dialog).getByRole("checkbox", {
+        name: "Wait for the approval of some accounts",
+      }),
+    );
+    await save(dialog);
+    await expectClosed(automergeCard);
+    const { restrictAutoMergeTo: _restrictAutoMergeTo, ...expected } =
+      allOrgOptions;
+    await expect(onSaveRestrictionRemoved).toHaveBeenCalledWith(expected);
   },
 };

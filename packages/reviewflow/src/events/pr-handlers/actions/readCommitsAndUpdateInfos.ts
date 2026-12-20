@@ -108,8 +108,8 @@ export const readCommitsAndUpdateInfos = async <
   // prevents squash and merge with missing breaking change in body
   if (
     hasBreakingChanges &&
-    repoContext.config.experimentalFeatures
-      ?.conventionalCommitBangBreakingChange
+    repoContext.options.experimentalFeatures
+      .conventionalCommitBangBreakingChange
   ) {
     try {
       const parsePrTitleAsConventionalCommit =

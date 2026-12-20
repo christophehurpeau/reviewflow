@@ -31,12 +31,12 @@ const accountId = 1;
 const repositoryId = 100;
 
 const storedOptions: AccountOptions = {
+  ...defaultAccountOptions,
   autoAssignToCreator: true,
   cleanTitle: true,
   lintPullRequestTitleWithConventionalCommit: false,
   requiresReviewRequest: false,
   labels: defaultAccountLabels,
-  prDefaultOptions: defaultAccountOptions.prDefaultOptions,
 };
 
 let stores: TestMongoStores;

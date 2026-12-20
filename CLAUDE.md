@@ -32,14 +32,17 @@ reverse proxy) and for deployment.
 `core` is node-only; `modules` builds for both node and browser, which is why
 anything the webapp needs must live there and not in `core`.
 
-Eight account options (`AccountOptions` in `modules`) are not in the code
-configs: they are stored per account (`accountOptions` store), edited in the
-webapp by the account's owners, and optionally synced both ways with
-`reviewflow.json` in a private repository of the account. The bot is their only
-writer. Repositories, teams and authors in them are stored by id, the name for
-display only. `core`'s `accountOptionsMigration.ts`, `labelsMigration.ts` and
-`prDefaultOptionsMigration.ts` are frozen snapshots of the values they had in
-code: never update them.
+The account options (`AccountOptions` in `modules`) are stored per account
+(`accountOptions` store), edited in the webapp by the account's owners, and
+optionally synced both ways with `reviewflow.json` in a private repository of
+the account. The bot is their only writer. Only `parsePR` and `teams` remain in
+the code configs (`core`'s `accountConfigs`). Repositories, teams and GitHub
+accounts in the options are stored by id, the name for display only; options
+that target repositories or checks by name take name patterns
+(`matchesNamePattern`: `*` for any characters, case aside). `core`'s
+`accountOptionsMigration.ts`, `labelsMigration.ts`,
+`prDefaultOptionsMigration.ts` and `codeConfigOptionsMigration.ts` are frozen
+snapshots of the values they had in code: never update them.
 
 One of them, `labels`, lists the labels the bot keeps in every repository of
 the account: its `roles` are the labels behind a behavior of the bot

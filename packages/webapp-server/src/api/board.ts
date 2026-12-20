@@ -4,11 +4,7 @@ import type {
   PrBucketQuery,
   ReviewflowPr,
 } from "@reviewflow/core";
-import {
-  buildClosedPrsQuery,
-  buildPrBucketQuery,
-  createToPrDetail,
-} from "@reviewflow/core";
+import { buildClosedPrsQuery, buildPrBucketQuery } from "@reviewflow/core";
 import type { PrBucket, PrBucketGroup, PrDetail } from "@reviewflow/modules";
 import {
   prBucketDisplay,
@@ -17,6 +13,7 @@ import {
 } from "@reviewflow/modules";
 import { ApiError } from "./apiErrors.ts";
 import type { ApiAuth } from "./authenticatePersonalToken.ts";
+import { createReaderToPrDetail } from "./readerToPrDetail.ts";
 import { resolveTokenAccounts } from "./tokenAccounts.ts";
 
 /** same page size as the webapp board */
@@ -158,7 +155,7 @@ export const readBoard = async (
     userId: auth.user.id,
     accounts: await resolveBoardAccounts(mongoStores, auth, account),
   };
-  const toPrDetail = createToPrDetail(reader);
+  const toPrDetail = await createReaderToPrDetail(mongoStores, reader);
 
   return {
     groups: await Promise.all(
@@ -193,7 +190,7 @@ export const readBucketPage = async (
     reader,
     bucket,
     page,
-    createToPrDetail(reader),
+    await createReaderToPrDetail(mongoStores, reader),
   );
 };
 
@@ -210,6 +207,6 @@ export const readClosedPrs = async (
     mongoStores,
     buildClosedPrsQuery(reader),
     0,
-    createToPrDetail(reader),
+    await createReaderToPrDetail(mongoStores, reader),
   );
 };

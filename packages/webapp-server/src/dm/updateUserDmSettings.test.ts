@@ -4,7 +4,7 @@ import type {
   OrgTeamEmbed,
   UserDmSettings,
 } from "@reviewflow/core";
-import { defaultDmSettings } from "@reviewflow/core";
+import { defaultDmSettings } from "@reviewflow/modules";
 import { setDmSetting, setTeamSilenced } from "./updateUserDmSettings.ts";
 
 const ref = { orgId: 1, userId: 42 };

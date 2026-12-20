@@ -5,6 +5,7 @@ import type {
   ReviewflowPr,
 } from "@reviewflow/core";
 import { buildPrBucketQuery } from "@reviewflow/core";
+import { defaultAccountOptions } from "@reviewflow/modules";
 import type { PrBucket } from "@reviewflow/modules";
 import type { KnownBlock } from "@slack/web-api";
 import { WebClient } from "@slack/web-api";
@@ -38,6 +39,13 @@ export const createSlackHomeWorker = (
     member: OrgMember,
   ): Promise<void> => {
     if (!member.slack?.id) return;
+
+    const accountOptions = await mongoStores.accountOptions.findByKey(
+      member.org.id,
+    );
+    const checksAllowedToFail =
+      accountOptions?.options.checksAllowedToFail ??
+      defaultAccountOptions.checksAllowedToFail;
 
     const findPrsInBucket = (bucket: PrBucket): Promise<ReviewflowPr[]> => {
       const { criteria, sort } = buildPrBucketQuery(bucket, {
@@ -154,6 +162,7 @@ export const createSlackHomeWorker = (
       // already been through, so it comes before the ones they have not seen
       ...buildBlocksForDataFromMongo({
         userLogin: member.user.login,
+        checksAllowedToFail,
         title: ":eyeglasses: Re-Requested reviews",
         results: prsWithReRequestedReviews,
         limit: reRequestedReviewsLimit,
@@ -162,6 +171,7 @@ export const createSlackHomeWorker = (
       }),
       ...buildBlocksForDataFromGithubAndMongo({
         userLogin: member.user.login,
+        checksAllowedToFail,
         title: ":eyes: Requested reviews",
         response: prsWithRequestedReviewsFromGithub,
         mongoResults: prsWithRequestedReviewsFromMongo,
@@ -187,6 +197,7 @@ export const createSlackHomeWorker = (
       }),
       ...buildBlocksForDataFromMongo({
         userLogin: member.user.login,
+        checksAllowedToFail,
         title: ":white_check_mark: Ready to merge",
         results: prsToMerge,
         limit: readyToMergeLimit,
@@ -194,6 +205,7 @@ export const createSlackHomeWorker = (
       }),
       ...buildBlocksForDataFromMongo({
         userLogin: member.user.login,
+        checksAllowedToFail,
         title: ":x: Changes requested",
         results: prsWithRequestedChanges,
         limit: changesRequestedLimit,
@@ -213,12 +225,14 @@ export const createSlackHomeWorker = (
         },
         ...buildBlocksForDataFromMongo({
           userLogin: member.user.login,
+          checksAllowedToFail,
           title: ":warning: Missing request for review",
           results: openedPrsWithNoActionPlanned,
           limit: missingReviewRequestLimit,
         }),
         ...buildBlocksForDataFromMongo({
           userLogin: member.user.login,
+          checksAllowedToFail,
           title: ":construction: Drafts",
           results: prsInDraft,
           limit: draftsLimit,
@@ -226,6 +240,7 @@ export const createSlackHomeWorker = (
         }),
         ...buildBlocksForDataFromMongo({
           userLogin: member.user.login,
+          checksAllowedToFail,
           title: ":clock1: Waiting for review",
           results: myOpenedPrsWaitingForRequestedReview,
           limit: waitingForReviewLimit,

@@ -246,12 +246,12 @@ describe("syncUser", () => {
       _id: 6,
       accountType: "User",
       options: {
+        ...defaultAccountOptions,
         autoAssignToCreator: true,
         cleanTitle: true,
         lintPullRequestTitleWithConventionalCommit: false,
         requiresReviewRequest: false,
         labels: defaultAccountLabels,
-        prDefaultOptions: defaultAccountOptions.prDefaultOptions,
       },
       changedBy: { id: 6, login: "dev", at: new Date(), via: "webapp" },
       repositorySync: {

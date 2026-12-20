@@ -1,3 +1,5 @@
+import type { MessageCategory } from "../dm/MessageCategory.ts";
+import { isMessageCategory } from "../dm/defaultDmSettings.ts";
 import type {
   AccountLabels,
   LabelDefinition,
@@ -8,6 +10,8 @@ import type {
   AccountOptions,
   ApproveOnLabel,
   AutoApproveLabel,
+  ExperimentalFeatures,
+  ForcePushWarning,
   PullRequestDefaultOptions,
   RepositoryRef,
   TeamRef,
@@ -47,7 +51,29 @@ export interface AccountOptionsFile {
   /** absent: the stored labels are kept, see `resolveAccountOptionsFile` */
   labels?: AccountLabels;
   prDefaultOptions: PullRequestDefaultOptions;
+  ignoredRepositories: string[];
+  autoReviewers: UserRefInFile[];
+  disableAutoMerge: boolean;
+  restrictAutoMergeTo?: UserRefInFile[];
+  autoMergeRenovateWithSkipCi: boolean;
+  disableBypassMergeFor: string[];
+  warnOnForcePushAfterReviewStarted?: ForcePushWarning;
+  checksAllowedToFail: string[];
+  onlyEnforceProgressWhenAutomergeEnabled: boolean;
+  experimentalFeatures: ExperimentalFeatures;
+  botUsers: UserRefInFile[];
+  trustedApprovalApps: UserRefInFile[];
+  defaultDmSettings: Partial<Record<MessageCategory, boolean>>;
 }
+
+/** every GitHub account the file names, to resolve */
+export const userRefsInFile = (file: AccountOptionsFile): UserRefInFile[] => [
+  ...(file.autoApproveLabel?.authors ?? []),
+  ...file.autoReviewers,
+  ...(file.restrictAutoMergeTo ?? []),
+  ...file.botUsers,
+  ...file.trustedApprovalApps,
+];
 
 export type ParseAccountOptionsFileResult =
   | { valid: true; file: AccountOptionsFile }
@@ -306,6 +332,70 @@ const readPullRequestDefaultOptions = (
   };
 };
 
+const readPatterns = (value: unknown, path: string): string[] =>
+  readArray(value, path, readNonEmptyString);
+
+const readUserRefs = (value: unknown, path: string): UserRefInFile[] =>
+  readArray(value, path, readUserRef);
+
+const readForcePushWarning = (
+  value: unknown,
+  path: string,
+): ForcePushWarning => {
+  const object = readObject(value, path, ["repositories", "message"]);
+  const warning: ForcePushWarning = {
+    message: readNonEmptyString(object.message, `${path}.message`),
+  };
+  if (object.repositories !== undefined) {
+    warning.repositories = readPatterns(
+      object.repositories,
+      `${path}.repositories`,
+    );
+  }
+  return warning;
+};
+
+const EXPERIMENTAL_FEATURES_KEYS = [
+  "conventionalCommitBangBreakingChange",
+  "autoCloseAbandonedPrs",
+] as const satisfies readonly (keyof ExperimentalFeatures)[];
+
+const readExperimentalFeatures = (
+  value: unknown,
+  path: string,
+): ExperimentalFeatures => {
+  const object = readObject(value, path, EXPERIMENTAL_FEATURES_KEYS);
+  const readOr = (key: keyof ExperimentalFeatures): boolean =>
+    object[key] === undefined
+      ? defaultAccountOptions.experimentalFeatures[key]
+      : readBoolean(object[key], `${path}.${key}`);
+  return {
+    conventionalCommitBangBreakingChange: readOr(
+      "conventionalCommitBangBreakingChange",
+    ),
+    autoCloseAbandonedPrs: readOr("autoCloseAbandonedPrs"),
+  };
+};
+
+const readDmSettings = (
+  value: unknown,
+  path: string,
+): Partial<Record<MessageCategory, boolean>> => {
+  if (!isJsonObject(value)) {
+    throw new InvalidFileError(`\`${path}\` must be an object`);
+  }
+  const settings: Partial<Record<MessageCategory, boolean>> = {};
+  for (const [category, enabled] of Object.entries(value)) {
+    if (!isMessageCategory(category)) {
+      throw new InvalidFileError(
+        `\`${path}.${category}\` is not a message category`,
+      );
+    }
+    settings[category] = readBoolean(enabled, `${path}.${category}`);
+  }
+  return settings;
+};
+
 const ACCOUNT_OPTIONS_KEYS = [
   "autoAssignToCreator",
   "cleanTitle",
@@ -315,6 +405,19 @@ const ACCOUNT_OPTIONS_KEYS = [
   "autoApproveLabel",
   "labels",
   "prDefaultOptions",
+  "ignoredRepositories",
+  "autoReviewers",
+  "disableAutoMerge",
+  "restrictAutoMergeTo",
+  "autoMergeRenovateWithSkipCi",
+  "disableBypassMergeFor",
+  "warnOnForcePushAfterReviewStarted",
+  "checksAllowedToFail",
+  "onlyEnforceProgressWhenAutomergeEnabled",
+  "experimentalFeatures",
+  "botUsers",
+  "trustedApprovalApps",
+  "defaultDmSettings",
 ] as const satisfies readonly (keyof AccountOptions)[];
 
 const readAccountOptionsFile = (value: unknown): AccountOptionsFile => {
@@ -351,7 +454,46 @@ const readAccountOptionsFile = (value: unknown): AccountOptionsFile => {
       readPullRequestDefaultOptions,
       { ...defaultAccountOptions.prDefaultOptions },
     ),
+    ignoredRepositories: readOr("ignoredRepositories", readPatterns, []),
+    autoReviewers: readOr("autoReviewers", readUserRefs, []),
+    disableAutoMerge: readOr(
+      "disableAutoMerge",
+      readBoolean,
+      defaultAccountOptions.disableAutoMerge,
+    ),
+    autoMergeRenovateWithSkipCi: readOr(
+      "autoMergeRenovateWithSkipCi",
+      readBoolean,
+      defaultAccountOptions.autoMergeRenovateWithSkipCi,
+    ),
+    disableBypassMergeFor: readOr("disableBypassMergeFor", readPatterns, []),
+    checksAllowedToFail: readOr("checksAllowedToFail", readPatterns, []),
+    onlyEnforceProgressWhenAutomergeEnabled: readOr(
+      "onlyEnforceProgressWhenAutomergeEnabled",
+      readBoolean,
+      defaultAccountOptions.onlyEnforceProgressWhenAutomergeEnabled,
+    ),
+    experimentalFeatures: readOr(
+      "experimentalFeatures",
+      readExperimentalFeatures,
+      { ...defaultAccountOptions.experimentalFeatures },
+    ),
+    botUsers: readOr("botUsers", readUserRefs, []),
+    trustedApprovalApps: readOr("trustedApprovalApps", readUserRefs, []),
+    defaultDmSettings: readOr("defaultDmSettings", readDmSettings, {}),
   };
+  if (object.restrictAutoMergeTo !== undefined) {
+    file.restrictAutoMergeTo = readUserRefs(
+      object.restrictAutoMergeTo,
+      "restrictAutoMergeTo",
+    );
+  }
+  if (object.warnOnForcePushAfterReviewStarted !== undefined) {
+    file.warnOnForcePushAfterReviewStarted = readForcePushWarning(
+      object.warnOnForcePushAfterReviewStarted,
+      "warnOnForcePushAfterReviewStarted",
+    );
+  }
   if (object.approveOnLabel !== undefined) {
     file.approveOnLabel = readApproveOnLabel(
       object.approveOnLabel,
@@ -429,43 +571,73 @@ const serializeLabels = ({
   toRemove,
 });
 
+const serializeUserRefs = (users: UserRef[]): UserRef[] =>
+  users.map(({ id, login }) => ({ id, login }));
+
+const serializeAutoApproveLabel = ({
+  authors,
+  allowedFiles,
+}: AutoApproveLabel): AutoApproveLabel =>
+  allowedFiles
+    ? { authors: serializeUserRefs(authors), allowedFiles }
+    : { authors: serializeUserRefs(authors) };
+
+const serializeForcePushWarning = ({
+  repositories,
+  message,
+}: ForcePushWarning): ForcePushWarning =>
+  repositories ? { repositories, message } : { message };
+
 /** every key written, in the order of the model, so that a diff stays minimal */
 export const serializeAccountOptionsFile = (
   options: AccountOptions,
 ): string => {
-  const { approveOnLabel, autoApproveLabel } = options;
-  const file: Omit<AccountOptions, "labels" | "prDefaultOptions"> &
-    Partial<Pick<AccountOptions, "labels" | "prDefaultOptions">> = {
+  const lint = options.lintPullRequestTitleWithConventionalCommit;
+  const { prDefaultOptions, experimentalFeatures } = options;
+  const file: AccountOptions = {
     autoAssignToCreator: options.autoAssignToCreator,
     cleanTitle: options.cleanTitle,
-    lintPullRequestTitleWithConventionalCommit: Array.isArray(
-      options.lintPullRequestTitleWithConventionalCommit,
-    )
-      ? options.lintPullRequestTitleWithConventionalCommit.map(
-          ({ id, name }) => ({
-            id,
-            name,
-          }),
-        )
-      : options.lintPullRequestTitleWithConventionalCommit,
+    lintPullRequestTitleWithConventionalCommit: Array.isArray(lint)
+      ? lint.map(({ id, name }) => ({ id, name }))
+      : lint,
     requiresReviewRequest: options.requiresReviewRequest,
+    ...(options.approveOnLabel && {
+      approveOnLabel: options.approveOnLabel.map(serializeApproveOnLabelRule),
+    }),
+    ...(options.autoApproveLabel && {
+      autoApproveLabel: serializeAutoApproveLabel(options.autoApproveLabel),
+    }),
+    labels: serializeLabels(options.labels),
+    prDefaultOptions: {
+      autoMerge: prDefaultOptions.autoMerge,
+      autoMergeWithSkipCi: prDefaultOptions.autoMergeWithSkipCi,
+      deleteAfterMerge: prDefaultOptions.deleteAfterMerge,
+    },
+    ignoredRepositories: options.ignoredRepositories,
+    autoReviewers: serializeUserRefs(options.autoReviewers),
+    disableAutoMerge: options.disableAutoMerge,
+    ...(options.restrictAutoMergeTo && {
+      restrictAutoMergeTo: serializeUserRefs(options.restrictAutoMergeTo),
+    }),
+    autoMergeRenovateWithSkipCi: options.autoMergeRenovateWithSkipCi,
+    disableBypassMergeFor: options.disableBypassMergeFor,
+    ...(options.warnOnForcePushAfterReviewStarted && {
+      warnOnForcePushAfterReviewStarted: serializeForcePushWarning(
+        options.warnOnForcePushAfterReviewStarted,
+      ),
+    }),
+    checksAllowedToFail: options.checksAllowedToFail,
+    onlyEnforceProgressWhenAutomergeEnabled:
+      options.onlyEnforceProgressWhenAutomergeEnabled,
+    experimentalFeatures: {
+      conventionalCommitBangBreakingChange:
+        experimentalFeatures.conventionalCommitBangBreakingChange,
+      autoCloseAbandonedPrs: experimentalFeatures.autoCloseAbandonedPrs,
+    },
+    botUsers: serializeUserRefs(options.botUsers),
+    trustedApprovalApps: serializeUserRefs(options.trustedApprovalApps),
+    defaultDmSettings: options.defaultDmSettings,
   };
-  if (approveOnLabel) {
-    file.approveOnLabel = approveOnLabel.map(serializeApproveOnLabelRule);
-  }
-  if (autoApproveLabel) {
-    const serialized: AutoApproveLabel = {
-      authors: autoApproveLabel.authors.map(({ id, login }) => ({ id, login })),
-    };
-    if (autoApproveLabel.allowedFiles) {
-      serialized.allowedFiles = autoApproveLabel.allowedFiles;
-    }
-    file.autoApproveLabel = serialized;
-  }
-  file.labels = serializeLabels(options.labels);
-  const { autoMerge, autoMergeWithSkipCi, deleteAfterMerge } =
-    options.prDefaultOptions;
-  file.prDefaultOptions = { autoMerge, autoMergeWithSkipCi, deleteAfterMerge };
   return `${JSON.stringify(file, null, 2)}\n`;
 };
 
@@ -575,7 +747,26 @@ export const resolveAccountOptionsFile = (
       requiresReviewRequest: file.requiresReviewRequest,
       labels: file.labels ?? storedLabels,
       prDefaultOptions: file.prDefaultOptions,
+      ignoredRepositories: file.ignoredRepositories,
+      autoReviewers: file.autoReviewers.map(resolveUser),
+      disableAutoMerge: file.disableAutoMerge,
+      autoMergeRenovateWithSkipCi: file.autoMergeRenovateWithSkipCi,
+      disableBypassMergeFor: file.disableBypassMergeFor,
+      checksAllowedToFail: file.checksAllowedToFail,
+      onlyEnforceProgressWhenAutomergeEnabled:
+        file.onlyEnforceProgressWhenAutomergeEnabled,
+      experimentalFeatures: file.experimentalFeatures,
+      botUsers: file.botUsers.map(resolveUser),
+      trustedApprovalApps: file.trustedApprovalApps.map(resolveUser),
+      defaultDmSettings: file.defaultDmSettings,
     };
+    if (file.restrictAutoMergeTo) {
+      options.restrictAutoMergeTo = file.restrictAutoMergeTo.map(resolveUser);
+    }
+    if (file.warnOnForcePushAfterReviewStarted) {
+      options.warnOnForcePushAfterReviewStarted =
+        file.warnOnForcePushAfterReviewStarted;
+    }
     if (file.approveOnLabel) {
       options.approveOnLabel = file.approveOnLabel.map(
         ({ labelNames, repositories, commitAuthorsTeams }) => {

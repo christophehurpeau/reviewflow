@@ -185,7 +185,10 @@ async function initRepoContext<
   );
   const repoContext = Object.create(accountContext);
 
-  const shouldIgnore = shouldIgnoreRepo(name, config);
+  const shouldIgnore = shouldIgnoreRepo(
+    name,
+    accountContext.options.ignoredRepositories,
+  );
 
   const findOrCreateRepository = async (): Promise<Repository> => {
     const account = accountContext.accountEmbed;
@@ -341,7 +344,7 @@ async function initRepoContext<
         `Cannot reschedule pr with non-numeric number: ${pr.number}`,
       );
     }
-    if (repoContext.config.disableAutoMerge) return;
+    if (repoContext.options.disableAutoMerge) return;
     if (!repoContext.settings.allowAutoMerge) return;
 
     clearWaitingToReschedule(pr.number);
@@ -390,7 +393,7 @@ async function initRepoContext<
       pullRequestLabels,
     }: RescheduleOnChecksUpdatedOptions,
   ): Promise<void> => {
-    if (repoContext.config.disableAutoMerge) return;
+    if (repoContext.options.disableAutoMerge) return;
     if (!repoContext.settings.allowAutoMerge) return;
 
     const autoMergeLabel = repoLabels["merge/automerge"];
@@ -409,6 +412,14 @@ async function initRepoContext<
     await reschedule(rescheduleContext, pr, "short");
   };
 
+  Object.defineProperty(repoContext, "shouldIgnore", {
+    // follows the reloaded options: a repository ignored or no longer
+    // ignored since applies from the next event
+    get: () =>
+      shouldIgnoreRepo(name, accountContext.options.ignoredRepositories),
+    enumerable: true,
+  });
+
   return Object.assign(repoContext, {
     appContext,
     labels: repoLabels,
@@ -417,13 +428,12 @@ async function initRepoContext<
     repoEmoji: repository.emoji,
     settings: repository.settings,
     protectedLabelIds,
-    shouldIgnore,
 
     reschedule,
     rescheduleOnChecksUpdated,
 
     lockPullRequest,
-  } as RepoContextWithoutTeamContext);
+  } satisfies Omit<RepoContextWithoutTeamContext, "shouldIgnore">);
 }
 
 const repoContextsPromise = new Map<number, Promise<RepoContext>>();

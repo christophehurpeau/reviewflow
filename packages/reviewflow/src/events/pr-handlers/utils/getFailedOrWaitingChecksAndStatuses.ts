@@ -18,7 +18,7 @@ export const isCheckNotAllowedToFail = (
   checkName: string,
 ): boolean =>
   isCheckNotAllowedToFailWithConfig(
-    repoContext.config.checksAllowedToFail,
+    repoContext.options.checksAllowedToFail,
     checkName,
   );
 
@@ -28,5 +28,5 @@ export const getFailedOrWaitingChecksAndStatuses = <TeamNames extends string>(
 ): FailedOrWaitingChecksAndStatuses =>
   getFailedOrWaitingChecksAndStatusesFromConfig(
     checksAndStatuses,
-    repoContext.config.checksAllowedToFail,
+    repoContext.options.checksAllowedToFail,
   );

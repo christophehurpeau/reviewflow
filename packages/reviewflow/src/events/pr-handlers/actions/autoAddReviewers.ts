@@ -8,7 +8,6 @@ export const autoAddReviewers = async <Name extends EmitterWebhookEventName>(
   context: ProbotEvent<Name>,
   repoContext: RepoContext,
 ): Promise<void> => {
-  if (!repoContext.config.autoReviewers) return;
   if (
     !pullRequest.requested_reviewers ||
     pullRequest.requested_reviewers.length > 0
@@ -16,9 +15,9 @@ export const autoAddReviewers = async <Name extends EmitterWebhookEventName>(
     return;
   }
 
-  const autoReviewers = repoContext.config.autoReviewers.filter(
-    (reviewer) => pullRequest.user!.login !== reviewer,
-  );
+  const autoReviewers = repoContext.options.autoReviewers
+    .filter(({ id }) => Number(pullRequest.user?.id) !== id)
+    .map(({ login }) => login);
 
   if (autoReviewers.length === 0) return;
 

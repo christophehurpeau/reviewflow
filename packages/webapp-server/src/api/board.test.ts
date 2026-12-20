@@ -101,6 +101,10 @@ const createApp = (tokenId: string, requestedTotal = 2) => {
   });
 
   const mongoStores = {
+    accountOptions: {
+      findAll: () => Promise.resolve([]),
+      findByKey: () => Promise.resolve(undefined),
+    },
     personalTokens: {
       findOne: () => Promise.resolve(createToken(tokenId)),
       partialUpdateByKey: () => Promise.resolve(),

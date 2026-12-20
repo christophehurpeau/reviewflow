@@ -1,20 +1,12 @@
-import type { Config } from "./accountConfigs/types.ts";
+import { matchesAnyNamePattern } from "@reviewflow/modules";
 
+/** `ignoredRepositories`: the option, see `matchesNamePattern` */
 export const shouldIgnoreRepo = (
   repoName: string,
-  accountConfig: Config,
+  ignoredRepositories: readonly string[],
 ): boolean => {
-  const ignoreRepoRegexp =
-    accountConfig.ignoreRepoPattern &&
-    new RegExp(`^${accountConfig.ignoreRepoPattern}$`);
-
   if (repoName === "reviewflow-test") {
     return process.env.REVIEWFLOW_NAME !== "reviewflow-dev";
   }
-
-  if (ignoreRepoRegexp) {
-    return ignoreRepoRegexp.test(repoName);
-  }
-
-  return false;
+  return matchesAnyNamePattern(ignoredRepositories, repoName);
 };

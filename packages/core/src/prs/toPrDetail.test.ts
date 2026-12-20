@@ -40,7 +40,7 @@ const buildPr = (overrides: Partial<ReviewflowPr> = {}): ReviewflowPr => ({
   ...overrides,
 });
 
-const toPrDetail = createToPrDetail(viewer);
+const toPrDetail = createToPrDetail(viewer, {});
 
 describe("identity and branches", () => {
   it("names the repository as owner/name", () => {

@@ -1,3 +1,4 @@
+import { matchesAnyNamePattern } from "@reviewflow/modules";
 import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext.ts";
 import type { RestEndpointMethodTypes } from "../../octokit.ts";
@@ -18,15 +19,11 @@ export default function status(app: Probot, appContext: AppContext): void {
     > => {
       if (repoContext.shouldIgnore) return [];
 
-      // filter config warnOnForcePushAfterReviewStarted enabled only
-      if (!repoContext.config.warnOnForcePushAfterReviewStarted) return [];
-
-      // filter only whitelisted repositories
+      const warning = repoContext.options.warnOnForcePushAfterReviewStarted;
+      if (!warning) return [];
       if (
-        repoContext.config.warnOnForcePushAfterReviewStarted.repositoryNames &&
-        !repoContext.config.warnOnForcePushAfterReviewStarted.repositoryNames.includes(
-          payload.repository.name,
-        )
+        warning.repositories &&
+        !matchesAnyNamePattern(warning.repositories, payload.repository.name)
       ) {
         return [];
       }
@@ -81,13 +78,13 @@ export default function status(app: Probot, appContext: AppContext): void {
         !isPushedByBot &&
         !isClosedPr &&
         hasReviewStarted &&
-        repoContext.config.warnOnForcePushAfterReviewStarted
+        repoContext.options.warnOnForcePushAfterReviewStarted
       ) {
         await context.octokit.rest.issues.createComment(
           context.repo({
             issue_number: pullRequest.number,
             body: `${login ? `@${login} ` : ""}: ${
-              repoContext.config.warnOnForcePushAfterReviewStarted.message
+              repoContext.options.warnOnForcePushAfterReviewStarted.message
             }`,
           }),
         );

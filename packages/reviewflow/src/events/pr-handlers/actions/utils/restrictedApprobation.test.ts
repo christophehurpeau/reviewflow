@@ -5,13 +5,19 @@ import {
   getRestrictedReviewersToRequest,
 } from "./restrictedApprobation.ts";
 
+const chris = { id: 302_891, login: "christophehurpeau" };
+const other = { id: 2, login: "other" };
+const third = { id: 3, login: "third" };
+const renovateId = 29_139_614;
+const reviewflowBotId = 1;
+
 describe("checkIsMissingRestrictedApprobation", () => {
   test("is not missing when the bot's approval on the auto-approve label holds for the head", () => {
     expect(
       checkIsMissingRestrictedApprobation({
-        restrictAutoMergeTo: ["christophehurpeau"],
-        authorLogin: "renovate[bot]",
-        approvedLogins: ["reviewflow[bot]"],
+        restrictAutoMergeTo: [chris],
+        authorId: renovateId,
+        approverIds: [reviewflowBotId],
         isAutoApprovedForHead: true,
       }),
     ).toBe(false);
@@ -21,19 +27,19 @@ describe("checkIsMissingRestrictedApprobation", () => {
     expect(
       checkIsMissingRestrictedApprobation({
         restrictAutoMergeTo: undefined,
-        authorLogin: "renovate[bot]",
-        approvedLogins: [],
+        authorId: renovateId,
+        approverIds: [],
         isAutoApprovedForHead: false,
       }),
     ).toBe(false);
   });
 
-  test("is missing when only other logins approved", () => {
+  test("is missing when only other accounts approved", () => {
     expect(
       checkIsMissingRestrictedApprobation({
-        restrictAutoMergeTo: ["christophehurpeau"],
-        authorLogin: "renovate[bot]",
-        approvedLogins: ["reviewflow[bot]"],
+        restrictAutoMergeTo: [chris],
+        authorId: renovateId,
+        approverIds: [reviewflowBotId],
         isAutoApprovedForHead: false,
       }),
     ).toBe(true);
@@ -42,31 +48,42 @@ describe("checkIsMissingRestrictedApprobation", () => {
   test("is missing when there is no approval", () => {
     expect(
       checkIsMissingRestrictedApprobation({
-        restrictAutoMergeTo: ["christophehurpeau"],
-        authorLogin: "renovate[bot]",
-        approvedLogins: [],
+        restrictAutoMergeTo: [chris],
+        authorId: renovateId,
+        approverIds: [],
         isAutoApprovedForHead: false,
       }),
     ).toBe(true);
   });
 
-  test("is not missing when a restricted login approved", () => {
+  test("is not missing when a restricted account approved", () => {
     expect(
       checkIsMissingRestrictedApprobation({
-        restrictAutoMergeTo: ["christophehurpeau", "other"],
-        authorLogin: "renovate[bot]",
-        approvedLogins: ["reviewflow[bot]", "christophehurpeau"],
+        restrictAutoMergeTo: [chris, other],
+        authorId: renovateId,
+        approverIds: [reviewflowBotId, chris.id],
         isAutoApprovedForHead: false,
       }),
     ).toBe(false);
   });
 
-  test("is not missing when the author is a restricted login", () => {
+  test("is still missing when an account took the login of a restricted one", () => {
     expect(
       checkIsMissingRestrictedApprobation({
-        restrictAutoMergeTo: ["christophehurpeau"],
-        authorLogin: "christophehurpeau",
-        approvedLogins: [],
+        restrictAutoMergeTo: [chris],
+        authorId: renovateId,
+        approverIds: [99],
+        isAutoApprovedForHead: false,
+      }),
+    ).toBe(true);
+  });
+
+  test("is not missing when the author is a restricted account", () => {
+    expect(
+      checkIsMissingRestrictedApprobation({
+        restrictAutoMergeTo: [chris],
+        authorId: chris.id,
+        approverIds: [],
         isAutoApprovedForHead: false,
       }),
     ).toBe(false);
@@ -78,30 +95,30 @@ describe("getRestrictedReviewersToRequest", () => {
     expect(
       getRestrictedReviewersToRequest({
         restrictAutoMergeTo: undefined,
-        authorLogin: "renovate[bot]",
-        requestedReviewerLogins: [],
+        authorId: renovateId,
+        requestedReviewerIds: [],
       }),
     ).toEqual([]);
   });
 
-  test("requests the restricted logins", () => {
+  test("requests the restricted accounts", () => {
     expect(
       getRestrictedReviewersToRequest({
-        restrictAutoMergeTo: ["christophehurpeau", "other"],
-        authorLogin: "renovate[bot]",
-        requestedReviewerLogins: [],
+        restrictAutoMergeTo: [chris, other],
+        authorId: renovateId,
+        requestedReviewerIds: [],
       }),
-    ).toEqual(["christophehurpeau", "other"]);
+    ).toEqual([chris, other]);
   });
 
   test("does not request the author nor an already requested reviewer", () => {
     expect(
       getRestrictedReviewersToRequest({
-        restrictAutoMergeTo: ["christophehurpeau", "other", "third"],
-        authorLogin: "christophehurpeau",
-        requestedReviewerLogins: ["other"],
+        restrictAutoMergeTo: [chris, other, third],
+        authorId: chris.id,
+        requestedReviewerIds: [other.id],
       }),
-    ).toEqual(["third"]);
+    ).toEqual([third]);
   });
 });
 

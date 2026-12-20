@@ -32,14 +32,15 @@ in with GitHub to configure your organizations, repositories and Slack
 notifications, and follow your pull requests.
 
 An account's owners (an organization's GitHub owners, or you for your personal
-account) set its pull request options there: assigning the creator, cleaning
-and linting titles, requiring a review request, approving on a label, the
-options the reviewflow comment of a new pull request starts with, and the
-labels reviewflow keeps in every repository (those behind its behaviors, the
-others, and those to delete). They can keep them in sync, both ways, with a
+account) set its options there: assigning the creator, cleaning and linting
+titles, reviews, approving on a label, automerge, checks allowed to fail, bots
+and trusted apps, ignored repositories, default direct messages, the options
+the reviewflow comment of a new pull request starts with, and the labels
+reviewflow keeps in every repository (those behind its behaviors, the others,
+and those to delete). They can keep them in sync, both ways, with a
 `reviewflow.json` file in a private repository of the account. Each
 repository's page shows its labels and what the account's labels make of
-them. Teams and review rules still come from reviewflow's code
+them. Teams and title, body and branch rules still come from reviewflow's code
 ([packages/core/src/accountConfigs](packages/core/src/accountConfigs)).
 
 <h3>Review pull requests locally: the app</h3>

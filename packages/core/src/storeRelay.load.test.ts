@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrBucket } from "@reviewflow/modules";
 import { prBucketsInOrder } from "@reviewflow/modules";
 import type { QuerySubscription } from "liwi-store";
+import { defaultPrAccountOptions } from "./accountConfigs/automergeLabel.ts";
 import type { ReviewflowPr } from "./mongo.ts";
 import type { PrBucketContext } from "./prBucketCriteria.ts";
 import { buildPrBucketQuery } from "./prBucketCriteria.ts";
@@ -92,7 +93,7 @@ describe("store relay load on the webapp server", () => {
         criteria,
         sort,
         limit: 100,
-        transformer: (pr) => toPrSummary(pr, null),
+        transformer: (pr) => toPrSummary(pr, defaultPrAccountOptions),
       })
       .fetchAndSubscribe((error, changes) => {
         if (error) throw error;

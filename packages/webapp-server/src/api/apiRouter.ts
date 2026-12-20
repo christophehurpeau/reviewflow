@@ -2,7 +2,8 @@ import {
   createHealthChecker,
   createToPrDetail,
   healthHttpStatus,
-  readAutomergeLabels,
+  prAccountOptionsOf,
+  readPrAccountsOptions,
   resolveMergeBy,
 } from "@reviewflow/core";
 import type { Request, RequestHandler, Response } from "express";
@@ -200,7 +201,7 @@ export default function apiRouter(
 
     const notFound = new ApiError("notFound", "Pull request not found");
     if (resolved.status !== "ok" || prNumber === null) throw notFound;
-    const [pr, mergeBy, automergeLabels] = await Promise.all([
+    const [pr, mergeBy, accountsOptions] = await Promise.all([
       mongoStores.prs.findOne({
         "account.id": resolved.account.id,
         "repo.id": resolved.repository._id,
@@ -210,23 +211,27 @@ export default function apiRouter(
         account: resolved.account,
         userId: auth.user.id,
       }),
-      readAutomergeLabels(mongoStores, [resolved.account.id]),
+      readPrAccountsOptions(mongoStores, [resolved.account.id]),
     ]);
     if (!pr) throw notFound;
 
-    const detail = createToPrDetail({
-      userId: auth.user.id,
-      accounts: [
-        { accountId: resolved.account.id, teams: resolved.account.teams },
-      ],
-    })(pr);
+    const detail = createToPrDetail(
+      {
+        userId: auth.user.id,
+        accounts: [
+          { accountId: resolved.account.id, teams: resolved.account.teams },
+        ],
+      },
+      accountsOptions,
+    )(pr);
     res.json({
       ...detail,
       conversationResolutionRequired: conversationResolutionRequired(
         resolved.repository.settings,
         detail.baseRef,
       ),
-      automergeLabel: automergeLabels[resolved.account.id],
+      automergeLabel: prAccountOptionsOf(accountsOptions, resolved.account.id)
+        .automergeLabel,
       autoMergeCommitMessage: pr.autoMergeCommitMessage ?? null,
       mergeBy: mergeBy ?? null,
     });

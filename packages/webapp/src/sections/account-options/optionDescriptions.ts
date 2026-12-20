@@ -35,3 +35,44 @@ export const prDefaultAutoMergeWithSkipCiLabel =
 
 export const prDefaultDeleteAfterMergeLabel =
   "Delete the branch once merged, unless it comes from a fork";
+
+export const namePatternDescription =
+  "`*` stands for any characters, none included: `infra-*` matches infra-api and infra-, not old-infra-api. A pattern without `*` matches that name only. Case does not matter.";
+
+export const ignoredRepositoriesDescription = `${reviewflowName} leaves the repositories with these names alone: no label, no status, no comment.`;
+
+export const autoReviewersDescription =
+  "Requested as reviewers of a pull request opened without any, its author excepted.";
+
+export const disableAutoMergeDescription = `${reviewflowName} never merges a pull request, nor turns on GitHub's auto-merge.`;
+
+export const restrictAutoMergeToDescription =
+  "Automerge waits for the approval of one of these accounts, requested as reviewers. Their own pull requests need none.";
+
+export const autoMergeRenovateWithSkipCiDescription =
+  "Renovate adding the automerge label adds the skip-ci label too.";
+
+export const onlyEnforceProgressDescription = `The ${reviewflowName} status passes whatever the steps while automerge is off: it only holds back a pull request waiting to be merged.`;
+
+export const disableBypassMergeForDescription =
+  "The bypass progress label is removed as soon as it is added in the repositories with these names.";
+
+export const forcePushWarningDescription =
+  "Comments this message, mentioning the pusher, when a pull request is force-pushed once its review started.";
+
+export const checksAllowedToFailDescription =
+  "Checks and statuses with these names do not hold a pull request back when they fail: `codecov/*` covers codecov/patch and codecov/project.";
+
+export const botUsersDescription =
+  "Accounts treated as bots, as GitHub Apps are: the auto-approve label approves their pull requests without the auto-approve label option.";
+
+export const trustedApprovalAppsDescription = `GitHub Apps (\`<app-slug>[bot]\`) whose approval counts. No other app's approval does, ${reviewflowName}'s excepted.`;
+
+export const defaultDmSettingsDescription =
+  "The direct messages a member gets until they choose in their preferences.";
+
+export const conventionalCommitBangDescription =
+  "A breaking change announced in a commit adds `!` to a conventional commit title, so that a squash merge keeps it.";
+
+export const autoCloseAbandonedPrsDescription =
+  "Closes the pull requests renovate titles ` - abandoned`.";

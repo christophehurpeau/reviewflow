@@ -15,11 +15,7 @@ interface PossibleBotUser {
 export const checkIfIsHuman = (
   repoContext: RepoContext,
   user: PossibleBotUser,
-): boolean =>
-  !checkIfUserIsBot(repoContext, {
-    login: user.login,
-    type: user.type ?? undefined,
-  });
+): boolean => !checkIfUserIsBot(repoContext, user);
 
 export const checkIfMergedBySelf = async (
   repoContext: RepoContext,

@@ -1,12 +1,14 @@
 import {
   accountConfigs,
   defaultConfig,
-  defaultDmSettings,
   getTeams,
   isPaidEnabled,
 } from "@reviewflow/core";
 import type { MongoStores, Org, OrgMember } from "@reviewflow/core";
-import { paidFeaturesContactEmail } from "@reviewflow/modules";
+import {
+  defaultDmSettings,
+  paidFeaturesContactEmail,
+} from "@reviewflow/modules";
 import type {
   OrgMergeByPolicy,
   OrgPersonalTokensPolicy,
@@ -182,9 +184,13 @@ export const createOrgsService = (
       await requireOrgMember(mongoStores, org._id, user);
 
       const accountConfig = accountConfigs[org._id];
-      const slackTeam = org.slackTeamId
-        ? await mongoStores.slackTeams.findByKey(org.slackTeamId)
-        : undefined;
+      // read once: an option changed later shows from the next subscription
+      const [slackTeam, accountOptions] = await Promise.all([
+        org.slackTeamId
+          ? mongoStores.slackTeams.findByKey(org.slackTeamId)
+          : undefined,
+        mongoStores.accountOptions.findByKey(org._id),
+      ]);
 
       return mongoStores.orgMembers.createQuerySingleItem({
         criteria: { "org.id": org._id, "user.id": user.id },
@@ -200,9 +206,10 @@ export const createOrgsService = (
             name,
             slug,
           })),
-          defaultDmSettings: accountConfig?.defaultDmSettings
-            ? { ...defaultDmSettings, ...accountConfig.defaultDmSettings }
-            : defaultDmSettings,
+          defaultDmSettings: {
+            ...defaultDmSettings,
+            ...accountOptions?.options.defaultDmSettings,
+          },
           mergeBy: orgMember.mergeBy,
         }),
       });

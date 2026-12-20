@@ -10,6 +10,8 @@ import type {
 } from "@reviewflow/modules";
 import { prBucketsInOrder } from "@reviewflow/modules";
 import { Query } from "mingo";
+import type { PrAccountOptions } from "../accountConfigs/automergeLabel.ts";
+import { prAccountOptionsOf } from "../accountConfigs/automergeLabel.ts";
 import type { AccountInfo } from "../models/AccountInfo.ts";
 import type { ReviewerRequest } from "../models/ReviewerRequest.ts";
 import type { ReviewerReview } from "../models/ReviewerReview.ts";
@@ -121,6 +123,7 @@ const toReviewers = ({ reviews, creator }: ReviewflowPr): PrReviewer[] => {
  */
 export const createToPrDetail = (
   viewer: PrBucketContext,
+  accountsOptions: Readonly<Record<number, PrAccountOptions>>,
 ): ((pr: ReviewflowPr) => PrDetail) => {
   const bucketQueries = prBucketsInOrder.map((bucket): [PrBucket, Query] => [
     bucket,
@@ -130,6 +133,10 @@ export const createToPrDetail = (
   ]);
 
   return (pr) => {
+    const { checksAllowedToFail } = prAccountOptionsOf(
+      accountsOptions,
+      pr.account.id,
+    );
     const {
       checks: summaryChecks,
       openedAt,
@@ -137,7 +144,7 @@ export const createToPrDetail = (
       closedAt,
       isMerged,
       ...summary
-    } = toPrSummaryWithoutAutoMerge(pr);
+    } = toPrSummaryWithoutAutoMerge(pr, checksAllowedToFail);
 
     return {
       ...summary,
@@ -171,7 +178,7 @@ export const createToPrDetail = (
 
       reviewers: toReviewers(pr),
 
-      checks: toDetailChecks(readPrChecksAndStatuses(pr)),
+      checks: toDetailChecks(readPrChecksAndStatuses(pr, checksAllowedToFail)),
 
       myBuckets: bucketQueries
         .filter(([, query]) =>

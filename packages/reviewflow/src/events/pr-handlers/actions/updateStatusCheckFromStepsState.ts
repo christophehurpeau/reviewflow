@@ -1,4 +1,5 @@
 import type { StatusInfo } from "@reviewflow/core";
+import { matchesAnyNamePattern } from "@reviewflow/modules";
 import type { AppContext } from "../../../context/AppContext.ts";
 import type {
   EventsWithRepository,
@@ -182,7 +183,8 @@ export const updateStatusCheckFromStepsState = <
   }
 
   // bypass
-  const isBypassDisabled = !!repoContext.config.disableBypassMergeFor?.test(
+  const isBypassDisabled = matchesAnyNamePattern(
+    repoContext.options.disableBypassMergeFor,
     repoContext.repoEmbed.name,
   );
   const bypassProgressLabel = repoContext.labels["merge/bypass-progress"];
@@ -207,7 +209,7 @@ export const updateStatusCheckFromStepsState = <
   // STEP 2: CHECKS
   const automergeLabel = repoContext.labels["merge/automerge"];
 
-  const shouldEnforceProgress = repoContext.config
+  const shouldEnforceProgress = repoContext.options
     .onlyEnforceProgressWhenAutomergeEnabled
     ? automergeLabel && hasLabelInPR(prLabels, automergeLabel)
     : true;
@@ -277,9 +279,9 @@ export const updateStatusCheckFromStepsState = <
   if (shouldEnforceProgress && stepsState.codeReview.isMissingApprobation) {
     if (stepsState.codeReview.isMissingRestrictedApprobation) {
       return createPendingStatusCheck(
-        `Awaiting approval from: ${repoContext.config.restrictAutoMergeTo!.join(
-          ", ",
-        )}`,
+        `Awaiting approval from: ${repoContext.options
+          .restrictAutoMergeTo!.map(({ login }) => login)
+          .join(", ")}`,
       );
     }
     return createFailedStatusCheck(

@@ -1,3 +1,4 @@
+import type { MessageCategory } from "../dm/MessageCategory.ts";
 import type { AccountLabels } from "./AccountLabels.ts";
 import { defaultAccountLabels } from "./AccountLabels.ts";
 
@@ -78,6 +79,23 @@ export interface PullRequestDefaultOptions {
   deleteAfterMerge: boolean;
 }
 
+/** Warns in a comment whoever force-pushes once a review started. */
+export interface ForcePushWarning {
+  /** name patterns, see `matchesNamePattern`; absent: every repository */
+  repositories?: string[];
+  message: string;
+}
+
+export interface ExperimentalFeatures {
+  /**
+   * A breaking change announced in a commit adds `!` to a conventional
+   * commit title, so that a squash merge keeps it.
+   */
+  conventionalCommitBangBreakingChange: boolean;
+  /** closes the pull requests renovate titles ` - abandoned` */
+  autoCloseAbandonedPrs: boolean;
+}
+
 /** The options of an account its owners edit in reviewflow. */
 export interface AccountOptions {
   autoAssignToCreator: boolean;
@@ -90,6 +108,36 @@ export interface AccountOptions {
   autoApproveLabel?: AutoApproveLabel;
   labels: AccountLabels;
   prDefaultOptions: PullRequestDefaultOptions;
+  /** name patterns, see `matchesNamePattern`: reviewflow leaves these repositories alone */
+  ignoredRepositories: string[];
+  /** requested as reviewers of a pull request opened without any, its author excepted */
+  autoReviewers: UserRef[];
+  /** the bot never merges, nor sets GitHub's auto-merge */
+  disableAutoMerge: boolean;
+  /**
+   * Automerge waits for the approval of one of them, the author's own pull
+   * request excepted. Absent: anyone's approval does.
+   */
+  restrictAutoMergeTo?: UserRef[];
+  /** the automerge label added by renovate also adds the skip-ci label */
+  autoMergeRenovateWithSkipCi: boolean;
+  /** name patterns, see `matchesNamePattern`: the bypass progress label is removed there */
+  disableBypassMergeFor: string[];
+  warnOnForcePushAfterReviewStarted?: ForcePushWarning;
+  /** check and status names, as name patterns, see `matchesNamePattern` */
+  checksAllowedToFail: string[];
+  /** the progress status passes whatever the steps while automerge is off */
+  onlyEnforceProgressWhenAutomergeEnabled: boolean;
+  experimentalFeatures: ExperimentalFeatures;
+  /** accounts treated as bots, as GitHub Apps are, see `botUsers` in the bot */
+  botUsers: UserRef[];
+  /**
+   * The GitHub Apps (`<app-slug>[bot]`) installed by the maintainers whose
+   * approval counts. No other app's approval does, except reviewflow's.
+   */
+  trustedApprovalApps: UserRef[];
+  /** the direct messages a member receives until they choose */
+  defaultDmSettings: Partial<Record<MessageCategory, boolean>>;
 }
 
 /** the options of an account that has none stored */
@@ -104,4 +152,18 @@ export const defaultAccountOptions: Readonly<AccountOptions> = Object.freeze({
     autoMergeWithSkipCi: false,
     deleteAfterMerge: true,
   }),
+  ignoredRepositories: [],
+  autoReviewers: [],
+  disableAutoMerge: false,
+  autoMergeRenovateWithSkipCi: false,
+  disableBypassMergeFor: [],
+  checksAllowedToFail: [],
+  onlyEnforceProgressWhenAutomergeEnabled: false,
+  experimentalFeatures: Object.freeze({
+    conventionalCommitBangBreakingChange: false,
+    autoCloseAbandonedPrs: false,
+  }),
+  botUsers: [],
+  trustedApprovalApps: [],
+  defaultDmSettings: {},
 });

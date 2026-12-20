@@ -1,10 +1,9 @@
 import type { AccountEmbed, MongoStores, Repository } from "@reviewflow/core";
 import {
-  accountConfigs,
-  defaultConfig,
   getEmojiFromRepoDescription,
   shouldIgnoreRepo,
 } from "@reviewflow/core";
+import { defaultAccountOptions } from "@reviewflow/modules";
 import { toLabelResponse } from "../../../context/initRepoLabels.ts";
 import { deleteRepoContext } from "../../../context/repoContext.ts";
 import { syncRepositoryLabels } from "../../../context/syncRepositoryLabels.ts";
@@ -114,9 +113,12 @@ export const syncRepository = async ({
     { touchUpdated: false },
   );
 
-  const config = accountConfigs[owner.id] || defaultConfig;
+  const accountOptions = await mongoStores.accountOptions.findByKey(owner.id);
+  const ignoredRepositories =
+    accountOptions?.options.ignoredRepositories ??
+    defaultAccountOptions.ignoredRepositories;
 
-  if (!shouldIgnoreRepo(name, config)) {
+  if (!shouldIgnoreRepo(name, ignoredRepositories)) {
     const labels = await octokit.paginate(
       octokit.rest.issues.listLabelsForRepo,
       { owner: owner.login, repo: name, per_page: 100 },

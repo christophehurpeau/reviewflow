@@ -206,6 +206,7 @@ describe("resolveAccountOptionsInput", () => {
     );
 
     expect(options).toEqual({
+      ...defaultAccountOptions,
       autoAssignToCreator: true,
       cleanTitle: true,
       lintPullRequestTitleWithConventionalCommit: true,

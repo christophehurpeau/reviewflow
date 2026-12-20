@@ -2,12 +2,17 @@ import {
   buildClosedPrsQuery,
   buildPrBucketQuery,
   buildPullRequestUrl,
-  readAutomergeLabels,
+  prAccountOptionsOf,
+  readPrAccountsOptions,
   reviewedWithReviewer,
   reviewsAfterRequestingAgain,
   toPrSummary,
 } from "@reviewflow/core";
-import type { MongoStores, PrBucketAccount } from "@reviewflow/core";
+import type {
+  MongoStores,
+  PrAccountOptions,
+  PrBucketAccount,
+} from "@reviewflow/core";
 import type {
   PrHeading,
   PrsService,
@@ -171,8 +176,8 @@ const enableAutoMergeForUser = async (
 
 interface MyPrsScope {
   accounts: PrBucketAccount[];
-  /** by account id: see `automergeLabel` */
-  automergeLabels: Record<number, string | null>;
+  /** by account id */
+  accountsOptions: Record<number, PrAccountOptions>;
 }
 
 export const createPrsService = (
@@ -205,7 +210,7 @@ export const createPrsService = (
           scopeAccounts: PrBucketAccount[],
         ): Promise<MyPrsScope> => ({
           accounts: scopeAccounts,
-          automergeLabels: await readAutomergeLabels(
+          accountsOptions: await readPrAccountsOptions(
             mongoStores,
             scopeAccounts.map((account) => account.accountId),
           ),
@@ -222,7 +227,10 @@ export const createPrsService = (
             sort,
             limit: 100,
             transformer: (pr) =>
-              toPrSummary(pr, scope?.automergeLabels[pr.account.id] ?? null),
+              toPrSummary(
+                pr,
+                prAccountOptionsOf(scope?.accountsOptions ?? {}, pr.account.id),
+              ),
           });
         };
 

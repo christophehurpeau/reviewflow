@@ -59,6 +59,10 @@ const createStores = (isPaidEnabled = true): Stores => {
   const createQueryCollection = vi.fn(fakeQuery);
 
   const mongoStores: any = {
+    accountOptions: {
+      findAll: () => Promise.resolve([]),
+      findByKey: () => Promise.resolve(undefined),
+    },
     orgMembers: {
       findAll: () =>
         Promise.resolve([
@@ -325,6 +329,7 @@ describe("queryOrgSettings", () => {
   it("asks to sign in to slack again once the user token was revoked", async () => {
     const createQuerySingleItem = vi.fn(() => "query");
     const settingsStores = {
+      accountOptions: { findByKey: () => Promise.resolve(undefined) },
       orgs: {
         findOne: () =>
           Promise.resolve({ _id: 1, login: "reviewflow", slackTeamId: "T1" }),

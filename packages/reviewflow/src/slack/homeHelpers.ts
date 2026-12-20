@@ -196,12 +196,18 @@ const createBlocksForPrSummary = (
   ];
 };
 
+/** `checksAllowedToFail`: the account's option */
 export const createBlocksForDataFromMongoPr = (
   pr: ReviewflowPr,
   userLogin: string,
+  checksAllowedToFail: readonly string[],
   options?: PrRowOptions,
 ): KnownBlock[] =>
-  createBlocksForPrSummary(toPrSummaryWithoutAutoMerge(pr), userLogin, options);
+  createBlocksForPrSummary(
+    toPrSummaryWithoutAutoMerge(pr, checksAllowedToFail),
+    userLogin,
+    options,
+  );
 
 /**
  * How many rows each section may render to keep the whole view under the block
@@ -263,6 +269,8 @@ const createSectionBlocks = ({
 
 export interface BuildBlocksFromMongoOptions {
   userLogin: string;
+  /** the account's option */
+  checksAllowedToFail: readonly string[];
   title: string;
   results: ReviewflowPr[];
   /** how many rows the block budget leaves this section */
@@ -272,6 +280,7 @@ export interface BuildBlocksFromMongoOptions {
 
 export const buildBlocksForDataFromMongo = ({
   userLogin,
+  checksAllowedToFail,
   title,
   results,
   limit = results.length,
@@ -284,7 +293,14 @@ export const buildBlocksForDataFromMongo = ({
     totalCount: results.length,
     rows: results
       .slice(0, limit)
-      .map((pr) => createBlocksForDataFromMongoPr(pr, userLogin, rowOptions)),
+      .map((pr) =>
+        createBlocksForDataFromMongoPr(
+          pr,
+          userLogin,
+          checksAllowedToFail,
+          rowOptions,
+        ),
+      ),
   });
 };
 
@@ -324,6 +340,8 @@ export interface UntrackedPr {
 
 export interface BuildBlocksFromGithubAndMongoOptions {
   userLogin: string;
+  /** the account's option */
+  checksAllowedToFail: readonly string[];
   title: string;
   response: GithubSearchResponse | undefined;
   mongoResults?: ReviewflowPr[];
@@ -338,6 +356,7 @@ export interface BuildBlocksFromGithubAndMongoOptions {
 
 export const buildBlocksForDataFromGithubAndMongo = ({
   userLogin,
+  checksAllowedToFail,
   title,
   response,
   mongoResults = [],
@@ -389,6 +408,7 @@ export const buildBlocksForDataFromGithubAndMongo = ({
           return createBlocksForDataFromMongoPr(
             prFromMongo,
             userLogin,
+            checksAllowedToFail,
             rowOptions,
           );
         }

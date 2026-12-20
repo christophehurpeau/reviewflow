@@ -1,4 +1,6 @@
 import type {
+  ExperimentalFeatures,
+  MessageCategory,
   PullRequestDefaultOptions,
   RepositoryRef,
   TeamRef,
@@ -52,7 +54,7 @@ function FieldsDescription({ children }: FieldsDescriptionProps): ReactNode {
   return <Text className="text-sm text-muted">{children}</Text>;
 }
 
-interface ControlProps {
+export interface ControlProps {
   control: FormControl;
 }
 
@@ -107,18 +109,25 @@ function RepositoriesField({
 
 type BooleanFieldName =
   | `approveOnLabelRules.${number}.restrictToTeams`
+  | `defaultDmSettings.${MessageCategory}`
+  | `experimentalFeatures.${keyof ExperimentalFeatures}`
   | `prDefaultOptions.${keyof PullRequestDefaultOptions}`
   | "autoApproveLabelEnabled"
   | "autoAssignToCreator"
-  | "requiresReviewRequest";
+  | "autoMergeRenovateWithSkipCi"
+  | "disableAutoMerge"
+  | "forcePushWarningEnabled"
+  | "onlyEnforceProgressWhenAutomergeEnabled"
+  | "requiresReviewRequest"
+  | "restrictAutoMergeToEnabled";
 
-interface CheckboxFieldProps extends ControlProps {
+export interface CheckboxFieldProps extends ControlProps {
   name: BooleanFieldName;
   label: string;
 }
 
 /** the checkbox names itself: a FormField label above it would repeat it */
-function CheckboxField({
+export function CheckboxField({
   control,
   name,
   label,

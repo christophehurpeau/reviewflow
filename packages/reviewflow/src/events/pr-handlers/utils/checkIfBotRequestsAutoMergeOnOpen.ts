@@ -2,7 +2,7 @@ import type { RepoContext } from "../../../context/repoContext.ts";
 import { checkIfUserIsBot } from "../../../utils/github/isBotUser.ts";
 
 interface PullRequestOpenedByPossibleBot {
-  user: { login: string; type?: string } | null;
+  user: { id: number | bigint; login: string; type?: string } | null;
   head: { repo: { id: number } | null };
   base: { repo: { id: number } };
 }

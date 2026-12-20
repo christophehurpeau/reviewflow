@@ -44,7 +44,7 @@ export interface AccountOptionsSummary {
   viewerCanEdit: boolean;
 }
 
-/** an author whose id is not known yet: the bot resolves the login on GitHub */
+/** a GitHub account whose id is not known yet: the bot resolves the login on GitHub */
 export interface AuthorInput {
   id?: number;
   login: string;
@@ -57,8 +57,17 @@ export interface AuthorInput {
  */
 export interface AccountOptionsInput extends Omit<
   AccountOptions,
-  "approveOnLabel" | "autoApproveLabel"
+  | "approveOnLabel"
+  | "autoApproveLabel"
+  | "autoReviewers"
+  | "botUsers"
+  | "restrictAutoMergeTo"
+  | "trustedApprovalApps"
 > {
+  autoReviewers: AuthorInput[];
+  restrictAutoMergeTo?: AuthorInput[];
+  botUsers: AuthorInput[];
+  trustedApprovalApps: AuthorInput[];
   approveOnLabel?: ApproveOnLabel[];
   autoApproveLabel?: Omit<AutoApproveLabel, "authors"> & {
     authors: AuthorInput[];

@@ -560,7 +560,10 @@ describe("syncAutoApproval", () => {
         ...createPersistence(),
         repoContext: {
           ...repoContext,
-          config: { ...repoContext.config, botUsers: ["machine"] },
+          options: {
+            ...repoContext.options,
+            botUsers: [{ id: machineUser.id, login: "machine" }],
+          },
         },
         canStartApproving: true,
       }),

@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { ReviewflowPr } from "@reviewflow/core";
 import { toPrSummary, toPrSummaryWithoutAutoMerge } from "./toPrSummary.ts";
 
+const summarize = (
+  pr: ReviewflowPr,
+): ReturnType<typeof toPrSummaryWithoutAutoMerge> =>
+  toPrSummaryWithoutAutoMerge(pr, []);
+
 const buildPr = (overrides: Partial<ReviewflowPr> = {}): ReviewflowPr =>
   ({
     _id: "pr-id",
@@ -25,7 +30,7 @@ const buildPr = (overrides: Partial<ReviewflowPr> = {}): ReviewflowPr =>
 
 describe("toPrSummary checks", () => {
   it("reports unknown when the pull request has no check nor status", () => {
-    expect(toPrSummaryWithoutAutoMerge(buildPr()).checks).toEqual({
+    expect(summarize(buildPr()).checks).toEqual({
       conclusion: "unknown",
       runningCount: 0,
       failedNames: [],
@@ -33,7 +38,7 @@ describe("toPrSummary checks", () => {
   });
 
   it("names the failed checks and statuses", () => {
-    const summary = toPrSummaryWithoutAutoMerge(
+    const summary = summarize(
       buildPr({
         checksConclusion: {
           a: { name: "build", conclusion: "failure" },
@@ -54,7 +59,7 @@ describe("toPrSummary checks", () => {
   });
 
   it("counts the running checks and statuses when nothing failed", () => {
-    const summary = toPrSummaryWithoutAutoMerge(
+    const summary = summarize(
       buildPr({
         checksConclusion: {
           a: { name: "build", conclusion: null },
@@ -74,7 +79,7 @@ describe("toPrSummary checks", () => {
   });
 
   it("ignores held checks and statuses, failed or pending", () => {
-    const summary = toPrSummaryWithoutAutoMerge(
+    const summary = summarize(
       buildPr({
         checksConclusion: {
           a: { name: "ci/hold-deploy", conclusion: "failure" },
@@ -94,10 +99,9 @@ describe("toPrSummary checks", () => {
     });
   });
 
-  it("ignores the checks the account config allows to fail", () => {
+  it("ignores the checks the account allows to fail", () => {
     const summary = toPrSummaryWithoutAutoMerge(
       buildPr({
-        account: { id: 14_105_587, login: "ornikar", type: "Organization" },
         checksConclusion: {
           a: { name: "build", conclusion: "failure" },
         },
@@ -106,6 +110,7 @@ describe("toPrSummary checks", () => {
           c: { context: "codecov/project", state: "failure" },
         },
       }),
+      ["codecov/*", "SonarCloud Code Analysis"],
     );
 
     expect(summary.checks).toEqual({
@@ -116,7 +121,7 @@ describe("toPrSummary checks", () => {
   });
 
   it("passes once every check and status settled without failure", () => {
-    const summary = toPrSummaryWithoutAutoMerge(
+    const summary = summarize(
       buildPr({
         checksConclusion: {
           a: { name: "build", conclusion: "success" },
@@ -143,7 +148,7 @@ describe("toPrSummary lint", () => {
       ],
     });
 
-    expect(toPrSummaryWithoutAutoMerge(pr).lintFailed).toBe(true);
+    expect(summarize(pr).lintFailed).toBe(true);
   });
 
   it("does not flag a successful lint status", () => {
@@ -156,7 +161,7 @@ describe("toPrSummary lint", () => {
       ],
     });
 
-    expect(toPrSummaryWithoutAutoMerge(pr).lintFailed).toBe(false);
+    expect(summarize(pr).lintFailed).toBe(false);
   });
 });
 
@@ -171,7 +176,7 @@ describe("toPrSummary changes", () => {
       },
     });
 
-    expect(toPrSummaryWithoutAutoMerge(pr).changes).toEqual({
+    expect(summarize(pr).changes).toEqual({
       changedFiles: 4,
       additions: 120,
       deletions: 30,
@@ -184,7 +189,7 @@ describe("toPrSummary changes", () => {
       changesInformation: { changedFiles: 4, additions: 120, deletions: 30 },
     });
 
-    expect(toPrSummaryWithoutAutoMerge(pr).changes?.commits).toBeNull();
+    expect(summarize(pr).changes?.commits).toBeNull();
   });
 });
 
@@ -204,7 +209,7 @@ describe("toPrSummary reviews", () => {
       },
     });
 
-    const summary = toPrSummaryWithoutAutoMerge(pr);
+    const summary = summarize(pr);
     expect(summary.approvedBy).toEqual([{ id: 1, login: "dan" }]);
     expect(summary.changesRequestedBy).toEqual([
       { id: 2, login: "erin" },
@@ -214,7 +219,7 @@ describe("toPrSummary reviews", () => {
 
   /** a review asked of someone who already reviewed is a different ask */
   it("tells a first review request apart from one asked again", () => {
-    const summary = toPrSummaryWithoutAutoMerge(
+    const summary = summarize(
       buildPr({
         reviews: {
           approved: [],
@@ -239,7 +244,7 @@ describe("toPrSummary reviews", () => {
 describe("toPrSummary defaults", () => {
   /** older documents were stored before some of these fields existed */
   it("survives a pull request missing its reviews and assignees", () => {
-    const summary = toPrSummaryWithoutAutoMerge(
+    const summary = summarize(
       buildPr({ reviews: undefined, assignees: undefined }),
     );
 
@@ -252,7 +257,7 @@ describe("toPrSummary defaults", () => {
   });
 
   it("survives reviews holding only some of its groups", () => {
-    const summary = toPrSummaryWithoutAutoMerge(
+    const summary = summarize(
       buildPr({
         reviews: { reviewRequested: [{ id: 1, login: "bob" }] } as any,
       }),
@@ -281,7 +286,7 @@ describe("toPrSummary status links", () => {
       ],
     });
 
-    expect(toPrSummaryWithoutAutoMerge(pr).statusLinks).toEqual([
+    expect(summarize(pr).statusLinks).toEqual([
       {
         name: "notion-ticket",
         label: "GEN-1234",
@@ -306,7 +311,7 @@ describe("toPrSummary status links", () => {
       ],
     });
 
-    expect(toPrSummaryWithoutAutoMerge(pr).statusLinks).toEqual([
+    expect(summarize(pr).statusLinks).toEqual([
       {
         name: "some-rule",
         label: "✓ Deployed",
@@ -326,7 +331,7 @@ describe("toPrSummary status links", () => {
       ],
     });
 
-    expect(toPrSummaryWithoutAutoMerge(pr).statusLinks).toEqual([]);
+    expect(summarize(pr).statusLinks).toEqual([]);
   });
 
   /**
@@ -361,8 +366,8 @@ describe("toPrSummary status links", () => {
       ],
     });
 
-    expect(toPrSummaryWithoutAutoMerge(withNullUrl).statusLinks).toEqual([]);
-    expect(toPrSummaryWithoutAutoMerge(withEmptyUrl).statusLinks).toEqual([]);
+    expect(summarize(withNullUrl).statusLinks).toEqual([]);
+    expect(summarize(withEmptyUrl).statusLinks).toEqual([]);
   });
 
   it("carries the type through, so a failing link stays distinguishable", () => {
@@ -381,7 +386,7 @@ describe("toPrSummary status links", () => {
       ],
     });
 
-    expect(toPrSummaryWithoutAutoMerge(pr).statusLinks).toEqual([
+    expect(summarize(pr).statusLinks).toEqual([
       {
         name: "lint-pr",
         label: "Title does not match conventional commit.",
@@ -402,18 +407,16 @@ describe("toPrSummary unresolvedThreads", () => {
   };
 
   it("is null while the threads are unknown", () => {
-    expect(toPrSummaryWithoutAutoMerge(buildPr()).unresolvedThreads).toBeNull();
+    expect(summarize(buildPr()).unresolvedThreads).toBeNull();
   });
 
   it("is the number of stored threads, 0 when none is open", () => {
     expect(
-      toPrSummaryWithoutAutoMerge(buildPr({ unresolvedThreads: [] }))
-        .unresolvedThreads,
+      summarize(buildPr({ unresolvedThreads: [] })).unresolvedThreads,
     ).toBe(0);
     expect(
-      toPrSummaryWithoutAutoMerge(
-        buildPr({ unresolvedThreads: [thread, thread] }),
-      ).unresolvedThreads,
+      summarize(buildPr({ unresolvedThreads: [thread, thread] }))
+        .unresolvedThreads,
     ).toBe(2);
   });
 });
@@ -425,15 +428,20 @@ describe("toPrSummary canEnableAutoMerge", () => {
   };
 
   it("is true once reviewflow wrote the commit message and no automerge is on", () => {
-    expect(toPrSummary(buildPr(ready), label).canEnableAutoMerge).toBe(true);
+    expect(
+      toPrSummary(buildPr(ready), {
+        automergeLabel: label,
+        checksAllowedToFail: [],
+      }).canEnableAutoMerge,
+    ).toBe(true);
   });
 
   it("is false while the automerge label says one is requested or set", () => {
     expect(
-      toPrSummary(
-        buildPr({ ...ready, labels: [{ id: 7, name: label }] }),
-        label,
-      ).canEnableAutoMerge,
+      toPrSummary(buildPr({ ...ready, labels: [{ id: 7, name: label }] }), {
+        automergeLabel: label,
+        checksAllowedToFail: [],
+      }).canEnableAutoMerge,
     ).toBe(false);
   });
 
@@ -444,13 +452,20 @@ describe("toPrSummary canEnableAutoMerge", () => {
       { isClosed: true },
     ]) {
       expect(
-        toPrSummary(buildPr({ ...ready, ...overrides }), label)
-          .canEnableAutoMerge,
+        toPrSummary(buildPr({ ...ready, ...overrides }), {
+          automergeLabel: label,
+          checksAllowedToFail: [],
+        }).canEnableAutoMerge,
       ).toBe(false);
     }
   });
 
   it("is false for an account without automerge label", () => {
-    expect(toPrSummary(buildPr(ready), null).canEnableAutoMerge).toBe(false);
+    expect(
+      toPrSummary(buildPr(ready), {
+        automergeLabel: null,
+        checksAllowedToFail: [],
+      }).canEnableAutoMerge,
+    ).toBe(false);
   });
 });

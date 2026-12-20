@@ -1,5 +1,3 @@
-import type { MessageCategory } from "@reviewflow/modules";
-
 export interface StatusInfo {
   type: "failure" | "pending" | "success";
   inBody?: true;
@@ -39,41 +37,7 @@ export interface ParsePR {
   base?: ParsePRRule[];
 }
 
-interface ExperimentalFeatures {
-  conventionalCommitBangBreakingChange?: true;
-  betterSlackify?: true;
-  autoCloseAbandonedPrs?: true;
-}
-
-interface WarnOnForcePushAfterReviewStarted {
-  repositoryNames?: string[];
-  message: string;
-}
-
 export interface Config<TeamNames extends string = any> {
-  autoReviewers?: string[];
-  ignoreRepoPattern?: string;
-  autoMergeRenovateWithSkipCi?: boolean;
-  disableAutoMerge?: boolean;
-  restrictAutoMergeTo?: string[];
-  disableBypassMergeFor?: RegExp;
-  warnOnForcePushAfterReviewStarted?: WarnOnForcePushAfterReviewStarted;
-  checksAllowedToFail?: string[];
-  onlyEnforceProgressWhenAutomergeEnabled?: boolean;
-  experimentalFeatures?: ExperimentalFeatures;
   parsePR?: ParsePR;
-
-  /**
-   * Accounts treated as bots. Without `autoApproveLabel`, the auto-approve
-   * label approves their pull requests, as it does a GitHub App's.
-   */
-  botUsers?: string[];
-  /**
-   * Logins (`<app-slug>[bot]`) of the GitHub apps the maintainers installed
-   * whose approval counts. No other app's approval does, except reviewflow's.
-   */
-  trustedApprovalApps?: string[];
   teams: Record<TeamNames, Team>;
-
-  defaultDmSettings?: Partial<Record<MessageCategory, boolean>>;
 }

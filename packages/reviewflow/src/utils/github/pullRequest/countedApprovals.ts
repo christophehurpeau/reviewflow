@@ -66,8 +66,9 @@ const isApprovalCounted = async <EventName extends EventsWithRepository>({
   if (approver.type === "Bot") {
     return (
       isThisBotLogin(approver.login) ||
-      (repoContext.config.trustedApprovalApps?.includes(approver.login) ??
-        false)
+      repoContext.options.trustedApprovalApps.some(
+        ({ id }) => id === approver.id,
+      )
     );
   }
   if (!isTrustedAuthorAssociation(approver.authorAssociation)) return false;

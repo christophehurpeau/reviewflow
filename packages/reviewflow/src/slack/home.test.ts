@@ -12,6 +12,10 @@ describe("createSlackHomeWorker", () => {
 
   it("scheduleUpdateOrg returns early when org lacks Slack config", async () => {
     const mongoStores: any = {
+      accountOptions: {
+        findAll: () => Promise.resolve([]),
+        findByKey: () => Promise.resolve(undefined),
+      },
       prs: { findAll: vi.fn() },
       slackTeams: { findByKey: vi.fn() },
       orgMembers: { cursor: vi.fn() },
@@ -33,6 +37,10 @@ describe("createSlackHomeWorker", () => {
   it("scheduleUpdateAllOrgs skips orgs without slack or installationId", async () => {
     let called = false;
     const mongoStores: any = {
+      accountOptions: {
+        findAll: () => Promise.resolve([]),
+        findByKey: () => Promise.resolve(undefined),
+      },
       orgs: {
         cursor: vi.fn().mockResolvedValue({
           forEach(cb: (org: any) => void) {
@@ -64,6 +72,10 @@ describe("createSlackHomeWorker", () => {
 
   it("scheduleUpdateMember does nothing when member has no slack id", () => {
     const mongoStores: any = {
+      accountOptions: {
+        findAll: () => Promise.resolve([]),
+        findByKey: () => Promise.resolve(undefined),
+      },
       prs: { findAll: vi.fn() },
     };
     const log = { error: vi.fn() } as any;
@@ -81,6 +93,10 @@ describe("createSlackHomeWorker", () => {
     const fakeSlackClient = { views: { publish } } as any;
 
     const mongoStores: any = {
+      accountOptions: {
+        findAll: () => Promise.resolve([]),
+        findByKey: () => Promise.resolve(undefined),
+      },
       prs: { findAll: vi.fn().mockResolvedValue([]) },
       slackTeams: { findByKey: vi.fn() },
       orgMembers: { cursor: vi.fn() },
@@ -141,6 +157,10 @@ describe("createSlackHomeWorker", () => {
     } as any;
 
     const mongoStores: any = {
+      accountOptions: {
+        findAll: () => Promise.resolve([]),
+        findByKey: () => Promise.resolve(undefined),
+      },
       prs: { findAll: vi.fn().mockResolvedValue([mockPr]) },
       slackTeams: { findByKey: vi.fn() },
       orgMembers: { cursor: vi.fn() },
@@ -251,6 +271,10 @@ describe("createSlackHomeWorker", () => {
       const publish = vi.fn().mockResolvedValue({});
 
       const mongoStores: any = {
+        accountOptions: {
+          findAll: () => Promise.resolve([]),
+          findByKey: () => Promise.resolve(undefined),
+        },
         prs: {
           // the re-requested bucket asks for the id itself, every other
           // bucket either excludes it (`$ne`) or does not mention it

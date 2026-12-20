@@ -783,12 +783,9 @@ describe("account options", () => {
         accountId: 1,
         accountType: "Organization",
         options: {
-          autoAssignToCreator: true,
-          cleanTitle: true,
-          lintPullRequestTitleWithConventionalCommit: false,
+          ...defaultAccountOptions,
           requiresReviewRequest: true,
           labels,
-          prDefaultOptions: defaultAccountOptions.prDefaultOptions,
         },
         changedBy: storedChangedBy,
       });

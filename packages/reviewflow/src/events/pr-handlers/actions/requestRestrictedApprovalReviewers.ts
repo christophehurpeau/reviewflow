@@ -18,11 +18,11 @@ export const requestRestrictedApprovalReviewers = async <
   repoContext: RepoContext,
 ): Promise<void> => {
   const reviewers = getRestrictedReviewersToRequest({
-    restrictAutoMergeTo: repoContext.config.restrictAutoMergeTo,
-    authorLogin: pullRequest.user?.login,
-    requestedReviewerLogins: (pullRequest.requested_reviewers ?? [])
+    restrictAutoMergeTo: repoContext.options.restrictAutoMergeTo,
+    authorId: pullRequest.user ? Number(pullRequest.user.id) : undefined,
+    requestedReviewerIds: (pullRequest.requested_reviewers ?? [])
       .filter(ExcludesFalsy)
-      .map((reviewer) => ("login" in reviewer ? reviewer.login : undefined))
+      .map((reviewer) => ("id" in reviewer ? Number(reviewer.id) : undefined))
       .filter(ExcludesFalsy),
   });
 
@@ -31,12 +31,14 @@ export const requestRestrictedApprovalReviewers = async <
   // requesting a review from someone who already approved dismisses that approbation, so
   // reviewflowPr reviews being outdated must not lead to asking again
   const { reviewersWithState } = await getReviewsState(context, pullRequest);
-  const reviewersToRequest = reviewers.filter(
-    (login) =>
-      !reviewersWithState.some(
-        (reviewer) => reviewer.login === login && reviewer.state === "APPROVED",
-      ),
-  );
+  const reviewersToRequest = reviewers
+    .filter(
+      ({ id }) =>
+        !reviewersWithState.some(
+          (reviewer) => reviewer.id === id && reviewer.state === "APPROVED",
+        ),
+    )
+    .map(({ login }) => login);
 
   if (reviewersToRequest.length === 0) return;
 

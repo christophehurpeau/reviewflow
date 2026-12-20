@@ -4,7 +4,7 @@ import type {
   PrSummary,
   PrUserSummary,
 } from "@reviewflow/modules";
-import { accountConfigs } from "../accountConfigs/index.ts";
+import type { PrAccountOptions } from "../accountConfigs/automergeLabel.ts";
 import { buildPullRequestUrl } from "../buildPullRequestUrl.ts";
 import type { FailedOrWaitingChecksAndStatuses } from "../checksAndStatuses/getFailedOrWaitingChecksAndStatuses.ts";
 import { getFailedOrWaitingChecksAndStatuses } from "../checksAndStatuses/getFailedOrWaitingChecksAndStatuses.ts";
@@ -18,11 +18,10 @@ export interface PrChecksAndStatuses extends ChecksAndStatuses {
 }
 
 /** the stored records, read with the account's checks allowed to fail */
-export const readPrChecksAndStatuses = ({
-  account,
-  checksConclusion,
-  statusesConclusion,
-}: ReviewflowPr): PrChecksAndStatuses => {
+export const readPrChecksAndStatuses = (
+  { checksConclusion, statusesConclusion }: ReviewflowPr,
+  checksAllowedToFail: readonly string[],
+): PrChecksAndStatuses => {
   const checksConclusionRecord = checksConclusion ?? {};
   const statusesConclusionRecord = statusesConclusion ?? {};
 
@@ -31,7 +30,7 @@ export const readPrChecksAndStatuses = ({
     statusesConclusionRecord,
     result: getFailedOrWaitingChecksAndStatuses(
       { checksConclusionRecord, statusesConclusionRecord },
-      accountConfigs[account.id]?.checksAllowedToFail,
+      checksAllowedToFail,
     ),
   };
 };
@@ -128,6 +127,7 @@ export type PrSummaryWithoutAutoMerge = Omit<PrSummary, "canEnableAutoMerge">;
 /** what a pull request shows without its account's labels */
 export const toPrSummaryWithoutAutoMerge = (
   pr: ReviewflowPr,
+  checksAllowedToFail: readonly string[],
 ): PrSummaryWithoutAutoMerge => ({
   _id: pr._id,
   orgLogin: pr.account.login,
@@ -137,7 +137,7 @@ export const toPrSummaryWithoutAutoMerge = (
   url: buildPullRequestUrl(pr),
   headRef: pr.headRef ?? null,
   isDraft: pr.isDraft,
-  checks: toChecksSummary(readPrChecksAndStatuses(pr)),
+  checks: toChecksSummary(readPrChecksAndStatuses(pr, checksAllowedToFail)),
   lintFailed: hasLintFailure(pr),
   statusLinks: toStatusLinks(pr),
   labels:
@@ -195,11 +195,10 @@ const canEnableAutoMerge = (
   automergeLabelName !== null &&
   !(pr.labels ?? []).some(({ name }) => name === automergeLabelName);
 
-/** `automergeLabelName`: see `automergeLabel` */
 export const toPrSummary = (
   pr: ReviewflowPr,
-  automergeLabelName: string | null,
+  { automergeLabel, checksAllowedToFail }: PrAccountOptions,
 ): PrSummary => ({
-  ...toPrSummaryWithoutAutoMerge(pr),
-  canEnableAutoMerge: canEnableAutoMerge(pr, automergeLabelName),
+  ...toPrSummaryWithoutAutoMerge(pr, checksAllowedToFail),
+  canEnableAutoMerge: canEnableAutoMerge(pr, automergeLabel),
 });

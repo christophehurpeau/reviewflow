@@ -1,30 +1,6 @@
 import type { Config } from "./types.ts";
 
 const config: Config<"backends" | "frontends" | "ops"> = {
-  ignoreRepoPattern: "(infra-.*|devenv|bigquery-dbt|salesforce)",
-  autoMergeRenovateWithSkipCi: false,
-  onlyEnforceProgressWhenAutomergeEnabled: true,
-  warnOnForcePushAfterReviewStarted: {
-    repositoryNames: [
-      "shared-configs",
-      "shared-apps",
-      "components",
-      "kitt",
-      "learner-apps",
-      "sherwood-webapp",
-      "vitrine",
-    ],
-    message:
-      "Force-pushing after the review started is a bad practice. See https://ornikar.atlassian.net/wiki/spaces/TECH/pages/2972090451/Commits+and+Pull+Requests#Code-Review for more information.",
-  },
-  checksAllowedToFail: [
-    "codecov/",
-    "ci/circleci: test-e2e",
-    "ci/circleci: tests-e2e",
-    "SonarCloud Code Analysis",
-    "SCOPED-STAGING",
-  ],
-  disableBypassMergeFor: /(shared-|orb|-configs)/,
   parsePR: {
     title: [
       {
@@ -169,8 +145,6 @@ const config: Config<"backends" | "frontends" | "ops"> = {
       },
     ],
   },
-
-  botUsers: ["michael-robot"],
 
   teams: {
     ops: {

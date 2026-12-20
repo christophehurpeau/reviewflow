@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { ReviewflowPr } from "@reviewflow/core";
+import { defaultAccountOptions } from "@reviewflow/modules";
 import type { RepoContext } from "../../../context/repoContext.ts";
 import { getChecksAndStatusesState } from "./calcAndUpdateChecksAndStatuses.ts";
 
-const repoContext: RepoContext = { config: {} } as unknown as RepoContext;
+const repoContext: RepoContext = {
+  config: {},
+  options: defaultAccountOptions,
+} as unknown as RepoContext;
 
 const buildPr = (overrides: Partial<ReviewflowPr>): ReviewflowPr =>
   ({

@@ -96,6 +96,10 @@ const createApp = (tokenId: string, prs: ReviewflowPr[]) => {
   );
 
   const mongoStores = {
+    accountOptions: {
+      findAll: () => Promise.resolve([]),
+      findByKey: () => Promise.resolve(undefined),
+    },
     personalTokens: {
       findOne: () => Promise.resolve(createToken(tokenId)),
       partialUpdateByKey: () => Promise.resolve(),

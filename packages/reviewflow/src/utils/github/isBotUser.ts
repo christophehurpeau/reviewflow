@@ -1,17 +1,27 @@
-import type { BasicUser } from "@reviewflow/core";
 import type { RepoContext } from "../../context/repoContext";
 import type { RestEndpointMethodTypes } from "../../octokit.ts";
 
+interface PossibleBotUser {
+  /** octokit types it `number | bigint` */
+  id: number | bigint;
+  login: string;
+  type?: string | null;
+}
+
+/** by id: a renamed login can be registered by another account */
+const isBotUserOption = (
+  repoContext: RepoContext,
+  user: Pick<PossibleBotUser, "id">,
+): boolean =>
+  repoContext.options.botUsers.some(({ id }) => id === Number(user.id));
+
 export const checkIfUserIsBot = (
   repoContext: RepoContext,
-  user: Pick<BasicUser, "login" | "type">,
+  user: PossibleBotUser,
 ): boolean => {
   if (user.type === "Bot") return true;
   if (user.login.endsWith("-bot")) return true;
-  if (repoContext.config.botUsers) {
-    return repoContext.config.botUsers.includes(user.login);
-  }
-  return false;
+  return isBotUserOption(repoContext, user);
 };
 
 /** only for a login GitHub resolved itself: a `[bot]` suffix cannot be taken by a user account */
@@ -36,10 +46,10 @@ const GITHUB_ACTIONS_LOGIN = "github-actions[bot]";
  */
 export const checkIfUserIsTrustedBot = (
   repoContext: RepoContext,
-  user: Pick<BasicUser, "login" | "type">,
+  user: PossibleBotUser,
 ): boolean => {
   if (user.type === "Bot") return user.login !== GITHUB_ACTIONS_LOGIN;
-  return repoContext.config.botUsers?.includes(user.login) === true;
+  return isBotUserOption(repoContext, user);
 };
 
 export const areCommitsAllMadeByTrustedBots = (
@@ -48,5 +58,6 @@ export const areCommitsAllMadeByTrustedBots = (
 ): boolean =>
   commits.every(
     (c) =>
-      c.author && checkIfUserIsTrustedBot(repoContext, c.author as BasicUser),
+      c.author &&
+      checkIfUserIsTrustedBot(repoContext, c.author as PossibleBotUser),
   );

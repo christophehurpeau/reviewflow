@@ -1,3 +1,4 @@
+import { matchesAnyNamePattern } from "@reviewflow/modules";
 /* oxlint-disable typescript/no-unnecessary-condition */
 import type { ChecksAndStatuses } from "../models/ChecksAndStatuses.ts";
 
@@ -11,15 +12,12 @@ export interface FailedOrWaitingChecksAndStatuses {
   state: ChecksAndStatusesState;
 }
 
+/** `checksAllowedToFail`: name patterns, see `matchesNamePattern` */
 export const isCheckNotAllowedToFail = (
-  checksAllowedToFail: string[] | undefined,
+  checksAllowedToFail: readonly string[],
   checkName: string,
 ): boolean =>
-  !checkName ||
-  !checksAllowedToFail ||
-  checksAllowedToFail.every((name) =>
-    name.endsWith("/") ? !checkName.startsWith(name) : checkName !== name,
-  );
+  !checkName || !matchesAnyNamePattern(checksAllowedToFail, checkName);
 
 export const isPendingCheckShouldBeIgnored = (
   checkName: string | undefined,
@@ -31,7 +29,7 @@ const isDefinedName = (name: string | undefined): name is string => !!name;
 
 export const getFailedOrWaitingChecksAndStatuses = (
   { checksConclusionRecord, statusesConclusionRecord }: ChecksAndStatuses,
-  checksAllowedToFail: string[] | undefined,
+  checksAllowedToFail: readonly string[],
 ): FailedOrWaitingChecksAndStatuses => {
   const checksEntries = Object.entries(checksConclusionRecord);
   const statusesEntries = Object.entries(statusesConclusionRecord);

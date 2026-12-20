@@ -75,12 +75,12 @@ const changedBy: AccountOptionsChangedBy = {
 };
 
 const previousOptions: AccountOptions = {
+  ...defaultAccountOptions,
   autoAssignToCreator: true,
   cleanTitle: true,
   lintPullRequestTitleWithConventionalCommit: false,
   requiresReviewRequest: false,
   labels: defaultAccountLabels,
-  prDefaultOptions: defaultAccountOptions.prDefaultOptions,
 };
 
 const newOptions: AccountOptions = {

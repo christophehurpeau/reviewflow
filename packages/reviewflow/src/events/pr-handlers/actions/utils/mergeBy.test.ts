@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { ReviewflowPr } from "@reviewflow/core";
+import { defaultAccountOptions } from "@reviewflow/modules";
 import type { RepoContext } from "../../../../context/repoContext.ts";
 import {
   findLastHumanApprover,
@@ -11,6 +12,7 @@ const partialUpdateOne = vi.fn(() => Promise.resolve());
 const appContext = { mongoStores: { prs: { partialUpdateOne } } };
 const repoContext = {
   config: {},
+  options: defaultAccountOptions,
   appContext,
 } as unknown as RepoContext;
 

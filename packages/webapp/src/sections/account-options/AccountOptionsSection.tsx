@@ -5,6 +5,7 @@ import type {
   AccountOptionsInput,
   AccountOptionsSummary,
   ApproveOnLabel,
+  MessageCategory,
   RepositoryRef,
   TeamRef,
 } from "@reviewflow/modules";
@@ -21,6 +22,7 @@ import type { ReactNode } from "react";
 import type { Control } from "react-hook-form";
 import { LabelPill } from "#/components/label-pill.tsx";
 import { SettingsSection } from "#/components/settings-section.tsx";
+import { dmMessageLabels } from "#/dm/dmMessageLabels.ts";
 import { errorToMessage } from "#/errorToMessage.ts";
 import {
   ApproveOnLabelFields,
@@ -30,6 +32,15 @@ import {
   TitleFields,
 } from "./AccountOptionsFields.tsx";
 import { LabelsFields } from "./LabelsFields.tsx";
+import {
+  AutomergeFields,
+  BotsFields,
+  ChecksFields,
+  DefaultDmSettingsFields,
+  ExperimentalFeaturesFields,
+  IgnoredRepositoriesFields,
+  ReviewsFields,
+} from "./MoreOptionsFields.tsx";
 import type { AccountOptionsFormValues } from "./accountOptionsForm.ts";
 import {
   toAccountOptionsFormValues,
@@ -43,8 +54,13 @@ import {
   approveOnLabelDescription,
   autoApproveLabelDescription,
   autoAssignDescription,
+  autoReviewersDescription,
+  botUsersDescription,
+  checksAllowedToFailDescription,
   commitAuthorsTeamsDescription,
   defaultAllowedFilesDescription,
+  defaultDmSettingsDescription,
+  ignoredRepositoriesDescription,
   labelsDescription,
   prDefaultAutoMergeLabel,
   prDefaultAutoMergeWithSkipCiLabel,
@@ -52,6 +68,7 @@ import {
   prDefaultOptionsDescription,
   requiresReviewRequestDescription,
   savesBlockedText,
+  trustedApprovalAppsDescription,
 } from "./optionDescriptions.ts";
 
 const submitErrorToMessage = (error: unknown): string =>
@@ -176,6 +193,41 @@ function AutoApproveLabelValue({
       <OptionValue>{`Authors: ${listText(authors.map(({ login }) => login))}`}</OptionValue>
       <OptionValue>
         {`Allowed files: ${allowedFiles ? listText(allowedFiles) : defaultAllowedFilesDescription}`}
+      </OptionValue>
+    </>
+  );
+}
+
+const loginsOf = (users: { login: string }[]): string[] =>
+  users.map(({ login }) => login);
+
+const dmSettingsChangesText = (
+  settings: AccountOptions["defaultDmSettings"],
+): string => {
+  const changes = (
+    Object.entries(settings) as [MessageCategory, boolean][]
+  ).map(
+    ([category, enabled]) =>
+      `${dmMessageLabels[category]}: ${enabled ? "on" : "off"}`,
+  );
+  return changes.length === 0 ? "none" : changes.join("; ");
+};
+
+interface ForcePushWarningValueProps {
+  warning: AccountOptions["warnOnForcePushAfterReviewStarted"];
+}
+
+function ForcePushWarningValue({
+  warning,
+}: ForcePushWarningValueProps): ReactNode {
+  if (!warning) return <OptionValue>Off</OptionValue>;
+  return (
+    <>
+      <OptionValue>{`Message: ${warning.message}`}</OptionValue>
+      <OptionValue>
+        {warning.repositories
+          ? `In: ${listText(warning.repositories)}`
+          : "In every repository"}
       </OptionValue>
     </>
   );
@@ -447,6 +499,135 @@ export function AccountOptionsSection({
       >
         <LabelsValue labels={options.labels} />
         <Text className="text-sm text-muted">{labelsDescription}</Text>
+      </OptionsCard>
+      <OptionsCard
+        {...cardProps}
+        title="Repositories"
+        editAriaLabel="Edit the ignored repositories"
+        renderFields={(control) => (
+          <IgnoredRepositoriesFields control={control} />
+        )}
+      >
+        <OptionRow
+          label="Ignored repositories"
+          description={ignoredRepositoriesDescription}
+        >
+          <OptionValue>{listText(options.ignoredRepositories)}</OptionValue>
+        </OptionRow>
+      </OptionsCard>
+      <OptionsCard
+        {...cardProps}
+        title="Automerge"
+        editAriaLabel="Edit the automerge options"
+        renderFields={(control) => <AutomergeFields control={control} />}
+      >
+        <OptionRow label="Automerge">
+          <OptionValue>{onOff(!options.disableAutoMerge)}</OptionValue>
+        </OptionRow>
+        <OptionRow label="Wait for the approval of">
+          <OptionValue>
+            {options.restrictAutoMergeTo
+              ? listText(loginsOf(options.restrictAutoMergeTo))
+              : "anyone"}
+          </OptionValue>
+        </OptionRow>
+        <OptionRow label="Skip the CI of renovate's automerge">
+          <OptionValue>
+            {onOff(options.autoMergeRenovateWithSkipCi)}
+          </OptionValue>
+        </OptionRow>
+        <OptionRow label="Enforce the progress only while automerge is on">
+          <OptionValue>
+            {onOff(options.onlyEnforceProgressWhenAutomergeEnabled)}
+          </OptionValue>
+        </OptionRow>
+        <OptionRow label="Repositories without bypass">
+          <OptionValue>{listText(options.disableBypassMergeFor)}</OptionValue>
+        </OptionRow>
+      </OptionsCard>
+      <OptionsCard
+        {...cardProps}
+        title="Reviews"
+        editAriaLabel="Edit the review options"
+        renderFields={(control) => <ReviewsFields control={control} />}
+      >
+        <OptionRow label="Reviewers" description={autoReviewersDescription}>
+          <OptionValue>{listText(loginsOf(options.autoReviewers))}</OptionValue>
+        </OptionRow>
+        <OptionRow label="Warn on a force-push after the review started">
+          <ForcePushWarningValue
+            warning={options.warnOnForcePushAfterReviewStarted}
+          />
+        </OptionRow>
+      </OptionsCard>
+      <OptionsCard
+        {...cardProps}
+        title="Checks"
+        editAriaLabel="Edit the checks allowed to fail"
+        renderFields={(control) => <ChecksFields control={control} />}
+      >
+        <OptionRow
+          label="Checks allowed to fail"
+          description={checksAllowedToFailDescription}
+        >
+          <OptionValue>{listText(options.checksAllowedToFail)}</OptionValue>
+        </OptionRow>
+      </OptionsCard>
+      <OptionsCard
+        {...cardProps}
+        title="Bots and apps"
+        editAriaLabel="Edit the bots and apps"
+        renderFields={(control) => <BotsFields control={control} />}
+      >
+        <OptionRow label="Bot accounts" description={botUsersDescription}>
+          <OptionValue>{listText(loginsOf(options.botUsers))}</OptionValue>
+        </OptionRow>
+        <OptionRow
+          label="Trusted approval apps"
+          description={trustedApprovalAppsDescription}
+        >
+          <OptionValue>
+            {listText(loginsOf(options.trustedApprovalApps))}
+          </OptionValue>
+        </OptionRow>
+      </OptionsCard>
+      <OptionsCard
+        {...cardProps}
+        title="Direct messages"
+        editAriaLabel="Edit the default direct messages"
+        renderFields={(control) => (
+          <DefaultDmSettingsFields control={control} />
+        )}
+      >
+        <OptionRow
+          label="Changed from reviewflow's defaults"
+          description={defaultDmSettingsDescription}
+        >
+          <OptionValue>
+            {dmSettingsChangesText(options.defaultDmSettings)}
+          </OptionValue>
+        </OptionRow>
+      </OptionsCard>
+      <OptionsCard
+        {...cardProps}
+        title="Experimental features"
+        editAriaLabel="Edit the experimental features"
+        renderFields={(control) => (
+          <ExperimentalFeaturesFields control={control} />
+        )}
+      >
+        <OptionRow label="Mark breaking changes in conventional commit titles">
+          <OptionValue>
+            {onOff(
+              options.experimentalFeatures.conventionalCommitBangBreakingChange,
+            )}
+          </OptionValue>
+        </OptionRow>
+        <OptionRow label="Close abandoned renovate pull requests">
+          <OptionValue>
+            {onOff(options.experimentalFeatures.autoCloseAbandonedPrs)}
+          </OptionValue>
+        </OptionRow>
       </OptionsCard>
     </View>
   );

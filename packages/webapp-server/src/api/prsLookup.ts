@@ -1,13 +1,10 @@
 import type { MongoStores, ReviewflowPr } from "@reviewflow/core";
-import {
-  accountConfigs,
-  createToPrDetail,
-  defaultConfig,
-  shouldIgnoreRepo,
-} from "@reviewflow/core";
+import { shouldIgnoreRepo } from "@reviewflow/core";
 import type { PrDetail } from "@reviewflow/modules";
+import { defaultAccountOptions } from "@reviewflow/modules";
 import { ApiError } from "./apiErrors.ts";
 import type { ApiAuth } from "./authenticatePersonalToken.ts";
+import { createReaderToPrDetail } from "./readerToPrDetail.ts";
 import type { ResolvedRepository } from "./resolveRepository.ts";
 import { resolveRepository } from "./resolveRepository.ts";
 
@@ -121,11 +118,14 @@ export const lookupPrs = async (
     }
 
     // same rule as the bot, on the repository name alone
-    const config = accountConfigs[account.id] || defaultConfig;
+    const accountOptions = await mongoStores.accountOptions.findByKey(
+      account.id,
+    );
     if (
       shouldIgnoreRepo(
         repository.fullName.slice(repository.fullName.indexOf("/") + 1),
-        config,
+        accountOptions?.options.ignoredRepositories ??
+          defaultAccountOptions.ignoredRepositories,
       )
     ) {
       return { kind: "result", result: notFound("notTracked") };
@@ -152,7 +152,10 @@ export const lookupPrs = async (
 
   const repositories = new Map<string, Promise<RepositoryLookup>>();
   const lookups = new Map<string, Promise<LookupResult>>();
-  const toPrDetails = new Map<number, ReturnType<typeof createToPrDetail>>();
+  const toPrDetails = new Map<
+    number,
+    ReturnType<typeof createReaderToPrDetail>
+  >();
 
   const lookupTarget = async ({
     ownerRepo,
@@ -186,14 +189,15 @@ export const lookupPrs = async (
       return notFound((await lookup.incomplete()) ? "notTracked" : "noPr");
     }
 
-    let toPrDetail = toPrDetails.get(account.id);
-    if (!toPrDetail) {
-      toPrDetail = createToPrDetail({
+    let toPrDetailPromise = toPrDetails.get(account.id);
+    if (!toPrDetailPromise) {
+      toPrDetailPromise = createReaderToPrDetail(mongoStores, {
         userId: auth.user.id,
         accounts: [{ accountId: account.id, teams: account.teams }],
       });
-      toPrDetails.set(account.id, toPrDetail);
+      toPrDetails.set(account.id, toPrDetailPromise);
     }
+    const toPrDetail = await toPrDetailPromise;
     const pr = toPrDetail(newest);
     return { found: true, pr, prs: [pr, ...older.map(toPrDetail)] };
   };

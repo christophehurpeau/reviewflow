@@ -62,8 +62,17 @@ const createOctokit = (
   }) as unknown as SyncRepositoryOctokit;
 
 const partialUpdateByKey = vi.fn(() => Promise.resolve());
+const ornikarId = 14_105_587;
 const mongoStores = {
   repositories: { partialUpdateByKey },
+  accountOptions: {
+    findByKey: (id: number) =>
+      Promise.resolve(
+        id === ornikarId
+          ? { options: { ignoredRepositories: ["infra-*", "devenv"] } }
+          : undefined,
+      ),
+  },
 } as unknown as MongoStores;
 
 beforeEach(() => {
@@ -142,7 +151,7 @@ describe("syncRepository", () => {
     });
   });
 
-  test("leaves the labels of a repository ignored by its account config alone", async () => {
+  test("leaves the labels of a repository its account ignores alone", async () => {
     await syncRepository({
       mongoStores,
       octokit: createOctokit([

@@ -46,6 +46,7 @@ export const allOrgLabels: AccountLabels = {
 };
 
 export const allOrgOptions: AccountOptions = {
+  ...defaultAccountOptions,
   autoAssignToCreator: true,
   cleanTitle: "conventionalCommit",
   lintPullRequestTitleWithConventionalCommit: [{ id: 1, name: "api" }],
@@ -75,6 +76,25 @@ export const allOrgOptions: AccountOptions = {
     autoMergeWithSkipCi: true,
     deleteAfterMerge: false,
   },
+  ignoredRepositories: ["infra-*", "devenv"],
+  autoReviewers: [{ id: 302_891, login: "christophehurpeau" }],
+  disableAutoMerge: false,
+  restrictAutoMergeTo: [{ id: 302_891, login: "christophehurpeau" }],
+  autoMergeRenovateWithSkipCi: true,
+  disableBypassMergeFor: ["*-configs*"],
+  warnOnForcePushAfterReviewStarted: {
+    repositories: ["api", "webapp"],
+    message: "Force-pushing after the review started is a bad practice",
+  },
+  checksAllowedToFail: ["codecov/*", "SonarCloud Code Analysis"],
+  onlyEnforceProgressWhenAutomergeEnabled: true,
+  experimentalFeatures: {
+    conventionalCommitBangBreakingChange: true,
+    autoCloseAbandonedPrs: false,
+  },
+  botUsers: [{ id: 14_128_401, login: "michael-robot" }],
+  trustedApprovalApps: [{ id: 1, login: "my-app[bot]" }],
+  defaultDmSettings: { "pr-comment-bots": false },
 };
 
 const changedAt = new Date("2026-12-14T09:30:00Z");

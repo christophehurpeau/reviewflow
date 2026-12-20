@@ -5,8 +5,16 @@ interface MigratedAccount {
   id: number;
   login: string;
   type: AccountType;
-  /** completed after, by `migrateAccountLabels` and `migratePrDefaultOptions` */
-  options: Omit<AccountOptions, "labels" | "prDefaultOptions">;
+  /** completed after, by the migrations of the options added since */
+  options: Pick<
+    AccountOptions,
+    | "approveOnLabel"
+    | "autoApproveLabel"
+    | "autoAssignToCreator"
+    | "cleanTitle"
+    | "lintPullRequestTitleWithConventionalCommit"
+    | "requiresReviewRequest"
+  >;
 }
 
 const aquastats = { id: 360_665_669, name: "aquastats" };

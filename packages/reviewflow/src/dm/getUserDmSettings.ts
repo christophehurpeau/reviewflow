@@ -1,9 +1,6 @@
 import type { MongoStores, UserDmSettings } from "@reviewflow/core";
-import {
-  accountConfigs,
-  defaultConfig,
-  defaultDmSettings,
-} from "@reviewflow/core";
+import type { AccountOptions } from "@reviewflow/modules";
+import { defaultDmSettings } from "@reviewflow/modules";
 import type { MongoInsertType } from "liwi-mongo";
 
 interface CacheEntry {
@@ -21,20 +18,28 @@ const cacheDurationMs = 30_000;
 
 const cache = new Map<number, Map<number, CacheEntry>>();
 
-const getDefaultDmSettings = (orgId: number): UserDmSettings["settings"] => {
-  const accountConfig = accountConfigs[orgId] || defaultConfig;
-  return accountConfig.defaultDmSettings
-    ? { ...defaultDmSettings, ...accountConfig.defaultDmSettings }
-    : defaultDmSettings;
+/** `accountDefaultDmSettings`: the `defaultDmSettings` option */
+export const withAccountDefaultDmSettings = (
+  accountDefaultDmSettings: AccountOptions["defaultDmSettings"] | undefined,
+): UserDmSettings["settings"] => ({
+  ...defaultDmSettings,
+  ...accountDefaultDmSettings,
+});
+
+const readOrgDefaultDmSettings = async (
+  mongoStores: Pick<MongoStores, "accountOptions">,
+  orgId: number,
+): Promise<UserDmSettings["settings"]> => {
+  const document = await mongoStores.accountOptions.findByKey(orgId);
+  return withAccountDefaultDmSettings(document?.options.defaultDmSettings);
 };
 
-export const updateCache = (
+const updateCache = (
   orgId: number,
   userId: number,
   userDmSettings: MongoInsertType<UserDmSettings>,
+  orgDefaultDmSettings: UserDmSettings["settings"],
 ): MongoInsertType<UserDmSettings> => {
-  const orgDefaultDmSettings = getDefaultDmSettings(orgId);
-
   // set defaults to make sure we always have all settings even after an update
   userDmSettings.settings = {
     ...orgDefaultDmSettings,
@@ -64,20 +69,30 @@ export const getUserDmSettings = async (
     return cacheEntry.userDmSettings;
   }
 
-  const userDmSettingsConfig = await mongoStores.userDmSettings.findOne({
-    orgId,
-    userId,
-  });
+  const [userDmSettingsConfig, orgDefaultDmSettings] = await Promise.all([
+    mongoStores.userDmSettings.findOne({ orgId, userId }),
+    readOrgDefaultDmSettings(mongoStores, orgId),
+  ]);
 
   if (userDmSettingsConfig) {
-    return updateCache(orgId, userId, userDmSettingsConfig);
+    return updateCache(
+      orgId,
+      userId,
+      userDmSettingsConfig,
+      orgDefaultDmSettings,
+    );
   }
 
-  return updateCache(orgId, userId, {
+  return updateCache(
     orgId,
     userId,
-    // oxlint-disable-next-line typescript/consistent-type-assertions
-    settings: {} as UserDmSettings["settings"],
-    silentTeams: [],
-  });
+    {
+      orgId,
+      userId,
+      // oxlint-disable-next-line typescript/consistent-type-assertions
+      settings: {} as UserDmSettings["settings"],
+      silentTeams: [],
+    },
+    orgDefaultDmSettings,
+  );
 };

@@ -83,13 +83,13 @@ export const fixturesLabelRoles: Repository["labelRoles"] = {
 
 /** the options the fixtures' owner, `reviewflow`, was migrated with */
 export const fixturesAccountOptions: AccountOptions = {
+  ...defaultAccountOptions,
   autoAssignToCreator: true,
   cleanTitle: true,
   lintPullRequestTitleWithConventionalCommit: true,
   requiresReviewRequest: true,
   autoApproveLabel: { authors: [{ id: 29_139_614, login: "renovate[bot]" }] },
   labels: fixturesLabels,
-  prDefaultOptions: defaultAccountOptions.prDefaultOptions,
 };
 
 export const initializeProbotApp = async (

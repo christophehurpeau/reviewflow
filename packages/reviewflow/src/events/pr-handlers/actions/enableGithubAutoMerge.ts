@@ -254,21 +254,21 @@ export const mergeOrEnableGithubAutoMerge = async <
     repoContext.settings.defaultBranchProtectionRules?.requiresStatusChecks ===
       false ||
     repoContext.settings.allowAutoMerge === false ||
-    repoContext.config.disableAutoMerge
+    repoContext.options.disableAutoMerge
   ) {
     return {
       wasMerged: false,
       didFailedToEnableAutoMerge: true,
     };
   }
-  const approvedLogins = reviewflowPrContext.reviewflowPr.reviews.approved.map(
-    (approval) => approval.login,
-  );
+  const { approved } = reviewflowPrContext.reviewflowPr.reviews;
+  const approvedLogins = approved.map((approval) => approval.login);
+  const approverIds = approved.map((approval) => approval.id);
   if (
     checkIsMissingRestrictedApprobation({
-      restrictAutoMergeTo: repoContext.config.restrictAutoMergeTo,
-      authorLogin: pullRequest.user?.login,
-      approvedLogins,
+      restrictAutoMergeTo: repoContext.options.restrictAutoMergeTo,
+      authorId: pullRequest.user ? Number(pullRequest.user.id) : undefined,
+      approverIds,
       isAutoApprovedForHead: checkIsAutoApprovedForHead({
         hasAutoApproveLabelConfig:
           repoContext.options.autoApproveLabel !== undefined,

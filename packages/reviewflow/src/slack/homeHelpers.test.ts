@@ -60,7 +60,7 @@ describe("homeHelpers", () => {
   it("createBlocksForDataFromMongoPr returns section and context for a PR with assignee", () => {
     const mockPr = createMockPr();
 
-    const blocks = createBlocksForDataFromMongoPr(mockPr, "bob");
+    const blocks = createBlocksForDataFromMongoPr(mockPr, "bob", []);
     expect(blocks).toHaveLength(2);
     const section = blocks[0]!;
     if (section.type !== "section") throw new Error("expected section block");
@@ -77,7 +77,7 @@ describe("homeHelpers", () => {
   });
 
   it("createBlocksForDataFromMongoPr renders a plain pr", () => {
-    expect(createBlocksForDataFromMongoPr(createMockPr(), "bob"))
+    expect(createBlocksForDataFromMongoPr(createMockPr(), "bob", []))
       .toMatchInlineSnapshot(`
         [
           {
@@ -161,7 +161,7 @@ describe("homeHelpers", () => {
       },
     });
 
-    expect(createBlocksForDataFromMongoPr(mockPr, "bob"))
+    expect(createBlocksForDataFromMongoPr(mockPr, "bob", []))
       .toMatchInlineSnapshot(`
         [
           {
@@ -213,6 +213,7 @@ describe("homeHelpers", () => {
     const blocks = createBlocksForDataFromMongoPr(
       createMockPr({ unresolvedThreads: [thread(1), thread(2)] }),
       "bob",
+      [],
     );
 
     expect(JSON.stringify(blocks)).toContain("2 unresolved threads");
@@ -228,6 +229,7 @@ describe("homeHelpers", () => {
     const [section] = createBlocksForDataFromMongoPr(
       createMockPr({ _id: "pr 1/2" }),
       "bob",
+      [],
       { showStartReview: true },
     );
     if (section?.type !== "section") throw new Error("expected section block");
@@ -238,7 +240,7 @@ describe("homeHelpers", () => {
   });
 
   it("createBlocksForDataFromMongoPr keeps the link out by default", () => {
-    const [section] = createBlocksForDataFromMongoPr(createMockPr(), "bob");
+    const [section] = createBlocksForDataFromMongoPr(createMockPr(), "bob", []);
     if (section?.type !== "section") throw new Error("expected section block");
 
     expect(section.text?.text).not.toContain("Start the review");
@@ -262,7 +264,7 @@ describe("homeHelpers", () => {
     });
 
     expect(
-      createBlocksForDataFromMongoPr(mockPr, "bob", {
+      createBlocksForDataFromMongoPr(mockPr, "bob", [], {
         showDraft: false,
         showPassedChecks: false,
         showReRequests: false,
@@ -316,7 +318,7 @@ describe("homeHelpers", () => {
       ],
     });
 
-    const [, context] = createBlocksForDataFromMongoPr(mockPr, "bob");
+    const [, context] = createBlocksForDataFromMongoPr(mockPr, "bob", []);
     if (context?.type !== "context") throw new Error("expected context block");
 
     expect(context.elements).toMatchInlineSnapshot(`
@@ -339,7 +341,7 @@ describe("homeHelpers", () => {
       ),
     });
 
-    const [, context] = createBlocksForDataFromMongoPr(mockPr, "bob");
+    const [, context] = createBlocksForDataFromMongoPr(mockPr, "bob", []);
     if (context?.type !== "context") throw new Error("expected context block");
     // the two avatars and the owners label come first
     expect(
@@ -360,7 +362,7 @@ describe("homeHelpers", () => {
       },
     });
 
-    const [, context] = createBlocksForDataFromMongoPr(mockPr, "bob");
+    const [, context] = createBlocksForDataFromMongoPr(mockPr, "bob", []);
     if (context?.type !== "context") throw new Error("expected context block");
     expect(
       (context.elements[3] as { text: string }).text,
@@ -372,6 +374,7 @@ describe("homeHelpers", () => {
   it("buildBlocksForDataFromMongo wraps rows in a titled section", () => {
     expect(
       buildBlocksForDataFromMongo({
+        checksAllowedToFail: [],
         userLogin: "bob",
         title: ":eyes: Requested reviews",
         results: [createMockPr()],
@@ -445,6 +448,7 @@ describe("homeHelpers", () => {
     ]);
 
     const blocks = buildBlocksForDataFromGithubAndMongo({
+      checksAllowedToFail: [],
       userLogin: "bob",
       title: ":eyes:",
       response: githubResponse,
@@ -491,6 +495,7 @@ describe("homeHelpers", () => {
 
     it("marks the row as untracked", () => {
       const blocks = buildBlocksForDataFromGithubAndMongo({
+        checksAllowedToFail: [],
         userLogin: "bob",
         title: ":eyes:",
         response: githubOnlyResponse,
@@ -503,6 +508,7 @@ describe("homeHelpers", () => {
       const onUntrackedPr = vi.fn();
 
       buildBlocksForDataFromGithubAndMongo({
+        checksAllowedToFail: [],
         userLogin: "bob",
         title: ":eyes:",
         response: githubOnlyResponse,
@@ -520,6 +526,7 @@ describe("homeHelpers", () => {
       const onUntrackedPr = vi.fn();
 
       const blocks = buildBlocksForDataFromGithubAndMongo({
+        checksAllowedToFail: [],
         userLogin: "bob",
         title: ":eyes:",
         response: githubOnlyResponse,
@@ -556,6 +563,7 @@ describe("homeHelpers", () => {
 
       const texts = sectionTexts(
         buildBlocksForDataFromGithubAndMongo({
+          checksAllowedToFail: [],
           userLogin: "bob",
           title: ":eyes:",
           response: createGithubResponse([createItem(2), createItem(3)]),
@@ -574,6 +582,7 @@ describe("homeHelpers", () => {
 
     it("does not count it in the rows left over", () => {
       const blocks = buildBlocksForDataFromGithubAndMongo({
+        checksAllowedToFail: [],
         userLogin: "bob",
         title: ":eyes:",
         response: createGithubResponse([createItem(2), createItem(3)]),
@@ -595,6 +604,7 @@ describe("homeHelpers", () => {
     it("renders no section when it is the only result", () => {
       expect(
         buildBlocksForDataFromGithubAndMongo({
+          checksAllowedToFail: [],
           userLogin: "bob",
           title: ":eyes:",
           response: createGithubResponse([createItem(2)]),
@@ -607,6 +617,7 @@ describe("homeHelpers", () => {
   it("buildBlocksForDataFromGithubAndMongo reports a github outage", () => {
     expect(
       buildBlocksForDataFromGithubAndMongo({
+        checksAllowedToFail: [],
         userLogin: "bob",
         title: ":eyes: Requested reviews",
         response: undefined,
@@ -637,6 +648,7 @@ describe("homeHelpers", () => {
   it("buildBlocksForDataFromGithubAndMongo reports a github error shape", () => {
     expect(
       buildBlocksForDataFromGithubAndMongo({
+        checksAllowedToFail: [],
         userLogin: "bob",
         title: ":eyes: Requested reviews",
         response: { error: "boom" } as unknown as GithubSearchResponse,
@@ -669,6 +681,7 @@ describe("homeHelpers", () => {
     vi.stubEnv("REVIEWFLOW_APP_URL", "https://reviewflow.example");
 
     const blocks = buildBlocksForDataFromMongo({
+      checksAllowedToFail: [],
       userLogin: "bob",
       title: ":eyes: Requested reviews",
       results: [createMockPr(), createMockPr(), createMockPr()],
@@ -691,6 +704,7 @@ describe("homeHelpers", () => {
 
   it("buildBlocksForDataFromMongo says nothing more when every row fits", () => {
     const blocks = buildBlocksForDataFromMongo({
+      checksAllowedToFail: [],
       userLogin: "bob",
       title: ":eyes: Requested reviews",
       results: [createMockPr()],

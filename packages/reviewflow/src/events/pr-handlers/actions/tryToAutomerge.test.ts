@@ -1219,10 +1219,8 @@ describe("tryToAutomerge with the merge by setting", (): void => {
 
       const tryToAutomergeTargeting = (baseRef: string) => {
         const repoContext = createMergeByRepoContext();
-        Object.assign(repoContext.config, {
-          restrictAutoMergeTo: ["christophehurpeau"],
-        });
         Object.assign(repoContext.options, {
+          restrictAutoMergeTo: [{ id: 302_891, login: "christophehurpeau" }],
           autoApproveLabel: {
             authors: [{ id: 29_139_614, login: "renovate[bot]" }],
           },

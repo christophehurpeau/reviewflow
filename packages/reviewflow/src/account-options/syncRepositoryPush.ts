@@ -14,6 +14,7 @@ import {
   ACCOUNT_OPTIONS_FILE_PATH,
   parseAccountOptionsFile,
   resolveAccountOptionsFile,
+  userRefsInFile,
 } from "@reviewflow/modules";
 import type { LabelsSyncsMongoStores } from "../labels-sync/enqueueLabelsSyncs.ts";
 import { checkIfIsThisBot } from "../utils/github/isBotUser.ts";
@@ -186,14 +187,13 @@ interface AccountRefs {
   archivedRepositoryIds: ReadonlySet<number>;
 }
 
-const readAuthorAccounts = (
+const readGithubAccounts = (
   octokit: SyncRepositoryPushOctokit,
   file: AccountOptionsFile,
 ): Promise<(UserRef | undefined)[]> => {
-  const authors = file.autoApproveLabel?.authors ?? [];
   const ids = new Set<number>();
   const loginsWithoutId = new Set<string>();
-  for (const { id, login } of authors) {
+  for (const { id, login } of userRefsInFile(file)) {
     if (id === undefined) loginsWithoutId.add(login);
     else ids.add(id);
   }
@@ -213,7 +213,7 @@ const readAccountRefs = async (
     document.accountType === "Organization"
       ? mongoStores.orgTeams.findAll({ "org.id": document._id })
       : Promise.resolve([]),
-    readAuthorAccounts(octokit, file),
+    readGithubAccounts(octokit, file),
   ]);
   return {
     known: {

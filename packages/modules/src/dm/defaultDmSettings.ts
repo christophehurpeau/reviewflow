@@ -1,4 +1,4 @@
-import type { MessageCategory } from "@reviewflow/modules";
+import type { MessageCategory } from "./MessageCategory.ts";
 
 export const defaultDmSettings: Record<MessageCategory, boolean> = {
   "pr-checksAndStatuses": true,
@@ -20,3 +20,10 @@ export const defaultDmSettings: Record<MessageCategory, boolean> = {
   "commit-comment-mention": true,
   "issue-comment-mention": true,
 };
+
+export const messageCategories = Object.keys(
+  defaultDmSettings,
+) as MessageCategory[];
+
+export const isMessageCategory = (value: string): value is MessageCategory =>
+  Object.hasOwn(defaultDmSettings, value);

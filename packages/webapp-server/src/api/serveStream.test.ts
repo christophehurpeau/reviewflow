@@ -48,6 +48,10 @@ const createHarness = (overrides: Partial<ServeStreamOptions> = {}) => {
     },
   }));
   const mongoStores = {
+    accountOptions: {
+      findAll: () => Promise.resolve([]),
+      findByKey: () => Promise.resolve(undefined),
+    },
     personalTokens: {
       findOne: vi.fn(() => Promise.resolve({ _id: auth.token._id })),
     },

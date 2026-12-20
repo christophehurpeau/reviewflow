@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { defaultAccountOptions } from "@reviewflow/modules";
 import type { AppContext } from "../../../context/AppContext.ts";
 import type { RepoContext } from "../../../context/repoContext.ts";
 import type { ProbotEvent } from "../../probot-types.ts";
@@ -19,11 +20,10 @@ const pullRequest = {
   labels: [bypassProgressLabel],
 } as unknown as PullRequestWithDecentData;
 
-const createRepoContext = (
-  disableBypassMergeFor: RegExp | undefined,
-): RepoContext =>
+const createRepoContext = (disableBypassMergeFor: string[]): RepoContext =>
   ({
-    config: { disableBypassMergeFor },
+    config: {},
+    options: { ...defaultAccountOptions, disableBypassMergeFor },
     labels: { "merge/bypass-progress": bypassProgressLabel },
     repoEmbed: { name: "shared-configs" },
   }) as unknown as RepoContext;
@@ -62,7 +62,7 @@ const runWithBypassLabel = async (
 describe("updateStatusCheckFromStepsState", () => {
   it("passes the status when the bypass label is on the pull request", async () => {
     const { result, postedState } = await runWithBypassLabel(
-      createRepoContext(undefined),
+      createRepoContext([]),
     );
 
     expect(result).toBe("success");
@@ -75,7 +75,7 @@ describe("updateStatusCheckFromStepsState", () => {
 
   it("ignores the bypass label on a repository where bypass is disabled", async () => {
     const { result, postedState } = await runWithBypassLabel(
-      createRepoContext(/(shared-|orb|-configs)/),
+      createRepoContext(["*shared-*"]),
     );
 
     expect(result).toBe("failure");
