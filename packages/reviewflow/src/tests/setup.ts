@@ -30,19 +30,23 @@ export const fixturesAccountOptions: AccountOptions = {
   autoApproveLabel: { authors: [{ id: 29_139_614, login: "renovate[bot]" }] },
 };
 
-export const initializeProbotApp = async ({
-  orgs,
-  orgMembers,
-  users,
-  prs,
-  labels,
-  repositories,
-  installationsEvents,
-  slackSentMessages,
-  orgTeams,
-  userDmSettings,
-  accountOptions,
-}: Partial<any> = {}): Promise<Probot> => {
+export const initializeProbotApp = async (
+  {
+    orgs,
+    orgMembers,
+    users,
+    prs,
+    labels,
+    repositories,
+    installationsEvents,
+    slackSentMessages,
+    orgTeams,
+    userDmSettings,
+    accountOptions,
+    repositoryImports,
+  }: Partial<any> = {},
+  appContextOverrides: Partial<any> = {},
+): Promise<Probot> => {
   const probot = new Probot({
     appId: APP_ID,
     privateKey: "test",
@@ -119,6 +123,7 @@ export const initializeProbotApp = async ({
       partialUpdateByKey: () => Promise.resolve(),
       partialUpdateMany: () => Promise.resolve(),
       deleteMany: () => Promise.resolve(),
+      count: () => Promise.resolve(0),
       ...prs,
     },
     labels: {
@@ -158,10 +163,14 @@ export const initializeProbotApp = async ({
       findAll: () => Promise.resolve([]),
       ...accountOptions,
     },
+    repositoryImports: {
+      deleteMany: () => Promise.resolve(),
+      ...repositoryImports,
+    },
   };
 
   await probot.load((app) => {
-    initApp(app, { mongoStores: mockStores } as any);
+    initApp(app, { mongoStores: mockStores, ...appContextOverrides } as any);
   });
 
   return probot;

@@ -92,6 +92,12 @@ editing the pull request is the way to trigger that by hand. For example:
   Who pushed it is then unknown, so on a fork the automerge request ends as
   after a push without write access. A pull request with no `headSha` yet
   (met first by `edited`) has its head recorded there, without that ending.
+- repositories given to an installation (`installation.created`,
+  `installation_repositories.added`, `repository.created`) are imported with
+  their open pull requests by `repository-import`: jobs stored in
+  `repositoryImports`, resumed after a restart, a step a minute per
+  installation and none while its rate limit is under half. A pull request is
+  imported by replaying `pull_request.edited`.
 - installation: no webhook reaches a suspended or uninstalled installation,
   so its stored org members may include people removed meanwhile. Readers
   refuse an org whose `status` is `suspended` or `deleted`

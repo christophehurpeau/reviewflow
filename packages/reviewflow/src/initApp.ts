@@ -6,6 +6,7 @@ import orgMemberAddedOrRemoved from "./events/account-handlers/orgMemberAddedOrR
 import teamChanged from "./events/account-handlers/teamChanged.ts";
 import commitCommentCreated from "./events/commit-handlers/commitCommentCreated.ts";
 import installation from "./events/installation-handlers/installation.ts";
+import installationRepositoriesAdded from "./events/installation-handlers/installationRepositoriesAdded.ts";
 import installationRepositoriesRemoved from "./events/installation-handlers/installationRepositoriesRemoved.ts";
 import labelChanged from "./events/label-handlers/labelChanged.ts";
 import activityFlowDates from "./events/pr-handlers/activityFlowDates.ts";
@@ -33,6 +34,7 @@ import status from "./events/pr-handlers/status.ts";
 import synchronizeHandler from "./events/pr-handlers/synchronize.ts";
 import protectionChanged from "./events/repository-handlers/protectionChanged.ts";
 import repoArchivedOrUnarchived from "./events/repository-handlers/repoArchivedOrUnarchived.ts";
+import repoCreated from "./events/repository-handlers/repoCreated.ts";
 import repoDeleted from "./events/repository-handlers/repoDeleted.ts";
 import repoEdited from "./events/repository-handlers/repoEdited.ts";
 import repoPublicized from "./events/repository-handlers/repoPublicized.ts";
@@ -45,6 +47,7 @@ export default function initApp(app: Probot, appContext: AppContext): void {
   /* https://developer.github.com/webhooks/event-payloads/#installation */
   installation(app, appContext);
   /* https://docs.github.com/en/webhooks/webhook-events-and-payloads#installation_repositories */
+  installationRepositoriesAdded(app, appContext);
   installationRepositoriesRemoved(app, appContext);
 
   // Account
@@ -57,6 +60,7 @@ export default function initApp(app: Probot, appContext: AppContext): void {
 
   // Repo
   /* https://developer.github.com/webhooks/event-payloads/#repository */
+  repoCreated(app, appContext);
   repoEdited(app, appContext);
   /* https://docs.github.com/en/webhooks/webhook-events-and-payloads#branch_protection_rule */
   /* https://docs.github.com/en/webhooks/webhook-events-and-payloads#repository_ruleset */

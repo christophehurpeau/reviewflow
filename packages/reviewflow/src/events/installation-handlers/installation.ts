@@ -26,6 +26,7 @@ const deleteAccountRepositoriesData = async (
   // by account rather than by repository, so documents orphaned by a missed
   // transfer are removed too
   await Promise.all([
+    mongoStores.repositoryImports.deleteMany({ "account.id": accountId }),
     mongoStores.prs.deleteMany({ "account.id": accountId }),
     mongoStores.labels.deleteMany({ "account.id": accountId }),
     mongoStores.repositories.deleteMany({ "account.id": accountId }),
@@ -116,6 +117,27 @@ export default function installation(
     // members removed meanwhile are caught up as soon as events come back
     switch (payload.action) {
       case "created":
+        await resyncAccount(
+          appContext,
+          context.octokit,
+          payload.installation.id,
+          accountInfo,
+        );
+        await appContext.repositoryImports.enqueue({
+          installationId: payload.installation.id,
+          account: {
+            id: accountInfo.id,
+            login: accountInfo.login,
+            type: accountInfo.type as AccountType,
+          },
+          sender: {
+            id: payload.sender.id,
+            login: payload.sender.login,
+            type: payload.sender.type,
+          },
+          repositories: payload.repositories ?? [],
+        });
+        break;
       case "unsuspend":
         await resyncAccount(
           appContext,

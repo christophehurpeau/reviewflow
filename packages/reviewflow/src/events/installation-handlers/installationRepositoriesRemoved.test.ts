@@ -28,22 +28,34 @@ describe("installation repositories removed", (): void => {
   const deleteManyPrs = vi.fn(() => Promise.resolve());
   const deleteManyLabels = vi.fn(() => Promise.resolve());
   const deleteManyRepositories = vi.fn(() => Promise.resolve());
+  const deleteManyRepositoryImports = vi.fn(() => Promise.resolve());
+  const countPrs = vi.fn(() => Promise.resolve(0));
+  const scheduleUpdateOrg = vi.fn(() => Promise.resolve());
+  const org = { _id: 64_312_233, login: "reviewflow", status: "active" };
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    probot = await initializeProbotApp({
-      prs: { deleteMany: deleteManyPrs },
-      labels: { deleteMany: deleteManyLabels },
-      repositories: { deleteMany: deleteManyRepositories },
-    });
+    probot = await initializeProbotApp(
+      {
+        orgs: { findByKey: () => Promise.resolve(org) },
+        prs: { deleteMany: deleteManyPrs, count: countPrs },
+        labels: { deleteMany: deleteManyLabels },
+        repositories: { deleteMany: deleteManyRepositories },
+        repositoryImports: { deleteMany: deleteManyRepositoryImports },
+      },
+      { slackHome: { scheduleUpdateOrg } },
+    );
   });
 
-  test("removes everything mirrored for each removed repository", async (): Promise<void> => {
-    await probot.receive({
+  const receive = () =>
+    probot.receive({
       id: "1",
       name: "installation_repositories",
       payload: removedPayload,
     });
+
+  test("removes everything mirrored for each removed repository", async (): Promise<void> => {
+    await receive();
 
     expect(deleteManyPrs).toHaveBeenCalledWith({ "repo.id": 42 });
     expect(deleteManyPrs).toHaveBeenCalledWith({ "repo.id": 43 });
@@ -51,5 +63,23 @@ describe("installation repositories removed", (): void => {
     expect(deleteManyLabels).toHaveBeenCalledWith({ "repo.id": 43 });
     expect(deleteManyRepositories).toHaveBeenCalledWith({ _id: 42 });
     expect(deleteManyRepositories).toHaveBeenCalledWith({ _id: 43 });
+    expect(deleteManyRepositoryImports).toHaveBeenCalledWith({ _id: 42 });
+    expect(deleteManyRepositoryImports).toHaveBeenCalledWith({ _id: 43 });
+  });
+
+  test("leaves the slack homes alone when no open pull request was removed", async (): Promise<void> => {
+    await receive();
+
+    expect(countPrs).toHaveBeenCalledWith({ "repo.id": 42, isClosed: false });
+    expect(scheduleUpdateOrg).not.toHaveBeenCalled();
+  });
+
+  test("rebuilds the slack homes of the org when open pull requests were removed", async (): Promise<void> => {
+    countPrs.mockResolvedValueOnce(2);
+
+    await receive();
+
+    expect(scheduleUpdateOrg).toHaveBeenCalledTimes(1);
+    expect(scheduleUpdateOrg).toHaveBeenCalledWith(expect.anything(), org);
   });
 });

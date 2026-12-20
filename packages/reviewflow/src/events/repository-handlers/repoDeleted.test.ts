@@ -21,14 +21,21 @@ describe("repository deleted", (): void => {
   const deleteManyPrs = vi.fn(() => Promise.resolve());
   const deleteManyLabels = vi.fn(() => Promise.resolve());
   const deleteManyRepositories = vi.fn(() => Promise.resolve());
+  const countPrs = vi.fn(() => Promise.resolve(0));
+  const scheduleUpdateOrg = vi.fn(() => Promise.resolve());
+  const org = { _id: 1, login: "reviewflow", status: "active" };
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    probot = await initializeProbotApp({
-      prs: { deleteMany: deleteManyPrs },
-      labels: { deleteMany: deleteManyLabels },
-      repositories: { deleteMany: deleteManyRepositories },
-    });
+    probot = await initializeProbotApp(
+      {
+        orgs: { findByKey: () => Promise.resolve(org) },
+        prs: { deleteMany: deleteManyPrs, count: countPrs },
+        labels: { deleteMany: deleteManyLabels },
+        repositories: { deleteMany: deleteManyRepositories },
+      },
+      { slackHome: { scheduleUpdateOrg } },
+    );
   });
 
   test("removes everything mirrored for the repository", async (): Promise<void> => {
@@ -41,5 +48,14 @@ describe("repository deleted", (): void => {
     expect(deleteManyPrs).toHaveBeenCalledWith({ "repo.id": 42 });
     expect(deleteManyLabels).toHaveBeenCalledWith({ "repo.id": 42 });
     expect(deleteManyRepositories).toHaveBeenCalledWith({ _id: 42 });
+    expect(scheduleUpdateOrg).not.toHaveBeenCalled();
+  });
+
+  test("rebuilds the slack homes of the org when it had open pull requests", async (): Promise<void> => {
+    countPrs.mockResolvedValueOnce(1);
+
+    await probot.receive({ id: "1", name: "repository", payload });
+
+    expect(scheduleUpdateOrg).toHaveBeenCalledWith(expect.anything(), org);
   });
 });

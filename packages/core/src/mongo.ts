@@ -384,6 +384,23 @@ export interface InstallationEvent extends MongoBaseModel {
 }
 
 /**
+ * A repository an installation has just been given, still to be stored with
+ * its open pull requests. The bot imports it a step at a time, paced per
+ * installation, and resumes from this document after a restart.
+ */
+export interface RepositoryImport extends MongoBaseModel<number> {
+  installationId: number;
+  account: AccountEmbed;
+  fullName: string;
+  /** who gave the repository, the sender of the events the import replays */
+  sender: { id: number; login: string; type: string };
+  /** `null` until the repository is stored: then the open pull requests left */
+  pendingPrNumbers: number[] | null;
+  attempts: number;
+  nextAttemptAt: Date;
+}
+
+/**
  * Store the webapp subscribes to: writes going through it notify the liwi
  * resources subscriptions, so a screen updates without a refetch.
  */
@@ -408,6 +425,7 @@ export interface MongoStores {
   personalTokens: MongoSubscribeStore<PersonalToken>;
   authSessions: MongoSubscribeStore<AuthSession>;
   accountOptions: MongoSubscribeStore<AccountOptionsDocument>;
+  repositoryImports: MongoStore<RepositoryImport>;
   // prEvents: MongoStore<PrEventsModel>;
 }
 
@@ -602,6 +620,18 @@ export default function init(): InitializedMongoStores {
     },
   );
 
+  const repositoryImports = new MongoStore<RepositoryImport>(
+    connection,
+    "repositoryImports",
+  );
+  const repositoryImportsReady = repositoryImports.collection.then(
+    async (coll) => {
+      await coll.createIndex({ nextAttemptAt: 1 });
+      await coll.createIndex({ installationId: 1 });
+      await coll.createIndex({ "account.id": 1 });
+    },
+  );
+
   const personalTokens = new MongoStore<PersonalToken>(
     connection,
     "personalTokens",
@@ -636,6 +666,7 @@ export default function init(): InitializedMongoStores {
     repositoriesReady,
     labelsReady,
     installationsEventsReady,
+    repositoryImportsReady,
     personalTokensReady,
     authSessionsReady,
     accountOptionsReady,
@@ -657,6 +688,7 @@ export default function init(): InitializedMongoStores {
     labels,
     prs: createMongoSubscribeStore(prs),
     installationsEvents,
+    repositoryImports,
     personalTokens: createMongoSubscribeStore(personalTokens),
     authSessions: createMongoSubscribeStore(authSessions),
     accountOptions: createMongoSubscribeStore(accountOptions),

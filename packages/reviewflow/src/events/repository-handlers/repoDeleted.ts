@@ -1,6 +1,8 @@
+import type { AccountType } from "@reviewflow/core";
 import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext.ts";
 import { deleteRepositoryData } from "./utils/deleteRepositoryData.ts";
+import { updateSlackHomesOfAccount } from "./utils/updateSlackHomesOfAccount.ts";
 
 /**
  * Registered without `createRepositoryHandler`: obtaining the account context
@@ -9,9 +11,17 @@ import { deleteRepositoryData } from "./utils/deleteRepositoryData.ts";
  */
 export default function repoDeleted(app: Probot, appContext: AppContext): void {
   app.on("repository.deleted", async (context) => {
-    await deleteRepositoryData({
+    const { repository } = context.payload;
+    const { hadOpenPrs } = await deleteRepositoryData({
       mongoStores: appContext.mongoStores,
-      repositoryId: context.payload.repository.id,
+      repositoryId: repository.id,
     });
+
+    if (hadOpenPrs) {
+      await updateSlackHomesOfAccount(appContext, context.octokit.rest, {
+        id: repository.owner.id,
+        type: repository.owner.type as AccountType,
+      });
+    }
   });
 }

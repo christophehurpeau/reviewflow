@@ -13,6 +13,7 @@ import type { AppContext } from "./context/AppContext.ts";
 import { healthRouter } from "./healthRouter.ts";
 import initApp from "./initApp.ts";
 import internalApiRouter from "./internalApi.ts";
+import { createRepositoryImportWorker } from "./repository-import/createRepositoryImportWorker.ts";
 import { createSlackHomeWorker } from "./slack/home.ts";
 import { createStoreRelayServer } from "./storeRelay.ts";
 import { checkWebappUrlConfig } from "./webappUrl.ts";
@@ -53,7 +54,15 @@ const probot = createProbot({
 await probot.ready();
 
 const slackHome = createSlackHomeWorker(mongoStores, probot.log);
-const appContext: AppContext = { mongoStores, slackHome };
+const repositoryImportWorker = createRepositoryImportWorker(
+  probot,
+  mongoStores,
+);
+const appContext: AppContext = {
+  mongoStores,
+  slackHome,
+  repositoryImports: repositoryImportWorker,
+};
 
 const middleware = await createNodeMiddleware(
   (probot) => {
@@ -76,6 +85,7 @@ const server = expressApp.listen(port, () => {
   slackHome.scheduleUpdateAllOrgs((id) =>
     probot.auth(id).then((octokit) => octokit.rest),
   );
+  repositoryImportWorker.start(appContext);
 });
 
 const internalApiServer = internalApiApp.listen(
@@ -114,6 +124,7 @@ await smeeClient?.start();
 
 const gracefulExit = function gracefulExit(): void {
   smeeClient?.stop().catch(console.error);
+  repositoryImportWorker.stop();
   server.close();
   storeRelayServer?.close();
   internalApiServer.close();
