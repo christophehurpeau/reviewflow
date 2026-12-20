@@ -5,11 +5,15 @@ import type { PostSlackMessageResult } from "../../context/slack/TeamSlack.ts";
 import * as slackUtils from "../../slack/utils.ts";
 import { ExcludesNullish } from "../../utils/Excludes.ts";
 import { checkIfIsThisBot } from "../../utils/github/isBotUser.ts";
+import type { Approval } from "../../utils/github/pullRequest/resolveApproverReviewThreads.ts";
+import { resolveApproverReviewThreads } from "../../utils/github/pullRequest/resolveApproverReviewThreads.ts";
 import { getReviewsState } from "../../utils/github/pullRequest/reviews.ts";
 import { createSlackMessageWithSecondaryBlock } from "../../utils/slack/createSlackMessageWithSecondaryBlock.ts";
+import type { ProbotEvent } from "../probot-types.ts";
 import { syncAutoApproval } from "./actions/syncAutoApproval.ts";
 import { updateAfterReviewChange } from "./actions/updateAfterReviewChange.ts";
 import { updateSlackHomeForPr } from "./actions/utils/updateSlackHome.ts";
+import type { ReviewflowPrContext } from "./utils/createPullRequestContext.ts";
 import { createPullRequestHandler } from "./utils/createPullRequestHandler.ts";
 import { fetchPr } from "./utils/fetchPr.ts";
 import { getReviewersAndReviewStates } from "./utils/getReviewersAndReviewStates.ts";
@@ -23,6 +27,49 @@ const getEmojiFromState = (state: string): string => {
       return "white_check_mark";
     default:
       return "speech_balloon";
+  }
+};
+
+interface ResolveApprovedThreadsParams {
+  context: ProbotEvent<"pull_request_review.submitted">;
+  appContext: AppContext;
+  reviewflowPrContext: ReviewflowPrContext;
+  approval: Approval;
+}
+
+/**
+ * Removes the resolved threads from the stored list before the review status
+ * is computed, so the conversation resolution step sees them resolved. Their
+ * `resolved` webhooks then find nothing to change. A failure is logged: the
+ * review is still processed.
+ */
+const resolveApprovedThreads = async ({
+  context,
+  appContext,
+  reviewflowPrContext,
+  approval,
+}: ResolveApprovedThreadsParams): Promise<void> => {
+  const { reviewflowPr } = reviewflowPrContext;
+  try {
+    const resolvedIds = await resolveApproverReviewThreads(
+      context.octokit,
+      { ...context.repo(), number: context.payload.pull_request.number },
+      approval,
+    );
+    if (resolvedIds.length === 0 || !reviewflowPr.unresolvedThreads) return;
+
+    const unresolvedThreads = reviewflowPr.unresolvedThreads.filter(
+      (thread) => !resolvedIds.includes(thread.rootCommentId),
+    );
+    await appContext.mongoStores.prs.partialUpdateOne(reviewflowPr, {
+      $set: { unresolvedThreads },
+    });
+    reviewflowPr.unresolvedThreads = unresolvedThreads;
+  } catch (error) {
+    context.log.error(
+      { ...context.pullRequest(), err: error },
+      "reviewSubmitted: could not resolve the approver's threads",
+    );
   }
 };
 
@@ -85,6 +132,15 @@ export default function reviewSubmitted(
         const merged = false;
 
         if (reviewflowPrContext && !repoContext.shouldIgnore) {
+          if (state === "approved" && pullRequest.state === "open") {
+            await resolveApprovedThreads({
+              context,
+              appContext,
+              reviewflowPrContext,
+              approval: { approverId: reviewer!.id, reviewId },
+            });
+          }
+
           const [updatedPr, reviewsState] = await Promise.all([
             fetchPr(context, pullRequest.number),
             getReviewsState(context, pullRequest),

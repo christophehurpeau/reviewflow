@@ -26,7 +26,13 @@ describe("review submitted", (): void => {
     openedAt: new Date("2021-11-10T16:18:08Z"),
   };
 
-  const receiveReview = (reviewerLogin: string) =>
+  const graphqlRequests = vi.fn();
+  let approverThreads: unknown[] = [];
+
+  const receiveReview = (
+    reviewerLogin: string,
+    state: "approved" | "commented" = "commented",
+  ) =>
     probot.receive({
       id: "1",
       name: "pull_request_review",
@@ -44,7 +50,7 @@ describe("review submitted", (): void => {
             id: reviewerLogin === "reviewer" ? 42 : 302_891,
             login: reviewerLogin,
           },
-          state: "commented",
+          state,
           body: null,
           html_url: "https://github.com/reviewflow/reviewflow-test/pull/30",
         },
@@ -54,12 +60,38 @@ describe("review submitted", (): void => {
   beforeEach(async () => {
     partialUpdateOnePr.mockClear();
     findOnePr.mockReset();
+    graphqlRequests.mockReset();
+    approverThreads = [];
     probot = await initializeProbotApp({
       prs: { findOne: findOnePr, partialUpdateOne: partialUpdateOnePr },
       orgMembers: { findOne: () => Promise.resolve(undefined) },
     });
     mockAccessToken();
     mockLabels();
+    // before the generic post below, which would answer graphql too
+    nock("https://api.github.com")
+      .persist()
+      .post("/graphql", (body: { query?: string }) => {
+        if (typeof body.query !== "string") return false;
+        graphqlRequests(body);
+        return true;
+      })
+      .reply(200, () => {
+        const [lastBody] = graphqlRequests.mock.lastCall as [{ query: string }];
+        if (lastBody.query.startsWith("mutation")) return { data: {} };
+        return {
+          data: {
+            repository: {
+              pullRequest: {
+                reviewThreads: {
+                  pageInfo: { hasNextPage: false, endCursor: null },
+                  nodes: approverThreads,
+                },
+              },
+            },
+          },
+        };
+      });
     nock("https://api.github.com")
       .persist()
       .get(/\/issues\/comments\/1/)
@@ -115,5 +147,85 @@ describe("review submitted", (): void => {
     expect(partialUpdateOnePr).not.toHaveBeenCalledWith(expect.anything(), {
       $set: { "flowDates.lastReviewSubmittedAt": expect.anything() },
     });
+  });
+
+  test("resolves the approver's threads on approval", async () => {
+    findOnePr.mockResolvedValue({
+      ...storedPrIdentity,
+      commentId: 1,
+      reviews: createEmptyReviews(),
+      assignees: [],
+      unresolvedThreads: [
+        {
+          rootCommentId: 1,
+          url: "u1",
+          path: "a.ts",
+          authorLogin: "reviewer",
+          reviewId: 3,
+        },
+        {
+          rootCommentId: 2,
+          url: "u2",
+          path: "a.ts",
+          authorLogin: "other",
+          reviewId: 4,
+        },
+      ],
+    });
+    approverThreads = [
+      {
+        id: "T_1",
+        isResolved: false,
+        root: { nodes: [{ databaseId: 1, author: { databaseId: 42 } }] },
+        latest: { nodes: [{ pullRequestReview: { databaseId: 3 } }] },
+      },
+      {
+        id: "T_2",
+        isResolved: false,
+        root: { nodes: [{ databaseId: 2, author: { databaseId: 7 } }] },
+        latest: { nodes: [{ pullRequestReview: { databaseId: 4 } }] },
+      },
+    ];
+
+    await receiveReview("reviewer", "approved");
+    const mutation = graphqlRequests.mock.calls
+      .map(([body]) => body as { query: string; variables: unknown })
+      .find(({ query }) => query.startsWith("mutation"));
+    expect(graphqlRequests).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variables: expect.objectContaining({ number: 30 }),
+      }),
+    );
+    expect(mutation?.variables).toEqual({ t0: "T_1" });
+    expect(partialUpdateOnePr).toHaveBeenCalledWith(expect.anything(), {
+      $set: {
+        unresolvedThreads: [
+          {
+            rootCommentId: 2,
+            url: "u2",
+            path: "a.ts",
+            authorLogin: "other",
+            reviewId: 4,
+          },
+        ],
+      },
+    });
+  });
+
+  test("resolves no thread on a review that is not an approval", async () => {
+    findOnePr.mockResolvedValue({
+      ...storedPrIdentity,
+      commentId: 1,
+      reviews: createEmptyReviews(),
+      assignees: [],
+    });
+
+    await receiveReview("reviewer");
+
+    expect(graphqlRequests).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: expect.stringContaining("approverThreads"),
+      }),
+    );
   });
 });
