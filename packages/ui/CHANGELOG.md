@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.16.0](https://github.com/christophehurpeau/reviewflow/compare/v7.15.0...v7.16.0) (2026-12-20)
+
+### Features
+
+* **ui:** edit comments on the code and show their history from the diff
+* **ui:** open the worktree removal confirmation from any gesture
+
+Version bump for dependency: @reviewflow/sdk
+
+
 ## [7.15.0](https://github.com/christophehurpeau/reviewflow/compare/v7.14.1...v7.15.0) (2026-12-15)
 
 Version bump for dependency: @reviewflow/sdk
