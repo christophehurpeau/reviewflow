@@ -27,7 +27,7 @@ describe("edited, on a head whose push was not processed", (): void => {
     name: ":vertical_traffic_light: automerge",
   };
   const automergeLabelPath = `/repos/reviewflow/reviewflow-test/issues/30/labels/${autoMergeLabel.name}`;
-  let processedHeadSha: string;
+  let processedHeadSha: string | undefined;
   let fetchedPr: Record<string, unknown>;
   let deletedPaths: string[];
   let postedComments: string[];
@@ -145,6 +145,19 @@ describe("edited, on a head whose push was not processed", (): void => {
       expect.stringContaining("without reviewflow knowing who pushed"),
     );
     expectHeadProcessed();
+  });
+
+  test("records the head of a pull request reviewflow never processed, without ending a fork's automerge request", async () => {
+    processedHeadSha = undefined;
+    fetchedPr = forkPullRequest;
+
+    await receiveEdited();
+
+    expectHeadProcessed();
+    expect(deletedPaths).not.toContain(automergeLabelPath);
+    expect(postedComments).not.toContainEqual(
+      expect.stringContaining("without reviewflow knowing who pushed"),
+    );
   });
 
   test("is not processed again once processed", async () => {

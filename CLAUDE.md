@@ -90,7 +90,8 @@ editing the pull request is the way to trigger that by hand. For example:
 - head: `headSha` is the last head whose push was processed. No merge is
   decided on another head, and `edited` processes the head it finds as a push.
   Who pushed it is then unknown, so on a fork the automerge request ends as
-  after a push without write access.
+  after a push without write access. A pull request with no `headSha` yet
+  (met first by `edited`) has its head recorded there, without that ending.
 - installation: no webhook reaches a suspended or uninstalled installation,
   so its stored org members may include people removed meanwhile. Readers
   refuse an org whose `status` is `suspended` or `deleted`

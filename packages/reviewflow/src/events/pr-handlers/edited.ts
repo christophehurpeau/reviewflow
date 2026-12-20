@@ -43,15 +43,22 @@ export default function edited(app: Probot, appContext: AppContext): void {
         });
       }
 
+      const processedHeadSha = reviewflowPrContext.reviewflowPr.headSha;
+      // a pull request reviewflow meets here for the first time (imported with
+      // its repository, or opened before the installation): no push of it is
+      // known, its head is read in full below and becomes the processed one,
+      // so that the checks of that head are no longer ignored
+      const isHeadUnrecorded = !processedHeadSha;
+
       const [updatedPullRequest, checksAndStatuses] = await Promise.all([
         fetchPr(context, context.payload.pull_request.number),
         context.payload.changes.base ||
+        isHeadUnrecorded ||
         !reviewflowPrContext.reviewflowPr.checksConclusion
           ? getChecksAndStatusesForPullRequest(context, pullRequest)
           : undefined,
       ]);
 
-      const processedHeadSha = reviewflowPrContext.reviewflowPr.headSha;
       if (
         processedHeadSha &&
         processedHeadSha !== updatedPullRequest.head.sha
@@ -91,6 +98,7 @@ export default function edited(app: Probot, appContext: AppContext): void {
           stepsState,
           shouldUpdateCommentBodyInfos: true,
           shouldUpdateCommentBodyProgress: true,
+          isHeadProcessed: isHeadUnrecorded,
           checksAndStatuses,
         }),
         updateStatusCheckFromStepsState(
