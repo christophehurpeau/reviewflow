@@ -55,8 +55,8 @@ importers:
         version: 18.2.0
     devDependencies:
       '@pob/rollup-esbuild':
-        specifier: 12.2.0
-        version: 12.2.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)
+        specifier: 12.4.0
+        version: 12.4.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)
       '@types/node':
         specifier: 24.12.4
         version: 24.12.4
@@ -249,8 +249,8 @@ importers:
         specifier: 22.0.1
         version: 22.0.1
       '@pob/rollup-esbuild':
-        specifier: 12.2.0
-        version: 12.2.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)
+        specifier: 12.4.0
+        version: 12.4.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)
       '@slack/web-api':
         specifier: 8.8.0
         version: 8.8.0
@@ -280,8 +280,8 @@ importers:
         version: 15.2.0
     devDependencies:
       '@pob/rollup-esbuild':
-        specifier: 12.2.0
-        version: 12.2.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)
+        specifier: 12.4.0
+        version: 12.4.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)
       '@typescript/native':
         specifier: npm:typescript@7.0.2
         version: typescript@7.0.2
@@ -362,8 +362,8 @@ importers:
         version: 1.26.0
     devDependencies:
       '@pob/rollup-esbuild':
-        specifier: 12.2.0
-        version: 12.2.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)
+        specifier: 12.4.0
+        version: 12.4.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)
       '@types/express':
         specifier: 5.0.6
         version: 5.0.6
@@ -408,8 +408,8 @@ importers:
         version: 0.162.0
     devDependencies:
       '@pob/rollup-esbuild':
-        specifier: 12.2.0
-        version: 12.2.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)
+        specifier: 12.4.0
+        version: 12.4.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)
       '@types/node':
         specifier: 24.12.4
         version: 24.12.4
@@ -747,8 +747,8 @@ importers:
         version: 1.26.0
     devDependencies:
       '@pob/rollup-esbuild':
-        specifier: 12.2.0
-        version: 12.2.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)
+        specifier: 12.4.0
+        version: 12.4.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)
       '@types/cookie':
         specifier: 0.6.0
         version: 0.6.0
@@ -2947,19 +2947,19 @@ packages:
       typescript:
         optional: true
 
-  '@pob/rollup-esbuild@12.2.0':
-    resolution: {integrity: sha512-UGWME+5lBqpS5hfmrLnJhiFC0a6F/dXwKJJq3C82Kzks9ki+IRXptGakpnBW4qeDTIap1dnOmWwS55MyFDTyqA==}
+  '@pob/rollup-esbuild@12.4.0':
+    resolution: {integrity: sha512-OnjSZcUABXMVtBwjbWFXyvK3vdK1eHd0aW+iPZfslgGElCgiy7xvHYFapr4R3Oe4LcSiv6ssa6jxPtyrbAMgPg==}
     engines: {node: ^22.23.4 || ^24.22.1 || >=26.13.0}
     hasBin: true
     peerDependencies:
-      rollup: 4.70.2
+      rollup: 4.71.1
       typescript: ^4.0.3 || ^5.0.0 || ^6.0.0 || ^7.0.0
     peerDependenciesMeta:
       rollup:
         optional: true
 
-  '@pob/rollup@8.11.0':
-    resolution: {integrity: sha512-asSTfoKImwm2+5dp/sYkI5m1lleRocE/ZoeDw3nHtyNvKeqjNGe+SnxHKUf97BEfP3PvcOLvqL13wKabNqIr+Q==}
+  '@pob/rollup@8.12.0':
+    resolution: {integrity: sha512-pWZjhIid9tlUljrbLIYfbxsLxm3Tb2koU8OdyHATSNRajWHqYstPmV+hvOD1djpHLL8YPKT0Ca7gJGNDCdS13w==}
     engines: {node: ^22.23.4 || ^24.22.1 || >=26.13.0}
     hasBin: true
 
@@ -3356,20 +3356,20 @@ packages:
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
 
-  '@rollup/plugin-node-resolve@16.0.3':
-    resolution: {integrity: sha512-lUYM3UBGuM93CnMPG1YocWu7X802BrNF3jW2zny5gQyLQgRFJhV1Sq0Zi74+dh/6NBx1DxFC4b4GXg9wUCG5Qg==}
+  '@rollup/plugin-node-resolve@16.1.0':
+    resolution: {integrity: sha512-5/xBzTRevUxt3oWxHfRHYwjBAy+vzGascjYEi0y0BfpBAKjMM2FWOf6GIvoLg5mMdtJqxgDUINAnoUv2goxxLA==}
     engines: {node: '>=14.0.0'}
     peerDependencies:
-      rollup: ^2.78.0||^3.0.0||^4.0.0
+      rollup: ^2.78.0||^3.0.0||^4.0.0||^5.0.0
     peerDependenciesMeta:
       rollup:
         optional: true
 
-  '@rollup/plugin-replace@6.0.3':
-    resolution: {integrity: sha512-J4RZarRvQAm5IF0/LwUUg+obsm+xZhYnbMXmXROyoSE1ATJe3oXSb9L5MMppdxP2ylNSjv6zFBwKYjcKMucVfA==}
+  '@rollup/plugin-replace@6.1.0':
+    resolution: {integrity: sha512-u9ZL8+PvVzmxNooC718/aVLgjfO6tNFvkeyN22WALuvhLZfjlhG98dd9adKpUkQ3mWkxzZT2g8irRwf2Mk9dhA==}
     engines: {node: '>=14.0.0'}
     peerDependencies:
-      rollup: ^1.20.0||^2.0.0||^3.0.0||^4.0.0
+      rollup: ^1.20.0||^2.0.0||^3.0.0||^4.0.0||^5.0.0
     peerDependenciesMeta:
       rollup:
         optional: true
@@ -3383,11 +3383,11 @@ packages:
       rollup:
         optional: true
 
-  '@rollup/pluginutils@5.4.0':
-    resolution: {integrity: sha512-MfPp06CjRLfXQ3wY0R8vJDYBy/MvVcc9OulEfR0B8Iv9ko+GCNaRZ+EpJYFl27LhKsZK0o420sYCRHCjfCgeUg==}
+  '@rollup/pluginutils@5.6.1':
+    resolution: {integrity: sha512-UlITTvTz384lAedpWucinI8jncqZ8tTf4CqupMVwu5NAoLYkugx4qQuw6WhST2gYKjg5UKiklmg32imWF2bX8Q==}
     engines: {node: '>=14.0.0'}
     peerDependencies:
-      rollup: ^1.20.0||^2.0.0||^3.0.0||^4.0.0
+      rollup: ^1.20.0||^2.0.0||^3.0.0||^4.0.0||^5.0.0
     peerDependenciesMeta:
       rollup:
         optional: true
@@ -10161,11 +10161,11 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@pob/rollup-esbuild@12.2.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)':
+  '@pob/rollup-esbuild@12.4.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)':
     dependencies:
-      '@pob/rollup': 8.11.0
-      '@rollup/plugin-node-resolve': 16.0.3(@rollup/wasm-node@4.70.2)
-      '@rollup/plugin-replace': 6.0.3(@rollup/wasm-node@4.70.2)
+      '@pob/rollup': 8.12.0
+      '@rollup/plugin-node-resolve': 16.1.0(@rollup/wasm-node@4.70.2)
+      '@rollup/plugin-replace': 6.1.0(@rollup/wasm-node@4.70.2)
       '@rollup/plugin-run': 3.2.0(@rollup/wasm-node@4.70.2)
       esbuild: 0.28.2
       rollup: '@rollup/wasm-node@4.70.2'
@@ -10175,7 +10175,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@pob/rollup@8.11.0':
+  '@pob/rollup@8.12.0':
     dependencies:
       rollup: '@rollup/wasm-node@4.70.2'
 
@@ -10575,9 +10575,9 @@ snapshots:
 
   '@rolldown/pluginutils@1.1.1': {}
 
-  '@rollup/plugin-node-resolve@16.0.3(@rollup/wasm-node@4.70.2)':
+  '@rollup/plugin-node-resolve@16.1.0(@rollup/wasm-node@4.70.2)':
     dependencies:
-      '@rollup/pluginutils': 5.4.0(@rollup/wasm-node@4.70.2)
+      '@rollup/pluginutils': 5.6.1(@rollup/wasm-node@4.70.2)
       '@types/resolve': 1.20.2
       deepmerge: 4.3.1
       is-module: 1.0.0
@@ -10585,9 +10585,9 @@ snapshots:
     optionalDependencies:
       rollup: '@rollup/wasm-node@4.70.2'
 
-  '@rollup/plugin-replace@6.0.3(@rollup/wasm-node@4.70.2)':
+  '@rollup/plugin-replace@6.1.0(@rollup/wasm-node@4.70.2)':
     dependencies:
-      '@rollup/pluginutils': 5.4.0(@rollup/wasm-node@4.70.2)
+      '@rollup/pluginutils': 5.6.1(@rollup/wasm-node@4.70.2)
       magic-string: 0.30.21
     optionalDependencies:
       rollup: '@rollup/wasm-node@4.70.2'
@@ -10598,7 +10598,7 @@ snapshots:
     optionalDependencies:
       rollup: '@rollup/wasm-node@4.70.2'
 
-  '@rollup/pluginutils@5.4.0(@rollup/wasm-node@4.70.2)':
+  '@rollup/pluginutils@5.6.1(@rollup/wasm-node@4.70.2)':
     dependencies:
       '@types/estree': 1.0.11
       estree-walker: 2.0.2
