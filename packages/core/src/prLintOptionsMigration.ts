@@ -36,9 +36,7 @@ const migratedOptions: ReadonlyMap<number, PrLintOptions> = new Map([
         links: [
           { keyPrefix: "", url: "https://www.notion.so/elaxenergie/{key}" },
         ],
-        // the code config also listed cowork-plugins, which its rules never
-        // excluded: only elax-dagster passed without a ticket
-        excludedRepositories: ["elax-dagster"],
+        excludedRepositories: ["elax-dagster", "cowork-plugins"],
       },
     },
   ],
