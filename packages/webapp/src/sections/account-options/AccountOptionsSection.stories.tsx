@@ -1,6 +1,14 @@
 import { defaultAccountLabels } from "@reviewflow/modules";
 import type { Meta, StoryObj } from "@storybook/react-native";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import {
+  expect,
+  fireEvent,
+  fn,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from "storybook/test";
 import { Story } from "#storybook/Story.tsx";
 import { AccountOptionsSection } from "./AccountOptionsSection.tsx";
 import {
@@ -317,8 +325,11 @@ export const LabelRoleEnabledStory: StoryObj<typeof meta> = {
       await within(role).findByLabelText("Name"),
       "update branch",
     );
-    await userEvent.clear(within(role).getByLabelText("Color"));
-    await userEvent.type(within(role).getByLabelText("Color"), "#1F6FEB");
+    // the browser's picker writes the colour as an input event would
+    fireEvent.input(within(role).getByLabelText("Pick the color"), {
+      target: { value: "#1f6feb" },
+    });
+    await expect(within(role).getByLabelText("Color")).toHaveValue("#1f6feb");
     await save(dialog);
     await expectClosed(labelsCard);
     await expect(onSaveRoleEnabled).toHaveBeenCalledWith({

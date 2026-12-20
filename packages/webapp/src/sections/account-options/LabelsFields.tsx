@@ -16,6 +16,7 @@ import {
 import type { ReactNode } from "react";
 import type { Control } from "react-hook-form";
 import { Controller, useWatch } from "react-hook-form";
+import { ColorPickerSwatch } from "#/components/color-picker-swatch.tsx";
 import { LabelPill } from "#/components/label-pill.tsx";
 import { ListItemTextField } from "./ListItemTextField.tsx";
 import type { AccountOptionsFormValues } from "./accountOptionsForm.ts";
@@ -106,6 +107,13 @@ function LabelDefinitionFields({
                 invalid={invalid}
                 value={field.value}
                 placeholder="#238636"
+                startSlot={
+                  <ColorPickerSwatch
+                    color={field.value}
+                    label="Pick the color"
+                    onChange={field.onChange}
+                  />
+                }
                 onChangeText={field.onChange}
                 onBlur={field.onBlur}
               />
