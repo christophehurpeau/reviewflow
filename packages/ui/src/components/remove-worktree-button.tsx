@@ -213,7 +213,7 @@ export interface RemoveWorktreeOptions {
   closeProcesses: boolean;
 }
 
-export interface RemoveWorktreeButtonProps {
+export interface RemoveWorktreeConfirmationProps {
   /** named before git answers anything */
   path: string;
   /** read on every opening: an answer kept from the last one could let a changed worktree through */
@@ -228,14 +228,6 @@ export interface RemoveWorktreeButtonProps {
   ) => Promise<WorktreeRemovalResult>;
   /** after the removal, the branch's refusal included */
   onRemoved: (result: WorktreeRemovalResult) => void;
-  /** why the button cannot be pressed at all */
-  disabledReason?: string | null;
-  /** a removal of this worktree is running: the button says so and cannot be pressed */
-  pending?: boolean;
-  /** the button's label; "Remove" unless set */
-  text?: string;
-  /** the button's label while `pending`; "Removing…" unless set */
-  pendingText?: string;
   /** "Remove this worktree?" unless set */
   title?: string;
   /** the dialog's confirm button; "Remove" unless set */
@@ -253,31 +245,47 @@ export interface RemoveWorktreeButtonProps {
   closeProcessesOption?: CloseProcessesOption;
 }
 
+export interface RemoveWorktreeButtonProps extends RemoveWorktreeConfirmationProps {
+  /** why the button cannot be pressed at all */
+  disabledReason?: string | null;
+  /** a removal of this worktree is running: the button says so and cannot be pressed */
+  pending?: boolean;
+  /** the button's label; "Remove" unless set */
+  text?: string;
+  /** the button's label while `pending`; "Removing…" unless set */
+  pendingText?: string;
+}
+
+export interface RemoveWorktreeConfirmation {
+  /** opens the confirmation and reads the worktree again: call it from the gesture */
+  open: () => void;
+  /** render it once, wherever: it is a dialog, shown only once opened */
+  dialog: ReactNode;
+}
+
 const defaultDescription =
   "Its directory is deleted from disk. git refuses on its own if a file changed since this check.";
 
 /**
- * Removes a worktree after a confirmation that reads what it would lose.
- * Its confirm button stays disabled until that read proves no uncommitted file, no commit
- * only here, no lock and no process inside; an unread or failed read disables
- * it too, since nothing is proven. A host's `closeProcessesOption` lifts the
- * process one alone, once checked. A `WarningAlertDialog`: one of the buttons
- * deletes files, and the icon says so before the copy is read.
+ * The confirmation that removes a worktree, opened by whatever gesture the
+ * host has — a menu item as well as `RemoveWorktreeButton`'s button. It reads
+ * what the removal would lose on every opening. Its confirm button stays
+ * disabled until that read proves no uncommitted file, no commit only here, no
+ * lock and no process inside; an unread or failed read disables it too, since
+ * nothing is proven. A host's `closeProcessesOption` lifts the process one
+ * alone, once checked. A `WarningAlertDialog`: one of the buttons deletes
+ * files, and the icon says so before the copy is read.
  */
-export function RemoveWorktreeButton({
+export function useRemoveWorktreeConfirmation({
   path,
   readCheck,
   onRemove,
   onRemoved,
-  disabledReason = null,
-  pending = false,
-  text = "Remove",
-  pendingText = "Removing…",
   title = "Remove this worktree?",
   confirmText = "Remove",
   description = defaultDescription,
   closeProcessesOption,
-}: RemoveWorktreeButtonProps): ReactNode {
+}: RemoveWorktreeConfirmationProps): RemoveWorktreeConfirmation {
   const [confirming, setConfirming] = useState(false);
   const [read, setRead] = useState<CheckState>(unread);
   const [pickedDeleteBranch, setPickedDeleteBranch] = useState<boolean | null>(
@@ -340,18 +348,9 @@ export function RemoveWorktreeButton({
     return <WorktreeRemovalMessages check={check} />;
   })();
 
-  return (
-    <>
-      <Button
-        text={pending ? pendingText : text}
-        icon={<TrashRegularIcon />}
-        size="sm"
-        variant="tonal"
-        accent="danger"
-        aria-label={`${pending ? pendingText : text}: ${path}`}
-        disabledReason={pending ? pendingText : disabledReason}
-        onPress={open}
-      />
+  return {
+    open,
+    dialog: (
       <WarningAlertDialog
         expectedDurationMs={1000}
         visible={confirming}
@@ -401,6 +400,33 @@ export function RemoveWorktreeButton({
       >
         {description}
       </WarningAlertDialog>
+    ),
+  };
+}
+
+/** `useRemoveWorktreeConfirmation` behind a button of its own. */
+export function RemoveWorktreeButton({
+  disabledReason = null,
+  pending = false,
+  text = "Remove",
+  pendingText = "Removing…",
+  ...confirmationProps
+}: RemoveWorktreeButtonProps): ReactNode {
+  const { open, dialog } = useRemoveWorktreeConfirmation(confirmationProps);
+  const { path } = confirmationProps;
+  return (
+    <>
+      <Button
+        text={pending ? pendingText : text}
+        icon={<TrashRegularIcon />}
+        size="sm"
+        variant="tonal"
+        accent="danger"
+        aria-label={`${pending ? pendingText : text}: ${path}`}
+        disabledReason={pending ? pendingText : disabledReason}
+        onPress={open}
+      />
+      {dialog}
     </>
   );
 }

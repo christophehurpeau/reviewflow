@@ -71,6 +71,8 @@ export type {
   IgnoredFilesProps,
   ProcessesInsideProps,
   RemoveWorktreeButtonProps,
+  RemoveWorktreeConfirmation,
+  RemoveWorktreeConfirmationProps,
   RemoveWorktreeOptions,
   WorktreeRemovalCheck,
   WorktreeRemovalMessagesProps,
@@ -80,6 +82,7 @@ export {
   ProcessesInside,
   RemoveWorktreeButton,
   WorktreeRemovalMessages,
+  useRemoveWorktreeConfirmation,
 } from "./components/remove-worktree-button.tsx";
 export {
   branchTrackParts,
