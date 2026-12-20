@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-native";
 import { Button, ScreenScrollView, Text, View } from "alouette";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { expect, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import type { DraftStore } from "../services/PullRequestDraftsProvider.tsx";
 import * as fixtures from "../stories/fixtures.ts";
 import { MockDataSourceProvider } from "../stories/mockDataSource.tsx";
@@ -252,6 +252,42 @@ export const ReviewDiffByCommitStory: Story = {
     await expect(
       canvas.getByText("feat(cart): add a totals cache"),
     ).toBeVisible();
+  },
+};
+
+export const ReviewEditCodeCommentStory: Story = {
+  name: "PullRequestScreen Review, a comment on the code edited and its history",
+  render: () => <ScreenCase initialTab="review" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByText("edited"));
+    const history = await within(document.body).findByRole("dialog", {
+      name: "Edit history",
+    });
+    await expect(
+      await within(history).findByText("First version"),
+    ).toBeInTheDocument();
+    const [closeButton] = within(history).getAllByRole("button", {
+      name: "Close",
+    });
+    if (closeButton !== undefined) await userEvent.click(closeButton);
+
+    const comment = await canvas.findByText(
+      /Should the key include the currency\?/,
+    );
+    // the description's Edit comes first: the comment's is the last before it
+    const editComment = canvas
+      .getAllByRole("button", { name: "Edit" })
+      .findLast(
+        (button) =>
+          button.compareDocumentPosition(comment) ===
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    await expect(editComment).toBeDefined();
+    if (editComment !== undefined) await userEvent.click(editComment);
+    await expect(
+      await canvas.findByRole("textbox", { name: "Edit" }),
+    ).toHaveTextContent(/```suggestion/);
   },
 };
 

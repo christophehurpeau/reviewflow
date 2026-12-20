@@ -46,7 +46,8 @@ interface CardHeaderProps {
   author: PullRequestPerson | null;
   /** a review's verdict, shown as a badge instead of `action` */
   verdict?: PullRequestReviewState;
-  action: string;
+  /** none where the place already says it, as beside a line of the diff */
+  action?: string;
   createdAt: string;
   url: string;
   edited: ReactNode;
@@ -69,9 +70,10 @@ function CardHeader({
         <Text className="text-sm font-body-bold">
           {author?.login ?? "ghost"}
         </Text>
-        {verdict === undefined ? (
+        {verdict === undefined && action !== undefined ? (
           <Text className="text-sm text-muted">{action}</Text>
-        ) : (
+        ) : null}
+        {verdict === undefined ? null : (
           <Badge accent={verdictAccent(verdict)} size="sm">
             {verdictLabel(verdict)}
           </Badge>
@@ -107,7 +109,7 @@ function CardHeader({
 interface CommentCardProps {
   editing: ConversationEditing;
   author: PullRequestPerson | null;
-  action: string;
+  action?: string;
   verdict?: PullRequestReviewState;
   createdAt: string;
   lastEditedAt: string | null;

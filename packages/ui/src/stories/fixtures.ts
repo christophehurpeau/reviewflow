@@ -274,7 +274,7 @@ export const timeline: PullRequestTimelineResponse = {
           // oxlint-disable-next-line no-template-curly-in-string
           body: "Should the key include the currency?\n\n```suggestion\nconst key = `${sessionId}:${cartVersion}:${currency}`;\n```",
           createdAt: "2026-11-05T09:00:00.000Z",
-          lastEditedAt: null,
+          lastEditedAt: "2026-11-05T09:10:00.000Z",
           url: "https://github.com/christophehurpeau/storefront/pull/482#discussion_r11",
           viewerCanUpdate: true,
         },

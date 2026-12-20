@@ -47,6 +47,8 @@ import {
   summarizeCommits,
   touchDifferentFiles,
 } from "./pull-request-commit-files.ts";
+import type { ConversationEditing } from "./pull-request-conversation-edit.tsx";
+import { useSendEdit } from "./pull-request-conversation-edit.tsx";
 import type { PullRequestMovedOn } from "./pull-request-diff-data.ts";
 import {
   changedPathsOf,
@@ -602,10 +604,8 @@ export function PullRequestFiles({
     ({ viewed }) => viewed === "viewed",
   ).length;
 
-  const onEdit = async (edit: PullRequestEdit): Promise<void> => {
-    await dataSource.edit(pullRequest, edit);
-    await onEdited(edit);
-  };
+  const editing: ConversationEditing = { pullRequest, onEdited };
+  const onEdit = useSendEdit(editing);
 
   return (
     <View className="gap-m">
@@ -789,7 +789,7 @@ export function PullRequestFiles({
                 commitFiles,
                 reviewable: !isAuthor,
                 movedOn,
-                onEdit,
+                editing,
                 onViewed: async (path, viewed) => {
                   try {
                     await onEdit({ kind: "viewed", path, viewed });

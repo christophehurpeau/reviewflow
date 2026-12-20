@@ -66,10 +66,10 @@ import { DiffWorkerPool } from "./branch-diff/diff-worker-pool";
 import { reviewflowSelectionColors } from "./branch-diff/reviewflow-diff-selection.ts";
 import { fileOfPath } from "./diff-file-of-path.ts";
 import type { CommitFileAnchoring } from "./pull-request-commit-files.ts";
+import type { ConversationEditing } from "./pull-request-conversation-edit.tsx";
 import type {
   AnnotationGroup,
   AnnotationItem,
-  EditPullRequest,
   ReviewDraftActions,
 } from "./pull-request-diff-annotations.tsx";
 import {
@@ -129,7 +129,7 @@ interface FileReview {
   composer: Composer | null;
   onOpenComposer: (composer: Composer) => void;
   onCloseComposer: () => void;
-  onEdit: EditPullRequest;
+  editing: ConversationEditing;
   draft: ReviewDraftActions;
 }
 
@@ -254,13 +254,13 @@ const unplacedLineText = (
 interface UnplacedThreadsProps {
   kind: UnplacedKind;
   threads: PullRequestThread[];
-  onEdit: EditPullRequest;
+  editing: ConversationEditing;
 }
 
 function UnplacedThreads({
   kind,
   threads,
-  onEdit,
+  editing,
 }: UnplacedThreadsProps): ReactNode {
   const [open, setOpen] = useState(false);
   if (threads.length === 0) return null;
@@ -287,7 +287,7 @@ function UnplacedThreads({
               <Text className="text-xs text-muted">
                 {unplacedLineText(kind, thread)}
               </Text>
-              <ThreadAnnotation thread={thread} onEdit={onEdit} />
+              <ThreadAnnotation thread={thread} editing={editing} />
             </View>
           ))
         : null}
@@ -298,7 +298,7 @@ function UnplacedThreads({
 interface HiddenByWhitespaceProps {
   threads: PullRequestThread[];
   pending: PendingComment[];
-  onEdit: EditPullRequest;
+  editing: ConversationEditing;
   draft: ReviewDraftActions;
 }
 
@@ -309,12 +309,12 @@ interface HiddenByWhitespaceProps {
 function HiddenByWhitespace({
   threads,
   pending,
-  onEdit,
+  editing,
   draft,
 }: HiddenByWhitespaceProps): ReactNode {
   return (
     <>
-      <UnplacedThreads kind="whitespace" threads={threads} onEdit={onEdit} />
+      <UnplacedThreads kind="whitespace" threads={threads} editing={editing} />
       {pending.map((comment) => (
         <View key={comment.key} className="gap-xxs">
           <Text className="text-xs text-muted">
@@ -714,18 +714,18 @@ function DiffFile({
           <UnplacedThreads
             kind="outdated"
             threads={review.outdated}
-            onEdit={review.onEdit}
+            editing={review.editing}
           />
           <UnplacedThreads
             kind="changedSince"
             threads={review.changedSince}
-            onEdit={review.onEdit}
+            editing={review.editing}
           />
           <HiddenByWhitespace
             threads={review.hiddenThreads}
             pending={review.hiddenPending}
             draft={review.draft}
-            onEdit={review.onEdit}
+            editing={review.editing}
           />
         </>
       )}
@@ -795,7 +795,7 @@ function DiffFile({
                   <ThreadAnnotation
                     key={item.thread.id}
                     thread={item.thread}
-                    onEdit={review.onEdit}
+                    editing={review.editing}
                   />
                 );
               }
@@ -819,7 +819,7 @@ function DiffFile({
                       ? review.draft
                       : null
                   }
-                  onEdit={review.onEdit}
+                  editing={review.editing}
                   onClose={review.onCloseComposer}
                 />
               );
@@ -1059,7 +1059,7 @@ export interface PullRequestDiffReview {
   reviewable?: boolean;
   /** set while the diff shows a range the pull request has left */
   movedOn?: PullRequestMovedOn | null;
-  onEdit: EditPullRequest;
+  editing: ConversationEditing;
   /** resolves once GitHub answered and the screen read again; never rejects */
   onViewed: (path: string, viewed: boolean) => Promise<void>;
 }
@@ -1217,7 +1217,7 @@ function ReviewedFiles({
         )}
         pending={pendingOfPullRequest.filter(inHiddenFile)}
         draft={draftActions}
-        onEdit={review.onEdit}
+        editing={review.editing}
       />
       <FileGroups
         groups={groups}
@@ -1296,7 +1296,7 @@ function ReviewedFiles({
                 composer: ofPullRequest ? draft.composer : commitComposer,
                 onOpenComposer: openComposerOf(ofPullRequest),
                 onCloseComposer: closeComposerOf(ofPullRequest),
-                onEdit: review.onEdit,
+                editing: review.editing,
                 draft: draftActions,
               }}
               onToggleCollapsed={() => {

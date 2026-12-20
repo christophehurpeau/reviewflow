@@ -1,19 +1,9 @@
 import type {
-  PullRequestComment,
   PullRequestDraftComment,
-  PullRequestEdit,
   PullRequestThread,
 } from "@reviewflow/sdk";
 import { pluralOf, suggestionOriginalLines } from "@reviewflow/sdk";
-import {
-  ActionButton,
-  Badge,
-  Button,
-  ExternalLinkText,
-  Text,
-  Tooltip,
-  View,
-} from "alouette";
+import { ActionButton, Badge, Button, Text, Tooltip, View } from "alouette";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import {
@@ -22,14 +12,14 @@ import {
 } from "../services/PullRequestDraftsProvider.tsx";
 import type { PendingComment } from "../services/PullRequestReviewDraftProvider.tsx";
 import { errorToMessage } from "../services/errorToMessage.ts";
-import { formatDataAge } from "../services/formatDataAge.ts";
 import { SuggestionOriginalContext } from "./markdown-suggestion.tsx";
 import { MarkdownText } from "./markdown-text.tsx";
-import { PersonAvatar } from "./pull-request-conversation-person.tsx";
+import { CommentCard } from "./pull-request-conversation-card.tsx";
+import type { ConversationEditing } from "./pull-request-conversation-edit.tsx";
+import { useSendEdit } from "./pull-request-conversation-edit.tsx";
 import type { LineAnchor } from "./pull-request-diff-lines.ts";
 import { suggestionBlock } from "./pull-request-diff-lines.ts";
 import { PullRequestMarkdownInput } from "./pull-request-markdown-input.tsx";
-import { PullRequestReactions } from "./pull-request-reactions.tsx";
 import { SuggestionActions } from "./pull-request-suggestion-actions.tsx";
 
 export type AnnotationItem =
@@ -41,8 +31,6 @@ export type AnnotationItem =
 export interface AnnotationGroup {
   items: AnnotationItem[];
 }
-
-export type EditPullRequest = (edit: PullRequestEdit) => Promise<void>;
 
 export interface ReviewDraftActions {
   hasPending: boolean;
@@ -65,33 +53,6 @@ function Frame({ children }: { children: ReactNode }): ReactNode {
   );
 }
 
-interface CommentViewProps {
-  thread: PullRequestThread;
-  comment: PullRequestComment;
-  onEdit: EditPullRequest;
-}
-
-function CommentView({ thread, comment, onEdit }: CommentViewProps): ReactNode {
-  return (
-    <View className="gap-xs">
-      <View className="flex-row flex-wrap items-center gap-xs">
-        <PersonAvatar person={comment.author} />
-        <Text className="text-sm font-body-bold">{comment.author.login}</Text>
-        <ExternalLinkText
-          size="sm"
-          href={comment.url}
-          text={formatDataAge(comment.createdAt)}
-        />
-      </View>
-      {comment.body.trim() === "" ? null : (
-        <MarkdownText github text={comment.body} />
-      )}
-      <SuggestionActions thread={thread} comment={comment} />
-      <PullRequestReactions subject={comment} onEdit={onEdit} />
-    </View>
-  );
-}
-
 /** Who resolved the thread, as GitHub names them beside the fold. */
 function ResolvedBy({ thread }: { thread: PullRequestThread }): ReactNode {
   if (thread.resolvedBy === null) return null;
@@ -104,14 +65,15 @@ function ResolvedBy({ thread }: { thread: PullRequestThread }): ReactNode {
 
 interface ThreadAnnotationProps {
   thread: PullRequestThread;
-  onEdit: EditPullRequest;
+  editing: ConversationEditing;
 }
 
 /** Resolved threads start folded, as on GitHub. */
 export function ThreadAnnotation({
   thread,
-  onEdit,
+  editing,
 }: ThreadAnnotationProps): ReactNode {
+  const onEdit = useSendEdit(editing);
   const [open, setOpen] = useState(!thread.resolved);
   // shared with the conversation tab's reply box of the same thread
   const reply = useDraftText(`reply:${thread.id}`);
@@ -165,11 +127,24 @@ export function ThreadAnnotation({
       ) : null}
       <SuggestionOriginalContext value={original}>
         {thread.comments.map((comment) => (
-          <CommentView
+          <CommentCard
             key={comment.id}
-            thread={thread}
-            comment={comment}
-            onEdit={onEdit}
+            bare
+            editing={editing}
+            author={comment.author}
+            createdAt={comment.createdAt}
+            lastEditedAt={comment.lastEditedAt}
+            url={comment.url}
+            body={comment.body}
+            canEdit={comment.viewerCanUpdate}
+            reactable={comment}
+            toEdit={(body) => ({
+              kind: "editComment",
+              target: "reviewComment",
+              databaseId: comment.databaseId,
+              body,
+            })}
+            footer={<SuggestionActions thread={thread} comment={comment} />}
           />
         ))}
       </SuggestionOriginalContext>
@@ -347,7 +322,7 @@ interface ComposerAnnotationProps {
    * head, so a comment anchored on another commit goes out alone.
    */
   draft: ReviewDraftActions | null;
-  onEdit: EditPullRequest;
+  editing: ConversationEditing;
   onClose: () => void;
 }
 
@@ -356,9 +331,10 @@ export function ComposerAnnotation({
   suggestionLines,
   commitId,
   draft,
-  onEdit,
+  editing,
   onClose,
 }: ComposerAnnotationProps): ReactNode {
+  const onEdit = useSendEdit(editing);
   const body = useDraftText(
     `inline:${commitId}:${anchor.path}:${anchor.side}:${String(anchor.startLine ?? "")}-${String(anchor.line)}`,
   );

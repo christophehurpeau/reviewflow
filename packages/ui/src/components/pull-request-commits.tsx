@@ -47,7 +47,6 @@ function CommitDiff({
   onEdited,
 }: CommitDiffProps): ReactNode {
   const { pullRequest } = detail;
-  const dataSource = usePullRequestDataSource();
   return (
     <View className="gap-m">
       <CommitHeader commit={commit} onBack={onBack} />
@@ -70,10 +69,7 @@ function CommitDiff({
             headSha: pullRequest.headSha,
             threads: [],
             files: [],
-            onEdit: async (edit) => {
-              await dataSource.edit(pullRequest, edit);
-              await onEdited(edit);
-            },
+            editing: { pullRequest, onEdited },
             onViewed: () => Promise.resolve(),
           }}
         />
