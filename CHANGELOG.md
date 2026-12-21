@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.17.0](https://github.com/christophehurpeau/reviewflow/compare/v7.16.1...v7.17.0) (2026-12-21)
+
+### Features
+
+* post in a slack channel when a pull request approved on a label is merged ([#1351](https://github.com/christophehurpeau/reviewflow/issues/1351))
+* show the sync repository's refused commits in the webapp
+* **ui:** show the title, size, labels and description in the side card
+
 ## [7.16.1](https://github.com/christophehurpeau/reviewflow/compare/v7.16.0...v7.16.1) (2026-12-20)
 
 ### Bug Fixes
