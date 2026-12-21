@@ -83,7 +83,7 @@ export default function closed(app: Probot, appContext: AppContext): void {
               pullRequest.labels.map(({ name }) => name),
             ).map(({ channel, labelNames }) =>
               repoContext.slack.postChannelMessage(channel, {
-                text: `:rotating_light: ${repoContext.slack.mention(
+                text: `${repoContext.slack.mention(
                   context.payload.sender.login,
                 )} merged ${slackUtils.createOwnerPart(repoContext, pullRequest, {})} ${slackUtils.createPrLink(pullRequest, repoContext)} with the label ${labelNames.join(", ")}\n> ${slackUtils.escapeText(pullRequest.title)}`,
               }),
