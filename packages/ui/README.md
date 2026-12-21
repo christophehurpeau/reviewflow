@@ -97,10 +97,11 @@ replaces the markdown editor or adds an action to the "no checkout" notice.
 
 ## A pull request in a side column
 
-`PullRequestSideCard` is the screen's status, merge, checks and reviewers in
-one fluid column, for a panel beside something else. It takes its data as
-props and needs no provider of this package; it draws no surface and does not
-scroll. `onEdit` writes one edit and reads the pull request again before
+`PullRequestSideCard` is the screen's title, status, size, labels, merge,
+checks, reviewers and description in one fluid column, for a panel beside
+something else. It takes its data as props and needs no provider of this
+package; it draws no surface of its own (only the description sits on one) and
+does not scroll. `onEdit` writes one edit and reads the pull request again before
 resolving:
 
 ```tsx

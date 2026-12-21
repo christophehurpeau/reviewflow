@@ -21,7 +21,7 @@ const meta = {
   component: PullRequestSideCard,
   parameters: {
     componentSubtitle:
-      "A pull request at a glance in a side column: status, merge, checks and reviewers",
+      "A pull request at a glance in a side column: title, status, size, merge, checks, reviewers and description",
   },
   args: {
     detail: fixtures.detail,
@@ -38,7 +38,13 @@ export const PreviewStory: StoryObj<typeof PullRequestSideCard> = {
   name: "PullRequestSideCard Preview",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText("2 passing")).toBeVisible();
+    await expect(
+      await canvas.findByText(/Cache the cart totals per session/),
+    ).toBeVisible();
+    await expect(
+      canvas.getByText("2 files · 2 commits", { exact: false }),
+    ).toBeVisible();
+    await expect(canvas.getByText("2 passing")).toBeVisible();
     await expect(canvas.getByText("awaiting")).toBeVisible();
     await expect(canvas.getByText("e2e / checkout")).toBeVisible();
   },

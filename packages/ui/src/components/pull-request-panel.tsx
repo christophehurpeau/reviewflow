@@ -59,7 +59,7 @@ import { ReadOnlySection } from "./pull-request-read-only-section.tsx";
 import { RepoName } from "./pull-request-repo-name.tsx";
 import { PullRequestReview } from "./pull-request-review.tsx";
 import { Reviewers } from "./pull-request-reviewers.tsx";
-import { MergeLine } from "./pull-request-status-line.tsx";
+import { ChangeSize, MergeLine } from "./pull-request-status-line.tsx";
 import { PullRequestTimeline } from "./pull-request-timeline.tsx";
 
 /**
@@ -220,18 +220,10 @@ function Header({ detail, status, onEdited }: HeaderProps): ReactNode {
         headRef={pullRequest.headRef}
       >
         <Text className="text-sm text-muted">·</Text>
-        <View className="flex-row gap-xxs">
-          <AccentScope accent="success">
-            <Text className="text-sm font-body-bold text-accent">
-              {`+${String(pullRequest.additions)}`}
-            </Text>
-          </AccentScope>
-          <AccentScope accent="danger">
-            <Text className="text-sm font-body-bold text-accent">
-              {`−${String(pullRequest.deletions)}`}
-            </Text>
-          </AccentScope>
-        </View>
+        <ChangeSize
+          additions={pullRequest.additions}
+          deletions={pullRequest.deletions}
+        />
         <Text className="text-xs text-muted">
           {`· updated ${formatDataAge(pullRequest.updatedAt)}`}
         </Text>

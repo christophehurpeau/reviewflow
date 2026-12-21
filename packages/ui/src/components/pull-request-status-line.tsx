@@ -1,6 +1,6 @@
 import type { PrStatus } from "@reviewflow/sdk";
 import { prStatusLabels } from "@reviewflow/sdk";
-import { Badge, Code, Text, View } from "alouette";
+import { AccentScope, Badge, Code, Text, View } from "alouette";
 import type { ReactNode } from "react";
 import { usePrStatusAccent } from "../prStatus.ts";
 
@@ -59,6 +59,32 @@ export function MergeLine({
         </>
       )}
       {children}
+    </View>
+  );
+}
+
+interface ChangeSizeProps {
+  additions: number;
+  deletions: number;
+}
+
+/** The lines added and removed, in the diff's own colours. */
+export function ChangeSize({
+  additions,
+  deletions,
+}: ChangeSizeProps): ReactNode {
+  return (
+    <View className="flex-row gap-xxs">
+      <AccentScope accent="success">
+        <Text className="text-sm font-body-bold text-accent">
+          {`+${String(additions)}`}
+        </Text>
+      </AccentScope>
+      <AccentScope accent="danger">
+        <Text className="text-sm font-body-bold text-accent">
+          {`−${String(deletions)}`}
+        </Text>
+      </AccentScope>
     </View>
   );
 }
