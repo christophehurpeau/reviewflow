@@ -2,28 +2,62 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Probot } from "probot";
 import pullRequestClosed from "../../__fixtures__/pull_request.closed.json";
 import pullRequestReopened from "../../__fixtures__/pull_request.reopened.json";
-import { voidTeamSlack } from "../../context/slack/voidTeamSlack.ts";
 import {
+  fixturesAccountOptions,
+  fixturesInstallationId,
   initializeProbotApp,
   mockAccessToken,
   mockLabels,
   nock,
 } from "../../tests/setup.ts";
 
-vi.mock("../../context/slack/initTeamSlack", () => ({
-  initTeamSlack: () => Promise.resolve(voidTeamSlack()),
-}));
-
 nock.disableNetConnect();
 
 describe("closed and reopened", (): void => {
   let probot: Probot;
   const partialUpdateOnePr = vi.fn();
+  const slackPostedMessages: Record<string, string>[] = [];
+  const hotfixLabel = ":rotating_light: hotfix";
+  const optionsWithHotfixRule = {
+    ...fixturesAccountOptions,
+    approveOnLabel: [
+      {
+        labelNames: [hotfixLabel],
+        repositories: [{ id: 167_861_157, name: "reviewflow-test" }],
+        slackChannelOnMerge: "C0123ABCD",
+      },
+    ],
+  };
 
   beforeEach(async () => {
     partialUpdateOnePr.mockClear();
+    slackPostedMessages.length = 0;
+    nock("https://slack.com")
+      .persist()
+      .post("/api/chat.postMessage", (body: Record<string, string>) => {
+        slackPostedMessages.push(body);
+        return true;
+      })
+      .reply(200, { ok: true, ts: "1.1", channel: "C0123ABCD" });
     probot = await initializeProbotApp({
+      orgs: {
+        findByKey: () =>
+          Promise.resolve({
+            _id: 1,
+            login: "reviewflow",
+            installationId: fixturesInstallationId,
+            slackToken: "xoxb-test",
+          }),
+      },
       prs: { partialUpdateOne: partialUpdateOnePr },
+      accountOptions: {
+        findByKey: (id: number) =>
+          Promise.resolve({
+            _id: id,
+            accountType: "Organization",
+            options: optionsWithHotfixRule,
+          }),
+      },
     });
     mockAccessToken();
     mockLabels();
@@ -67,6 +101,42 @@ describe("closed and reopened", (): void => {
         reviewState: "none",
       }),
     });
+  });
+
+  const receiveClosed = (merged: boolean, labelNames: string[]) =>
+    probot.receive({
+      id: "1",
+      name: "pull_request",
+      payload: {
+        ...pullRequestClosed.payload,
+        pull_request: {
+          ...pullRequestClosed.payload.pull_request,
+          merged,
+          labels: labelNames.map((name) => ({ name, color: "ededed" })),
+        },
+      } as any,
+    });
+
+  test("posts in the channel of the rule when a pull request with its label is merged", async () => {
+    await receiveClosed(true, [hotfixLabel]);
+
+    expect(slackPostedMessages).toHaveLength(1);
+    expect(slackPostedMessages[0]).toMatchObject({
+      channel: "C0123ABCD",
+      text: expect.stringContaining(`with the label ${hotfixLabel}`),
+    });
+  });
+
+  test("posts nothing when a pull request with the label is closed without merge", async () => {
+    await receiveClosed(false, [hotfixLabel]);
+
+    expect(slackPostedMessages).toEqual([]);
+  });
+
+  test("posts nothing when a merged pull request has not the label", async () => {
+    await receiveClosed(true, ["bug"]);
+
+    expect(slackPostedMessages).toEqual([]);
   });
 
   test("resets merged on reopen", async () => {

@@ -206,6 +206,7 @@ const validateOptionsInput = async (
     commitAuthorsTeams: rule.commitAuthorsTeams
       ? requireIds(rule.commitAuthorsTeams, "team")
       : undefined,
+    slackChannelOnMerge: rule.slackChannelOnMerge,
   }));
   const approveOnLabelRepositories = approveOnLabelRules.flatMap(
     ({ repositories }) => repositories,
@@ -280,7 +281,12 @@ const validateOptionsInput = async (
   }
   if (file.approveOnLabel) {
     input.approveOnLabel = approveOnLabelRules.map(
-      ({ labelNames, repositories, commitAuthorsTeams: teams }) => {
+      ({
+        labelNames,
+        repositories,
+        commitAuthorsTeams: teams,
+        slackChannelOnMerge,
+      }) => {
         const rule: ApproveOnLabel = {
           labelNames,
           repositories: toRepositoryRefs(repositories),
@@ -292,6 +298,7 @@ const validateOptionsInput = async (
             (name) => `\`${name}\` is not a team of this organization`,
           );
         }
+        if (slackChannelOnMerge) rule.slackChannelOnMerge = slackChannelOnMerge;
         return rule;
       },
     );

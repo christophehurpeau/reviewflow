@@ -12,7 +12,11 @@ import type { CodedError } from "@slack/web-api";
 import { getUserDmSettings } from "../../dm/getUserDmSettings.ts";
 import type { ProbotEvent } from "../../events/probot-types";
 import type { AppContext } from "../AppContext.ts";
-import type { PostSlackMessageResult, TeamSlack } from "./TeamSlack.ts";
+import type {
+  ChannelSlackMessageResult,
+  PostSlackMessageResult,
+  TeamSlack,
+} from "./TeamSlack.ts";
 import { voidTeamSlack } from "./voidTeamSlack.ts";
 
 export type { TeamSlack } from "./TeamSlack";
@@ -201,6 +205,32 @@ export const initTeamSlack = async (
             message,
           },
           "slack: failed to post message",
+        );
+        return null;
+      }
+    },
+    postChannelMessage: async (
+      channel: string,
+      message: SlackMessage,
+    ): Promise<ChannelSlackMessageResult | null> => {
+      context.log.debug({ channel, message }, "slack: post channel message");
+      if (process.env.DRY_RUN && process.env.DRY_RUN !== "false") return null;
+
+      try {
+        const result = await orgSlackClient.chat.postMessage({
+          username: process.env.REVIEWFLOW_NAME,
+          channel,
+          text: message.text,
+          blocks: message.blocks,
+          unfurl_links: false,
+          unfurl_media: false,
+        });
+        if (!result.ok) return null;
+        return { ts: result.ts!, channel: result.channel! };
+      } catch (error) {
+        context.log.error(
+          { error, channel, message },
+          "slack: failed to post channel message",
         );
         return null;
       }

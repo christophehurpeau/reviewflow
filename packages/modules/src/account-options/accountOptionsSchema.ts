@@ -7,7 +7,10 @@ import {
   LABEL_NAME_MAX_LENGTH,
   labelRoles,
 } from "./AccountLabels.ts";
-import { defaultAccountOptions } from "./AccountOptions.ts";
+import {
+  defaultAccountOptions,
+  slackChannelIdPattern,
+} from "./AccountOptions.ts";
 import type { OptionDoc } from "./accountOptionsDocs.ts";
 import { createAccountOptionsDocs } from "./accountOptionsDocs.ts";
 
@@ -185,6 +188,10 @@ export const createAccountOptionsSchema = (
             commitAuthorsTeams: documented(
               docs.approveOnLabel.commitAuthorsTeams,
               { type: "array", items: ref("teamRef") },
+            ),
+            slackChannelOnMerge: documented(
+              docs.approveOnLabel.slackChannelOnMerge,
+              { type: "string", pattern: slackChannelIdPattern },
             ),
           },
           ["labelNames", "repositories"],

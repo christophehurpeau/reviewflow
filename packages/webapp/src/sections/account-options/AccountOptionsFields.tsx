@@ -5,12 +5,16 @@ import type {
   RepositoryRef,
   TeamRef,
 } from "@reviewflow/modules";
-import { defaultAllowedFilesDescription } from "@reviewflow/modules";
+import {
+  defaultAllowedFilesDescription,
+  isSlackChannelId,
+} from "@reviewflow/modules";
 import {
   Box,
   Checkbox,
   FormField,
   FormFieldArray,
+  InputText,
   Radio,
   RadioGroup,
   Text,
@@ -316,6 +320,41 @@ function CommitAuthorsTeamsFields({
   );
 }
 
+function SlackChannelOnMergeField({
+  control,
+  name,
+}: ApproveOnLabelRuleControlProps): ReactNode {
+  return (
+    <>
+      <Text className="text-sm text-muted">
+        {optionDocs.approveOnLabel.slackChannelOnMerge.description}
+      </Text>
+      <FormField
+        control={control}
+        name={`${name}.slackChannelOnMerge`}
+        label={optionDocs.approveOnLabel.slackChannelOnMerge.title}
+        validate={(value: string) =>
+          value.trim() === "" || isSlackChannelId(value.trim())
+            ? undefined
+            : "Write the id of the channel, such as C0123ABCD."
+        }
+        render={({ field, labelId, describedBy, invalid }) => (
+          <InputText
+            ref={field.ref}
+            aria-labelledby={labelId}
+            aria-describedby={describedBy}
+            invalid={invalid}
+            value={field.value}
+            placeholder="C0123ABCD"
+            onChangeText={field.onChange}
+            onBlur={field.onBlur}
+          />
+        )}
+      />
+    </>
+  );
+}
+
 interface ApproveOnLabelRuleFieldsProps
   extends ApproveOnLabelRuleControlProps, RepositoriesControlProps {
   /** `Rules <n>`, naming the rule's fields */
@@ -363,6 +402,7 @@ function ApproveOnLabelRuleFields({
       {teams ? (
         <CommitAuthorsTeamsFields control={control} name={name} teams={teams} />
       ) : null}
+      <SlackChannelOnMergeField control={control} name={name} />
     </Box>
   );
 }

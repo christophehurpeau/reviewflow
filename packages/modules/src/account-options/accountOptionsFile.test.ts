@@ -188,6 +188,18 @@ describe("parseAccountOptionsFile", () => {
       "`approveOnLabel[0].labelNames[0]` must be a non-empty string",
     ],
     [
+      {
+        approveOnLabel: [
+          {
+            labelNames: ["hotfix"],
+            repositories: [],
+            slackChannelOnMerge: "team-dev",
+          },
+        ],
+      },
+      "`approveOnLabel[0].slackChannelOnMerge` must be the id of a Slack channel, such as C0123ABCD",
+    ],
+    [
       { approveOnLabel: { labelNames: [""], repositories: [] } },
       "`approveOnLabel.labelNames[0]` must be a non-empty string",
     ],
@@ -319,6 +331,47 @@ describe("parseAccountOptionsFile", () => {
         commitAuthorsTeams: [devs],
       },
     ]);
+  });
+});
+
+describe("the Slack channel of an approve on label rule", () => {
+  const hotfixRule = {
+    labelNames: ["hotfix"],
+    repositories: [aquastats],
+    slackChannelOnMerge: "C0123ABCD",
+  };
+
+  test("is read as is", () => {
+    expect(parseFile({ approveOnLabel: [hotfixRule] }).approveOnLabel).toEqual([
+      hotfixRule,
+    ]);
+  });
+
+  test("is written back, and left out when not set", () => {
+    const options = { ...fullOptions, approveOnLabel: [hotfixRule] };
+    const written = JSON.parse(serializeAccountOptionsFile(options, schemaUrl));
+
+    expect(written.approveOnLabel[0].slackChannelOnMerge).toBe("C0123ABCD");
+    expect(parseFile(written)).toEqual(options);
+    expect(
+      JSON.parse(serializeAccountOptionsFile(fullOptions, schemaUrl))
+        .approveOnLabel[0],
+    ).not.toHaveProperty("slackChannelOnMerge");
+  });
+
+  test("is kept when the file is resolved", () => {
+    const file = parseFile({
+      approveOnLabel: [
+        { ...hotfixRule, repositories: [{ name: "aquastats" }] },
+      ],
+    });
+
+    const result = resolveAccountOptionsFile(file, known, defaultAccountLabels);
+
+    expect(result).toMatchObject({
+      resolved: true,
+      options: { approveOnLabel: [hotfixRule] },
+    });
   });
 });
 

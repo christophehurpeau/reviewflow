@@ -32,6 +32,8 @@ export interface ApproveOnLabelRuleFormValues {
   repositories: RepositoryRef[];
   restrictToTeams: boolean;
   teams: TeamRef[];
+  /** empty means none */
+  slackChannelOnMerge: string;
 }
 
 export const emptyApproveOnLabelRule: ApproveOnLabelRuleFormValues = {
@@ -39,6 +41,7 @@ export const emptyApproveOnLabelRule: ApproveOnLabelRuleFormValues = {
   repositories: [],
   restrictToTeams: false,
   teams: [],
+  slackChannelOnMerge: "",
 };
 
 /** an empty description is none */
@@ -173,11 +176,13 @@ const toApproveOnLabelRuleFormValues = ({
   labelNames,
   repositories,
   commitAuthorsTeams,
+  slackChannelOnMerge,
 }: ApproveOnLabel): ApproveOnLabelRuleFormValues => ({
   labelNames,
   repositories,
   restrictToTeams: commitAuthorsTeams !== undefined,
   teams: commitAuthorsTeams ?? [],
+  slackChannelOnMerge: slackChannelOnMerge ?? "",
 });
 
 const toCleanTitleChoice = (
@@ -305,6 +310,8 @@ const toApproveOnLabelRule = (
   if (accountType === "Organization" && values.restrictToTeams) {
     rule.commitAuthorsTeams = values.teams;
   }
+  const slackChannelOnMerge = values.slackChannelOnMerge.trim();
+  if (slackChannelOnMerge) rule.slackChannelOnMerge = slackChannelOnMerge;
   return rule;
 };
 
