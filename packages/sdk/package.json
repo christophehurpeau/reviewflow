@@ -24,10 +24,7 @@
   "files": [
     "src",
     "build",
-    "!**/*.test.*",
-    "!build/*.map",
-    "!src/**/*.test.ts",
-    "!src/**/test"
+    "!**/*.test.*"
   ],
   "type": "module",
   "sideEffects": false,
@@ -57,6 +54,12 @@
       "node": {
         "import": "./build/files-node.mjs"
       }
+    },
+    "./bindings-worker": {
+      "types": "./src/bindings-worker.ts",
+      "node": {
+        "import": "./build/bindings-worker-node.mjs"
+      }
     }
   },
   "publishConfig": {
@@ -78,10 +81,10 @@
     "oxc-parser": "0.162.0"
   },
   "devDependencies": {
-    "@pob/rollup-esbuild": "12.2.0",
+    "@pob/rollup-esbuild": "12.4.0",
     "@types/node": "24.12.4",
     "@typescript/native": "npm:typescript@7.0.2",
-    "tsrs": "7.1.0-rc.2",
+    "tsrs": "7.1.0-rc.5",
     "typescript": "npm:@typescript/typescript6@6.0.2"
   },
   "browserslist": {

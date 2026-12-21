@@ -1,0 +1,50 @@
+{
+  "extends": [
+    "../../.oxlintrc.json",
+    "../../node_modules/@pob/eslint-config-typescript-react/oxlint/react.json",
+    "../../node_modules/@pob/eslint-config-typescript-react/oxlint/react-native-web.json"
+  ],
+  "overrides": [
+    {
+      "files": ["**/*"],
+      "rules": {
+        "unicorn/require-post-message-target-origin": "off"
+      }
+    },
+    {
+      "files": ["**/*.{ts,cts,mts,tsx}"],
+      "rules": {
+        "eslint-js/camelcase": "off",
+        "import/extensions": ["error", "ignorePackages"],
+        "typescript/no-deprecated": "warn",
+        "typescript/no-floating-promises": "warn",
+        "typescript/restrict-template-expressions": "warn"
+      }
+    },
+    {
+      "files": [".storybook/storybook.requires.ts"],
+      "rules": {
+        "import/extensions": "off",
+        "import/no-commonjs": "off",
+        "regexp/no-contradiction-with-assertion": "off",
+        "regexp/no-useless-assertions": "off",
+        "regexp/no-useless-non-capturing-group": "off",
+        "sort-imports": "off",
+        "unicorn/prefer-module": "off"
+      }
+    }
+  ],
+  "ignorePatterns": [
+    ".yarn",
+    "**/dist/",
+    "**/build/",
+    "**/coverage/",
+    "**/.next/",
+    "**/.tamagui/",
+    "**/.expo/",
+    "**/*.d.ts",
+    "**/storybook-static/",
+    "**/.rnstorybook/",
+    "**/storybook.requires.ts"
+  ]
+}

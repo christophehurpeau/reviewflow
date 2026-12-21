@@ -56,13 +56,13 @@
   },
   "devDependencies": {
     "@octokit/rest": "22.0.1",
-    "@pob/rollup-esbuild": "12.2.0",
+    "@pob/rollup-esbuild": "12.4.0",
     "@slack/web-api": "8.8.0",
     "@types/node": "24.12.4",
     "@typescript/native": "npm:typescript@7.0.2",
-    "tsrs": "7.1.0-rc.2",
+    "tsrs": "7.1.0-rc.5",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "vite": "8.4.2"
+    "vite": "8.4.4"
   },
   "engines": {
     "node": "^24.22.1 || >=26.13.0"

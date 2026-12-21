@@ -39,6 +39,13 @@
   "eslint.format.enable": false,
   "editor.defaultFormatter": "oxc.oxc-vscode",
 
+  // inline completions send the file to a model: never on env files, which
+  // hold secrets
+  "github.copilot.enable": { "dotenv": false },
+  "[dotenv]": {
+    "editor.inlineSuggest.enabled": false
+  },
+
   // tailwind config: class names in tailwind-variants tv() calls
   "tailwindCSS.classFunctions": ["tv"]
 }
