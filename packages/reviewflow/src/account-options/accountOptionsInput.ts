@@ -64,6 +64,7 @@ const readApproveOnLabelRule = ({
   labelNames,
   repositories,
   commitAuthorsTeams,
+  slackChannelOnMerge,
 }: ApproveOnLabelInFile): ApproveOnLabel => {
   const rule: ApproveOnLabel = {
     labelNames,
@@ -72,6 +73,7 @@ const readApproveOnLabelRule = ({
   if (commitAuthorsTeams) {
     rule.commitAuthorsTeams = commitAuthorsTeams.map(readTeam);
   }
+  if (slackChannelOnMerge) rule.slackChannelOnMerge = slackChannelOnMerge;
   return rule;
 };
 

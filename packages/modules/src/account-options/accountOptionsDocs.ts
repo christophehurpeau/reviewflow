@@ -194,6 +194,10 @@ export const createAccountOptionsDocs = (
         "The rule then holds only while every commit is authored, and every push made, by a member of these teams.",
       inFile: "Orgs only.",
     },
+    slackChannelOnMerge: {
+      title: "Slack channel on merge",
+      description: `The id of a Slack channel, such as C0123ABCD, where ${reviewflowName} posts once a pull request carrying one of the rule's labels is merged. Invite the ${reviewflowName} bot to the channel first.`,
+    },
   },
   autoApproveLabel: {
     authors: {

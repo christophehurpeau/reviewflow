@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { isApproveOnLabel } from "./autoApproveLabel.ts";
+import {
+  getSlackChannelsOnMerge,
+  isApproveOnLabel,
+} from "./autoApproveLabel.ts";
 
 const rule = {
   labelNames: ["risk: low", "risk: none"],
@@ -81,5 +84,70 @@ describe("isApproveOnLabel", () => {
         repositoryId: 1,
       }),
     ).toBe(false);
+  });
+});
+
+describe("getSlackChannelsOnMerge", () => {
+  const hotfix = {
+    labelNames: [":rotating_light: hotfix"],
+    repositories: [{ id: 1, name: "aquastats" }],
+    slackChannelOnMerge: "C0123ABCD",
+  };
+
+  test("gives the channel of a rule carrying a label of the pull request", () => {
+    expect(
+      getSlackChannelsOnMerge([rule, hotfix], 1, [
+        ":rotating_light: hotfix",
+        "bug",
+      ]),
+    ).toEqual([
+      { channel: "C0123ABCD", labelNames: [":rotating_light: hotfix"] },
+    ]);
+  });
+
+  test("gives a channel once, with the labels matched by its rules", () => {
+    expect(
+      getSlackChannelsOnMerge(
+        [
+          hotfix,
+          { ...hotfix, labelNames: ["urgent", ":rotating_light: hotfix"] },
+          { ...hotfix, labelNames: ["other"] },
+        ],
+        1,
+        ["urgent", ":rotating_light: hotfix"],
+      ),
+    ).toEqual([
+      {
+        channel: "C0123ABCD",
+        labelNames: [":rotating_light: hotfix", "urgent"],
+      },
+    ]);
+  });
+
+  test("gives each channel", () => {
+    expect(
+      getSlackChannelsOnMerge(
+        [
+          hotfix,
+          { ...hotfix, labelNames: ["urgent"], slackChannelOnMerge: "G9" },
+        ],
+        1,
+        ["urgent", ":rotating_light: hotfix"],
+      ),
+    ).toEqual([
+      { channel: "C0123ABCD", labelNames: [":rotating_light: hotfix"] },
+      { channel: "G9", labelNames: ["urgent"] },
+    ]);
+  });
+
+  test("ignores a rule without channel, without the label, or of another repository", () => {
+    expect(getSlackChannelsOnMerge([rule], 1, ["risk: low"])).toEqual([]);
+    expect(getSlackChannelsOnMerge([hotfix], 1, ["bug"])).toEqual([]);
+    expect(
+      getSlackChannelsOnMerge([hotfix], 2, [":rotating_light: hotfix"]),
+    ).toEqual([]);
+    expect(
+      getSlackChannelsOnMerge(undefined, 1, [":rotating_light: hotfix"]),
+    ).toEqual([]);
   });
 });

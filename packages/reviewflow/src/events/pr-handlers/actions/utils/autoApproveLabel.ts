@@ -17,6 +17,34 @@ export const getLabeledApproveOnLabelRules = (
     rule.labelNames.some((name) => labelNames.includes(name)),
   );
 
+export interface SlackChannelOnMerge {
+  channel: string;
+  labelNames: string[];
+}
+
+export const getSlackChannelsOnMerge = (
+  approveOnLabel: ApproveOnLabel[] | undefined,
+  repositoryId: number,
+  labelNames: string[],
+): SlackChannelOnMerge[] => {
+  const channels = new Map<string, Set<string>>();
+  for (const rule of getLabeledApproveOnLabelRules(
+    getRepositoryApproveOnLabelRules(approveOnLabel, repositoryId),
+    labelNames,
+  )) {
+    if (!rule.slackChannelOnMerge) continue;
+    const matched = channels.get(rule.slackChannelOnMerge) ?? new Set<string>();
+    for (const name of rule.labelNames) {
+      if (labelNames.includes(name)) matched.add(name);
+    }
+    channels.set(rule.slackChannelOnMerge, matched);
+  }
+  return [...channels].map(([channel, matched]) => ({
+    channel,
+    labelNames: [...matched],
+  }));
+};
+
 interface IsApproveOnLabelParams {
   approveOnLabel: ApproveOnLabel[] | undefined;
   labelName: string | undefined;

@@ -6,6 +6,7 @@ import { markMergeConflictAsDone } from "./actions/mergeConflictSlackMessage.ts"
 import { updateCommentBodyProgressFromStepsState } from "./actions/updateCommentBodyProgressFromStepsState.ts";
 import { updateReviewStatus } from "./actions/updateReviewStatus.ts";
 import { updateStatusCheckFromStepsState } from "./actions/updateStatusCheckFromStepsState.ts";
+import { getSlackChannelsOnMerge } from "./actions/utils/autoApproveLabel.ts";
 import { parseOptions } from "./actions/utils/body/parseBody.ts";
 import { calcStepsState } from "./actions/utils/steps/calcStepsState.ts";
 import { toReviewState } from "./actions/utils/steps/reviewState.ts";
@@ -76,6 +77,17 @@ export default function closed(app: Probot, appContext: AppContext): void {
               context,
               reviewflowPrContext,
             }),
+            ...getSlackChannelsOnMerge(
+              repoContext.options.approveOnLabel,
+              repo.id,
+              pullRequest.labels.map(({ name }) => name),
+            ).map(({ channel, labelNames }) =>
+              repoContext.slack.postChannelMessage(channel, {
+                text: `${repoContext.slack.mention(
+                  context.payload.sender.login,
+                )} merged ${slackUtils.createOwnerPart(repoContext, pullRequest, {})} ${slackUtils.createPrLink(pullRequest, repoContext)} with the label ${labelNames.join(", ")}\n> ${slackUtils.escapeText(pullRequest.title)}`,
+              }),
+            ),
           ]);
         } else {
           await Promise.all([

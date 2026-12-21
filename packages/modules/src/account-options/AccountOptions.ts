@@ -41,6 +41,12 @@ export interface ApproveOnLabel {
    * changes, as removing the label does.
    */
   commitAuthorsTeams?: TeamRef[];
+  /**
+   * The id of a Slack channel (`C0123ABCD`) where the bot posts once a pull request of the rule's
+   * repositories is merged carrying one of its labels. The account's Slack bot must be a member
+   * of the channel.
+   */
+  slackChannelOnMerge?: string;
 }
 
 /**
@@ -186,6 +192,12 @@ export interface AccountOptions {
   suggestBranchName: boolean;
   allowedBaseBranches?: AllowedBaseBranches;
 }
+
+/** the ids of the public and private channels of Slack */
+export const slackChannelIdPattern = "^[CG][A-Z0-9]+$";
+
+export const isSlackChannelId = (value: string): boolean =>
+  new RegExp(slackChannelIdPattern).test(value);
 
 /** the options of an account that has none stored */
 export const defaultAccountOptions: Readonly<AccountOptions> = Object.freeze({

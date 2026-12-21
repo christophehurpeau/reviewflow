@@ -67,11 +67,12 @@ reviewflow approves a pull request of a rule's repositories as soon as anyone, i
 
 Each entry of `approveOnLabel`:
 
-| Key                  | Type         | Description                                                                                                                                                     |
-| -------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `labelNames`         | string[]     | **Labels**. Adding any of these labels approves. (required)                                                                                                     |
-| `repositories`       | repository[] | **Repositories**. The repositories the rule applies to. (required)                                                                                              |
-| `commitAuthorsTeams` | team[]       | **Only commits of members of some teams**. The rule then holds only while every commit is authored, and every push made, by a member of these teams. Orgs only. |
+| Key                   | Type         | Description                                                                                                                                                                                                       |
+| --------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `labelNames`          | string[]     | **Labels**. Adding any of these labels approves. (required)                                                                                                                                                       |
+| `repositories`        | repository[] | **Repositories**. The repositories the rule applies to. (required)                                                                                                                                                |
+| `commitAuthorsTeams`  | team[]       | **Only commits of members of some teams**. The rule then holds only while every commit is authored, and every push made, by a member of these teams. Orgs only.                                                   |
+| `slackChannelOnMerge` | string       | **Slack channel on merge**. The id of a Slack channel, such as C0123ABCD, where reviewflow posts once a pull request carrying one of the rule's labels is merged. Invite the reviewflow bot to the channel first. |
 
 ### `autoApproveLabel`
 
