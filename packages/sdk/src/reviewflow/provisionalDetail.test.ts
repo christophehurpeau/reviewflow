@@ -138,6 +138,7 @@ describe("provisionalDetailOf", () => {
       viewerCanApplySuggestion: false,
       viewerCanEnableAutoMerge: false,
       viewerCanDisableAutoMerge: false,
+      viewerCanMergeAsAdmin: false,
       mergeMethods: [],
       mergeState: "unknown",
       autoMerge: null,

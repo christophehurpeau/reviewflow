@@ -114,6 +114,7 @@ export const provisionalDetailOf = (
       autoMerge: null,
       viewerCanEnableAutoMerge: false,
       viewerCanDisableAutoMerge: false,
+      viewerCanMergeAsAdmin: false,
       reviewDecision:
         pr.reviewState === null ? null : reviewDecisions[pr.reviewState],
       labels: pr.labelDetails.map(({ name, color, description }) => ({

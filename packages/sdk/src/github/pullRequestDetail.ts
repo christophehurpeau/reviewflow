@@ -38,6 +38,8 @@ import type {
 import type { PrReviewDecision } from "../types/entities.ts";
 import { imageProxiesOf, mergeImageProxies } from "./imageProxies.ts";
 import { checkOutcomes, splitOwnerRepo } from "./prQuery.ts";
+import type { GhMergeProtections } from "./rulesetBypass.ts";
+import { canBypassRulesets, rulesetsHoldingMerge } from "./rulesetBypass.ts";
 import type { GitHubTransport } from "./transport.ts";
 
 const timelineItemTypes = [
@@ -124,6 +126,7 @@ export const pullRequestDetailQuery = pullRequestQuery({
       baseRefName
       headRefOid
       baseRefOid
+      baseRef { branchProtectionRule { id } rules(first: 50) { nodes { type repositoryRuleset { databaseId enforcement } } } }
       createdAt
       updatedAt
       lastEditedAt
@@ -137,6 +140,7 @@ export const pullRequestDetailQuery = pullRequestQuery({
       viewerCanApplySuggestion
       viewerCanEnableAutoMerge
       viewerCanDisableAutoMerge
+      viewerCanMergeAsAdmin
       autoMergeRequest { enabledAt enabledBy { login } mergeMethod }
       mergeCommitHeadline: viewerMergeHeadlineText(mergeType: MERGE)
       mergeCommitBody: viewerMergeBodyText(mergeType: MERGE)
@@ -476,6 +480,7 @@ export interface GhPullRequestDetail extends GhReactable {
   baseRefName: string;
   headRefOid: string;
   baseRefOid: string;
+  baseRef: GhMergeProtections["baseRef"];
   createdAt: string;
   updatedAt: string;
   lastEditedAt: string | null;
@@ -489,6 +494,7 @@ export interface GhPullRequestDetail extends GhReactable {
   viewerCanApplySuggestion: boolean;
   viewerCanEnableAutoMerge: boolean;
   viewerCanDisableAutoMerge: boolean;
+  viewerCanMergeAsAdmin: boolean;
   autoMergeRequest: {
     enabledAt: string | null;
     enabledBy: { login: string } | null;
@@ -1130,6 +1136,7 @@ const toDetail = (
   autoMerge: toAutoMerge(pullRequest),
   viewerCanEnableAutoMerge: pullRequest.viewerCanEnableAutoMerge,
   viewerCanDisableAutoMerge: pullRequest.viewerCanDisableAutoMerge,
+  viewerCanMergeAsAdmin: pullRequest.viewerCanMergeAsAdmin,
   reviewDecision: toReviewDecision(pullRequest.reviewDecision),
   labels: present(pullRequest.labels?.nodes).map(toLabel),
   assignees: present(pullRequest.assignees?.nodes).map(toPerson),
@@ -1338,14 +1345,40 @@ const readGitHub = async <GhPart, Response>(
   });
 };
 
+const readPullRequestDetail = async (
+  transport: GitHubTransport,
+  ref: PullRequestRef,
+): Promise<PullRequestDetailResponse> => {
+  const { detail, rulesetIds } = await readGitHub(
+    transport,
+    ref,
+    pullRequestDetailQuery,
+    (params: PartParseParams<GhPullRequestDetail>) => ({
+      detail: parsePullRequestDetail(params),
+      rulesetIds: rulesetsHoldingMerge(readPart(params).pullRequest),
+    }),
+  );
+  const split = splitOwnerRepo(ref.ownerRepo);
+  if (
+    split === null ||
+    rulesetIds.length === 0 ||
+    !(await canBypassRulesets(transport, split, rulesetIds))
+  ) {
+    return detail;
+  }
+  return {
+    ...detail,
+    pullRequest: { ...detail.pullRequest, viewerCanMergeAsAdmin: true },
+  };
+};
+
 const partReaders: {
   [Part in PullRequestPart]: (
     transport: GitHubTransport,
     ref: PullRequestRef,
   ) => Promise<PullRequestPartResponse<Part>>;
 } = {
-  detail: (transport, ref) =>
-    readGitHub(transport, ref, pullRequestDetailQuery, parsePullRequestDetail),
+  detail: readPullRequestDetail,
   checks: (transport, ref) =>
     readGitHub(transport, ref, pullRequestChecksQuery, parsePullRequestChecks),
   timeline: (transport, ref) =>

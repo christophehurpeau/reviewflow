@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-native";
 import { Button, ScreenScrollView, Text, View } from "alouette";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import type { DraftStore } from "../services/PullRequestDraftsProvider.tsx";
 import * as fixtures from "../stories/fixtures.ts";
 import { MockDataSourceProvider } from "../stories/mockDataSource.tsx";
@@ -267,7 +267,7 @@ export const AutoMergeWithSkipCiStory: Story = {
     const canvas = within(canvasElement);
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(
-      await canvas.findByRole("button", { name: "Auto-merge commit message" }),
+      await canvas.findByRole("button", { name: "Auto-merge options" }),
     );
     await userEvent.click(
       await page.findByRole("menuitemradio", {
@@ -278,6 +278,49 @@ export const AutoMergeWithSkipCiStory: Story = {
       await canvas.findByRole("button", {
         name: "Enable auto-merge [skip ci]",
       }),
+    ).toBeVisible();
+  },
+};
+
+export const MergeAsAdminStory: Story = {
+  name: "PullRequestScreen Conversation, blocked merge confirmed as an admin",
+  render: () => (
+    <ScreenCase
+      initialTab="timeline"
+      detail={{
+        ...fixtures.detail,
+        pullRequest: {
+          ...fixtures.detail.pullRequest,
+          mergeState: "blocked",
+          mergeMethods: ["squash"],
+          viewerCanEnableAutoMerge: true,
+          viewerCanMergeAsAdmin: true,
+        },
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Auto-merge options" }),
+    );
+    await userEvent.click(
+      await page.findByRole("menuitem", { name: /Merge as admin/ }),
+    );
+    const dialog = within(
+      await page.findByRole("alertdialog", {
+        name: "Merge this pull request as an admin?",
+      }),
+    );
+    // the dialog fades in
+    await waitFor(() =>
+      expect(
+        dialog.getByText(/bypassing the branch protections\. Blocked: /),
+      ).toBeVisible(),
+    );
+    await expect(
+      dialog.getByRole("button", { name: "Squash and merge as admin" }),
     ).toBeVisible();
   },
 };

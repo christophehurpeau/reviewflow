@@ -317,6 +317,12 @@ export interface PullRequestDetail
    */
   viewerCanEnableAutoMerge: boolean;
   viewerCanDisableAutoMerge: boolean;
+  /**
+   * The viewer may bypass what protects the base branch: GitHub's own answer,
+   * or, on a blocked pull request, that of each ruleset holding the merge.
+   * Their role does not tell: each ruleset names who bypasses it
+   */
+  viewerCanMergeAsAdmin: boolean;
   reviewDecision: PrReviewDecision;
   labels: PullRequestLabel[];
   assignees: PullRequestPerson[];

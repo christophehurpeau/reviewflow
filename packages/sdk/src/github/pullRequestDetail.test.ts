@@ -29,6 +29,7 @@ const pullRequest = (
   baseRefName: "main",
   headRefOid: "abc123",
   baseRefOid: "def456",
+  baseRef: { branchProtectionRule: null, rules: { nodes: [] } },
   createdAt: "2026-10-01T10:00:00Z",
   updatedAt: "2026-10-02T10:00:00Z",
   lastEditedAt: null,
@@ -42,6 +43,7 @@ const pullRequest = (
   viewerCanApplySuggestion: true,
   viewerCanEnableAutoMerge: false,
   viewerCanDisableAutoMerge: false,
+  viewerCanMergeAsAdmin: false,
   autoMergeRequest: null,
   mergeCommitHeadline:
     "Merge pull request #12 from christophehurpeau/feat/thing",
@@ -658,7 +660,11 @@ describe("parsePullRequestDetail", () => {
 
   it("reads the merge state, the methods GitHub offers and the viewer's rights", () => {
     const behind = parse(
-      { mergeStateStatus: "HAS_HOOKS", viewerCanUpdateBranch: true },
+      {
+        mergeStateStatus: "HAS_HOOKS",
+        viewerCanUpdateBranch: true,
+        viewerCanMergeAsAdmin: true,
+      },
       {
         mergeCommitAllowed: true,
         squashMergeAllowed: true,
@@ -681,6 +687,7 @@ describe("parsePullRequestDetail", () => {
       viewerCanUpdate: true,
       viewerCanUpdateBranch: true,
       viewerCanApplySuggestion: true,
+      viewerCanMergeAsAdmin: true,
     });
     expect(parse({ mergeStateStatus: "BEHIND" }).pullRequest).toMatchObject({
       mergeState: "behind",

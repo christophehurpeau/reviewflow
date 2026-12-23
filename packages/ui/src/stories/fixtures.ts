@@ -85,6 +85,7 @@ export const detail: PullRequestDetailResponse = {
     autoMerge: null,
     viewerCanEnableAutoMerge: true,
     viewerCanDisableAutoMerge: false,
+    viewerCanMergeAsAdmin: false,
     reviewDecision: "reviewRequired",
     labels: [
       { name: "performance", color: "0e8a16", description: null },
