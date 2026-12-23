@@ -45,6 +45,7 @@ describe("review submitted", (): void => {
         sender: { ...pullRequestOpened.payload.sender, login: reviewerLogin },
         review: {
           id: 5,
+          commit_id: "approved",
           user: {
             ...pullRequestOpened.payload.sender,
             id: reviewerLogin === "reviewer" ? 42 : 302_891,
@@ -170,20 +171,79 @@ describe("review submitted", (): void => {
           authorLogin: "other",
           reviewId: 4,
         },
+        {
+          rootCommentId: 3,
+          url: "u3",
+          path: "a.ts",
+          authorLogin: "reviewer",
+          reviewId: 4,
+        },
       ],
     });
     approverThreads = [
       {
         id: "T_1",
         isResolved: false,
-        root: { nodes: [{ databaseId: 1, author: { databaseId: 42 } }] },
-        latest: { nodes: [{ pullRequestReview: { databaseId: 3 } }] },
+        root: {
+          nodes: [
+            {
+              databaseId: 1,
+              author: { databaseId: 42 },
+              originalCommit: { oid: "before-push" },
+            },
+          ],
+        },
+        latest: {
+          nodes: [
+            {
+              author: { databaseId: 42 },
+              pullRequestReview: { databaseId: 3 },
+            },
+          ],
+        },
       },
       {
         id: "T_2",
         isResolved: false,
-        root: { nodes: [{ databaseId: 2, author: { databaseId: 7 } }] },
-        latest: { nodes: [{ pullRequestReview: { databaseId: 4 } }] },
+        root: {
+          nodes: [
+            {
+              databaseId: 2,
+              author: { databaseId: 7 },
+              originalCommit: { oid: "before-push" },
+            },
+          ],
+        },
+        latest: {
+          nodes: [
+            {
+              author: { databaseId: 7 },
+              pullRequestReview: { databaseId: 4 },
+            },
+          ],
+        },
+      },
+      {
+        // commented on its own right before approving
+        id: "T_3",
+        isResolved: false,
+        root: {
+          nodes: [
+            {
+              databaseId: 3,
+              author: { databaseId: 42 },
+              originalCommit: { oid: "approved" },
+            },
+          ],
+        },
+        latest: {
+          nodes: [
+            {
+              author: { databaseId: 42 },
+              pullRequestReview: { databaseId: 4 },
+            },
+          ],
+        },
       },
     ];
 
@@ -205,6 +265,13 @@ describe("review submitted", (): void => {
             url: "u2",
             path: "a.ts",
             authorLogin: "other",
+            reviewId: 4,
+          },
+          {
+            rootCommentId: 3,
+            url: "u3",
+            path: "a.ts",
+            authorLogin: "reviewer",
             reviewId: 4,
           },
         ],

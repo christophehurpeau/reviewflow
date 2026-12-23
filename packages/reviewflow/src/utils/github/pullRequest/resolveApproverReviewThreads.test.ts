@@ -6,8 +6,11 @@ interface NodeOptions {
   authorId?: number | bigint | null;
   /** review of the root comment */
   reviewId?: number;
+  /** commit the thread was opened on */
+  openedOn?: string | null;
   /** reviews of the replies, in order */
   replyReviewIds?: number[];
+  replyAuthorId?: number | bigint | null;
 }
 
 const node = (
@@ -16,7 +19,9 @@ const node = (
     isResolved = false,
     authorId = 42,
     reviewId = 1,
+    openedOn = "before-push",
     replyReviewIds = [],
+    replyAuthorId = authorId,
   }: NodeOptions = {},
 ) => ({
   id: `T_${id}`,
@@ -26,11 +31,19 @@ const node = (
       {
         databaseId: id,
         author: authorId === null ? null : { databaseId: authorId },
+        originalCommit: openedOn === null ? null : { oid: openedOn },
       },
     ],
   },
   latest: {
-    nodes: [reviewId, ...replyReviewIds].map((databaseId) => ({
+    nodes: [
+      { databaseId: reviewId, commentAuthorId: authorId },
+      ...replyReviewIds.map((databaseId) => ({
+        databaseId,
+        commentAuthorId: replyAuthorId,
+      })),
+    ].map(({ databaseId, commentAuthorId }) => ({
+      author: commentAuthorId === null ? null : { databaseId: commentAuthorId },
       pullRequestReview: { databaseId },
     })),
   },
@@ -48,7 +61,7 @@ const page = (nodes: ReturnType<typeof node>[], endCursor: string | null) => ({
 });
 
 const pullRequest = { owner: "o", repo: "r", number: 1 };
-const approval = { approverId: 42, reviewId: 9 };
+const approval = { approverId: 42, reviewId: 9, commitId: "approved" };
 
 describe("resolveApproverReviewThreads", () => {
   test("resolves the approver's open threads the approval does not write in, across pages", async () => {
@@ -81,6 +94,38 @@ describe("resolveApproverReviewThreads", () => {
     expect(mutation).toContain("r0: resolveReviewThread");
     expect(mutation).toContain("r2: resolveReviewThread");
     expect(variables).toEqual({ t0: "T_1", t1: "T_3", t2: "T_7" });
+  });
+
+  test("keeps open a thread nothing has answered since it was opened", async () => {
+    const graphql = vi
+      .fn()
+      .mockResolvedValueOnce(
+        page(
+          [
+            node(1, { openedOn: "approved" }),
+            node(2, { openedOn: "approved", replyReviewIds: [5] }),
+            node(3, {
+              openedOn: "approved",
+              replyReviewIds: [5],
+              replyAuthorId: 7,
+            }),
+            node(4, {
+              openedOn: "approved",
+              replyReviewIds: [5],
+              replyAuthorId: null,
+            }),
+            node(5, { openedOn: "before-push" }),
+            node(6, { openedOn: null }),
+            node(7, { openedOn: "approved", authorId: 42n }),
+          ],
+          null,
+        ),
+      )
+      .mockResolvedValueOnce({});
+
+    expect(
+      await resolveApproverReviewThreads({ graphql }, pullRequest, approval),
+    ).toEqual([3, 4, 5, 6]);
   });
 
   test("sends no mutation when no thread matches", async () => {

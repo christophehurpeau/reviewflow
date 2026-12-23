@@ -15,10 +15,12 @@ interface ApproverThreadsQueryResult {
             nodes: {
               databaseId: number | null;
               author: { databaseId?: number | bigint | null } | null;
+              originalCommit: { oid: string } | null;
             }[];
           };
           latest: {
             nodes: {
+              author: { databaseId?: number | bigint | null } | null;
               pullRequestReview: { databaseId: number | null } | null;
             }[];
           };
@@ -51,10 +53,21 @@ query approverThreads($owner: String!, $repo: String!, $number: Int!, $after: St
                   databaseId
                 }
               }
+              originalCommit {
+                oid
+              }
             }
           }
           latest: comments(last: 100) {
             nodes {
+              author {
+                ... on User {
+                  databaseId
+                }
+                ... on Bot {
+                  databaseId
+                }
+              }
               pullRequestReview {
                 databaseId
               }
@@ -75,18 +88,25 @@ export interface Approval {
   approverId: number;
   /** the approving review: a thread it writes in is not settled */
   reviewId: number;
+  /** the commit approved: a thread opened on it has had no push since */
+  commitId: string | null;
 }
 
 /**
- * Open threads the approver started, except those the approving review writes
- * in (opens or replies to): replies posted before it, by anyone, do not keep a
- * thread open. The approving review's comments are the thread's latest, so the
- * last 100 hold them. Matched by the author's numeric id, never by login.
+ * Open threads the approver started, except:
+ * - those the approving review writes in (opens or replies to). Its comments
+ *   are the thread's latest, so the last 100 hold them;
+ * - those nothing has answered: no one else replied, and no push came between
+ *   the thread's opening and the approval. A comment posted on its own right
+ *   before approving belongs to another review, but is as unsettled as one
+ *   posted in the approval.
+ *
+ * Matched by the author's numeric id, never by login.
  */
 export const fetchApproverThreads = async (
   octokit: ReviewThreadsOctokit,
   { owner, repo, number }: PullRequestRef,
-  { approverId, reviewId }: Approval,
+  { approverId, reviewId, commitId }: Approval,
 ): Promise<ApproverThread[]> => {
   const threads: ApproverThread[] = [];
   let after: string | null = null;
@@ -115,6 +135,12 @@ export const fetchApproverThreads = async (
         (comment) => comment.pullRequestReview?.databaseId === reviewId,
       );
       if (writtenInApproval) continue;
+      const openedOn = rootComment.originalCommit?.oid;
+      const pushedSince = openedOn === undefined || openedOn !== commitId;
+      const repliedByOther = latest.nodes.some(
+        ({ author }) => Number(author?.databaseId) !== approverId,
+      );
+      if (!pushedSince && !repliedByOther) continue;
       threads.push({ threadId: id, rootCommentId: rootComment.databaseId });
     }
 
@@ -149,10 +175,10 @@ const resolveThreads = async (
 };
 
 /**
- * On an approval, resolves the open threads the approver started: approving
- * says they are settled, whatever was replied before. A thread the approving
- * review writes in, opening it or replying, is one the approver still has
- * something to say in, and stays open. Returns the root comment ids of the
+ * On an approval, resolves the open threads the approver started and that got
+ * an answer, a reply or a push: approving says they are settled. A thread the
+ * approving review writes in, or that nothing has answered yet, is still for
+ * the author to read, and stays open. Returns the root comment ids of the
  * resolved threads.
  */
 export const resolveApproverReviewThreads = async (
