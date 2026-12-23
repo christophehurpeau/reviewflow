@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Options, RepositorySettings } from "@reviewflow/core";
-import type { AccountLabels } from "@reviewflow/modules";
 import initialSimpleV1 from "./mocks/commentBody-v1-initial-simple.ts";
 import initialAfterEditSimpleV1 from "./mocks/commentBody-v1-initialAfterEdit-simple.ts";
 import initialAfterEditSimpleWithInfosV1 from "./mocks/commentBody-v1-initialAfterEdit-simpleWithInfos.ts";
 import initialAfterEditSimpleV2 from "./mocks/commentBody-v2-initialAfterEdit-simple.ts";
 import initialAfterEditSimpleWithInfosV2 from "./mocks/commentBody-v2-initialAfterEdit-simpleWithInfos.ts";
 import { parseCommitNotes, parseOptions } from "./parseBody.ts";
+import type { CommentOptionsContext } from "./prOptions.ts";
 import {
   removeDeprecatedReviewflowInPrBody,
   updateCommentBodyCommitsNotes,
@@ -30,19 +30,27 @@ const defaultConfig: Options = {
 };
 
 const repoLinkMock = "https://github.com/christophehurpeau/reviewflow";
-const labels: AccountLabels["roles"] = {
-  /* auto merge */
-  "merge/automerge": {
-    name: ":vertical_traffic_light: automerge",
-    color: "#64DD17",
-  },
-  "merge/skip-ci": {
-    name: ":vertical_traffic_light: skip-ci",
-    color: "#e1e8ed",
-  },
-  "merge/update-branch": {
-    name: ":arrows_counterclockwise: update branch",
-    color: "#64DD17",
+const optionsContext: CommentOptionsContext = {
+  disableAutoMerge: false,
+  isMergedByAuthor: false,
+  labels: {
+    roles: {
+      /* auto merge */
+      "merge/automerge": {
+        name: ":vertical_traffic_light: automerge",
+        color: "#64DD17",
+      },
+      "merge/skip-ci": {
+        name: ":vertical_traffic_light: skip-ci",
+        color: "#e1e8ed",
+      },
+      "merge/update-branch": {
+        name: ":arrows_counterclockwise: update branch",
+        color: "#64DD17",
+      },
+    },
+    extra: [],
+    toRemove: [],
   },
 };
 
@@ -75,7 +83,7 @@ const initialAfterEditSimpleWithInfosLatest = initialAfterEditSimpleWithInfosV2;
           updateCommentOptions(
             repositorySettings,
             repoLinkMock,
-            labels,
+            optionsContext,
             initialSimple,
             defaultConfig,
           ).commentBody,
@@ -87,7 +95,7 @@ const initialAfterEditSimpleWithInfosLatest = initialAfterEditSimpleWithInfosV2;
           updateCommentOptions(
             repositorySettings,
             repoLinkMock,
-            labels,
+            optionsContext,
             initialAfterEditSimpleWithInfos,
             defaultConfig,
           ).commentBody,
@@ -99,7 +107,7 @@ const initialAfterEditSimpleWithInfosLatest = initialAfterEditSimpleWithInfosV2;
           updateCommentOptions(
             repositorySettings,
             repoLinkMock,
-            labels,
+            optionsContext,
             initialAfterEditSimpleWithInfos,
             defaultConfig,
             {
@@ -205,7 +213,7 @@ describe("Repository Options", () => {
       updateCommentOptions(
         { ...repositorySettings, deleteBranchOnMerge: false },
         repoLinkMock,
-        labels,
+        optionsContext,
         initialSimpleV1,
         { ...defaultConfig, deleteAfterMerge: true },
       ).commentBody,
@@ -215,6 +223,72 @@ describe("Repository Options", () => {
         "- [x] <!-- reviewflow-deleteAfterMerge -->:recycle: Automatically delete the branch after this PR is merged. (:warning: Legacy Option: [Delete branch with Github Setting](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches))\n### Actions",
       ),
     );
+  });
+});
+
+describe("Automerge not available", () => {
+  const labelLink =
+    "[:vertical_traffic_light: automerge](https://github.com/christophehurpeau/reviewflow/labels/%3Avertical_traffic_light%3A%20automerge)";
+
+  const update = (
+    settings: Partial<RepositorySettings>,
+    context: Partial<CommentOptionsContext>,
+  ): string =>
+    updateCommentOptions(
+      { ...repositorySettings, ...settings },
+      repoLinkMock,
+      { ...optionsContext, ...context },
+      initialAfterEditSimpleLatest,
+      defaultConfig,
+    ).commentBody;
+
+  it.each<
+    [
+      string,
+      Partial<RepositorySettings>,
+      Partial<CommentOptionsContext>,
+      string,
+    ]
+  >([
+    [
+      "the repository settings",
+      { allowAutoMerge: false },
+      {},
+      "auto-merge is not allowed in the settings of this repository.",
+    ],
+    [
+      "the branch protection",
+      { defaultBranchProtectionRules: { requiresStatusChecks: false } },
+      {},
+      "the default branch requires no status checks.",
+    ],
+    [
+      "the merge setting of the author",
+      {},
+      { isMergedByAuthor: true },
+      "auto-merge is not allowed for this PR, its author merges it themselves.",
+    ],
+  ])(
+    "should be read-only when refused by %s",
+    (_name, settings, context, reason) => {
+      const commentBody = update(settings, context);
+
+      expect(commentBody).toContain(
+        `- :no_entry_sign: ${labelLink}: Not available: ${reason}`,
+      );
+      expect(commentBody).not.toContain("<!-- reviewflow-autoMerge -->");
+      expect(commentBody).not.toContain("Automatically merge");
+    },
+  );
+
+  it("should not be written when the account turned it off", () => {
+    const commentBody = update(
+      { allowAutoMerge: false },
+      { disableAutoMerge: true },
+    );
+
+    expect(commentBody).not.toContain(labelLink);
+    expect(commentBody).toContain("<!-- reviewflow-autoMergeWithSkipCi -->");
   });
 });
 
@@ -234,7 +308,7 @@ describe("Commits notes written from the commits", () => {
     const { options, commentBody: updatedCommentBody } = updateCommentOptions(
       repositorySettings,
       repoLinkMock,
-      labels,
+      optionsContext,
       commentBody,
       defaultConfig,
     );

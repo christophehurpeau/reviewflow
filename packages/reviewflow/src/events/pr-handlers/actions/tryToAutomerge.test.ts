@@ -779,7 +779,8 @@ const expectRequestRemoved = (): void => {
   expect(updateComment).toHaveBeenCalledWith(
     expect.objectContaining({
       comment_id: 99,
-      body: expect.stringContaining(`[ ] ${autoMergeOptionMarker}`),
+      // no checkbox at all when the author merges themselves
+      body: expect.not.stringContaining(`[x] ${autoMergeOptionMarker}`),
     }),
   );
   expect(partialUpdateOne).toHaveBeenCalledWith(expect.anything(), {

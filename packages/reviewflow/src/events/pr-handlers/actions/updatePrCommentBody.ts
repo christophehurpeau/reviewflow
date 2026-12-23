@@ -6,7 +6,10 @@ import type {
   RepoContext,
 } from "../../../context/repoContext.ts";
 import type { ProbotEvent } from "../../probot-types.ts";
+import type { PullRequestWithDecentData } from "../utils/PullRequestData.ts";
 import type { ReviewflowPrContext } from "../utils/createPullRequestContext.ts";
+import { calcDefaultOptions } from "./utils/body/prOptions.ts";
+import { readCommentOptionsContext } from "./utils/body/readCommentOptionsContext.ts";
 import { updateCommentOptions } from "./utils/body/updateBody.ts";
 
 interface UpdatePrCommentBodyOptions<Name extends EventsWithRepository> {
@@ -50,6 +53,7 @@ export const updatePrCommentBodyIfNeeded = async <
 export const updatePrCommentBodyOptions = async <
   Name extends EventsWithRepository,
 >(
+  pullRequest: PullRequestWithDecentData,
   context: ProbotEvent<Name>,
   repoContext: RepoContext,
   reviewflowPrContext: ReviewflowPrContext,
@@ -58,9 +62,9 @@ export const updatePrCommentBodyOptions = async <
   const { commentBody: newBody } = updateCommentOptions(
     repoContext.settings,
     context.payload.repository.html_url,
-    repoContext.options.labels.roles,
+    await readCommentOptionsContext(repoContext, pullRequest),
     reviewflowPrContext.commentBody,
-    repoContext.options.prDefaultOptions,
+    calcDefaultOptions(repoContext, pullRequest.labels),
     updateOptions,
   );
 

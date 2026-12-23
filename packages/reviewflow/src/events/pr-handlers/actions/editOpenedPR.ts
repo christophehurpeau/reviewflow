@@ -33,6 +33,7 @@ import { readCommitsAndUpdateInfos } from "./readCommitsAndUpdateInfos.ts";
 import { updatePrIfNeeded } from "./updatePr.ts";
 import { updatePrCommentBodyIfNeeded } from "./updatePrCommentBody.ts";
 import { calcDefaultOptions } from "./utils/body/prOptions.ts";
+import { readCommentOptionsContext } from "./utils/body/readCommentOptionsContext.ts";
 import {
   createCommentBody,
   defaultCommentBody,
@@ -446,7 +447,7 @@ export const editOpenedPR = async <EventName extends EventsWithRepository>({
     ? createCommentBody(
         repoContext.settings,
         context.payload.repository.html_url,
-        repoContext.options.labels.roles,
+        await readCommentOptionsContext(repoContext, pullRequest),
         calcDefaultOptions(repoContext, pullRequestLabels),
         stepsState,
         commentBodyInfos,

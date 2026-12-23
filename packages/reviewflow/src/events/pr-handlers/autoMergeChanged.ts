@@ -39,6 +39,7 @@ export default function autoMergeChangedHandler(
           sender: context.payload.sender,
         });
         await updatePrCommentBodyOptions(
+          pullRequest,
           context,
           repoContext,
           reviewflowPrContext,
@@ -104,6 +105,7 @@ export default function autoMergeChangedHandler(
         // oxlint-disable-next-line typescript/await-thenable
         reviewflowPrContext &&
           (await updatePrCommentBodyOptions(
+            pullRequest,
             context,
             repoContext,
             reviewflowPrContext,
