@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.18.0](https://github.com/christophehurpeau/reviewflow/compare/v7.17.0...v7.18.0) (2026-12-23)
+
+### Features
+
+* **deps:** update alouette to 26.4.0
+* pick skip-ci when enabling auto-merge from the app and the webapp
+
+Version bump for dependency: @reviewflow/sdk
+Version bump for dependency: @reviewflow/ui
+
+
 ## [7.17.0](https://github.com/christophehurpeau/reviewflow/compare/v7.16.1...v7.17.0) (2026-12-21)
 
 Version bump for dependency: @reviewflow/ui
