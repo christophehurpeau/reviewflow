@@ -68,6 +68,7 @@ export type {
 export { RepoSidebar } from "./components/repo-sidebar.tsx";
 export type {
   CloseProcessesOption,
+  DiscardFilesChoiceProps,
   IgnoredFilesProps,
   ProcessesInsideProps,
   RemoveWorktreeButtonProps,
@@ -78,6 +79,7 @@ export type {
   WorktreeRemovalMessagesProps,
 } from "./components/remove-worktree-button.tsx";
 export {
+  DiscardFilesChoice,
   IgnoredFiles,
   ProcessesInside,
   RemoveWorktreeButton,

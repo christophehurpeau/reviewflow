@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { WorktreeRemovalStatus } from "./worktreeRemoval.ts";
+import type {
+  UncommittedFile,
+  WorktreeRemovalStatus,
+} from "./worktreeRemoval.ts";
 import {
   mainWorktreeRefusal,
+  withDiscardedFiles,
   worktreeRemovalRefusal,
   worktreeRemovalRefusals,
 } from "./worktreeRemoval.ts";
@@ -14,6 +18,7 @@ const status = (
   branch: "feat",
   modified: 0,
   untracked: 0,
+  uncommittedFiles: [],
   unpushedCommits: 0,
   lock: null,
   processesInside: [],
@@ -70,5 +75,41 @@ describe("worktreeRemovalRefusals", () => {
     expect(worktreeRemovalRefusal(status({ lock: "claude session" }))).toBe(
       "git holds this worktree locked (claude session), usually by a Claude Code process still running in it. Exit it first.",
     );
+  });
+});
+
+describe("withDiscardedFiles", () => {
+  const files: UncommittedFile[] = [
+    { path: "a.ts", kind: "modified", fingerprint: "a1" },
+    { path: "b.ts", kind: "untracked", fingerprint: "b1" },
+  ];
+  const dirty = status({ modified: 1, untracked: 1, uncommittedFiles: files });
+
+  it("lifts the dirty refusal once every file is approved, and no other one", () => {
+    expect(worktreeRemovalRefusals(withDiscardedFiles(dirty, files))).toEqual(
+      [],
+    );
+    expect(
+      worktreeRemovalRefusals(
+        withDiscardedFiles({ ...dirty, unpushedCommits: 1 }, files),
+      ),
+    ).toEqual([
+      "1 commit exists only in this clone, on no remote branch and in no pull request. Push them first.",
+    ]);
+  });
+
+  it("stays dirty with a file not approved, or approved in another version", () => {
+    expect(withDiscardedFiles(dirty, files.slice(0, 1))).toBe(dirty);
+    expect(
+      withDiscardedFiles(
+        dirty,
+        files.map((file) => ({ ...file, fingerprint: "old" })),
+      ),
+    ).toBe(dirty);
+  });
+
+  it("stays dirty when the files are too many to be listed", () => {
+    const many = status({ modified: 30, uncommittedFiles: null });
+    expect(withDiscardedFiles(many, files)).toBe(many);
   });
 });

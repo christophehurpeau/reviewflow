@@ -9,7 +9,27 @@ import type { BranchPullRequestHead } from "./overview.ts";
  * trust for good, so nothing here passes `--force` or `-D`: a dirty worktree, a
  * commit no remote holds, a lock or a process inside is refused with what to
  * do, and git stays the last guard for a file written in between.
+ *
+ * The one way past a dirty worktree is to name its files: a reader who approved
+ * every uncommitted file, one by one, has them discarded before the removal,
+ * each only while it is still as it was listed (`withDiscardedFiles`).
  */
+
+/**
+ * From this many uncommitted files on, none is listed: approving them one by
+ * one would no longer be reading them.
+ */
+export const uncommittedFilesLimit = 20;
+
+/** A file as it was when listed: approving it approves losing this version of it, no later one. */
+export interface UncommittedFile {
+  /** relative to the worktree */
+  path: string;
+  /** `modified` is any change to a tracked file or to the index, a deletion included */
+  kind: "modified" | "untracked";
+  /** opaque; differs once the file or its index entry is written again */
+  fingerprint: string;
+}
 
 export interface WorktreeRemovalStatus {
   /** the worktree, absolute */
@@ -21,6 +41,13 @@ export interface WorktreeRemovalStatus {
   /** tracked files with changes; `git worktree remove` refuses while either is non-zero */
   modified: number;
   untracked: number;
+  /**
+   * Those files, by path, the ones of an untracked directory included; empty
+   * when there is none. Null when they cannot be discarded one by one:
+   * `uncommittedFilesLimit` of them or more, or one that is a directory (a
+   * nested repository, a submodule).
+   */
+  uncommittedFiles: UncommittedFile[] | null;
   /**
    * Commits on HEAD that exist only in this clone: reachable from no
    * remote-tracking ref and from no kept sha (a pull request head, which GitHub
@@ -121,6 +148,36 @@ export const processesRefusal = (count: number | null): string | null => {
     count === 1 ? "1 process runs" : `${String(count)} processes run`;
   return `${subject} inside this worktree (a shell, an editor or an agent): removing it would pull the directory out from under them. Exit them first.`;
 };
+
+export const uncommittedFilesChangedRefusal =
+  "The uncommitted files changed since they were listed, so none was discarded. Close this and open it again to read them.";
+
+/** Every one of `files` is approved, in the version it has now. */
+export const areFilesApproved = (
+  files: readonly UncommittedFile[],
+  approved: readonly UncommittedFile[],
+): boolean => {
+  const fingerprints = new Map(
+    approved.map(({ path, fingerprint }) => [path, fingerprint]),
+  );
+  return files.every(
+    ({ path, fingerprint }) => fingerprints.get(path) === fingerprint,
+  );
+};
+
+/**
+ * The status once the approved files are discarded: no longer dirty when every
+ * uncommitted file is among them, as it was listed, and unchanged otherwise,
+ * since a single file left makes git refuse the removal.
+ */
+export const withDiscardedFiles = (
+  status: WorktreeRemovalStatus,
+  approved: readonly UncommittedFile[],
+): WorktreeRemovalStatus =>
+  status.uncommittedFiles !== null &&
+  areFilesApproved(status.uncommittedFiles, approved)
+    ? { ...status, modified: 0, untracked: 0, uncommittedFiles: [] }
+    : status;
 
 /**
  * Every reason the removal is refused, in the order to act on them; empty when

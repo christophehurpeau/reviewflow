@@ -3,12 +3,17 @@ import {
   existsSync,
   mkdirSync,
   realpathSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { env } from "node:process";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  uncommittedFilesChangedRefusal,
+  uncommittedFilesLimit,
+} from "../checkout/worktreeRemoval.ts";
 import type { GitRepoFixture } from "./test/gitRepo.ts";
 import { createGitRepo } from "./test/gitRepo.ts";
 import {
@@ -53,6 +58,7 @@ describe("readWorktreeRemovalStatus", () => {
       branch: "feat",
       modified: 0,
       untracked: 0,
+      uncommittedFiles: [],
       unpushedCommits: 0,
       lock: null,
       processesInside: expect.any(Array),
@@ -364,5 +370,140 @@ describe("prepareWorktreeRemoval and completeWorktreeRemoval", () => {
     );
     expect(result.branch).toBeNull();
     expect(repo.git(["branch", "--list", "feat"]).trim()).toContain("feat");
+  });
+});
+
+describe("discarding approved files", () => {
+  /** one file per way of being uncommitted, glob characters and spaces included */
+  const addDirtyWorktree = (): string => {
+    const worktree = addWorktree("dirty", "dirty");
+    for (const name of ["edited.md", "deleted.md", "moved.md", "[id].md"]) {
+      writeFileSync(join(worktree, name), name);
+    }
+    repo.git(["add", "."], worktree);
+    repo.git(["commit", "--quiet", "-m", "chore: add"], worktree);
+    repo.git(["update-ref", "refs/remotes/origin/dirty", "dirty"]);
+    writeFileSync(join(worktree, "edited.md"), "changed");
+    writeFileSync(join(worktree, "[id].md"), "changed");
+    rmSync(join(worktree, "deleted.md"));
+    repo.git(["mv", "moved.md", "renamed file.md"], worktree);
+    mkdirSync(join(worktree, "new"));
+    writeFileSync(join(worktree, "new", "one.md"), "new");
+    return worktree;
+  };
+
+  it("lists each uncommitted file, a rename as its two halves", async () => {
+    const { uncommittedFiles } = await readWorktreeRemovalStatus({
+      worktree: addDirtyWorktree(),
+    });
+
+    expect(
+      uncommittedFiles?.map(({ path, kind }) => `${kind} ${path}`).toSorted(),
+    ).toEqual([
+      "modified [id].md",
+      "modified deleted.md",
+      "modified edited.md",
+      "modified moved.md",
+      "modified renamed file.md",
+      "untracked new/one.md",
+    ]);
+  });
+
+  it("lists none from the limit on, the files of an untracked directory counted", async () => {
+    const worktree = addWorktree("many", "many");
+    mkdirSync(join(worktree, "new"));
+    for (let index = 1; index < uncommittedFilesLimit; index += 1) {
+      writeFileSync(join(worktree, "new", String(index)), "");
+    }
+    const below = await readWorktreeRemovalStatus({ worktree });
+    expect(below.uncommittedFiles).toHaveLength(uncommittedFilesLimit - 1);
+
+    writeFileSync(join(worktree, "new", "one more"), "");
+    const reached = await readWorktreeRemovalStatus({ worktree });
+    expect(reached).toMatchObject({ untracked: 1, uncommittedFiles: null });
+  });
+
+  it("lists none with a nested repository inside", async () => {
+    const worktree = addWorktree("nesting", "nesting");
+    repo.git(["init", "--quiet", join(worktree, "nested")]);
+    repo.commit(join(worktree, "nested"));
+
+    expect(await readWorktreeRemovalStatus({ worktree })).toMatchObject({
+      untracked: 1,
+      uncommittedFiles: null,
+    });
+  });
+
+  it("removes the worktree once every file is approved", async () => {
+    const worktree = addDirtyWorktree();
+    const { uncommittedFiles } = await readWorktreeRemovalStatus({ worktree });
+
+    const plan = await prepareWorktreeRemoval({
+      worktree,
+      deleteBranch: false,
+      discardFiles: uncommittedFiles ?? [],
+    });
+    expect(existsSync(join(worktree, "new", "one.md"))).toBe(true);
+    await completeWorktreeRemoval(plan);
+
+    expect(existsSync(worktree)).toBe(false);
+  });
+
+  it("refuses with a file left out or written again since, and discards nothing", async () => {
+    const worktree = addDirtyWorktree();
+    const { uncommittedFiles } = await readWorktreeRemovalStatus({ worktree });
+    const discardFiles = uncommittedFiles ?? [];
+
+    await expect(
+      prepareWorktreeRemoval({
+        worktree,
+        deleteBranch: false,
+        discardFiles: discardFiles.slice(1),
+      }),
+    ).rejects.toThrow(uncommittedFilesChangedRefusal);
+
+    writeFileSync(join(worktree, "edited.md"), "changed again");
+    await expect(
+      prepareWorktreeRemoval({ worktree, deleteBranch: false, discardFiles }),
+    ).rejects.toThrow(uncommittedFilesChangedRefusal);
+    expect(existsSync(join(worktree, "new", "one.md"))).toBe(true);
+  });
+
+  it("discards nothing when a file is written between the refusals and the removal", async () => {
+    const worktree = addDirtyWorktree();
+    const { uncommittedFiles } = await readWorktreeRemovalStatus({ worktree });
+    const plan = await prepareWorktreeRemoval({
+      worktree,
+      deleteBranch: false,
+      discardFiles: uncommittedFiles ?? [],
+    });
+    writeFileSync(join(worktree, "late.md"), "late");
+
+    await expect(completeWorktreeRemoval(plan)).rejects.toThrow(
+      uncommittedFilesChangedRefusal,
+    );
+    expect(existsSync(join(worktree, "new", "one.md"))).toBe(true);
+    expect(existsSync(join(worktree, "late.md"))).toBe(true);
+  });
+
+  it("brings back a tracked directory an untracked file stands for", async () => {
+    const worktree = addWorktree("swapped", "swapped");
+    mkdirSync(join(worktree, "docs"));
+    writeFileSync(join(worktree, "docs", "a.md"), "a");
+    repo.git(["add", "."], worktree);
+    repo.git(["commit", "--quiet", "-m", "chore: add"], worktree);
+    repo.git(["update-ref", "refs/remotes/origin/swapped", "swapped"]);
+    rmSync(join(worktree, "docs"), { recursive: true });
+    writeFileSync(join(worktree, "docs"), "a file now");
+    const { uncommittedFiles } = await readWorktreeRemovalStatus({ worktree });
+
+    await completeWorktreeRemoval(
+      await prepareWorktreeRemoval({
+        worktree,
+        deleteBranch: false,
+        discardFiles: uncommittedFiles ?? [],
+      }),
+    );
+    expect(existsSync(worktree)).toBe(false);
   });
 });
