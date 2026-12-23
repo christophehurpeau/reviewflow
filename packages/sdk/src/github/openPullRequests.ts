@@ -21,7 +21,7 @@ const openPullRequestsQuery = `query OpenPullRequests($owner: String!, $name: St
         updatedAt
         headRefName
         headRepository { nameWithOwner }
-        author { login }
+        author { login avatarUrl }
       }
     }
   }
@@ -34,7 +34,7 @@ interface OpenPullRequestNode {
   updatedAt: string;
   headRefName: string;
   headRepository: { nameWithOwner: string } | null;
-  author: { login: string } | null;
+  author: { login: string; avatarUrl: string } | null;
 }
 
 export interface OpenPullRequestsData {
@@ -63,6 +63,7 @@ export const parseOpenPullRequests = ({
       headRefName: node.headRefName,
       headOwnerRepo: node.headRepository?.nameWithOwner ?? null,
       author: node.author?.login ?? null,
+      authorAvatarUrl: node.author?.avatarUrl ?? null,
       updatedAt: node.updatedAt,
     }));
   return { pullRequests, totalCount: connection.totalCount };

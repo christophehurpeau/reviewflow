@@ -5,6 +5,7 @@ import type {
   ReviewflowClosedPullRequestsResponse,
   ReviewflowConnectionStatus,
 } from "@reviewflow/sdk";
+import { portrait } from "../stories/portrait.ts";
 import type { PullRequestBoardExtraSection } from "./pull-request-board.tsx";
 
 export const fetchedAt = "2026-11-06T09:30:00.000Z";
@@ -24,6 +25,7 @@ const pr = (
   state: "open",
   reviewState: "requested",
   author: "ada",
+  authorAvatarUrl: portrait("#7a3e9d"),
   checksFailed: 0,
   checksConclusion: "passed",
   checksRunning: 0,
@@ -61,6 +63,7 @@ const groups: ReviewflowBoardGroup[] = [
           pr(482, "Cache the cart totals per session"),
           pr(490, "Drop the legacy checkout route", {
             author: "linus",
+            authorAvatarUrl: portrait("#1f7a4d"),
             labels: [":broom: cleanup"],
             statusLinks: [
               {
@@ -79,6 +82,7 @@ const groups: ReviewflowBoardGroup[] = [
         prs: [
           pr(455, "Fix the rounding of discounts", {
             author: "grace",
+            authorAvatarUrl: null,
             reviewState: "approved",
             approvedBy: ["ada"],
             approvedAt: "2026-11-05T15:00:00.000Z",
@@ -93,6 +97,7 @@ const groups: ReviewflowBoardGroup[] = [
         prs: [
           pr(471, "Paginate the order history", {
             author: "grace",
+            authorAvatarUrl: null,
             reviewState: "changesRequested",
             changesRequestedBy: ["ada"],
             unresolvedThreads: 3,
@@ -114,6 +119,7 @@ const groups: ReviewflowBoardGroup[] = [
         prs: [
           pr(500, "Experiment: edge-cached product pages", {
             author: "grace",
+            authorAvatarUrl: null,
             state: "draft",
             checksConclusion: "unknown",
             requestedReviewers: [],
@@ -128,6 +134,7 @@ const groups: ReviewflowBoardGroup[] = [
         prs: [
           pr(503, "Move the price formatting to the server", {
             author: "grace",
+            authorAvatarUrl: null,
             requestedReviewers: ["ada"],
             requestedTeams: ["frontend"],
             checksRunning: 2,
@@ -174,6 +181,7 @@ const withBucketPrs = (
 
 const reviewedPr = pr(455, "Fix the rounding of discounts", {
   author: "grace",
+  authorAvatarUrl: null,
   reviewState: "changesRequested",
   changesRequestedBy: ["ada"],
   requestedReviewers: [],
@@ -193,6 +201,7 @@ export const withPrMovedBucket = (
 
 const requestedPr = pr(521, "Rate limit the search endpoint", {
   author: "linus",
+  authorAvatarUrl: portrait("#1f7a4d"),
 });
 
 /** A review is requested on #521: it enters "Requested reviews" at the top. */
@@ -240,11 +249,13 @@ export const extraSections: PullRequestBoardExtraSection[] = [
     rows: [
       pr(512, "Wire the invoice export to the new queue", {
         author: "grace",
+        authorAvatarUrl: null,
         requestedReviewers: [],
         reviewState: null,
       }),
       pr(515, "Backfill the legacy order currencies", {
         author: "grace",
+        authorAvatarUrl: null,
         state: "draft",
         requestedReviewers: [],
         checksConclusion: "unknown",
@@ -265,6 +276,7 @@ export const closedResponse: ReviewflowClosedPullRequestsResponse = {
     pr(437, "Try a second payment provider", {
       state: "closed",
       author: "linus",
+      authorAvatarUrl: portrait("#1f7a4d"),
       checksConclusion: "failed",
       failedChecks: ["e2e"],
       closedAt: "2026-11-03T11:05:00.000Z",

@@ -36,6 +36,7 @@ export interface ReviewflowBoardPr {
   state: PrState | null;
   reviewState: ReviewflowReviewState | null;
   author: string | null;
+  authorAvatarUrl: string | null;
   checksFailed: number;
   checksConclusion: ReviewflowChecksConclusion;
   checksRunning: number;
@@ -112,6 +113,7 @@ export const toBoardPr = (pr: ReviewflowPrDetail): ReviewflowBoardPr => ({
   state: pr.state,
   reviewState: pr.reviewState,
   author: pr.author,
+  authorAvatarUrl: pr.authorPerson?.avatarUrl ?? null,
   checksFailed: pr.checks.failed,
   checksConclusion: pr.checks.conclusion,
   checksRunning: pr.checks.running,

@@ -41,6 +41,7 @@ import {
   checkoutSummaryParts,
 } from "../services/checkoutSummary.ts";
 import type { CheckoutRead } from "./checkout-view.tsx";
+import { PersonAvatar } from "./pull-request-conversation-person.tsx";
 
 /** Past this many, the older branches wait behind a press. */
 const shownBranches = 20;
@@ -460,14 +461,28 @@ function PullRequestItem({
       }}
     >
       <View className="flex-row items-center gap-xs">
-        <OpenPullRequestBadge pullRequest={pullRequest} />
-        <Text className="min-w-0 flex-1 text-sm" numberOfLines={1}>
-          {pullRequest.title}
-        </Text>
+        <PersonAvatar
+          person={
+            pullRequest.author === null
+              ? null
+              : {
+                  login: pullRequest.author,
+                  avatarUrl: pullRequest.authorAvatarUrl,
+                }
+          }
+        />
+        <View className="min-w-0 flex-1">
+          <View className="flex-row items-center gap-xs">
+            <OpenPullRequestBadge pullRequest={pullRequest} />
+            <Text className="min-w-0 flex-1 text-sm" numberOfLines={1}>
+              {pullRequest.title}
+            </Text>
+          </View>
+          <Text className="font-mono text-xs text-muted" numberOfLines={1}>
+            {`${headLabel(ownerRepo, pullRequest)} · ${pullRequest.author ?? "ghost"} · ${formatRelativeDate(pullRequest.updatedAt)}`}
+          </Text>
+        </View>
       </View>
-      <Text className="font-mono text-xs text-muted" numberOfLines={1}>
-        {`${headLabel(ownerRepo, pullRequest)} · ${pullRequest.author ?? "ghost"} · ${formatRelativeDate(pullRequest.updatedAt)}`}
-      </Text>
     </SidebarRow>
   );
 }

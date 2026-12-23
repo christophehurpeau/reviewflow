@@ -22,6 +22,7 @@ const pr = (overrides: Partial<ReviewflowBoardPr> = {}): ReviewflowBoardPr => ({
   state: "open",
   reviewState: "requested",
   author: "ada",
+  authorAvatarUrl: null,
   checksFailed: 0,
   checksConclusion: "passed",
   checksRunning: 0,

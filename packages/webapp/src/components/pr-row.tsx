@@ -11,6 +11,8 @@ import {
 } from "@reviewflow/modules";
 import {
   AccentScope,
+  Avatar,
+  AvatarImage,
   ExternalLink,
   ExternalLinkText,
   InteractiveBox,
@@ -75,6 +77,19 @@ function PrStatusLine({
   );
 }
 
+/** GitHub's picture of the author, or initials when reviewflow holds none. */
+function PrAuthorAvatar({ creator }: Pick<PrSummary, "creator">): ReactNode {
+  return (
+    <Avatar
+      size="sm"
+      name={creator?.login ?? "ghost"}
+      image={
+        creator?.avatarUrl ? <AvatarImage src={creator.avatarUrl} /> : undefined
+      }
+    />
+  );
+}
+
 interface PrRowProps {
   pr: PrSummary;
   /** the Drafts section already says it */
@@ -112,63 +127,66 @@ export function PrRow({
   const owners = selectPrOwners(pr, { currentUserLogin });
 
   return (
-    <View className="flex-1 gap-xxs">
-      <View className="flex-row flex-wrap items-center gap-xs">
-        <Text className="font-mono text-xs text-muted">
-          {`${pr.orgLogin}/${pr.repoName}#${pr.number}`}
-        </Text>
+    <View className="flex-1 flex-row items-start gap-sm">
+      <PrAuthorAvatar creator={pr.creator} />
+      <View className="min-w-0 flex-1 gap-xxs">
+        <View className="flex-row flex-wrap items-center gap-xs">
+          <Text className="font-mono text-xs text-muted">
+            {`${pr.orgLogin}/${pr.repoName}#${pr.number}`}
+          </Text>
 
-        {links.map((link) => (
-          <Fragment key={link.name}>
-            {metaSeparator}
-            <ExternalLinkText
-              size="sm"
-              href={link.url}
-              text={link.label}
-              // the whole row opens github, so the link must keep the press
-              onPress={(event) => {
-                event.stopPropagation();
-              }}
-            />
-          </Fragment>
-        ))}
+          {links.map((link) => (
+            <Fragment key={link.name}>
+              {metaSeparator}
+              <ExternalLinkText
+                size="sm"
+                href={link.url}
+                text={link.label}
+                // the whole row opens github, so the link must keep the press
+                onPress={(event) => {
+                  event.stopPropagation();
+                }}
+              />
+            </Fragment>
+          ))}
 
-        {pr.changes ? (
-          <>
-            {metaSeparator}
-            <ExternalLink
-              as={InteractiveBox}
-              href={`${pr.url}/files`}
-              openLinkBehavior={openLinkBehavior}
-              role="link"
-              // the whole row opens github, so the link must keep the press
-              onPress={(event) => {
-                event.stopPropagation();
-              }}
-            >
-              <Text className="text-xs text-muted italic underline">
-                {formatPrChanges(pr.changes)}
-              </Text>
-            </ExternalLink>
-          </>
-        ) : null}
+          {pr.changes ? (
+            <>
+              {metaSeparator}
+              <ExternalLink
+                as={InteractiveBox}
+                href={`${pr.url}/files`}
+                openLinkBehavior={openLinkBehavior}
+                role="link"
+                // the whole row opens github, so the link must keep the press
+                onPress={(event) => {
+                  event.stopPropagation();
+                }}
+              >
+                <Text className="text-xs text-muted italic underline">
+                  {formatPrChanges(pr.changes)}
+                </Text>
+              </ExternalLink>
+            </>
+          ) : null}
 
-        {flowDate ? (
-          <>
-            {metaSeparator}
-            <Text className="text-xs text-muted">{flowDate}</Text>
-          </>
-        ) : null}
+          {flowDate ? (
+            <>
+              {metaSeparator}
+              <Text className="text-xs text-muted">{flowDate}</Text>
+            </>
+          ) : null}
+        </View>
+
+        <View className="flex-row flex-wrap items-baseline gap-xs">
+          <Text className="font-body-bold">{pr.title}</Text>
+          {owners ? (
+            <Text className="text-muted text-sm">{owners.label}</Text>
+          ) : null}
+        </View>
+
+        <PrStatusLine {...status} />
       </View>
-
-      <View className="flex-row flex-wrap items-baseline gap-xs">
-        <Text className="font-body-bold">{pr.title}</Text>
-        {owners ? (
-          <Text className="text-muted text-sm">{owners.label}</Text>
-        ) : null}
-      </View>
-
-      <PrStatusLine {...status} />
     </View>
   );
 }
