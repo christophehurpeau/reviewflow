@@ -50,6 +50,7 @@ describe("closed and reopened", (): void => {
           }),
       },
       prs: { partialUpdateOne: partialUpdateOnePr },
+      userDmSettings: { findOne: () => Promise.resolve(undefined) },
       accountOptions: {
         findByKey: (id: number) =>
           Promise.resolve({
@@ -103,12 +104,17 @@ describe("closed and reopened", (): void => {
     });
   });
 
-  const receiveClosed = (merged: boolean, labelNames: string[]) =>
+  const receiveClosed = (
+    merged: boolean,
+    labelNames: string[],
+    sender: { id: number; login: string } = pullRequestClosed.payload.sender,
+  ) =>
     probot.receive({
       id: "1",
       name: "pull_request",
       payload: {
         ...pullRequestClosed.payload,
+        sender: { ...pullRequestClosed.payload.sender, ...sender },
         pull_request: {
           ...pullRequestClosed.payload.pull_request,
           merged,
@@ -125,6 +131,20 @@ describe("closed and reopened", (): void => {
       channel: "C0123ABCD",
       text: expect.stringContaining(`with the label ${hotfixLabel}`),
     });
+  });
+
+  test("says the pull request is their own when its author merges it", async () => {
+    await receiveClosed(true, [hotfixLabel]);
+
+    expect(slackPostedMessages[0]!.text).toContain(" merged their own PR ");
+  });
+
+  test("names the author when someone else merges the pull request", async () => {
+    await receiveClosed(true, [hotfixLabel], { id: 1, login: "someone-else" });
+
+    expect(slackPostedMessages[0]!.text).toMatch(
+      /someone-else.* merged .*christophehurpeau.*'s PR /,
+    );
   });
 
   test("posts nothing when a pull request with the label is closed without merge", async () => {

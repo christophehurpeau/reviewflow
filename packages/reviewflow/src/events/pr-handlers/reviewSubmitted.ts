@@ -395,7 +395,7 @@ export default function reviewSubmitted(
         const commentLink = slackUtils.createLink(reviewUrl, "commented");
 
         const message = createSlackMessageWithSecondaryBlock(
-          `:speech_balloon: ${mention} ${commentLink} on his PR ${prUrl}`,
+          `:speech_balloon: ${mention} ${commentLink} on their own PR ${prUrl}`,
           slackUtils.slackifyUntrustedMarkdown(body),
         );
 

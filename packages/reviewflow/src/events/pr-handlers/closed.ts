@@ -85,7 +85,7 @@ export default function closed(app: Probot, appContext: AppContext): void {
               repoContext.slack.postChannelMessage(channel, {
                 text: `${repoContext.slack.mention(
                   context.payload.sender.login,
-                )} merged ${slackUtils.createOwnerPart(repoContext, pullRequest, {})} ${slackUtils.createPrLink(pullRequest, repoContext)} with the label ${labelNames.join(", ")}\n> ${slackUtils.escapeText(pullRequest.title)}`,
+                )} merged ${slackUtils.createOwnerPart(repoContext, pullRequest, { isSender: context.payload.sender.id === pullRequest.user?.id })} ${slackUtils.createPrLink(pullRequest, repoContext)} with the label ${labelNames.join(", ")}\n> ${slackUtils.escapeText(pullRequest.title)}`,
               }),
             ),
           ]);
@@ -145,7 +145,7 @@ export default function closed(app: Probot, appContext: AppContext): void {
       ): string => {
         const ownerPart = slackUtils.createOwnerPart(repoContext, pullRequest, {
           ...createOwnerPartOptions,
-          isSender: context.payload.sender.login === owner!.login,
+          isSender: context.payload.sender.id === owner!.id,
         });
 
         return `${
