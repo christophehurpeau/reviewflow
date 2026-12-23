@@ -2,30 +2,24 @@ import type {
   PullRequestCandidatesResponse,
   PullRequestDetail,
   PullRequestEdit,
+  PullRequestRequestedReviewer,
   PullRequestReviewState,
 } from "@reviewflow/sdk";
-import type { Accent } from "alouette";
-import {
-  Badge,
-  Checkbox,
-  CheckboxGroup,
-  ErrorMessage,
-  FormEditableSection,
-  FormField,
-  IconButton,
-  Tab,
-  Tabs,
-  Text,
-  View,
-} from "alouette";
+import type { Accent, SelectOption } from "alouette";
+import { Badge, ErrorMessage, FilterableSelect, Text, View } from "alouette";
 import { ArrowClockwiseRegularIcon } from "alouette-icons/phosphor-icons/ArrowClockwise";
+import { PencilSimpleRegularIcon } from "alouette-icons/phosphor-icons/PencilSimple";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { errorToMessage } from "../services/errorToMessage.ts";
+import { LoadingIconButton } from "./loading-icon-button.tsx";
 import type { PullRequestActionProps } from "./pull-request-actions-review.tsx";
-import { PersonAvatar } from "./pull-request-conversation-person.tsx";
-import { ReadOnlySection } from "./pull-request-read-only-section.tsx";
+import {
+  PersonAvatar,
+  TeamAvatar,
+} from "./pull-request-conversation-person.tsx";
 import { CenteredBadge } from "./pull-request-status-line.tsx";
+import { TitledSection } from "./pull-request-titled-section.tsx";
 
 const reviewStateLabel = (state: PullRequestReviewState): string => {
   switch (state) {
@@ -55,12 +49,13 @@ const reviewStateAccent = (state: PullRequestReviewState): Accent => {
 const userValue = (login: string): string => `user:${login}`;
 const teamValue = (slug: string): string => `team:${slug}`;
 
+const reviewerValue = (reviewer: PullRequestRequestedReviewer): string =>
+  reviewer.kind === "user"
+    ? userValue(reviewer.login)
+    : teamValue(reviewer.slug);
+
 const requestedValues = (pullRequest: PullRequestDetail): string[] =>
-  pullRequest.requestedReviewers.map((reviewer) =>
-    reviewer.kind === "user"
-      ? userValue(reviewer.login)
-      : teamValue(reviewer.slug),
-  );
+  pullRequest.requestedReviewers.map(reviewerValue);
 
 /** What the selection changed, in the request's terms. */
 const reviewersEdit = (
@@ -87,7 +82,7 @@ const reviewersEdit = (
 
 interface ReviewerLineProps {
   name: string;
-  avatarUrl: string | null;
+  avatar: ReactNode;
   /** null: asked, not answered yet — or asked again since */
   state: PullRequestReviewState | null;
   /** asks the reviewer again; absent where the gesture is not offered */
@@ -105,12 +100,13 @@ function RerequestButton({
   const [pending, setPending] = useState(false);
   return (
     <>
-      <IconButton
+      <LoadingIconButton
         icon={<ArrowClockwiseRegularIcon />}
         aria-label={`Re-request a review from ${name}`}
         variant="soft"
         size="sm"
-        disabled={pending}
+        loading={pending}
+        expectedDurationMs={1000}
         onPress={() => {
           setPending(true);
           setError(null);
@@ -134,13 +130,13 @@ function RerequestButton({
 
 function ReviewerLine({
   name,
-  avatarUrl,
+  avatar,
   state,
   onRerequest,
 }: ReviewerLineProps): ReactNode {
   return (
     <View className="flex-row flex-wrap items-center gap-xs">
-      <PersonAvatar person={{ login: name, avatarUrl }} />
+      {avatar}
       <Text className="min-w-0 flex-1 text-sm" numberOfLines={1}>
         {name}
       </Text>
@@ -202,7 +198,14 @@ function ReviewersSummary({
         <ReviewerLine
           key={review.author}
           name={review.author}
-          avatarUrl={avatarOf(review.author)}
+          avatar={
+            <PersonAvatar
+              person={{
+                login: review.author,
+                avatarUrl: avatarOf(review.author),
+              }}
+            />
+          }
           state={review.state}
           onRerequest={
             pullRequest.viewerCanUpdate &&
@@ -226,14 +229,14 @@ function ReviewersSummary({
           <ReviewerLine
             key={userValue(reviewer.login)}
             name={reviewer.login}
-            avatarUrl={reviewer.avatarUrl}
+            avatar={<PersonAvatar person={reviewer} />}
             state={null}
           />
         ) : (
           <ReviewerLine
             key={teamValue(reviewer.slug)}
             name={reviewer.name}
-            avatarUrl={null}
+            avatar={<TeamAvatar team={reviewer} />}
             state={null}
           />
         ),
@@ -242,89 +245,170 @@ function ReviewersSummary({
   );
 }
 
-interface ReviewersValues {
-  members: string[];
-  teams: string[];
+interface ReviewerOption extends SelectOption {
+  kind: "team" | "user";
+  avatarUrl: string | null;
+  /** a person's real name */
+  name: string | null;
 }
 
-/** Past this many people, the groups are tabs rather than stacked. */
-const maxStackedReviewers = 5;
-
-type ReviewerGroup = "members" | "teams";
-
-const isReviewerGroup = (value: string): value is ReviewerGroup =>
-  value === "members" || value === "teams";
-
-interface ReviewerGroupsProps {
-  tabbed: boolean;
-  /** each group's field, null when it offers no one */
-  members: ReactNode;
-  teams: ReactNode;
+interface ReviewerOptionGroup {
+  label: string;
+  options: ReviewerOption[];
 }
 
-function ReviewerGroups({
-  tabbed,
-  members,
-  teams,
-}: ReviewerGroupsProps): ReactNode {
-  const [tab, setTab] = useState<ReviewerGroup>(() =>
-    members === null ? "teams" : "members",
+const matchesReviewer = (
+  { label, name }: ReviewerOption,
+  filter: string,
+): boolean =>
+  `${label} ${name ?? ""}`.toLowerCase().includes(filter.trim().toLowerCase());
+
+/**
+ * GitHub's suggestions first, then anyone else, then the teams; in each group,
+ * those already asked lead. Someone asked whom the candidates do not hold (a
+ * bot, or past the first hundred) is offered too, to be unasked.
+ */
+const reviewerOptions = (
+  pullRequest: PullRequestDetail,
+  candidates: PullRequestCandidatesResponse,
+): ReviewerOptionGroup[] => {
+  const requested = new Set(requestedValues(pullRequest));
+  const personOption = ({
+    login,
+    name,
+    avatarUrl,
+  }: PullRequestCandidatesResponse["reviewerCandidates"][number]): ReviewerOption => ({
+    kind: "user",
+    value: userValue(login),
+    label: login,
+    name,
+    avatarUrl,
+  });
+  const suggested = candidates.suggestedReviewers.map(personOption);
+  const others = candidates.reviewerCandidates.map(personOption);
+  const teams = candidates.teamCandidates.map(
+    ({ slug, name, avatarUrl }): ReviewerOption => ({
+      kind: "team",
+      value: teamValue(slug),
+      label: name,
+      name: null,
+      avatarUrl,
+    }),
   );
-
-  if (!tabbed) {
-    return (
-      <View className="gap-m">
-        {members}
-        {teams}
-      </View>
-    );
+  const offered = new Set(
+    [...suggested, ...others, ...teams].map(({ value }) => value),
+  );
+  for (const reviewer of pullRequest.requestedReviewers) {
+    const value = reviewerValue(reviewer);
+    if (offered.has(value)) continue;
+    const { kind, avatarUrl } = reviewer;
+    const label = kind === "user" ? reviewer.login : reviewer.name;
+    (kind === "user" ? others : teams).push({
+      kind,
+      value,
+      label,
+      name: null,
+      avatarUrl,
+    });
   }
 
+  return [
+    { label: "Suggested", options: suggested },
+    { label: suggested.length === 0 ? "People" : "Others", options: others },
+    { label: "Teams", options: teams },
+  ]
+    .filter(({ options }) => options.length > 0)
+    .map(({ label, options }) => ({
+      label,
+      options: [
+        ...options.filter(({ value }) => requested.has(value)),
+        ...options.filter(({ value }) => !requested.has(value)),
+      ],
+    }));
+};
+
+function ReviewerOptionRow({
+  kind,
+  label,
+  name,
+  avatarUrl,
+}: ReviewerOption): ReactNode {
   return (
-    <View className="gap-m">
-      <Tabs
-        aria-label="Reviewer groups"
-        value={tab}
-        onValueChange={(next) => {
-          if (isReviewerGroup(next)) setTab(next);
-        }}
-      >
-        {members === null ? null : <Tab value="members" label="Members" />}
-        {teams === null ? null : <Tab value="teams" label="Teams" />}
-      </Tabs>
-      {tab === "members" ? members : teams}
-    </View>
+    <>
+      {kind === "team" ? (
+        <TeamAvatar team={{ name: label, avatarUrl }} />
+      ) : (
+        <PersonAvatar person={{ login: label, avatarUrl }} />
+      )}
+      <Text className="text-sm" numberOfLines={1}>
+        {label}
+      </Text>
+      {name === null ? null : (
+        <Text className="min-w-0 flex-1 text-sm text-muted" numberOfLines={1}>
+          {name}
+        </Text>
+      )}
+    </>
   );
 }
 
-interface MemberCheckboxesProps {
-  title: string | null;
-  logins: string[];
+interface ReviewersPickerProps extends Pick<ReviewersProps, "onEdit"> {
+  pullRequest: PullRequestDetail;
+  candidates: PullRequestCandidatesResponse;
+  onError: (error: string | null) => void;
 }
 
-function MemberCheckboxes({ title, logins }: MemberCheckboxesProps): ReactNode {
-  if (logins.length === 0) return null;
+/** Opens beside its button; what it changed is one edit, as it closes. */
+function ReviewersPicker({
+  pullRequest,
+  candidates,
+  onEdit,
+  onError,
+}: ReviewersPickerProps): ReactNode {
+  const [saving, setSaving] = useState(false);
   return (
-    <View className="gap-xxs">
-      {title === null ? null : (
-        <Text className="font-body-bold text-xs text-muted">{title}</Text>
+    <FilterableSelect
+      multiple
+      applyOn="close"
+      align="end"
+      aria-label="Reviewers"
+      filterPlaceholder="Filter people and teams"
+      emptyLabel="No one matches"
+      options={reviewerOptions(pullRequest, candidates)}
+      filterOption={matchesReviewer}
+      renderOption={(option) => <ReviewerOptionRow {...option} />}
+      values={requestedValues(pullRequest)}
+      render={(trigger) => (
+        <LoadingIconButton
+          {...trigger}
+          size="sm"
+          icon={<PencilSimpleRegularIcon />}
+          withFocusVisibleOutline="inset"
+          loading={saving}
+          expectedDurationMs={1000}
+          aria-label="Edit the requested reviewers"
+        />
       )}
-      {logins.map((login) => (
-        <Checkbox key={login} value={userValue(login)} label={login} />
-      ))}
-    </View>
+      onValuesChange={(selected) => {
+        setSaving(true);
+        onError(null);
+        onEdit(reviewersEdit(pullRequest, selected))
+          .catch((error: unknown) => {
+            onError(errorToMessage(error));
+          })
+          .finally(() => {
+            setSaving(false);
+          });
+      }}
+    />
   );
 }
 
 /**
  * The reviewers section: who was asked and what each answered, re-request
- * beside an answered review, and an editor to ask or unask — offered only when
+ * beside an answered review, and a picker to ask or unask — offered only when
  * GitHub lets the viewer and the candidates were read. Every gesture is one
  * `reviewers` edit through `onEdit`.
- *
- * Members: GitHub's suggestions grouped first, then anyone else already asked,
- * then the repository's assignable users; those already asked lead each group.
- * Teams: those already asked, then the rest.
  */
 export function Reviewers({
   detail,
@@ -332,136 +416,29 @@ export function Reviewers({
   onEdit,
 }: ReviewersProps): ReactNode {
   const { pullRequest } = detail;
-  const suggestedLogins = (candidates?.suggestedReviewers ?? []).map(
-    ({ login }) => login,
-  );
-  const reviewerCandidates = candidates?.reviewerCandidates ?? [];
-  const teamCandidates = candidates?.teamCandidates ?? [];
-  const requestedLogins = pullRequest.requestedReviewers.flatMap((reviewer) =>
-    reviewer.kind === "user" ? [reviewer.login] : [],
-  );
-  const requestedTeams = pullRequest.requestedReviewers.flatMap((reviewer) =>
-    reviewer.kind === "team" ? [reviewer] : [],
-  );
-  const requestedSuggested = requestedLogins.filter((login) =>
-    suggestedLogins.includes(login),
-  );
-  const requestedMembers = requestedLogins.filter(
-    (login) => !suggestedLogins.includes(login),
-  );
-  const teams = [
-    ...requestedTeams,
-    ...teamCandidates.filter(
-      ({ slug }) => !requestedTeams.some((team) => team.slug === slug),
-    ),
-  ];
-  const suggested = [
-    ...requestedSuggested,
-    ...suggestedLogins.filter((login) => !requestedLogins.includes(login)),
-  ];
-  const otherMembers = [
-    ...requestedMembers,
-    ...reviewerCandidates
-      .map(({ login }) => login)
-      .filter(
-        (login) =>
-          !requestedLogins.includes(login) && !suggestedLogins.includes(login),
-      ),
-  ];
-  const memberCount = suggested.length + otherMembers.length;
-
-  if (!pullRequest.viewerCanUpdate || candidates === null) {
-    return (
-      <ReadOnlySection title="Reviewers">
-        <ReviewersSummary
-          detail={detail}
-          candidates={candidates}
-          onEdit={onEdit}
-        />
-      </ReadOnlySection>
-    );
-  }
+  // here rather than in the picker, whose panel is closed by then
+  const [error, setError] = useState<string | null>(null);
 
   return (
-    <FormEditableSection<ReviewersValues>
-      submitExpectedDurationMs={1000}
+    <TitledSection
       title="Reviewers"
-      editAriaLabel="Edit the requested reviewers"
-      cancelLabel="Cancel"
-      submitLabel="Save"
-      submitErrorToMessage={errorToMessage}
-      defaultValues={{
-        members: requestedLogins.map(userValue),
-        teams: requestedTeams.map(({ slug }) => teamValue(slug)),
-      }}
-      render={({ control }) => (
-        <ReviewerGroups
-          tabbed={memberCount > maxStackedReviewers}
-          members={
-            memberCount === 0 ? null : (
-              <FormField
-                control={control}
-                name="members"
-                label="Members"
-                render={({ field, labelId }) => (
-                  <CheckboxGroup
-                    values={field.value}
-                    aria-labelledby={labelId}
-                    onValuesChange={field.onChange}
-                  >
-                    <View className="gap-sm">
-                      <MemberCheckboxes title="Suggested" logins={suggested} />
-                      <MemberCheckboxes
-                        title={suggested.length === 0 ? null : "Others"}
-                        logins={otherMembers}
-                      />
-                    </View>
-                  </CheckboxGroup>
-                )}
-              />
-            )
-          }
-          teams={
-            teams.length === 0 ? null : (
-              <FormField
-                control={control}
-                name="teams"
-                label="Teams"
-                render={({ field, labelId }) => (
-                  <CheckboxGroup
-                    values={field.value}
-                    aria-labelledby={labelId}
-                    onValuesChange={field.onChange}
-                  >
-                    <View className="gap-xxs">
-                      {teams.map((team) => (
-                        <Checkbox
-                          key={team.slug}
-                          value={teamValue(team.slug)}
-                          label={team.name}
-                        />
-                      ))}
-                    </View>
-                  </CheckboxGroup>
-                )}
-              />
-            )
-          }
-        />
-      )}
-      onSubmit={async ({ members: selectedMembers, teams: selectedTeams }) => {
-        const edit = reviewersEdit(pullRequest, [
-          ...selectedMembers,
-          ...selectedTeams,
-        ]);
-        await onEdit(edit);
-      }}
+      action={
+        pullRequest.viewerCanUpdate && candidates !== null ? (
+          <ReviewersPicker
+            pullRequest={pullRequest}
+            candidates={candidates}
+            onEdit={onEdit}
+            onError={setError}
+          />
+        ) : null
+      }
     >
       <ReviewersSummary
         detail={detail}
         candidates={candidates}
         onEdit={onEdit}
       />
-    </FormEditableSection>
+      {error === null ? null : <ErrorMessage>{error}</ErrorMessage>}
+    </TitledSection>
   );
 }

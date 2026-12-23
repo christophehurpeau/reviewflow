@@ -359,10 +359,14 @@ export const candidates: PullRequestCandidatesResponse = {
     { name: "needs review", color: "fbca04", description: null },
     { name: "bug", color: "d73a4a", description: null },
   ],
-  suggestedReviewers: [linus],
-  reviewerCandidates: [grace],
-  teamCandidates: [{ slug: "checkout", name: "Checkout" }],
-  assigneeCandidates: [ada, grace, linus],
+  suggestedReviewers: [{ ...linus, name: "Linus Torvalds" }],
+  reviewerCandidates: [{ ...grace, name: "Grace Hopper" }],
+  teamCandidates: [{ slug: "checkout", name: "Checkout", avatarUrl: null }],
+  assigneeCandidates: [
+    { ...ada, name: "Ada Lovelace" },
+    { ...grace, name: "Grace Hopper" },
+    { ...linus, name: "Linus Torvalds" },
+  ],
 };
 
 export const patch = `diff --git a/src/cart/totals.ts b/src/cart/totals.ts

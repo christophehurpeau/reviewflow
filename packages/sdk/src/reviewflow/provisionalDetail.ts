@@ -32,7 +32,12 @@ const toRequestedReviewers = (
       avatarUrl,
     })),
   // reviewflow keeps a team's name only, which stands in for its slug
-  ...teams.map((name) => ({ kind: "team" as const, slug: name, name })),
+  ...teams.map((name) => ({
+    kind: "team" as const,
+    slug: name,
+    name,
+    avatarUrl: null,
+  })),
 ];
 
 /** As the detail's `reviews`: a decision or a dismissed one, not a comment nor a pending request */

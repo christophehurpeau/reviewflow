@@ -32,6 +32,7 @@ export interface PullRequestLabel {
 export interface PullRequestTeam {
   slug: string;
   name: string;
+  avatarUrl: string | null;
 }
 
 export type PullRequestRequestedReviewer =
@@ -476,6 +477,12 @@ export interface PullRequestSummaryResponse {
   summary: PullRequestSummary | null;
 }
 
+/** Someone an editor offers. */
+export interface PullRequestCandidate extends PullRequestPerson {
+  /** as set on their profile, null when they did not */
+  name: string | null;
+}
+
 /**
  * `GET /api/prs/candidates?repo=<owner/repo>&number=<n>` — what the editors
  * offer, read apart from the detail so the screen does not wait for them: the
@@ -488,16 +495,16 @@ export interface PullRequestCandidatesResponse {
    * GitHub's suggested reviewers, in GitHub's order. Neither list holds the
    * author — GitHub refuses a review request to the author.
    */
-  suggestedReviewers: PullRequestPerson[];
+  suggestedReviewers: PullRequestCandidate[];
   /** the repository's assignable users not suggested, by login */
-  reviewerCandidates: PullRequestPerson[];
+  reviewerCandidates: PullRequestCandidate[];
   /**
    * The organisation's teams the viewer can see, by name; empty for a
    * repository a user owns.
    */
   teamCandidates: PullRequestTeam[];
   /** the repository's assignable users, the author included */
-  assigneeCandidates: PullRequestPerson[];
+  assigneeCandidates: PullRequestCandidate[];
   /** what GitHub refused next to a usable answer, verbatim */
   errors: string[];
 }

@@ -114,7 +114,7 @@ describe("provisionalDetailOf", () => {
             login: "me",
             avatarUrl: "https://avatars.githubusercontent.com/u/2?v=4",
           },
-          { kind: "team", slug: "core", name: "core" },
+          { kind: "team", slug: "core", name: "core", avatarUrl: null },
         ],
         reviews: [
           {

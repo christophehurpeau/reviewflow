@@ -26,10 +26,10 @@ import {
 } from "./pull-request-actions-merge.tsx";
 import type { PullRequestActionProps } from "./pull-request-actions-review.tsx";
 import { PullRequestChecksSummary } from "./pull-request-checks.tsx";
-import { ReadOnlySection } from "./pull-request-read-only-section.tsx";
 import { RepoName } from "./pull-request-repo-name.tsx";
 import { Reviewers } from "./pull-request-reviewers.tsx";
 import { ChangeSize, MergeLine } from "./pull-request-status-line.tsx";
+import { TitledSection } from "./pull-request-titled-section.tsx";
 
 export interface PullRequestSideCardProps extends PullRequestActionProps {
   /**
@@ -113,13 +113,13 @@ function Description({
   const { body } = detail.pullRequest;
   if (body.trim() === "") return null;
   return (
-    <ReadOnlySection title="Description">
+    <TitledSection title="Description">
       <Box className="surface min-w-0 p-m">
         <GithubImagesContext value={detail.images ?? noImages}>
           <MarkdownText github text={body} />
         </GithubImagesContext>
       </Box>
-    </ReadOnlySection>
+    </TitledSection>
   );
 }
 
@@ -181,9 +181,9 @@ export function PullRequestSideCard({
           <PullRequestMergeStatus detail={detail} onEdit={onEdit} />
         </View>
       ) : null}
-      <ReadOnlySection title="Checks">
+      <TitledSection title="Checks">
         <PullRequestChecksSummary checks={checks} />
-      </ReadOnlySection>
+      </TitledSection>
       <Reviewers detail={detail} candidates={candidates} onEdit={onEdit} />
       <Description detail={detail} />
     </View>
