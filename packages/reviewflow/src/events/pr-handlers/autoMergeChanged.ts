@@ -3,6 +3,7 @@ import type { AppContext } from "../../context/AppContext.ts";
 import { checkIfIsThisBot } from "../../utils/github/isBotUser.ts";
 import { mergeOrEnableGithubAutoMerge } from "./actions/enableGithubAutoMerge.ts";
 import { updatePrCommentBodyOptions } from "./actions/updatePrCommentBody.ts";
+import hasLabelInPR from "./actions/utils/labels/hasLabelInPR.ts";
 import {
   recordAutoMergeRequest,
   setAutoMergeRequestedBy,
@@ -43,6 +44,14 @@ export default function autoMergeChangedHandler(
           reviewflowPrContext,
           {
             autoMerge: true,
+            // the label can be added right before the auto-merge, whose commit
+            // message has `[skip ci]`: its own event may not be handled yet
+            ...(hasLabelInPR(
+              pullRequest.labels,
+              repoContext.labels["merge/skip-ci"],
+            )
+              ? { autoMergeWithSkipCi: true }
+              : {}),
           },
         );
       }

@@ -100,4 +100,10 @@ export interface PrSummary {
    * enabled in a user's name. GitHub decides whether that user may.
    */
   canEnableAutoMerge: boolean;
+  /**
+   * Whether that auto-merge can have `[skip ci]` in its commit message: `on`
+   * when the skip-ci label already asks for it, `null` when the account has no
+   * such label.
+   */
+  autoMergeSkipCi: "available" | "on" | null;
 }

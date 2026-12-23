@@ -614,6 +614,11 @@ export type PullRequestEdit =
       expectedHeadSha: string;
       /** absent: GitHub writes its own; never with a rebase */
       commitMessage?: PullRequestMergeCommitMessage;
+      /**
+       * added before the auto-merge, so that reviewflow hears of a label its
+       * commit message depends on first
+       */
+      addLabels?: string[];
     }
   | { kind: "disableAutoMerge" }
   | { kind: "labels"; add: string[]; remove: string[] }

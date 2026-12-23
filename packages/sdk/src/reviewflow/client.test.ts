@@ -116,6 +116,7 @@ describe("readPrDetail", () => {
       unresolvedThreads: null,
       conversationResolutionRequired: null,
       automergeLabel: null,
+      skipCiLabel: null,
       autoMergeCommitMessage: null,
       mergeBy: null,
       mergeable: "mergeable",
@@ -559,6 +560,7 @@ describe("createReviewflowClient", () => {
             number: 1,
             conversationResolutionRequired: true,
             automergeLabel: ":vertical_traffic_light: automerge",
+            skipCiLabel: ":vertical_traffic_light: skip-ci",
           }),
         );
       }
@@ -576,6 +578,7 @@ describe("createReviewflowClient", () => {
       baseRef: "main",
       conversationResolutionRequired: true,
       automergeLabel: ":vertical_traffic_light: automerge",
+      skipCiLabel: ":vertical_traffic_light: skip-ci",
     });
     await expect(client(fetch).pr("other/app", 1)).resolves.toBeNull();
     await expect(client(fetch).pr("reviewflow/app", 2)).resolves.toBeNull();

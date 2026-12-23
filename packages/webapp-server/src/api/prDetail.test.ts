@@ -171,6 +171,7 @@ describe("GET /api/pr/v1/:owner/:repo/:number", () => {
       updatedAt: "2026-10-02T10:00:00.000Z",
       conversationResolutionRequired: true,
       automergeLabel: null,
+      skipCiLabel: null,
       autoMergeCommitMessage: null,
       mergeBy: null,
     });

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MongoStores, ReviewflowPr } from "@reviewflow/core";
+import { defaultAccountOptions } from "@reviewflow/modules";
+import type { AccountOptions } from "@reviewflow/modules";
 import { ResourcesServerError } from "liwi-resources-server";
 import { NotFoundError } from "liwi-store";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
@@ -50,10 +52,14 @@ interface Stores {
 }
 
 /** the user is a member of org 1, and of nothing else */
-const createStores = (pr: ReviewflowPr | undefined): Stores => {
+const createStores = (
+  pr: ReviewflowPr | undefined,
+  options: AccountOptions = defaultAccountOptions,
+): Stores => {
   const partialUpdateOne = vi.fn(() => Promise.resolve());
   const mongoStores: any = {
     prs: { findByKey: () => Promise.resolve(pr), partialUpdateOne },
+    accountOptions: { findAll: () => Promise.resolve([{ _id: 1, options }]) },
     orgMembers: {
       findOne: ({ "org.id": orgId }: Record<string, number>) =>
         Promise.resolve(
@@ -399,9 +405,10 @@ describe("enableAutoMerge", () => {
   const enableAutoMerge = (
     mongoStores: MongoStores,
     user: AuthenticatedWsUser | undefined,
+    withSkipCi = false,
   ) =>
     createPrsService({ mongoStores }, scopes).operations.enableAutoMerge(
-      { prId: "pr-id" },
+      { prId: "pr-id", withSkipCi },
       user,
     );
 
@@ -422,6 +429,64 @@ describe("enableAutoMerge", () => {
       commitMessage,
     );
     expect(partialUpdateOne).not.toHaveBeenCalled();
+  });
+
+  describe("with [skip ci]", () => {
+    const skipCiLabel = ":vertical_traffic_light: skip-ci";
+    const options: AccountOptions = {
+      ...defaultAccountOptions,
+      labels: {
+        roles: { "merge/skip-ci": { name: skipCiLabel, color: "#a5d6ff" } },
+        extra: [],
+        toRemove: [],
+      },
+    };
+    const skipCiMessage = {
+      title: "feat: ship it [skip ci] (#412)",
+      body: "Closes #3",
+    };
+
+    it("adds the skip-ci label and has [skip ci] in the commit message", async () => {
+      const pr = buildPr({ autoMergeCommitMessage: commitMessage });
+      const { mongoStores } = createStores(pr, options);
+
+      await enableAutoMerge(mongoStores, loggedInUser, true);
+
+      expect(enableAutoMergeAsUser).toHaveBeenCalledWith(
+        "gh-token",
+        pr,
+        skipCiMessage,
+        skipCiLabel,
+      );
+    });
+
+    it("adds no label the pull request has already", async () => {
+      const pr = buildPr({
+        autoMergeCommitMessage: skipCiMessage,
+        labels: [{ id: 8, name: skipCiLabel }],
+      });
+      const { mongoStores } = createStores(pr, options);
+
+      await enableAutoMerge(mongoStores, loggedInUser, true);
+
+      expect(enableAutoMergeAsUser).toHaveBeenCalledWith(
+        "gh-token",
+        pr,
+        skipCiMessage,
+        undefined,
+      );
+    });
+
+    it("rejects without calling github when the account has no skip-ci label", async () => {
+      const { mongoStores } = createStores(
+        buildPr({ autoMergeCommitMessage: commitMessage }),
+      );
+
+      await expect(
+        enableAutoMerge(mongoStores, loggedInUser, true),
+      ).rejects.toThrow("This account has no skip-ci label");
+      expect(enableAutoMergeAsUser).not.toHaveBeenCalled();
+    });
   });
 
   it("rejects without calling github: an unknown pull request, another account, a closed one, or no commit message yet", async () => {

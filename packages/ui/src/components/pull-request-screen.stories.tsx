@@ -236,6 +236,85 @@ export const AutoMergeAskedOfReviewflowStory: Story = {
   },
 };
 
+export const AutoMergeWithSkipCiStory: Story = {
+  name: "PullRequestScreen Conversation, auto-merge with [skip ci]",
+  render: () => (
+    <ScreenCase
+      initialTab="timeline"
+      detail={{
+        ...fixtures.detail,
+        pullRequest: {
+          ...fixtures.detail.pullRequest,
+          mergeState: "blocked",
+          mergeMethods: ["squash"],
+          viewerCanEnableAutoMerge: true,
+        },
+      }}
+      reviewflowPr={{
+        pr: {
+          ...fixtures.reviewflowPr,
+          automergeLabel: "automerge",
+          skipCiLabel: "skip-ci",
+          autoMergeCommitMessage: {
+            title: `feat: cart totals (#${String(fixtures.detail.pullRequest.number)})`,
+            body: "",
+          },
+        },
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Auto-merge commit message" }),
+    );
+    await userEvent.click(
+      await page.findByRole("menuitemradio", {
+        name: /Enable auto-merge \[skip ci\]/,
+      }),
+    );
+    await expect(
+      await canvas.findByRole("button", {
+        name: "Enable auto-merge [skip ci]",
+      }),
+    ).toBeVisible();
+  },
+};
+
+export const AutoMergeSkipCiLabelledStory: Story = {
+  name: "PullRequestScreen Conversation, auto-merge on a pull request labelled skip-ci",
+  render: () => (
+    <ScreenCase
+      initialTab="timeline"
+      detail={{
+        ...fixtures.detail,
+        pullRequest: {
+          ...fixtures.detail.pullRequest,
+          mergeState: "blocked",
+          mergeMethods: ["squash"],
+          viewerCanEnableAutoMerge: true,
+          labels: [{ name: "skip-ci", color: "a5d6ff", description: null }],
+        },
+      }}
+      reviewflowPr={{
+        pr: {
+          ...fixtures.reviewflowPr,
+          automergeLabel: "automerge",
+          skipCiLabel: "skip-ci",
+        },
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(
+      await within(canvasElement).findByRole("button", {
+        name: "Enable auto-merge [skip ci]",
+      }),
+    ).toBeVisible();
+  },
+};
+
 export const ReviewUnknownToReviewflowStory: Story = {
   name: "PullRequestScreen Review, unknown to reviewflow",
   render: () => <ScreenCase initialTab="review" reviewflowPr={{ pr: null }} />,

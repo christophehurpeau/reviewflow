@@ -67,6 +67,7 @@ const pr = (
   unresolvedThreads: 0,
   conversationResolutionRequired: null,
   automergeLabel: null,
+  skipCiLabel: null,
   autoMergeCommitMessage: null,
   mergeBy: null,
   mergeable: "mergeable",

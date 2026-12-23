@@ -88,6 +88,7 @@ const applyToReviewflowCopy = (
           ...streamed,
           conversationResolutionRequired: heldPr.conversationResolutionRequired,
           automergeLabel: heldPr.automergeLabel,
+          skipCiLabel: heldPr.skipCiLabel,
           autoMergeCommitMessage: heldPr.autoMergeCommitMessage,
           mergeBy: heldPr.mergeBy,
         },

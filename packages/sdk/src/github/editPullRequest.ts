@@ -250,10 +250,14 @@ export const parsePullRequestEdit = (
       if (!isSha(edit.expectedHeadSha)) {
         return "auto-merge needs the head sha the screen read";
       }
+      if (edit.addLabels !== undefined && !isStringArray(edit.addLabels)) {
+        return "auto-merge takes addLabels, an array of names";
+      }
       const enable = {
         kind: "enableAutoMerge",
         method: edit.method as PullRequestMergeMethod,
         expectedHeadSha: edit.expectedHeadSha,
+        ...(edit.addLabels === undefined ? {} : { addLabels: edit.addLabels }),
       } as const;
       if (edit.commitMessage === undefined) return enable;
       if (enable.method === "rebase") {
@@ -744,6 +748,13 @@ export const editPullRequest = async (
     }
     case "enableAutoMerge": {
       const id = await lookupPullRequestId(transport, { ...split, number });
+      if (edit.addLabels !== undefined && edit.addLabels.length > 0) {
+        await transport.rest({
+          method: "POST",
+          path: `${issuePath}/labels`,
+          body: { labels: edit.addLabels },
+        });
+      }
       await runMutation(
         transport,
         enableAutoMergeMutation,

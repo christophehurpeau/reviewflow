@@ -224,14 +224,18 @@ export default function apiRouter(
       },
       accountsOptions,
     )(pr);
+    const { automergeLabel, skipCiLabel } = prAccountOptionsOf(
+      accountsOptions,
+      resolved.account.id,
+    );
     res.json({
       ...detail,
       conversationResolutionRequired: conversationResolutionRequired(
         resolved.repository.settings,
         detail.baseRef,
       ),
-      automergeLabel: prAccountOptionsOf(accountsOptions, resolved.account.id)
-        .automergeLabel,
+      automergeLabel,
+      skipCiLabel,
       autoMergeCommitMessage: pr.autoMergeCommitMessage ?? null,
       mergeBy: mergeBy ?? null,
     });

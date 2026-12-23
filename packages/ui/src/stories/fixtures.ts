@@ -201,6 +201,7 @@ export const reviewflowPr: ReviewflowPrDetail = {
   unresolvedThreads: 1,
   conversationResolutionRequired: null,
   automergeLabel: null,
+  skipCiLabel: null,
   autoMergeCommitMessage: null,
   mergeBy: null,
   mergeable: "mergeable",

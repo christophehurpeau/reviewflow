@@ -5,19 +5,23 @@ import type {
 } from "@reviewflow/sdk";
 import {
   ActionButton,
+  ActionSplitButton,
   Button,
   IconButton,
+  SplitButtonOption,
   Text,
   Tooltip,
   View,
 } from "alouette";
 import { InfoRegularIcon } from "alouette-icons/phosphor-icons/Info";
 import type { ReactNode } from "react";
+import { useState } from "react";
 import { useOptionalPullRequestDataSource } from "../dataSource.ts";
 import { errorToMessage } from "../services/errorToMessage.ts";
 import type {
   AutoMergeOffer,
   AutoMergeRequestVia,
+  AutoMergeSkipCi,
   AutoMergeVia,
 } from "./auto-merge-offer.ts";
 
@@ -131,6 +135,73 @@ function RequestAutoMergeButton({
   );
 }
 
+interface SkipCiAutoMergeButtonProps extends AutoMergeProps {
+  via: Extract<AutoMergeRequestVia, { kind: "githubWithCommitMessage" }>;
+  skipCi: AutoMergeSkipCi;
+}
+
+/**
+ * Whether the squash commit skips the CI is picked in the menu, then enabled.
+ * Once the pull request asks for `[skip ci]` it is the only option left: the
+ * bot disables an auto-merge without it. The button stays the same one, so
+ * that an auto-merge refused after its label was added keeps its error shown.
+ */
+function SkipCiAutoMergeButton({
+  pullRequest,
+  onEdit,
+  via,
+  skipCi,
+}: SkipCiAutoMergeButtonProps): ReactNode {
+  const send = useSendAndFollow(pullRequest, onEdit);
+  const [chosen, setChosen] = useState("default");
+  const isOn = skipCi.kind === "on";
+  const skipCiMessage = isOn ? via.commitMessage : skipCi.commitMessage;
+  return (
+    <ActionSplitButton
+      expectedDurationMs={1000}
+      menuLabel="Auto-merge commit message"
+      value={isOn ? "skipCi" : chosen}
+      accent="success"
+      variant="tonal"
+      size="sm"
+      errorMessageVariant="flat"
+      errorToMessage={errorToMessage}
+      onValueChange={setChosen}
+      onPress={(value) =>
+        send({
+          kind: "enableAutoMerge",
+          method: "squash",
+          expectedHeadSha: pullRequest.headSha,
+          commitMessage: value === "skipCi" ? skipCiMessage : via.commitMessage,
+          ...(value === "skipCi" && skipCi.kind === "available"
+            ? { addLabels: [skipCi.label] }
+            : {}),
+        })
+      }
+    >
+      <SplitButtonOption
+        value="default"
+        label="Enable auto-merge"
+        description={
+          isOn
+            ? "This pull request asks for [skip ci]."
+            : `In your name, squashing into "${via.commitMessage.title}"`
+        }
+        disabled={isOn}
+      />
+      <SplitButtonOption
+        value="skipCi"
+        label="Enable auto-merge [skip ci]"
+        description={
+          isOn
+            ? `In your name, squashing into "${skipCiMessage.title}"`
+            : `Adds the label ${skipCi.label}, then squashes in your name into "${skipCiMessage.title}"`
+        }
+      />
+    </ActionSplitButton>
+  );
+}
+
 interface EnableAutoMergeButtonProps extends AutoMergeProps {
   offer: Extract<AutoMergeOffer, { kind: "available" | "unavailable" }>;
   /** the method picked in the merge button, for GitHub's auto-merge without reviewflow */
@@ -155,10 +226,21 @@ export function EnableAutoMergeButton({
       />
     );
   }
+  const { via } = offer;
+  if (via.kind === "githubWithCommitMessage" && via.skipCi !== null) {
+    return (
+      <SkipCiAutoMergeButton
+        pullRequest={pullRequest}
+        via={via}
+        skipCi={via.skipCi}
+        onEdit={onEdit}
+      />
+    );
+  }
   return (
     <RequestAutoMergeButton
       pullRequest={pullRequest}
-      via={offer.via}
+      via={via}
       method={method}
       text="Enable auto-merge"
       onEdit={onEdit}

@@ -27,6 +27,7 @@ const basePr: PrSummary = {
   changes: { changedFiles: 5, additions: 120, deletions: 8, commits: 3 },
   unresolvedThreads: null,
   canEnableAutoMerge: false,
+  autoMergeSkipCi: null,
   openedAt: new Date("2026-01-05T15:04:00Z"),
 };
 

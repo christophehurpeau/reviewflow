@@ -107,6 +107,12 @@ export interface ReviewflowPrDetail {
    */
   automergeLabel: string | null;
   /**
+   * the label having reviewflow expect `[skip ci]` in the squash commit
+   * message; answered by `pr` alone, null elsewhere, when the account has none
+   * or turns automerge off, and from a reviewflow that predates it
+   */
+  skipCiLabel: string | null;
+  /**
    * the squash commit message reviewflow expects of an auto-merge enabled in
    * the viewer's name; answered by `pr` alone, null elsewhere, until reviewflow
    * wrote it, and from a reviewflow that predates it
@@ -466,6 +472,10 @@ export const readPrDetail = (value: unknown): ReviewflowPrDetail => {
     automergeLabel:
       typeof value.automergeLabel === "string" && value.automergeLabel !== ""
         ? value.automergeLabel
+        : null,
+    skipCiLabel:
+      typeof value.skipCiLabel === "string" && value.skipCiLabel !== ""
+        ? value.skipCiLabel
         : null,
     autoMergeCommitMessage: readCommitMessage(value.autoMergeCommitMessage),
     mergeBy: enumOrNull<ReviewflowMergeBy>(value.mergeBy, mergeBys),
