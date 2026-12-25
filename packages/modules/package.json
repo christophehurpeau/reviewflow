@@ -47,7 +47,7 @@
     "liwi-resources-client": "15.2.0"
   },
   "devDependencies": {
-    "@pob/rollup-esbuild": "12.2.0",
+    "@pob/rollup-esbuild": "12.4.0",
     "@typescript/native": "npm:typescript@7.0.2",
     "ajv": "8.20.0",
     "tsrs": "7.1.0",
