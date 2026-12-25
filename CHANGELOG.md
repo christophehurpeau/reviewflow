@@ -3,6 +3,24 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.19.0](https://github.com/christophehurpeau/reviewflow/compare/v7.18.0...v7.19.0) (2026-12-25)
+
+### Features
+
+* **deps:** update alouette to 26.5.0 and react-hook-form to 7.94.0 ([#1359](https://github.com/christophehurpeau/reviewflow/issues/1359))
+* **deps:** update dependency @octokit/webhooks to v14.4.0 ([#1346](https://github.com/christophehurpeau/reviewflow/issues/1346))
+* **deps:** update dependency @pierre/trees to v1.4.0 ([#1348](https://github.com/christophehurpeau/reviewflow/issues/1348))
+* **deps:** update dependency @sentry/node to v11.28.0 ([#1344](https://github.com/christophehurpeau/reviewflow/issues/1344))
+* **deps:** update liwi ([#1357](https://github.com/christophehurpeau/reviewflow/issues/1357))
+* **reviewflow:** request reviews of an auto-approve label pull request only once its approval fails ([#1352](https://github.com/christophehurpeau/reviewflow/issues/1352))
+
+### Bug Fixes
+
+* **deps:** refresh parse5, domutils ([#1358](https://github.com/christophehurpeau/reviewflow/issues/1358))
+* **deps:** update codemirror ([#1360](https://github.com/christophehurpeau/reviewflow/issues/1360))
+* **deps:** update dependency @tanstack/markdown to v1.2.3 ([#1361](https://github.com/christophehurpeau/reviewflow/issues/1361))
+* **reviewflow:** tell assignees whose pull request was commented
+
 ## [7.18.0](https://github.com/christophehurpeau/reviewflow/compare/v7.17.0...v7.18.0) (2026-12-23)
 
 ### Features

@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.19.0](https://github.com/christophehurpeau/reviewflow/compare/v7.18.0...v7.19.0) (2026-12-25)
+
+### Features
+
+* **deps:** update alouette to 26.5.0 and react-hook-form to 7.94.0 ([#1359](https://github.com/christophehurpeau/reviewflow/issues/1359))
+* **deps:** update dependency @pierre/trees to v1.4.0 ([#1348](https://github.com/christophehurpeau/reviewflow/issues/1348))
+
+### Bug Fixes
+
+* **deps:** update codemirror ([#1360](https://github.com/christophehurpeau/reviewflow/issues/1360))
+* **deps:** update dependency @tanstack/markdown to v1.2.3 ([#1361](https://github.com/christophehurpeau/reviewflow/issues/1361))
+
+Version bump for dependency: @reviewflow/sdk
+
+
 ## [7.18.0](https://github.com/christophehurpeau/reviewflow/compare/v7.17.0...v7.18.0) (2026-12-23)
 
 ### Features

@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.19.0](https://github.com/christophehurpeau/reviewflow/compare/v7.18.0...v7.19.0) (2026-12-25)
+
+### Features
+
+* **deps:** update dependency @octokit/webhooks to v14.4.0 ([#1346](https://github.com/christophehurpeau/reviewflow/issues/1346))
+* **deps:** update liwi ([#1357](https://github.com/christophehurpeau/reviewflow/issues/1357))
+* **reviewflow:** request reviews of an auto-approve label pull request only once its approval fails ([#1352](https://github.com/christophehurpeau/reviewflow/issues/1352))
+
+### Bug Fixes
+
+* **reviewflow:** tell assignees whose pull request was commented
+
+Version bump for dependency: @reviewflow/core
+Version bump for dependency: @reviewflow/modules
+
+
 ## [7.18.0](https://github.com/christophehurpeau/reviewflow/compare/v7.17.0...v7.18.0) (2026-12-23)
 
 ### Features
