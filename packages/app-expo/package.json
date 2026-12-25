@@ -27,7 +27,7 @@
     "start": "expo start --web --port 8085",
     "tsc": "tsrs",
     "tsc:go": "tsc",
-    "upgrade-expo": "expo install expo@57 --fix"
+    "upgrade-expo": "expo install expo@58 --fix"
   },
   "dependencies": {
     "@expo/metro-runtime": "58.0.17",
