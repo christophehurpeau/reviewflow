@@ -7,4 +7,9 @@ import type { AccountInfo } from "./AccountInfo.ts";
  */
 export interface ReviewerRequest extends AccountInfo {
   requestedAt?: Date;
+  /**
+   * Reviewflow made this request itself: it may withdraw it once the request
+   * is no longer needed. Never set on a request a person made, or made again.
+   */
+  isRequestedByThisBot?: true;
 }

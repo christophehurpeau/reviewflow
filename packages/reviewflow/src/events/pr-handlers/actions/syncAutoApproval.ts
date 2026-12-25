@@ -246,6 +246,24 @@ const persistAutoApprovedHeadSha = async ({
   );
 };
 
+interface PersistAutoApproveLabelCheckedHeadShaParams {
+  appContext: AppContext;
+  reviewflowPrContext: ReviewflowPrContext;
+  headSha: string;
+}
+
+const persistAutoApproveLabelCheckedHeadSha = async ({
+  appContext,
+  reviewflowPrContext: { reviewflowPr },
+  headSha,
+}: PersistAutoApproveLabelCheckedHeadShaParams): Promise<void> => {
+  if (reviewflowPr.autoApproveLabelCheckedHeadSha === headSha) return;
+  reviewflowPr.autoApproveLabelCheckedHeadSha = headSha;
+  await appContext.mongoStores.prs.partialUpdateOne(reviewflowPr, {
+    $set: { autoApproveLabelCheckedHeadSha: headSha },
+  });
+};
+
 interface DismissOwnReviewParams<Name extends EventsWithRepository> {
   context: ProbotEvent<Name>;
   pullRequest: PullRequestWithDecentData;
@@ -414,6 +432,14 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
     hasHumanApproval,
     awaitingHumanReviewReason,
   });
+
+  if (autoApproveLabelIneligibilityReason !== undefined) {
+    await persistAutoApproveLabelCheckedHeadSha({
+      appContext,
+      reviewflowPrContext,
+      headSha,
+    });
+  }
 
   if (autoApproveLabel !== undefined) {
     // persisted before the review, whose event reads it to update the status

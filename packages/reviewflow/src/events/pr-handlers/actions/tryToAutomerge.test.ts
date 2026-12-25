@@ -63,6 +63,7 @@ interface ExistingComment {
 }
 
 const merge = vi.fn(() => Promise.resolve({}));
+const requestReviewers = vi.fn(() => Promise.resolve({}));
 const graphql = vi.fn(() => Promise.resolve({}));
 const createComment = vi.fn(() => Promise.resolve({}));
 const listComments = vi.fn((): ExistingComment[] => []);
@@ -91,7 +92,7 @@ const createContext = (): ProbotEvent<"check_suite.completed"> =>
   ({
     octokit: {
       rest: {
-        pulls: { merge },
+        pulls: { merge, requestReviewers },
         issues: { createComment, listComments },
         checks: { listForRef },
         repos: { getCombinedStatusForRef },
@@ -1269,6 +1270,12 @@ describe("tryToAutomerge with the merge by setting", (): void => {
           isWaitingForRestrictedApproval: true,
         });
         expect(graphql).not.toHaveBeenCalled();
+      });
+
+      test("leaves the review requests of a pull request the label may approve to the checks", async (): Promise<void> => {
+        await tryToAutomergeTargeting("release");
+
+        expect(requestReviewers).not.toHaveBeenCalled();
       });
     });
 
