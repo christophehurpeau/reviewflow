@@ -1,4 +1,8 @@
-import type { ReviewersGroupedByState } from "@reviewflow/core";
+import type {
+  AccountInfo,
+  ReviewerRequest,
+  ReviewersGroupedByState,
+} from "@reviewflow/core";
 import type {
   ReviewerWithState,
   ReviewsState,
@@ -36,30 +40,55 @@ export function createEmptyReviews(): ReviewersGroupedByState {
   };
 }
 
+export interface ReceivedReviewRequest {
+  reviewerId: number;
+  at: Date;
+  isByThisBot: boolean;
+}
+
+const createReviewerRequest = (
+  reviewer: AccountInfo,
+  previous: ReviewerRequest | undefined,
+  requestedNow: ReceivedReviewRequest | undefined,
+): ReviewerRequest => {
+  if (requestedNow?.reviewerId === reviewer.id) {
+    return {
+      ...reviewer,
+      requestedAt: requestedNow.at,
+      ...(requestedNow.isByThisBot && { isRequestedByThisBot: true }),
+    };
+  }
+  return {
+    ...reviewer,
+    ...(previous?.requestedAt && { requestedAt: previous.requestedAt }),
+    ...(previous?.isRequestedByThisBot && { isRequestedByThisBot: true }),
+  };
+};
+
 /**
  * `previous` carries over what github cannot return: when a pending request
- * was received. `countedApproverIds` are the approvals that count, from
- * `readCountedApproverIds`: any other approval is grouped as a comment.
- * `requestedNow` is the request the event being handled is about.
+ * was received, and whether reviewflow made it. `countedApproverIds` are the
+ * approvals that count, from `readCountedApproverIds`: any other approval is
+ * grouped as a comment. `requestedNow` is the request the event being handled
+ * is about.
  */
 export function groupReviewsState(
   reviewsState: ReviewsState,
   previous: ReviewersGroupedByState | undefined,
   countedApproverIds: ReadonlySet<number>,
-  requestedNow?: { reviewerId: number; at: Date },
+  requestedNow?: ReceivedReviewRequest,
 ): ReviewersGroupedByState {
   const reviews: ReviewersGroupedByState = createEmptyReviews();
 
   reviewsState.reviewersWithState.forEach(
     ({ state, review, authorAssociation, ...reviewer }) => {
       if (state === "REVIEW_REQUESTED") {
-        const requestedAt =
-          requestedNow?.reviewerId === reviewer.id
-            ? requestedNow.at
-            : previous?.reviewRequested?.find(({ id }) => id === reviewer.id)
-                ?.requestedAt;
         reviews.reviewRequested.push(
-          requestedAt ? { ...reviewer, requestedAt } : reviewer,
+          createReviewerRequest(
+            reviewer,
+            previous?.reviewRequested?.find(({ id }) => id === reviewer.id),
+            requestedNow,
+          ),
         );
       } else if (state === "APPROVED" && !countedApproverIds.has(reviewer.id)) {
         reviews.commented.push(reviewer);

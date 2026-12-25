@@ -14,6 +14,7 @@ import { editOpenedPR } from "./editOpenedPR.ts";
 import type { ChangeOfReviewedCode } from "./endAutoMergeRequestOnChangeWithoutWriteAccess.ts";
 import { endAutoMergeRequestOnChangeWithoutWriteAccess } from "./endAutoMergeRequestOnChangeWithoutWriteAccess.ts";
 import { syncAutoApproval } from "./syncAutoApproval.ts";
+import { syncAutoApprovalReviewRequests } from "./syncAutoApprovalReviewRequests.ts";
 import { tryToAutomerge } from "./tryToAutomerge.ts";
 import { updateStatusCheckFromStepsState } from "./updateStatusCheckFromStepsState.ts";
 import { calcStepsState } from "./utils/steps/calcStepsState.ts";
@@ -106,6 +107,12 @@ export const processHeadChange = async <
     context,
     repoContext,
     appContext,
+    reviewflowPrContext,
+  });
+  await syncAutoApprovalReviewRequests({
+    pullRequest: updatedPr,
+    context,
+    repoContext,
     reviewflowPrContext,
   });
   // the reviews held here still count the approval just withdrawn: the

@@ -1,6 +1,7 @@
 import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext";
 import * as slackUtils from "../../slack/utils.ts";
+import { checkIfIsThisBot } from "../../utils/github/isBotUser.ts";
 import { getReviewsState } from "../../utils/github/pullRequest/reviews.ts";
 import { updateAfterReviewChange } from "./actions/updateAfterReviewChange.ts";
 import { updateSlackHomeForPr } from "./actions/utils/updateSlackHome.ts";
@@ -51,7 +52,11 @@ export default function reviewRequested(
           reviewflowPrContext,
           reviewsState,
           requestedReviewer
-            ? { reviewerId: requestedReviewer.id, at: new Date() }
+            ? {
+                reviewerId: requestedReviewer.id,
+                at: new Date(),
+                isByThisBot: checkIfIsThisBot(sender),
+              }
             : undefined,
         );
       }

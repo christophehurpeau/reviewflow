@@ -22,6 +22,7 @@ import { createCommitMessageFromCommentBody } from "./createCommitMessage.ts";
 import type { MergeBySelfRefusal } from "./refuseAutoMergeRequest.ts";
 import { refuseAutoMergeRequest } from "./refuseAutoMergeRequest.ts";
 import { requestRestrictedApprovalReviewers } from "./requestRestrictedApprovalReviewers.ts";
+import { checkIsAutoApproveLabelPullRequest } from "./syncAutoApprovalReviewRequests.ts";
 import { isTargetingDefaultBranch } from "./utils/autoApproveLabelChanges.ts";
 import {
   formatCoAuthorTrailers,
@@ -284,7 +285,13 @@ export const mergeOrEnableGithubAutoMerge = async <
       }),
     })
   ) {
-    await requestRestrictedApprovalReviewers(pullRequest, context, repoContext);
+    if (!checkIsAutoApproveLabelPullRequest(repoContext, pullRequest)) {
+      await requestRestrictedApprovalReviewers(
+        pullRequest,
+        context,
+        repoContext,
+      );
+    }
 
     return {
       wasMerged: false,

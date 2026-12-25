@@ -4,6 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { env } from "node:process";
 
+const testIdentity = {
+  name: "reviewflow test",
+  email: "test@reviewflow.invalid",
+};
+
 export interface GitRepoFixture {
   /** the realpath, so it matches what git reports back */
   path: string;
@@ -55,14 +60,28 @@ export const createGitRepo = ({
     `--initial-branch=${branch}`,
     `--template=${template}`,
   ]);
-  git(["config", "user.name", "reviewflow test"]);
-  git(["config", "user.email", "test@reviewflow.invalid"]);
+  git(["config", "user.name", testIdentity.name]);
+  git(["config", "user.email", testIdentity.email]);
   git(["config", "commit.gpgsign", "false"]);
   if (remote !== null) git(["remote", "add", "origin", remote]);
 
+  // a repository nested in a worktree has a config of its own: the identity
+  // and signing set above do not reach it
   const commit = (cwd: string = path, committedAt?: string): void => {
     git(
-      ["commit", "--allow-empty", "--quiet", "-m", "chore: commit"],
+      [
+        "-c",
+        `user.name=${testIdentity.name}`,
+        "-c",
+        `user.email=${testIdentity.email}`,
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "--allow-empty",
+        "--quiet",
+        "-m",
+        "chore: commit",
+      ],
       cwd,
       committedAt === undefined
         ? undefined

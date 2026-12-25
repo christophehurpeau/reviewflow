@@ -5,6 +5,7 @@ import { checkIfUserIsBot } from "../../utils/github/isBotUser.ts";
 import { autoAddReviewers } from "./actions/autoAddReviewers.ts";
 import { editOpenedPR } from "./actions/editOpenedPR.ts";
 import { mergeOrEnableGithubAutoMerge } from "./actions/enableGithubAutoMerge.ts";
+import { checkIsAutoApproveLabelPullRequest } from "./actions/syncAutoApprovalReviewRequests.ts";
 import { updateReviewStatus } from "./actions/updateReviewStatus.ts";
 import { updateStatusCheckFromStepsState } from "./actions/updateStatusCheckFromStepsState.ts";
 import hasLabelInPR from "./actions/utils/labels/hasLabelInPR.ts";
@@ -56,6 +57,7 @@ export default function readyForReview(
         const [updatedPr] = await Promise.all([
           fetchPr(context, pullRequest.number),
           (!isFromBot || !hasLabelInPR(pullRequest.labels, autoApproveLabel)) &&
+            !checkIsAutoApproveLabelPullRequest(repoContext, pullRequest) &&
             autoAddReviewers(pullRequest, context, repoContext),
 
           updateReviewStatus(

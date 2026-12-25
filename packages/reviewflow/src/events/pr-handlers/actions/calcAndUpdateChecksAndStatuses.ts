@@ -18,6 +18,7 @@ import type { ReviewflowPrContext } from "../utils/createPullRequestContext.ts";
 import type { FailedOrWaitingChecksAndStatuses } from "../utils/getFailedOrWaitingChecksAndStatuses.ts";
 import { getFailedOrWaitingChecksAndStatuses } from "../utils/getFailedOrWaitingChecksAndStatuses.ts";
 import { getOwnersFromPullRequest } from "../utils/getRolesFromPullRequestAndReviewers.ts";
+import { syncAutoApprovalReviewRequests } from "./syncAutoApprovalReviewRequests.ts";
 import { updateCommentBodyProgressFromStepsState } from "./updateCommentBodyProgressFromStepsState.ts";
 import { updateStatusCheckFromStepsState } from "./updateStatusCheckFromStepsState.ts";
 import { getStateChecksLabelsToSync } from "./utils/labels/getStateChecksLabelsToSync.ts";
@@ -224,6 +225,12 @@ export async function calcAndUpdateChecksAndStatuses<
         appContext,
         stepsState,
         context,
+        reviewflowPrContext,
+      }),
+      syncAutoApprovalReviewRequests({
+        pullRequest,
+        context,
+        repoContext,
         reviewflowPrContext,
       }),
     ]);
