@@ -77,7 +77,7 @@
     "tsc:go": "tsc"
   },
   "dependencies": {
-    "@tanstack/markdown": "1.2.1",
+    "@tanstack/markdown": "1.2.3",
     "oxc-parser": "0.162.0"
   },
   "devDependencies": {
