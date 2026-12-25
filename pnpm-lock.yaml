@@ -404,8 +404,8 @@ importers:
   packages/sdk:
     dependencies:
       '@tanstack/markdown':
-        specifier: 1.2.1
-        version: 1.2.1(react@19.3.0)
+        specifier: 1.2.3
+        version: 1.2.3(react@19.3.0)
       oxc-parser:
         specifier: 0.162.0
         version: 0.162.0
@@ -483,8 +483,8 @@ importers:
         specifier: workspace:*
         version: link:../sdk
       '@tanstack/markdown':
-        specifier: 1.2.1
-        version: 1.2.1(react@19.3.0)
+        specifier: 1.2.3
+        version: 1.2.3(react@19.3.0)
       alouette-icons:
         specifier: 13.0.2
         version: 13.0.2(react-native-svg@15.16.0(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0)
@@ -3737,8 +3737,8 @@ packages:
   '@tailwindcss/postcss@4.3.5':
     resolution: {integrity: sha512-FAV37Tlx9wBiT/hkfgVD0Q6CWsP2oUX3lf28nrfjW8+ksILjnpuFulUqWDfNR4/ZiEHHDRBX8DUTzD1Rys687A==}
 
-  '@tanstack/markdown@1.2.1':
-    resolution: {integrity: sha512-D/W8VHZe39mTGh74E5ZdmUPz9f/Gqso7ogKab3TRt3Mcto/IUGP94FTeI53hcNz1djwmo/s4hwU1og0rCPinOQ==}
+  '@tanstack/markdown@1.2.3':
+    resolution: {integrity: sha512-QtNTCKHcXl+A2IAP91Pz1dQOiERkXlcQ6w1U2mQu9CnZJZQVN2L7WloSH/kCym7Cpu9+kWuaz6JgJPdVVNj1Pg==}
     peerDependencies:
       octane: '>=0.1.12'
       react: '>=18'
@@ -10954,7 +10954,7 @@ snapshots:
       postcss: 8.5.35
       tailwindcss: 4.3.5
 
-  '@tanstack/markdown@1.2.1(react@19.3.0)':
+  '@tanstack/markdown@1.2.3(react@19.3.0)':
     optionalDependencies:
       react: 19.3.0
 
