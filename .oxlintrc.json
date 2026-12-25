@@ -47,6 +47,7 @@
     "**/coverage/",
     "**/.next/",
     "**/.tamagui/",
+    "**/.claude/worktrees/",
     "**/.expo/",
     "**/*.d.ts",
     "/rollup.config.mjs",
