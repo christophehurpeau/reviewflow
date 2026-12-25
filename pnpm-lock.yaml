@@ -534,6 +534,9 @@ importers:
       storybook:
         specifier: 11.0.7
         version: 11.0.7(@types/react@19.3.3)(react@19.3.0)
+      tsrs:
+        specifier: 7.1.0
+        version: 7.1.0
       typescript:
         specifier: npm:@typescript/typescript6@6.0.2
         version: '@typescript/typescript6@6.0.2'
@@ -773,6 +776,9 @@ importers:
       '@typescript/native':
         specifier: npm:typescript@7.1.2
         version: typescript@7.1.2
+      tsrs:
+        specifier: 7.1.0
+        version: 7.1.0
       type-fest:
         specifier: 5.10.0
         version: 5.10.0
