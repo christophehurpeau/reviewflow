@@ -43,7 +43,7 @@
     "tsc:go": "tsc"
   },
   "dependencies": {
-    "liwi-mongo": "15.3.0",
+    "liwi-mongo": "15.4.0",
     "liwi-resources-client": "15.2.0"
   },
   "devDependencies": {
