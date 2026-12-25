@@ -55,7 +55,7 @@
     "varlock": "1.26.0"
   },
   "devDependencies": {
-    "@pob/rollup-esbuild": "12.4.0",
+    "@pob/rollup-esbuild": "12.5.0",
     "@types/cookie": "0.6.0",
     "@types/cookie-parser": "1.4.10",
     "@types/express": "5.0.6",

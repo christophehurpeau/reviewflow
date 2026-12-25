@@ -33,7 +33,7 @@
   "devDependencies": {
     "@pob/eslint-config": "68.11.0",
     "@pob/eslint-config-typescript-react": "69.4.0",
-    "@pob/root": "29.7.0",
+    "@pob/root": "29.8.0",
     "@typescript/native": "npm:typescript@7.1.2",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.17.0",
