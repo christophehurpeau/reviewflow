@@ -82,7 +82,7 @@ jobs:
         run: pnpm run build
 
       - name: Install Playwright chromium
-        run: pnpm --dir 'packages/webapp' exec playwright install --with-deps chromium
+        run: pnpm --dir 'packages/webapp' exec playwright install --with-deps --only-shell chromium
 
       - name: Cache mongod binary
         uses: actions/cache@v6

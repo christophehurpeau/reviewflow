@@ -27,11 +27,13 @@
     "clean": "pnpm run clean:build",
     "clean:build": "pob-esbuild-clean-out build",
     "dev": "varlock run -- pnpm run start",
-    "lint": "pnpm run lint:eslint",
-    "lint:eslint": "pnpm run --dir '../..' eslint --quiet 'packages/webapp-server'",
+    "lint": "pnpm run lint:oxlint && pnpm run lint:eslint",
+    "lint:eslint": "pnpm --dir '../..' exec eslint --quiet 'packages/webapp-server'",
+    "lint:oxlint": "pnpm --dir '../..' exec oxlint --quiet 'packages/webapp-server'",
     "start": "pnpm run clean:build && rollup --config rollup.config.mjs --watch",
     "test": "pnpm run --dir '../..' test -- 'packages/webapp-server'",
-    "tsc": "tsc"
+    "tsc": "tsrs",
+    "tsc:go": "tsc"
   },
   "dependencies": {
     "@octokit/rest": "22.0.1",
@@ -53,32 +55,19 @@
     "varlock": "1.26.0"
   },
   "devDependencies": {
-    "@pob/rollup-esbuild": "12.4.0",
+    "@pob/rollup-esbuild": "12.5.0",
     "@types/cookie": "0.6.0",
     "@types/cookie-parser": "1.4.10",
     "@types/express": "5.0.6",
     "@types/jsonwebtoken": "9.0.10",
     "@types/node": "24.12.4",
     "@types/simple-oauth2": "5.0.8",
-    "@typescript/native": "npm:typescript@7.0.2",
+    "@typescript/native": "npm:typescript@7.1.2",
+    "tsrs": "7.1.0",
     "type-fest": "5.10.0",
     "typescript": "npm:@typescript/typescript6@6.0.2"
   },
   "engines": {
-    "node": ">=24.14.1"
-  },
-  "pob": {
-    "bundler": "rollup-esbuild",
-    "entries": [
-      "index"
-    ],
-    "envs": [
-      {
-        "target": "node",
-        "version": "24",
-        "omitVersionInFileName": true
-      }
-    ],
-    "typescript": true
+    "node": "^24.22.1 || >=26.13.0"
   }
 }

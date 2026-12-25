@@ -2,3 +2,4 @@
 /build
 /.env*
 !/.env.example
+!/.env.schema

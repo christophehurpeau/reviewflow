@@ -38,8 +38,7 @@
     "./node_modules/@pob/eslint-config/oxlint/node.json",
     "./node_modules/@pob/eslint-config/oxlint/typescript.json",
     "./node_modules/@pob/eslint-config/oxlint/app.json",
-    "./node_modules/@pob/eslint-config/oxlint/allow-unsafe-as-warn.json",
-    "./node_modules/@pob/eslint-config-typescript-react/oxlint/react.json"
+    "./node_modules/@pob/eslint-config/oxlint/allow-unsafe-as-warn.json"
   ],
   "ignorePatterns": [
     ".yarn",

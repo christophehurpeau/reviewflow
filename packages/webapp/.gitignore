@@ -15,4 +15,5 @@
 *.icon/
 /.env*
 !/.env.example
+!/.env.schema
 /storybook-static/
