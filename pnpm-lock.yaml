@@ -88,11 +88,11 @@ importers:
         specifier: 5.108.7
         version: 5.108.7(@types/react@19.3.3)(react@19.3.0)
       alouette:
-        specifier: 26.5.0
-        version: 26.5.0(bef36d9f6b59bd7bc221ac68d4371acd)
+        specifier: 27.0.0
+        version: 27.0.0(6c738ca5e3a0bbae57a91a884ee04f33)
       alouette-icons:
-        specifier: 13.0.2
-        version: 13.0.2(react-native-svg@15.16.0(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0)
+        specifier: 14.0.0
+        version: 14.0.0(react-native-svg@15.16.0(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0)
       expo:
         specifier: 58.1.0
         version: 58.1.0(e0e91edcb7170add8a557dbc4dda4edb)
@@ -468,8 +468,8 @@ importers:
         specifier: 1.2.3
         version: 1.2.3(react@19.3.0)
       alouette-icons:
-        specifier: 13.0.2
-        version: 13.0.2(react-native-svg@15.16.0(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0)
+        specifier: 14.0.0
+        version: 14.0.0(react-native-svg@15.16.0(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0)
       gemoji:
         specifier: 8.1.0
         version: 8.1.0
@@ -487,8 +487,8 @@ importers:
         specifier: 19.3.3
         version: 19.3.3
       alouette:
-        specifier: 26.5.0
-        version: 26.5.0(bef36d9f6b59bd7bc221ac68d4371acd)
+        specifier: 27.0.0
+        version: 27.0.0(6c738ca5e3a0bbae57a91a884ee04f33)
       colorjs.io:
         specifier: 0.7.1
         version: 0.7.1
@@ -538,11 +538,11 @@ importers:
         specifier: 11.0.1
         version: 11.0.1(251cf4edf70ca5d2f0ce7ed97e483ab5)
       alouette:
-        specifier: 26.5.0
-        version: 26.5.0(bef36d9f6b59bd7bc221ac68d4371acd)
+        specifier: 27.0.0
+        version: 27.0.0(6c738ca5e3a0bbae57a91a884ee04f33)
       alouette-icons:
-        specifier: 13.0.2
-        version: 13.0.2(react-native-svg@15.16.0(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0)
+        specifier: 14.0.0
+        version: 14.0.0(react-native-svg@15.16.0(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0)
       expo:
         specifier: 58.1.0
         version: 58.1.0(e0e91edcb7170add8a557dbc4dda4edb)
@@ -4419,20 +4419,20 @@ packages:
   ajv@8.20.0:
     resolution: {integrity: sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==}
 
-  alouette-icons@13.0.2:
-    resolution: {integrity: sha512-NWpjV3VLcyNErrsa5452ThtIOzfDqwv0nt9pEynOkHDV1miWlrJ5pVdxb7i4bmb4lzzbfQ5pMi7iaGMjbVWrEw==}
-    engines: {node: ^22.23.4 || ^24.22.1 || >=26.13.0}
+  alouette-icons@14.0.0:
+    resolution: {integrity: sha512-IrhpS1r8XVy+TgR8W/E6WpWxJP8a1bjo3LGxVNq/5WCOyrDoHJzXVdM5M6Tl4Is8wZEygmKwAEPMAUYP5knqkg==}
+    engines: {node: ^24.24.0 || >=26.15.0}
     peerDependencies:
       react: ^19.2.3
       react-native: '*'
       react-native-svg: '*'
 
-  alouette@26.5.0:
-    resolution: {integrity: sha512-w00nznZyJyHjl9pZSiGPKwl18b/5AMyH2Tw3VZfbxP2eVwqhudC3czuV8I854LZFJEYjm/bL3/Sga6AWogNBvQ==}
-    engines: {node: ^22.23.4 || ^24.22.1 || >=26.13.0}
+  alouette@27.0.0:
+    resolution: {integrity: sha512-FDFeQlPeum2oFjolaX2wtf/ttQsTBK3BbVS9ia2HneEMMoXzPQPzpOrBdAf8yOmdOiBkjsXZY9Fp4r41Ogo+fQ==}
+    engines: {node: ^24.24.0 || >=26.15.0}
     hasBin: true
     peerDependencies:
-      alouette-icons: 13.0.2
+      alouette-icons: 14.0.0
       expo-web-browser: '*'
       nativewind: 5.0.0-rc.2
       react: ^19.2.3
@@ -11581,16 +11581,16 @@ snapshots:
       json-schema-traverse: 1.0.0
       require-from-string: 2.0.2
 
-  alouette-icons@13.0.2(react-native-svg@15.16.0(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0):
+  alouette-icons@14.0.0(react-native-svg@15.16.0(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0):
     dependencies:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0)
       react-native-svg: 15.16.0(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0)
 
-  alouette@26.5.0(bef36d9f6b59bd7bc221ac68d4371acd):
+  alouette@27.0.0(6c738ca5e3a0bbae57a91a884ee04f33):
     dependencies:
       '@tailwindcss/postcss': 4.3.5
-      alouette-icons: 13.0.2(react-native-svg@15.16.0(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0)
+      alouette-icons: 14.0.0(react-native-svg@15.16.0(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0)
       colorjs.io: 0.7.1
       downshift: 9.6.0(react@19.3.0)
       nativewind: 5.0.0-rc.2(react-native-css@4.0.0-rc.1(@expo/metro-config@58.0.24(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.15)(@expo/metro-runtime@58.0.17)(@typescript/typescript6@6.0.2)(bufferutil@4.2.0)(expo-constants@58.0.16)(expo-linking@58.0.17)(expo-router@58.0.33)(expo@58.1.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(lightningcss@1.33.0)(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0)(supports-color@8.1.1))(tailwindcss@4.3.5)
