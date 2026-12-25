@@ -1,28 +1,36 @@
-import type { PullRequestPerson } from "@reviewflow/sdk";
-import { Avatar } from "alouette";
+import type { PullRequestPerson, PullRequestTeam } from "@reviewflow/sdk";
+import { Avatar, AvatarImage } from "alouette";
 import type { ReactNode } from "react";
-import { Image, View } from "react-native";
 
-/**
- * alouette's Avatar draws initials only, so GitHub's picture is laid over it:
- * while it loads, or when it fails, the initials are what shows.
- */
+/** GitHub's picture, or initials when it gave none. */
 export function PersonAvatar({
   person,
 }: {
   person: PullRequestPerson | null;
 }): ReactNode {
-  const login = person?.login ?? "ghost";
   return (
-    <View className="size-[28px] shrink-0">
-      <Avatar size="sm" name={login} />
-      {person?.avatarUrl ? (
-        <Image
-          source={{ uri: person.avatarUrl }}
-          accessibilityLabel={login}
-          className="absolute inset-0 size-[28px] rounded-full"
-        />
-      ) : null}
-    </View>
+    <Avatar
+      size="sm"
+      name={person?.login ?? "ghost"}
+      image={
+        person?.avatarUrl ? <AvatarImage src={person.avatarUrl} /> : undefined
+      }
+    />
+  );
+}
+
+/** Square, as GitHub tells a team from a person. */
+export function TeamAvatar({
+  team,
+}: {
+  team: Pick<PullRequestTeam, "avatarUrl" | "name">;
+}): ReactNode {
+  return (
+    <Avatar
+      size="sm"
+      shape="square"
+      name={team.name}
+      image={team.avatarUrl ? <AvatarImage src={team.avatarUrl} /> : undefined}
+    />
   );
 }

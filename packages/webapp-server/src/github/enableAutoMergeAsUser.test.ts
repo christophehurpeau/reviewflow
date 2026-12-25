@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReviewflowPr } from "@reviewflow/core";
 import { enableAutoMergeAsUser } from "./enableAutoMergeAsUser.ts";
 
-const { pullsGet, graphql, octokitOptions } = vi.hoisted(() => ({
+const { pullsGet, addLabels, graphql, octokitOptions } = vi.hoisted(() => ({
   pullsGet: vi.fn(),
+  addLabels: vi.fn(),
   graphql: vi.fn(),
   octokitOptions: vi.fn(),
 }));
@@ -11,6 +12,7 @@ const { pullsGet, graphql, octokitOptions } = vi.hoisted(() => ({
 vi.mock("@octokit/rest", () => ({
   Octokit: class {
     pulls = { get: pullsGet };
+    issues = { addLabels };
     graphql = graphql;
     constructor(options: unknown) {
       octokitOptions(options);
@@ -44,12 +46,15 @@ const graphqlRefusal = (errors: { type?: string; message: string }[]) =>
     request: { headers: { authorization: `token ${token}` } },
   });
 
-const enable = () => enableAutoMergeAsUser(token, pr, commitMessage);
+const enable = (labelToAdd?: string) =>
+  enableAutoMergeAsUser(token, pr, commitMessage, labelToAdd);
 
 describe("enableAutoMergeAsUser", () => {
   beforeEach(() => {
     pullsGet.mockReset();
     pullsGet.mockResolvedValue({ data: { node_id: "PR_node" } });
+    addLabels.mockReset();
+    addLabels.mockResolvedValue({});
     graphql.mockReset();
     graphql.mockResolvedValue({});
   });
@@ -71,6 +76,31 @@ describe("enableAutoMergeAsUser", () => {
         commitBody: "Closes #3",
       },
     );
+    expect(addLabels).not.toHaveBeenCalled();
+  });
+
+  it("adds the label before the auto-merge", async () => {
+    await enable("skip-ci");
+
+    expect(addLabels).toHaveBeenCalledWith({
+      owner: "org",
+      repo: "repo",
+      issue_number: 412,
+      labels: ["skip-ci"],
+    });
+    expect(addLabels.mock.invocationCallOrder[0]).toBeLessThan(
+      graphql.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it("enables nothing when github refuses the label", async () => {
+    addLabels.mockRejectedValue(requestError(403, "Must have triage rights"));
+
+    await expect(enable("skip-ci")).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: "Must have triage rights",
+    });
+    expect(graphql).not.toHaveBeenCalled();
   });
 
   it("asks to sign in again on a 401, without the token in what it throws", async () => {

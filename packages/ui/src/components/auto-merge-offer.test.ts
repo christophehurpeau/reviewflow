@@ -35,7 +35,11 @@ const offer = (
   autoMergeOffer({
     pullRequest: blocked,
     blockReason: "Blocked: an approving review is required.",
-    reviewflowPr: { automergeLabel: label, autoMergeCommitMessage: null },
+    reviewflowPr: {
+      automergeLabel: label,
+      skipCiLabel: null,
+      autoMergeCommitMessage: null,
+    },
     reviewflowReading: false,
     ...overrides,
   });
@@ -47,6 +51,7 @@ describe("autoMergeOffer", () => {
       via: {
         kind: "githubWithCommitMessage",
         commitMessage: expectedTitleMessage,
+        skipCi: null,
       },
     });
   });
@@ -61,23 +66,33 @@ describe("autoMergeOffer", () => {
   it("asks GitHub with the title reviewflow expects even when the account has no automerge label", () => {
     expect(
       offer({
-        reviewflowPr: { automergeLabel: null, autoMergeCommitMessage: null },
+        reviewflowPr: {
+          automergeLabel: null,
+          skipCiLabel: null,
+          autoMergeCommitMessage: null,
+        },
       }),
     ).toEqual({
       kind: "available",
       via: {
         kind: "githubWithCommitMessage",
         commitMessage: expectedTitleMessage,
+        skipCi: null,
       },
     });
   });
 
   it("offers GitHub's auto-merge in the viewer's name with reviewflow's commit message when reviewflow wrote it", () => {
-    const via = { kind: "githubWithCommitMessage", commitMessage };
+    const via = {
+      kind: "githubWithCommitMessage",
+      commitMessage,
+      skipCi: null,
+    };
     expect(
       offer({
         reviewflowPr: {
           automergeLabel: label,
+          skipCiLabel: null,
           autoMergeCommitMessage: commitMessage,
         },
       }),
@@ -86,10 +101,64 @@ describe("autoMergeOffer", () => {
       offer({
         reviewflowPr: {
           automergeLabel: null,
+          skipCiLabel: null,
           autoMergeCommitMessage: commitMessage,
         },
       }),
     ).toEqual({ kind: "available", via });
+  });
+
+  describe("with a skip-ci label in the account", () => {
+    const skipCiLabel = ":vertical_traffic_light: skip-ci";
+    const reviewflowPr = {
+      automergeLabel: label,
+      skipCiLabel,
+      autoMergeCommitMessage: { ...commitMessage, body: "BREAKING CHANGE: x" },
+    };
+    const skipCiMessage = {
+      title: "chore(deps): update vitest [skip ci] (#12)",
+      body: "BREAKING CHANGE: x",
+    };
+
+    it("offers [skip ci] in the message, with the label to add", () => {
+      expect(offer({ reviewflowPr })).toEqual({
+        kind: "available",
+        via: {
+          kind: "githubWithCommitMessage",
+          commitMessage: reviewflowPr.autoMergeCommitMessage,
+          skipCi: {
+            kind: "available",
+            label: skipCiLabel,
+            commitMessage: skipCiMessage,
+          },
+        },
+      });
+    });
+
+    it("sends [skip ci] only once the label is there, before and after the bot wrote it in the message", () => {
+      const pullRequest = {
+        ...blocked,
+        labels: [{ name: skipCiLabel, color: "a5d6ff", description: null }],
+      };
+      for (const autoMergeCommitMessage of [
+        reviewflowPr.autoMergeCommitMessage,
+        skipCiMessage,
+      ]) {
+        expect(
+          offer({
+            pullRequest,
+            reviewflowPr: { ...reviewflowPr, autoMergeCommitMessage },
+          }),
+        ).toEqual({
+          kind: "available",
+          via: {
+            kind: "githubWithCommitMessage",
+            commitMessage: skipCiMessage,
+            skipCi: { kind: "on" },
+          },
+        });
+      }
+    });
   });
 
   it("asks GitHub without a message when the repository does not squash, the only merge taking one", () => {
@@ -98,6 +167,7 @@ describe("autoMergeOffer", () => {
         pullRequest: { ...blocked, mergeMethods: ["merge", "rebase"] },
         reviewflowPr: {
           automergeLabel: label,
+          skipCiLabel: null,
           autoMergeCommitMessage: commitMessage,
         },
       }),
@@ -143,6 +213,7 @@ describe("autoMergeOffer", () => {
       via: {
         kind: "githubWithCommitMessage",
         commitMessage: expectedTitleMessage,
+        skipCi: null,
       },
     });
     expect(

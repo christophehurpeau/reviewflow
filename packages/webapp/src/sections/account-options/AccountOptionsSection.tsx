@@ -146,19 +146,27 @@ function ApproveOnLabelRulesValue({
 
   return (
     <View className="gap-sm">
-      {rules.map(({ labelNames, repositories, commitAuthorsTeams }, index) => (
-        <OptionRow
-          // oxlint-disable-next-line react/no-array-index-key -- a rule has no id: its position is its identity
-          key={index}
-          label={`Rule ${index + 1}`}
-        >
-          <OptionValue>{`Labels: ${listText(labelNames)}`}</OptionValue>
-          <OptionValue>{`Repositories: ${repositoryNamesOf(repositories, archivedIds)}`}</OptionValue>
-          {commitAuthorsTeams ? (
-            <OptionValue>{`Commits of the teams: ${namesOf(commitAuthorsTeams)}`}</OptionValue>
-          ) : null}
-        </OptionRow>
-      ))}
+      {rules.map(
+        (
+          { labelNames, repositories, commitAuthorsTeams, slackChannelOnMerge },
+          index,
+        ) => (
+          <OptionRow
+            // oxlint-disable-next-line react/no-array-index-key -- a rule has no id: its position is its identity
+            key={index}
+            label={`Rule ${index + 1}`}
+          >
+            <OptionValue>{`Labels: ${listText(labelNames)}`}</OptionValue>
+            <OptionValue>{`Repositories: ${repositoryNamesOf(repositories, archivedIds)}`}</OptionValue>
+            {commitAuthorsTeams ? (
+              <OptionValue>{`Commits of the teams: ${namesOf(commitAuthorsTeams)}`}</OptionValue>
+            ) : null}
+            {slackChannelOnMerge ? (
+              <OptionValue>{`Slack channel on merge: ${slackChannelOnMerge}`}</OptionValue>
+            ) : null}
+          </OptionRow>
+        ),
+      )}
     </View>
   );
 }

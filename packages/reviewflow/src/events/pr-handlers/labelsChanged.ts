@@ -112,6 +112,7 @@ export default function labelsChanged(
 
       const label = context.payload.label!;
       let successful = true;
+      let isOptionChecked = context.payload.action === "labeled";
 
       const syncCommitMessage = (): Promise<void> =>
         syncAutoMergeCommitMessage({
@@ -167,6 +168,7 @@ export default function labelsChanged(
               ),
 
               updatePrCommentBodyOptions(
+                pullRequest,
                 context,
                 repoContext,
                 reviewflowPrContext,
@@ -183,6 +185,7 @@ export default function labelsChanged(
             // }
           } else if (label.id === autoMergeLabel?.id) {
             await updatePrCommentBodyOptions(
+              pullRequest,
               context,
               repoContext,
               reviewflowPrContext,
@@ -302,6 +305,7 @@ export default function labelsChanged(
 
           // if not successful, remove label
           if (didFailedToEnableAutoMerge) {
+            isOptionChecked = false;
             await removeLabel(context, pullRequest, label, persistLabels);
             await setAutoMergeRequestedBy({
               ...persistLabels,
@@ -352,11 +356,12 @@ export default function labelsChanged(
 
         if (option) {
           await updatePrCommentBodyOptions(
+            pullRequest,
             context,
             repoContext,
             reviewflowPrContext,
             {
-              [option]: context.payload.action === "labeled",
+              [option]: isOptionChecked,
             },
           );
           await syncCommitMessage();

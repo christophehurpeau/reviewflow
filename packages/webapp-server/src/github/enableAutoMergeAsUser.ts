@@ -72,6 +72,9 @@ export interface AutoMergeCommitMessage {
  * asks for, and the commit message is the one reviewflow would write, so
  * reviewflow leaves the auto-merge as it is.
  *
+ * A label the message depends on is added before the auto-merge, so that
+ * reviewflow hears of it first and expects that message.
+ *
  * The octokit error carries the user's token in `request.headers.authorization`,
  * so it is never rethrown nor logged as is.
  */
@@ -79,10 +82,19 @@ export const enableAutoMergeAsUser = async (
   accessToken: string,
   pr: ReviewflowPr,
   commitMessage: AutoMergeCommitMessage,
+  labelToAdd?: string,
 ): Promise<void> => {
   const api = createApi(accessToken);
   try {
     const { data } = await api.pulls.get(prTarget(pr));
+    if (labelToAdd !== undefined) {
+      const { pull_number: issueNumber, ...repo } = prTarget(pr);
+      await api.issues.addLabels({
+        ...repo,
+        issue_number: issueNumber,
+        labels: [labelToAdd],
+      });
+    }
     await api.graphql(enableAutoMergeMutation, {
       id: data.node_id,
       commitHeadline: commitMessage.title,

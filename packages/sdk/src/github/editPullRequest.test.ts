@@ -126,6 +126,23 @@ describe("parsePullRequestEdit, the review edits", () => {
     expect(enable("squash", "Add it")).toMatch(/object/);
   });
 
+  it("takes the labels to add before an auto-merge", () => {
+    const enable = (addLabels: unknown) =>
+      parsePullRequestEdit({
+        kind: "enableAutoMerge",
+        method: "squash",
+        expectedHeadSha: sha,
+        addLabels,
+      });
+    expect(enable(["skip-ci"])).toEqual({
+      kind: "enableAutoMerge",
+      method: "squash",
+      expectedHeadSha: sha,
+      addLabels: ["skip-ci"],
+    });
+    expect(enable("skip-ci")).toMatch(/array/);
+  });
+
   it("takes a commit message for a merge commit or a squash, never a rebase", () => {
     const merge = (method: string, commitMessage: unknown) =>
       parsePullRequestEdit({
@@ -468,6 +485,40 @@ describe("editPullRequest", () => {
       commitHeadline: "feat: add it (#12)",
       commitBody: "Closes #3",
     });
+  });
+
+  it("adds the labels before enabling auto-merge", async () => {
+    ghRest.mockClear();
+    ghGraphql.mockClear();
+    ghGraphql
+      .mockResolvedValueOnce({
+        data: { repository: { pullRequest: { id: "PR_node" } } },
+        errors: [],
+      })
+      .mockResolvedValueOnce({ data: {}, errors: [] });
+
+    await editPullRequest(transport, {
+      ...ref,
+      edit: {
+        kind: "enableAutoMerge",
+        method: "squash",
+        expectedHeadSha: sha,
+        addLabels: ["skip-ci"],
+      },
+    });
+
+    expect(ghRest.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          method: "POST",
+          path: expect.stringMatching(/\/issues\/\d+\/labels$/) as string,
+          body: { labels: ["skip-ci"] },
+        }),
+      ],
+    ]);
+    expect(ghRest.mock.invocationCallOrder[0]).toBeLessThan(
+      ghGraphql.mock.invocationCallOrder[1]!,
+    );
   });
 
   it("disables auto-merge, and raises what GitHub refused", async () => {

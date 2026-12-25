@@ -7,6 +7,11 @@ export interface SlackMessageResult {
   user: AccountInfo;
 }
 
+export interface ChannelSlackMessageResult {
+  ts: string;
+  channel: string;
+}
+
 export type PostSlackMessageResult = SlackMessageResult | null;
 
 export interface TeamSlack {
@@ -17,6 +22,11 @@ export interface TeamSlack {
     message: SlackMessage,
     forTeamId?: number,
   ) => Promise<PostSlackMessageResult>;
+  /** Posts in a channel the bot is a member of: null when it could not. */
+  postChannelMessage: (
+    channel: string,
+    message: SlackMessage,
+  ) => Promise<ChannelSlackMessageResult | null>;
   updateMessage: (
     toUser: AccountInfo,
     ts: string,

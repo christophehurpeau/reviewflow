@@ -29,6 +29,7 @@ const pullRequest = (
   baseRefName: "main",
   headRefOid: "abc123",
   baseRefOid: "def456",
+  baseRef: { branchProtectionRule: null, rules: { nodes: [] } },
   createdAt: "2026-10-01T10:00:00Z",
   updatedAt: "2026-10-02T10:00:00Z",
   lastEditedAt: null,
@@ -42,6 +43,7 @@ const pullRequest = (
   viewerCanApplySuggestion: true,
   viewerCanEnableAutoMerge: false,
   viewerCanDisableAutoMerge: false,
+  viewerCanMergeAsAdmin: false,
   autoMergeRequest: null,
   mergeCommitHeadline:
     "Merge pull request #12 from christophehurpeau/feat/thing",
@@ -143,6 +145,7 @@ describe("parsePullRequestDetail", () => {
               __typename: "Team",
               slug: "frontend",
               name: "Frontend",
+              avatarUrl: "https://avatars/frontend",
             },
           },
           { requestedReviewer: null },
@@ -152,7 +155,12 @@ describe("parsePullRequestDetail", () => {
 
     expect(requestedReviewers).toEqual([
       { kind: "user", login: "carol", avatarUrl: null },
-      { kind: "team", slug: "frontend", name: "Frontend" },
+      {
+        kind: "team",
+        slug: "frontend",
+        name: "Frontend",
+        avatarUrl: "https://avatars/frontend",
+      },
     ]);
   });
 
@@ -652,7 +660,11 @@ describe("parsePullRequestDetail", () => {
 
   it("reads the merge state, the methods GitHub offers and the viewer's rights", () => {
     const behind = parse(
-      { mergeStateStatus: "HAS_HOOKS", viewerCanUpdateBranch: true },
+      {
+        mergeStateStatus: "HAS_HOOKS",
+        viewerCanUpdateBranch: true,
+        viewerCanMergeAsAdmin: true,
+      },
       {
         mergeCommitAllowed: true,
         squashMergeAllowed: true,
@@ -675,6 +687,7 @@ describe("parsePullRequestDetail", () => {
       viewerCanUpdate: true,
       viewerCanUpdateBranch: true,
       viewerCanApplySuggestion: true,
+      viewerCanMergeAsAdmin: true,
     });
     expect(parse({ mergeStateStatus: "BEHIND" }).pullRequest).toMatchObject({
       mergeState: "behind",
@@ -846,16 +859,16 @@ describe("parsePullRequestCandidates", () => {
       pullRequest: {
         author: { login: "alice" },
         suggestedReviewers: [
-          { reviewer: { login: "dave", avatarUrl: null } },
-          { reviewer: { login: "alice", avatarUrl: null } },
+          { reviewer: { login: "dave", name: null, avatarUrl: null } },
+          { reviewer: { login: "alice", name: null, avatarUrl: null } },
         ],
       },
       assignableUsers: {
         nodes: [
-          { login: "zoe", avatarUrl: null },
-          { login: "alice", avatarUrl: null },
-          { login: "dave", avatarUrl: null },
-          { login: "carl", avatarUrl: null },
+          { login: "zoe", name: null, avatarUrl: null },
+          { login: "alice", name: null, avatarUrl: null },
+          { login: "dave", name: null, avatarUrl: null },
+          { login: "carl", name: null, avatarUrl: null },
         ],
       },
     });
@@ -868,23 +881,43 @@ describe("parsePullRequestCandidates", () => {
   });
 
   it("offers an organisation's teams, and none for a user's repository", () => {
-    const organisation = candidates(
-      {},
-      { teams: { nodes: [{ slug: "frontend", name: "Frontend" }, null] } },
-    );
+    const frontend = {
+      slug: "frontend",
+      name: "Frontend",
+      avatarUrl: "https://avatars/frontend",
+    };
+    const organisation = candidates({}, { teams: { nodes: [frontend, null] } });
 
-    expect(organisation.teamCandidates).toEqual([
-      { slug: "frontend", name: "Frontend" },
-    ]);
+    expect(organisation.teamCandidates).toEqual([frontend]);
     expect(candidates().teamCandidates).toEqual([]);
+  });
+
+  it("names the people it offers, but for a profile without a name", () => {
+    const { suggestedReviewers, reviewerCandidates } = candidates({
+      pullRequest: {
+        author: { login: "alice" },
+        suggestedReviewers: [
+          { reviewer: { login: "dave", name: "Dave Doe", avatarUrl: null } },
+        ],
+      },
+      assignableUsers: {
+        nodes: [
+          { login: "carl", name: "", avatarUrl: null },
+          { login: "zoe", name: null, avatarUrl: null },
+        ],
+      },
+    });
+
+    expect(suggestedReviewers.map(({ name }) => name)).toEqual(["Dave Doe"]);
+    expect(reviewerCandidates.map(({ name }) => name)).toEqual([null, null]);
   });
 
   it("offers every assignable user, the author included, by login", () => {
     const { assigneeCandidates, repoLabels } = candidates({
       assignableUsers: {
         nodes: [
-          { login: "zoe", avatarUrl: null },
-          { login: "alice", avatarUrl: "https://avatars/alice" },
+          { login: "zoe", name: null, avatarUrl: null },
+          { login: "alice", name: null, avatarUrl: "https://avatars/alice" },
         ],
       },
       labels: { nodes: [{ name: "bug", color: "d73a4a", description: "" }] },
@@ -902,7 +935,9 @@ describe("parsePullRequestCandidates", () => {
   it("still offers the repository's people when the pull request is not readable", () => {
     const { reviewerCandidates } = candidates({
       pullRequest: null,
-      assignableUsers: { nodes: [{ login: "zoe", avatarUrl: null }] },
+      assignableUsers: {
+        nodes: [{ login: "zoe", name: null, avatarUrl: null }],
+      },
     });
 
     expect(reviewerCandidates.map(({ login }) => login)).toEqual(["zoe"]);

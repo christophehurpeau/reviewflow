@@ -11,9 +11,10 @@ import type { PrBucketResource } from "./prBucketRows.ts";
 
 type Feed = Record<PrBucket, PrSummary[]>;
 
-const renameRepository = {
+const renameRepository: PrSummary = {
   ...buildPr(420, "Rename a repository", "chris"),
   canEnableAutoMerge: true,
+  autoMergeSkipCi: "available",
 };
 const secondWebhookQueue = buildPr(430, "Try a second webhook queue");
 

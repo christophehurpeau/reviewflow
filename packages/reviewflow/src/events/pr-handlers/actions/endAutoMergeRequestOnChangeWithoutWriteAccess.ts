@@ -129,9 +129,15 @@ export const endAutoMergeRequestOnChangeWithoutWriteAccess = async <
     }
   }
 
-  await updatePrCommentBodyOptions(context, repoContext, reviewflowPrContext, {
-    autoMerge: false,
-  });
+  await updatePrCommentBodyOptions(
+    pullRequest,
+    context,
+    repoContext,
+    reviewflowPrContext,
+    {
+      autoMerge: false,
+    },
+  );
   await setAutoMergeRequestedBy({
     appContext,
     reviewflowPr,

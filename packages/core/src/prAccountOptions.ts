@@ -15,10 +15,24 @@ export const automergeLabel = (
   return options.labels.roles["merge/automerge"]?.name ?? null;
 };
 
+/**
+ * The label that has the bot add `[skip ci]` to the squash commit message it
+ * expects. Null along with `automergeLabel`'s reasons: without automerge, the
+ * bot leaves the merge commit alone.
+ */
+export const skipCiLabel = (
+  options: Pick<AccountOptions, "disableAutoMerge" | "labels">,
+): string | null => {
+  if (options.disableAutoMerge) return null;
+  return options.labels.roles["merge/skip-ci"]?.name ?? null;
+};
+
 /** what reading a stored pull request takes from its account's options */
 export interface PrAccountOptions {
   /** see `automergeLabel` */
   automergeLabel: string | null;
+  /** see `skipCiLabel` */
+  skipCiLabel: string | null;
   checksAllowedToFail: string[];
 }
 
@@ -26,6 +40,7 @@ export const toPrAccountOptions = (
   options: AccountOptions,
 ): PrAccountOptions => ({
   automergeLabel: automergeLabel(options),
+  skipCiLabel: skipCiLabel(options),
   checksAllowedToFail: options.checksAllowedToFail,
 });
 

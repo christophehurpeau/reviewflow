@@ -67,17 +67,18 @@ reviewflow approves a pull request of a rule's repositories as soon as anyone, i
 
 Each entry of `approveOnLabel`:
 
-| Key                  | Type         | Description                                                                                                                                                     |
-| -------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `labelNames`         | string[]     | **Labels**. Adding any of these labels approves. (required)                                                                                                     |
-| `repositories`       | repository[] | **Repositories**. The repositories the rule applies to. (required)                                                                                              |
-| `commitAuthorsTeams` | team[]       | **Only commits of members of some teams**. The rule then holds only while every commit is authored, and every push made, by a member of these teams. Orgs only. |
+| Key                   | Type         | Description                                                                                                                                                                                                       |
+| --------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `labelNames`          | string[]     | **Labels**. Adding any of these labels approves. (required)                                                                                                                                                       |
+| `repositories`        | repository[] | **Repositories**. The repositories the rule applies to. (required)                                                                                                                                                |
+| `commitAuthorsTeams`  | team[]       | **Only commits of members of some teams**. The rule then holds only while every commit is authored, and every push made, by a member of these teams. Orgs only.                                                   |
+| `slackChannelOnMerge` | string       | **Slack channel on merge**. The id of a Slack channel, such as C0123ABCD, where reviewflow posts once a pull request carrying one of the rule's labels is merged. Invite the reviewflow bot to the channel first. |
 
 ### `autoApproveLabel`
 
 **Auto-approve label**. Type: object, optional.
 
-The review/auto-approve label makes reviewflow approve a pull request of one of these authors on the default branch, only while it is a single signed commit of theirs changing the allowed files alone, package.json files moving devDependencies within their major: whoever can add the label is trusted to request that approval. Without this option, the label approves the pull requests of bots (GitHub Apps, github-actions[bot] excepted, and the bot accounts) without these conditions.
+The review/auto-approve label makes reviewflow approve a pull request of one of these authors on the default branch, only while it is a single signed commit of theirs changing the allowed files alone, package.json files moving devDependencies within their major: whoever can add the label is trusted to request that approval. Without this option, the label approves the pull requests of bots (GitHub Apps, github-actions[bot] excepted, and the bot accounts) without these conditions. reviewflow requests the reviewers of these authors' pull requests only once the checks of their head end without that approval, and withdraws the requests it made once the approval holds again: those made by a person stay.
 
 | Key            | Type      | Description                                                                                                                                      |
 | -------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |

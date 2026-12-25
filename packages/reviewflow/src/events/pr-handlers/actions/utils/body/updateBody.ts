@@ -7,6 +7,7 @@ import type { Options } from "./parseBody.ts";
 import { parseActions, parseOptions } from "./parseBody.ts";
 import type { ActionKeys } from "./prActions.ts";
 import { actionDescriptions } from "./prActions.ts";
+import type { CommentOptionsContext } from "./prOptions.ts";
 import { optionsDescriptions } from "./prOptions.ts";
 
 export const defaultCommentBody = "This will be auto filled by reviewflow.";
@@ -14,7 +15,7 @@ export const defaultCommentBody = "This will be auto filled by reviewflow.";
 const toMarkdownOptions = (
   repositorySettings: RepositorySettings,
   repoLink: string,
-  labelsConfig: AccountLabels["roles"],
+  optionsContext: CommentOptionsContext,
   options: Options,
   defaultOptions: Options,
 ): string => {
@@ -26,7 +27,8 @@ const toMarkdownOptions = (
         description,
         icon: iconValue,
         legacy,
-        shouldAllow,
+        isTurnedOff,
+        getUnavailableReason,
       }) => {
         if (
           legacy &&
@@ -35,17 +37,15 @@ const toMarkdownOptions = (
         ) {
           return null;
         }
-        const labelDescription = labelKey && labelsConfig[labelKey];
-        const isAllowed = shouldAllow ? shouldAllow(repositorySettings) : true;
+        if (isTurnedOff?.(optionsContext)) return null;
+
+        const labelDescription =
+          labelKey && optionsContext.labels.roles[labelKey];
 
         if (labelKey && !labelDescription) {
           // this option is not enabled
           return null;
         }
-
-        const checkboxWithId = `[${
-          options[key] ? "x" : " "
-        }] <!-- reviewflow-${key} -->`;
 
         const labelLink = labelDescription
           ? `[${labelDescription.name}](${repoLink}/labels/${encodeURIComponent(
@@ -54,7 +54,19 @@ const toMarkdownOptions = (
           : "";
         const icon = labelLink || !iconValue ? "" : `${iconValue} `;
 
-        return `- ${checkboxWithId}${isAllowed ? "" : ":warning: "}${icon}${labelLink}${description}${isAllowed ? "" : ` :warning: **Not available due to current configuration. Make sure ${process.env.REVIEWFLOW_NAME} is in required status checks.**`}${
+        const unavailableReason = getUnavailableReason?.(
+          repositorySettings,
+          optionsContext,
+        );
+        if (unavailableReason) {
+          return `- :no_entry_sign: ${icon}${labelLink}Not available: ${unavailableReason}`;
+        }
+
+        const checkboxWithId = `[${
+          options[key] ? "x" : " "
+        }] <!-- reviewflow-${key} -->`;
+
+        return `- ${checkboxWithId}${icon}${labelLink}${description}${
           legacy ? ` (:warning: Legacy Option: ${legacy.legacyMessage})` : ""
         }`;
       },
@@ -154,7 +166,7 @@ const updateOptions = (
 const internalUpdateBodyOptionsAndInfos = (
   repositorySettings: RepositorySettings,
   repoLink: string,
-  labelsConfig: AccountLabels["roles"],
+  optionsContext: CommentOptionsContext,
   body: string,
   options: Options,
   defaultOptions: Options,
@@ -169,16 +181,16 @@ const internalUpdateBodyOptionsAndInfos = (
   return `${infosAndCommitNotesParagraph}### Options:\n${toMarkdownOptions(
     repositorySettings,
     repoLink,
-    labelsConfig,
+    optionsContext,
     options,
     defaultOptions,
-  )}\n### Actions:\n${toMarkdownActions(repoLink, labelsConfig)}`;
+  )}\n### Actions:\n${toMarkdownActions(repoLink, optionsContext.labels.roles)}`;
 };
 
 export const createCommentBody = (
   repositorySettings: RepositorySettings,
   repoLink: string,
-  labelsConfig: AccountLabels["roles"],
+  optionsContext: CommentOptionsContext,
   defaultOptions: Options,
   stepsState?: StepsState,
   infos?: StatusInfo[],
@@ -186,7 +198,7 @@ export const createCommentBody = (
   return internalUpdateBodyOptionsAndInfos(
     repositorySettings,
     repoLink,
-    labelsConfig,
+    optionsContext,
     stepsState ? getProgressReplacement(stepsState) : "",
     defaultOptions,
     defaultOptions,
@@ -197,7 +209,7 @@ export const createCommentBody = (
 export const updateCommentOptions = (
   repositorySettings: RepositorySettings,
   repoLink: string,
-  labelsConfig: AccountLabels["roles"],
+  optionsContext: CommentOptionsContext,
   commentBody: string,
   defaultOptions: Options,
   optionsToUpdate?: Partial<Options>,
@@ -211,7 +223,7 @@ export const updateCommentOptions = (
     commentBody: internalUpdateBodyOptionsAndInfos(
       repositorySettings,
       repoLink,
-      labelsConfig,
+      optionsContext,
       commentBody,
       updatedOptions,
       defaultOptions,

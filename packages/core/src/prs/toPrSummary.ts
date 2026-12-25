@@ -122,7 +122,10 @@ const selectRequestedReviewers = (
       reviewedBefore,
   );
 
-export type PrSummaryWithoutAutoMerge = Omit<PrSummary, "canEnableAutoMerge">;
+export type PrSummaryWithoutAutoMerge = Omit<
+  PrSummary,
+  "autoMergeSkipCi" | "canEnableAutoMerge"
+>;
 
 /** what a pull request shows without its account's labels */
 export const toPrSummaryWithoutAutoMerge = (
@@ -195,10 +198,21 @@ const canEnableAutoMerge = (
   automergeLabelName !== null &&
   !(pr.labels ?? []).some(({ name }) => name === automergeLabelName);
 
+const autoMergeSkipCi = (
+  pr: ReviewflowPr,
+  skipCiLabelName: string | null,
+): PrSummary["autoMergeSkipCi"] => {
+  if (skipCiLabelName === null) return null;
+  return (pr.labels ?? []).some(({ name }) => name === skipCiLabelName)
+    ? "on"
+    : "available";
+};
+
 export const toPrSummary = (
   pr: ReviewflowPr,
-  { automergeLabel, checksAllowedToFail }: PrAccountOptions,
+  { automergeLabel, skipCiLabel, checksAllowedToFail }: PrAccountOptions,
 ): PrSummary => ({
   ...toPrSummaryWithoutAutoMerge(pr, checksAllowedToFail),
   canEnableAutoMerge: canEnableAutoMerge(pr, automergeLabel),
+  autoMergeSkipCi: autoMergeSkipCi(pr, skipCiLabel),
 });

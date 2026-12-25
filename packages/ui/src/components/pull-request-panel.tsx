@@ -55,12 +55,12 @@ import {
   PullRequestPartReading,
 } from "./pull-request-part-notice.tsx";
 import { PullRequestPinnedBar } from "./pull-request-pinned-bar.tsx";
-import { ReadOnlySection } from "./pull-request-read-only-section.tsx";
 import { RepoName } from "./pull-request-repo-name.tsx";
 import { PullRequestReview } from "./pull-request-review.tsx";
 import { Reviewers } from "./pull-request-reviewers.tsx";
 import { ChangeSize, MergeLine } from "./pull-request-status-line.tsx";
 import { PullRequestTimeline } from "./pull-request-timeline.tsx";
+import { TitledSection } from "./pull-request-titled-section.tsx";
 
 /**
  * What the action components take: one edit written through the data source,
@@ -421,9 +421,9 @@ function Assignees({
 
   if (!pullRequest.viewerCanUpdate || candidates === null) {
     return (
-      <ReadOnlySection title="Assignees">
+      <TitledSection title="Assignees">
         <AssigneesSummary pullRequest={pullRequest} />
-      </ReadOnlySection>
+      </TitledSection>
     );
   }
 
@@ -498,7 +498,7 @@ function Labels({ detail, candidates, onEdited }: CandidatesProps): ReactNode {
     );
 
   if (!pullRequest.viewerCanUpdate || candidates === null) {
-    return <ReadOnlySection title="Labels">{summary}</ReadOnlySection>;
+    return <TitledSection title="Labels">{summary}</TitledSection>;
   }
 
   return (

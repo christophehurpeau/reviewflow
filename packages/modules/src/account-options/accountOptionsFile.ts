@@ -20,7 +20,7 @@ import type {
   TitleTicket,
   UserRef,
 } from "./AccountOptions.ts";
-import { defaultAccountOptions } from "./AccountOptions.ts";
+import { defaultAccountOptions, isSlackChannelId } from "./AccountOptions.ts";
 
 /** at the root of the account's sync repository */
 export const ACCOUNT_OPTIONS_FILE_PATH = "reviewflow.json";
@@ -38,6 +38,7 @@ export interface ApproveOnLabelInFile {
   labelNames: string[];
   repositories: RepositoryRefInFile[];
   commitAuthorsTeams?: TeamRefInFile[];
+  slackChannelOnMerge?: string;
 }
 
 /** `reviewflow.json` once parsed, before its entries without an id are resolved */
@@ -134,6 +135,16 @@ const readNonEmptyString = (value: unknown, path: string): string => {
   return value;
 };
 
+const readSlackChannelId = (value: unknown, path: string): string => {
+  const channel = readNonEmptyString(value, path);
+  if (!isSlackChannelId(channel)) {
+    throw new InvalidFileError(
+      `\`${path}\` must be the id of a Slack channel, such as C0123ABCD`,
+    );
+  }
+  return channel;
+};
+
 const readArray = <T>(
   value: unknown,
   path: string,
@@ -203,6 +214,7 @@ const readApproveOnLabelRule = (
     "labelNames",
     "repositories",
     "commitAuthorsTeams",
+    "slackChannelOnMerge",
   ]);
   const approveOnLabel: ApproveOnLabelInFile = {
     labelNames: readArray(
@@ -221,6 +233,12 @@ const readApproveOnLabelRule = (
       object.commitAuthorsTeams,
       `${path}.commitAuthorsTeams`,
       readNamedRef,
+    );
+  }
+  if (object.slackChannelOnMerge !== undefined) {
+    approveOnLabel.slackChannelOnMerge = readSlackChannelId(
+      object.slackChannelOnMerge,
+      `${path}.slackChannelOnMerge`,
     );
   }
   return approveOnLabel;
@@ -637,6 +655,9 @@ const serializeApproveOnLabelRule = (rule: ApproveOnLabel): ApproveOnLabel => {
       ({ id, name }) => ({ id, name }),
     );
   }
+  if (rule.slackChannelOnMerge) {
+    serialized.slackChannelOnMerge = rule.slackChannelOnMerge;
+  }
   return serialized;
 };
 
@@ -897,13 +918,21 @@ export const resolveAccountOptionsFile = (
     }
     if (file.approveOnLabel) {
       options.approveOnLabel = file.approveOnLabel.map(
-        ({ labelNames, repositories, commitAuthorsTeams }) => {
+        ({
+          labelNames,
+          repositories,
+          commitAuthorsTeams,
+          slackChannelOnMerge,
+        }) => {
           const rule: ApproveOnLabel = {
             labelNames,
             repositories: repositories.map(resolveRepository),
           };
           if (commitAuthorsTeams) {
             rule.commitAuthorsTeams = commitAuthorsTeams.map(resolveTeam);
+          }
+          if (slackChannelOnMerge) {
+            rule.slackChannelOnMerge = slackChannelOnMerge;
           }
           return rule;
         },

@@ -4,12 +4,11 @@ import type {
   PullRequestReviewEvent,
 } from "@reviewflow/sdk";
 import { verdictRefusal } from "@reviewflow/sdk";
-import type { Accent, AccentOrNeutral, ButtonState } from "alouette";
+import type { Accent, AccentOrNeutral } from "alouette";
 import {
   ActionButton,
   Button,
   Code,
-  ErrorMessage,
   IconButton,
   MenuItem,
   Modal,
@@ -34,6 +33,7 @@ import {
 } from "./auto-merge-offer.ts";
 import { MenuSplitButton } from "./menu-split-button.tsx";
 import { PullRequestMarkdownInput } from "./pull-request-markdown-input.tsx";
+import { useMenuSplitAction } from "./use-menu-split-action.ts";
 
 export interface PullRequestActionProps {
   detail: PullRequestDetailResponse;
@@ -84,8 +84,6 @@ const quickApproveBlocker = ({
   return null;
 };
 
-const settledDisplayDurationMs = 4000;
-
 interface CommentOnlyReasonProps {
   stateRefusal: string | null;
   headMoved: boolean;
@@ -127,10 +125,6 @@ interface ReviewButtonGroupProps {
   onApprove: () => Promise<void>;
 }
 
-/**
- * The approval's pending, success and failure states show on the main button,
- * since the menu closes on the press.
- */
 function ReviewButtonGroup({
   label,
   accent,
@@ -138,62 +132,27 @@ function ReviewButtonGroup({
   onReview,
   onApprove,
 }: ReviewButtonGroupProps): ReactNode {
-  const [approveState, setApproveState] = useState<ButtonState | undefined>(
-    undefined,
-  );
-  const [approveError, setApproveError] = useState<unknown>(null);
-
-  const settle = (state: ButtonState): void => {
-    setApproveState(state);
-    setTimeout(() => {
-      setApproveState(undefined);
-    }, settledDisplayDurationMs);
-  };
-
-  const approve = (): void => {
-    setApproveError(null);
-    setApproveState("loading");
-    onApprove().then(
-      () => {
-        settle("success");
-      },
-      (error: unknown) => {
-        setApproveError(error);
-        settle("failed");
-      },
-    );
-  };
+  const { status, run } = useMenuSplitAction();
 
   return (
-    <View className="shrink gap-xs">
-      <MenuSplitButton
-        text={label}
-        menuLabel="Review actions"
-        accent={accent}
-        state={approveState}
-        expectedDurationMs={1000}
-        onPress={onReview}
-      >
-        <MenuItem
-          label="Approve now"
-          accent="success"
-          description={approveBlocker ?? undefined}
-          disabled={approveBlocker !== null}
-          onPress={approve}
-        />
-      </MenuSplitButton>
-      {approveError === null ? null : (
-        <ErrorMessage
-          size="sm"
-          dismissIconAriaLabel="Dismiss the error"
-          onDismiss={() => {
-            setApproveError(null);
-          }}
-        >
-          {errorToMessage(approveError)}
-        </ErrorMessage>
-      )}
-    </View>
+    <MenuSplitButton
+      text={label}
+      menuLabel="Review actions"
+      accent={accent}
+      status={status}
+      expectedDurationMs={1000}
+      onPress={onReview}
+    >
+      <MenuItem
+        label="Approve now"
+        accent="success"
+        description={approveBlocker ?? undefined}
+        disabled={approveBlocker !== null}
+        onPress={() => {
+          run(onApprove);
+        }}
+      />
+    </MenuSplitButton>
   );
 }
 

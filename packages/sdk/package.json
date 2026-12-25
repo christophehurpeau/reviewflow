@@ -1,6 +1,6 @@
 {
   "name": "@reviewflow/sdk",
-  "version": "7.16.0",
+  "version": "7.18.0",
   "description": "pull request model shared by the reviewflow app server and its ui: diff and api types, pure utils, the GitHub layer behind an injected transport, and (node only) reading a diff from a local checkout (@reviewflow/sdk/git) and editing a text file in place (@reviewflow/sdk/files)",
   "keywords": [
     "code-review",
@@ -83,8 +83,8 @@
   "devDependencies": {
     "@pob/rollup-esbuild": "12.4.0",
     "@types/node": "24.12.4",
-    "@typescript/native": "npm:typescript@7.0.2",
-    "tsrs": "7.1.0-rc.5",
+    "@typescript/native": "npm:typescript@7.1.2",
+    "tsrs": "7.1.0",
     "typescript": "npm:@typescript/typescript6@6.0.2"
   },
   "browserslist": {

@@ -64,6 +64,7 @@ export interface PrDetailChecks extends PrChecksSummary {
 export interface PrDetail extends Omit<
   PrSummary,
   | "approvedAt"
+  | "autoMergeSkipCi"
   | "canEnableAutoMerge"
   | "checks"
   | "closedAt"

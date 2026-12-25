@@ -3,6 +3,12 @@ import type { Meta, StoryObj } from "@storybook/react-native";
 import { PrRow } from "#/components/pr-row.tsx";
 import { Story } from "#storybook/Story.tsx";
 
+// Inlined, so the stories read nothing from the network.
+const portrait = (color: string): string =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40"><rect width="40" height="40" fill="${color}"/><circle cx="20" cy="15" r="7" fill="#fff"/><circle cx="20" cy="40" r="14" fill="#fff"/></svg>`,
+  )}`;
+
 const basePr: PrSummary = {
   _id: "pr-412",
   orgLogin: "elax",
@@ -23,10 +29,11 @@ const basePr: PrSummary = {
   requestedTeams: [],
   reRequestedReviewers: [],
   assignees: [],
-  creator: { id: 9, login: "frank" },
+  creator: { id: 9, login: "frank", avatarUrl: portrait("#7a3e9d") },
   changes: { changedFiles: 5, additions: 120, deletions: 8, commits: 3 },
   unresolvedThreads: null,
   canEnableAutoMerge: false,
+  autoMergeSkipCi: null,
   openedAt: new Date("2026-01-05T15:04:00Z"),
 };
 
@@ -63,6 +70,9 @@ export const VariantsStory: StoryObj<typeof PrRow> = {
   name: "PrRow Variants",
   render: () => (
     <Story>
+      <Story.Section title="author without a picture">
+        <PrRow pr={buildPr({ creator: { id: 9, login: "frank" } })} />
+      </Story.Section>
       <Story.Section title="nothing to report">
         <PrRow
           pr={buildPr({

@@ -37,7 +37,10 @@ interface PrBucketsProps {
   /** must reject on failure: the row's button renders the message itself */
   onStartReview: (pr: PrSummary) => Promise<void>;
   /** must reject on failure: the row's button renders the message itself */
-  onEnableAutoMerge: (pr: PrSummary) => Promise<void>;
+  onEnableAutoMerge: (
+    pr: PrSummary,
+    options: { withSkipCi: boolean },
+  ) => Promise<void>;
 }
 
 /**
@@ -71,7 +74,10 @@ export function PrBuckets({
     pr.canEnableAutoMerge &&
     currentUserLogin !== undefined &&
     pr.creator?.login === currentUserLogin ? (
-      <EnableAutoMergeButton onEnableAutoMerge={() => onEnableAutoMerge(pr)} />
+      <EnableAutoMergeButton
+        skipCi={pr.autoMergeSkipCi}
+        onEnableAutoMerge={(options) => onEnableAutoMerge(pr, options)}
+      />
     ) : null;
 
   const entriesOf = (bucket: PrBucket): PrBucketEntry[] =>

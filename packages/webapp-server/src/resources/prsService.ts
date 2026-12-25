@@ -6,6 +6,7 @@ import {
   readPrAccountsOptions,
   reviewedWithReviewer,
   reviewsAfterRequestingAgain,
+  skipCiCommitMessage,
   toPrSummary,
 } from "@reviewflow/core";
 import type {
@@ -14,6 +15,7 @@ import type {
   PrBucketAccount,
 } from "@reviewflow/core";
 import type {
+  EnableAutoMergeParams,
   PrHeading,
   PrsService,
   StartReviewResult,
@@ -142,9 +144,26 @@ const startReviewForUser = async (
   return { prUrl };
 };
 
+const readSkipCiLabel = async (
+  mongoStores: MongoStores,
+  accountId: number,
+): Promise<string> => {
+  const { skipCiLabel } = prAccountOptionsOf(
+    await readPrAccountsOptions(mongoStores, [accountId]),
+    accountId,
+  );
+  if (skipCiLabel === null) {
+    throw new ResourcesServerError(
+      "BAD_REQUEST",
+      "This account has no skip-ci label",
+    );
+  }
+  return skipCiLabel;
+};
+
 const enableAutoMergeForUser = async (
   mongoStores: MongoStores,
-  prId: string,
+  { prId, withSkipCi }: EnableAutoMergeParams,
   loggedInUser: AuthenticatedWsUser,
 ): Promise<void> => {
   const pr = await mongoStores.prs.findByKey(prId);
@@ -171,7 +190,23 @@ const enableAutoMergeForUser = async (
     );
   }
 
-  await enableAutoMergeAsUser(user.accessToken, pr, pr.autoMergeCommitMessage);
+  if (!withSkipCi) {
+    await enableAutoMergeAsUser(
+      user.accessToken,
+      pr,
+      pr.autoMergeCommitMessage,
+    );
+    return;
+  }
+
+  const skipCiLabel = await readSkipCiLabel(mongoStores, pr.account.id);
+  const hasLabel = (pr.labels ?? []).some(({ name }) => name === skipCiLabel);
+  await enableAutoMergeAsUser(
+    user.accessToken,
+    pr,
+    skipCiCommitMessage(pr.autoMergeCommitMessage, pr.pr.number),
+    hasLabel ? undefined : skipCiLabel,
+  );
 };
 
 interface MyPrsScope {
@@ -271,9 +306,9 @@ export const createPrsService = (
         inFlightStartReviews.set(key, started);
         return started;
       },
-      enableAutoMerge: async ({ prId }, loggedInUser) => {
+      enableAutoMerge: async (params, loggedInUser) => {
         const user = requireAuthenticatedUser(loggedInUser);
-        await enableAutoMergeForUser(mongoStores, prId, user);
+        await enableAutoMergeForUser(mongoStores, params, user);
       },
     },
   };

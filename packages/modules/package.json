@@ -1,6 +1,6 @@
 {
   "name": "@reviewflow/modules",
-  "version": "7.16.0",
+  "version": "7.18.0",
   "private": true,
   "description": "shared types and service contracts between the reviewflow server and the webapp",
   "homepage": "https://github.com/christophehurpeau/reviewflow",
@@ -48,9 +48,9 @@
   },
   "devDependencies": {
     "@pob/rollup-esbuild": "12.4.0",
-    "@typescript/native": "npm:typescript@7.0.2",
+    "@typescript/native": "npm:typescript@7.1.2",
     "ajv": "8.20.0",
-    "tsrs": "7.1.0-rc.5",
+    "tsrs": "7.1.0",
     "typescript": "npm:@typescript/typescript6@6.0.2"
   },
   "browserslist": {

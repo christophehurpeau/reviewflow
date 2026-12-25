@@ -200,6 +200,7 @@ describe("resolveAccountOptionsInput", () => {
             labelNames: ["risk: low"],
             repositories: [{ id: 1, name: "aquastats" }],
             commitAuthorsTeams: [{ id: 2, name: "devs" }],
+            slackChannelOnMerge: "C0123ABCD",
           },
         ],
       }),
@@ -218,6 +219,7 @@ describe("resolveAccountOptionsInput", () => {
           labelNames: ["risk: low"],
           repositories: [{ id: 1, name: "aquastats" }],
           commitAuthorsTeams: [{ id: 2, name: "devs" }],
+          slackChannelOnMerge: "C0123ABCD",
         },
       ],
     });

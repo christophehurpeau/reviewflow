@@ -1,16 +1,24 @@
 import { execFile } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
-import { lstat, readdir } from "node:fs/promises";
+import { lstat, readdir, unlink } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { pid } from "node:process";
 import { promisify } from "node:util";
 import type {
   LocalOnlyIgnored,
   ProcessInside,
+  UncommittedFile,
   WorktreeRemovalResult,
   WorktreeRemovalStatus,
 } from "../checkout/worktreeRemoval.ts";
-import { worktreeRemovalRefusal } from "../checkout/worktreeRemoval.ts";
+import {
+  areFilesApproved,
+  dirtyRefusal,
+  uncommittedFilesChangedRefusal,
+  uncommittedFilesLimit,
+  withDiscardedFiles,
+  worktreeRemovalRefusal,
+} from "../checkout/worktreeRemoval.ts";
 import { parseWorktreeList } from "./checkoutBranches.ts";
 import { git, gitOrNull } from "./run.ts";
 
@@ -71,6 +79,79 @@ const countChanges = async (
   const lines = porcelain.split("\n").filter((line) => line.trim() !== "");
   const untracked = lines.filter((line) => line.startsWith("??")).length;
   return { modified: lines.length - untracked, untracked };
+};
+
+const byPath = (a: { path: string }, b: { path: string }): number =>
+  a.path.localeCompare(b.path);
+
+/** The fields before the path in a `--porcelain=v2` entry: `1` is a change, `u` a conflict. */
+const trackedEntry = /^(?:1(?: \S+){7}|u(?: \S+){9}) /;
+
+/**
+ * What git's own index compares to tell a file was written, without reading it.
+ * `missing` for a deleted one; null for a directory.
+ */
+const readFileStamp = async (path: string): Promise<string | null> => {
+  const stats = await lstat(path, { bigint: true }).catch(() => null);
+  if (stats === null) return "missing";
+  if (stats.isDirectory()) return null;
+  return [stats.ino, stats.size, stats.mtimeNs, stats.ctimeNs].join(":");
+};
+
+/**
+ * `--no-renames` so a rename is a deletion and an addition, each a file of its
+ * own to discard. The git fields are part of the fingerprint: they hold the
+ * index entry, where a staged version may exist nowhere else.
+ */
+const listUncommittedFiles = async (
+  worktree: string,
+): Promise<WorktreeRemovalStatus["uncommittedFiles"]> => {
+  // null as well when the list outgrows the output buffer
+  const porcelain = await gitOrNull(worktree, [
+    "status",
+    "--porcelain=v2",
+    "-z",
+    "--no-renames",
+    "--untracked-files=all",
+  ]);
+  if (porcelain === null) return null;
+  const entries = porcelain.split("\0").filter((entry) => entry !== "");
+  if (entries.length >= uncommittedFilesLimit) return null;
+  const files = await Promise.all(
+    entries.map(async (entry): Promise<UncommittedFile | null> => {
+      const untracked = entry.startsWith("? ");
+      const fields = untracked ? "? " : trackedEntry.exec(entry)?.[0];
+      if (fields === undefined) return null;
+      const path = entry.slice(fields.length);
+      const stamp = await readFileStamp(join(worktree, path));
+      if (stamp === null) return null;
+      return {
+        path,
+        kind: untracked ? "untracked" : "modified",
+        fingerprint: `${fields}${stamp}`,
+      };
+    }),
+  );
+  const listed = files.filter((file) => file !== null);
+  return listed.length === files.length ? listed.toSorted(byPath) : null;
+};
+
+/** The files are only listed when the counts leave something to approve one by one. */
+const readChanges = async (
+  worktree: string,
+): Promise<
+  Pick<WorktreeRemovalStatus, "modified" | "uncommittedFiles" | "untracked">
+> => {
+  const changes = await countChanges(worktree);
+  const count = changes.modified + changes.untracked;
+  if (count === 0) return { ...changes, uncommittedFiles: [] };
+  return {
+    ...changes,
+    uncommittedFiles:
+      count >= uncommittedFilesLimit
+        ? null
+        : await listUncommittedFiles(worktree),
+  };
 };
 
 const hasCommit = async (worktree: string, sha: string): Promise<boolean> =>
@@ -416,9 +497,6 @@ const describeIgnoredDirectory = async (
   return [...directory, ...regenerable.map(toRegenerable)];
 };
 
-const byPath = (a: LocalOnlyIgnored, b: LocalOnlyIgnored): number =>
-  a.path.localeCompare(b.path);
-
 /**
  * Compared by existence, not content: git collapses an ignored directory to one
  * entry, and walking a `node_modules` to compare it is not a read to make on
@@ -493,9 +571,15 @@ export const readWorktreeRemovalStatus = async ({
     readGitDirectory(worktree, "--git-dir"),
     readGitDirectory(worktree, "--git-common-dir"),
   ]);
-  const [branch, changes, unpushedCommits, lock, ignored] = await Promise.all([
+  const [
+    branch,
+    { uncommittedFiles, ...changes },
+    unpushedCommits,
+    lock,
+    ignored,
+  ] = await Promise.all([
     readBranch(worktree),
-    countChanges(worktree),
+    readChanges(worktree),
     readPullRequestHeads(worktree, pullRequestHeads).then(async (heads) =>
       countUnpushedCommits(worktree, [...keptShas, ...heads]),
     ),
@@ -509,6 +593,7 @@ export const readWorktreeRemovalStatus = async ({
     main: gitDirectory === commonDirectory,
     branch,
     ...changes,
+    uncommittedFiles,
     unpushedCommits,
     lock,
     processesInside,
@@ -523,11 +608,18 @@ export interface WorktreeRemovalPlan {
   commonDirectory: string;
   /** null when not asked for, or on a detached HEAD */
   branch: string | null;
+  /** the uncommitted files to discard first: all of them, each approved */
+  discardFiles: UncommittedFile[];
 }
 
 export interface PrepareWorktreeRemovalParams extends ReadWorktreeRemovalStatusParams {
   /** run `git branch -d` on its branch after the removal */
   deleteBranch: boolean;
+  /**
+   * The uncommitted files the reader approved losing, as the status listed
+   * them. They lift the dirty refusal only when they are all of them, unchanged.
+   */
+  discardFiles?: UncommittedFile[];
 }
 
 /**
@@ -538,11 +630,19 @@ export interface PrepareWorktreeRemovalParams extends ReadWorktreeRemovalStatusP
  */
 export const prepareWorktreeRemoval = async ({
   deleteBranch,
+  discardFiles = [],
   ...params
 }: PrepareWorktreeRemovalParams): Promise<WorktreeRemovalPlan> => {
   const status = await readWorktreeRemovalStatus(params);
-  const refusal = worktreeRemovalRefusal(status);
-  if (refusal !== null) throw new Error(refusal);
+  const afterDiscard = withDiscardedFiles(status, discardFiles);
+  const refusal = worktreeRemovalRefusal(afterDiscard);
+  if (refusal !== null) {
+    throw new Error(
+      discardFiles.length > 0 && refusal === dirtyRefusal(afterDiscard)
+        ? uncommittedFilesChangedRefusal
+        : refusal,
+    );
+  }
   return {
     path: status.path,
     commonDirectory: await readGitDirectory(
@@ -550,7 +650,45 @@ export const prepareWorktreeRemoval = async ({
       "--git-common-dir",
     ),
     branch: deleteBranch ? status.branch : null,
+    discardFiles: status.uncommittedFiles ?? [],
   };
+};
+
+/**
+ * Lists the files again right before deleting, and acts on that list: a path
+ * comes from git, never from a request, and a file written since the approval
+ * stops everything. Untracked files go first, since one may stand where a
+ * tracked directory has to come back.
+ */
+const discardUncommittedFiles = async (
+  worktree: string,
+  approved: UncommittedFile[],
+): Promise<void> => {
+  const files = await listUncommittedFiles(worktree);
+  if (files === null || !areFilesApproved(files, approved)) {
+    throw new Error(uncommittedFilesChangedRefusal);
+  }
+  const pathsOf = (kind: UncommittedFile["kind"]): string[] =>
+    files.filter((file) => file.kind === kind).map(({ path }) => path);
+  await Promise.all(
+    pathsOf("untracked").map(async (path) => unlink(join(worktree, path))),
+  );
+  const modified = pathsOf("modified");
+  if (modified.length === 0) return;
+  // literal: a path is a file's name, whatever glob characters it holds
+  await git(
+    worktree,
+    [
+      "--literal-pathspecs",
+      "restore",
+      "--source=HEAD",
+      "--staged",
+      "--worktree",
+      "--",
+      ...modified,
+    ],
+    { uninterruptible: true },
+  );
 };
 
 const messageOf = (error: unknown): string =>
@@ -563,12 +701,21 @@ const messageOf = (error: unknown): string =>
  * a worktree git then refuses as dirty, so neither a client leaving nor a
  * signal to this process stops it. A refused branch deletion is reported in
  * the result; the removal stands. A refused removal throws git's reason.
+ *
+ * The plan's approved files are discarded first, which is what lets git take
+ * the worktree without `--force`: a file written after that is one nobody
+ * approved, and git still refuses it. The discarded ones are then gone although
+ * the worktree stays.
  */
 export const completeWorktreeRemoval = async ({
   path,
   commonDirectory,
   branch,
+  discardFiles,
 }: WorktreeRemovalPlan): Promise<WorktreeRemovalResult> => {
+  if (discardFiles.length > 0) {
+    await discardUncommittedFiles(path, discardFiles);
+  }
   await git(commonDirectory, ["worktree", "remove", path], {
     uninterruptible: true,
   });

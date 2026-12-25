@@ -115,7 +115,7 @@ export default function reopened(app: Probot, appContext: AppContext): void {
       ): string => {
         const ownerPart = slackUtils.createOwnerPart(repoContext, pullRequest, {
           ...createOwnerPartOptions,
-          isSender: context.payload.sender.login === owner!.login,
+          isSender: context.payload.sender.id === owner!.id,
         });
 
         return `:recycle: ${senderMention} reopened ${ownerPart} ${prLink}\n> ${slackUtils.escapeText(pullRequest.title)}`;

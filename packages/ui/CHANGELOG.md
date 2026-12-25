@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.18.0](https://github.com/christophehurpeau/reviewflow/compare/v7.17.0...v7.18.0) (2026-12-23)
+
+### Features
+
+* **app:** merge a blocked pull request as an admin
+* **app:** pick reviewers from a filterable panel, with avatars
+* **deps:** update alouette to 26.4.0
+* discard approved uncommitted files when removing a worktree
+* pick skip-ci when enabling auto-merge from the app and the webapp
+* show the author's avatar in the pull request lists
+
+Version bump for dependency: @reviewflow/sdk
+
+
+## [7.17.0](https://github.com/christophehurpeau/reviewflow/compare/v7.16.1...v7.17.0) (2026-12-21)
+
+### Features
+
+* **ui:** show the title, size, labels and description in the side card
+
 ## [7.16.0](https://github.com/christophehurpeau/reviewflow/compare/v7.15.0...v7.16.0) (2026-12-20)
 
 ### Features

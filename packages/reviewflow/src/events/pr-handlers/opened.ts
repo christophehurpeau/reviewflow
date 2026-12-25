@@ -6,6 +6,7 @@ import { autoAddReviewers } from "./actions/autoAddReviewers.ts";
 import { autoAssignPRToCreator } from "./actions/autoAssignPRToCreator.ts";
 import { editOpenedPR } from "./actions/editOpenedPR.ts";
 import { mergeOrEnableGithubAutoMerge } from "./actions/enableGithubAutoMerge.ts";
+import { checkIsAutoApproveLabelPullRequest } from "./actions/syncAutoApprovalReviewRequests.ts";
 import { updateReviewStatus } from "./actions/updateReviewStatus.ts";
 import { updateStatusCheckFromStepsState } from "./actions/updateStatusCheckFromStepsState.ts";
 // import { defaultCommentBody } from './actions/utils/body/updateBody';
@@ -57,6 +58,7 @@ export default function opened(app: Probot, appContext: AppContext): void {
         !isFromBot && autoAssignPRToCreator(pullRequest, context, repoContext),
         !pullRequest.draft &&
           (!isFromBot || !hasLabelInPR(pullRequestLabels, autoApproveLabel)) &&
+          !checkIsAutoApproveLabelPullRequest(repoContext, pullRequest) &&
           autoAddReviewers(pullRequest, context, repoContext),
 
         getChecksAndStatusesForPullRequest(context, pullRequest) // get required (pending) statuses or checks

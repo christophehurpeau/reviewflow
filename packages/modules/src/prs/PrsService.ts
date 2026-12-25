@@ -35,6 +35,11 @@ export interface StartReviewResult {
 
 export interface EnableAutoMergeParams {
   prId: string;
+  /**
+   * Adds the account's skip-ci label to the pull request first, then enables
+   * the auto-merge with `[skip ci]` in the commit message.
+   */
+  withSkipCi: boolean;
 }
 
 export interface PrsService {

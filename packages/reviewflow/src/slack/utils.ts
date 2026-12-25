@@ -101,7 +101,7 @@ export const createOwnerPart = (
   { isOwner, isAssigned, isSender }: CreateOwnerPartOptions,
 ): string => {
   if (isOwner) return "your PR";
-  if (isSender) return "his/her PR";
+  if (isSender) return "their own PR";
 
   const owner = pullRequest.user;
   const ownerMention = !owner

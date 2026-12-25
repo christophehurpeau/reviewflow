@@ -23,6 +23,7 @@ import { Fragment } from "react";
 import type { ReactNode } from "react";
 import type { GestureResponderEvent } from "react-native";
 import { linkInRow } from "../components/link-in-row.ts";
+import { PersonAvatar } from "../components/pull-request-conversation-person.tsx";
 import { isSafeUrl } from "../markdown-github/safe-url.ts";
 import { errorToMessage } from "../services/errorToMessage.ts";
 
@@ -42,6 +43,8 @@ const metaSeparator = <PullRequestMetaSeparator />;
 export interface PullRequestRowFrameProps {
   ariaLabel: string;
   onPress: () => void;
+  /** leads the row, e.g. the author's */
+  avatar?: ReactNode;
   /** the meta line's items, joined with `PullRequestMetaSeparator` */
   meta: ReactNode;
   title: string;
@@ -54,12 +57,13 @@ export interface PullRequestRowFrameProps {
 }
 
 /**
- * The layout every pull request row shares, whatever its source: a meta line,
- * the title, then what the source adds.
+ * The layout every pull request row shares, whatever its source: an avatar, and
+ * beside it a meta line, the title, then what the source adds.
  */
 export function PullRequestRowFrame({
   ariaLabel,
   onPress,
+  avatar,
   meta,
   title,
   titleAside,
@@ -74,13 +78,16 @@ export function PullRequestRowFrame({
       actions={actions}
       onPress={onPress}
     >
-      <View className="min-w-0 gap-xxs">
-        <View className="flex-row flex-wrap items-center gap-xs">{meta}</View>
-        <View className="flex-row flex-wrap items-baseline gap-xs">
-          <Text className="font-body-bold">{title}</Text>
-          {titleAside}
+      <View className="min-w-0 flex-row items-start gap-sm">
+        {avatar}
+        <View className="min-w-0 flex-1 gap-xxs">
+          <View className="flex-row flex-wrap items-center gap-xs">{meta}</View>
+          <View className="flex-row flex-wrap items-baseline gap-xs">
+            <Text className="font-body-bold">{title}</Text>
+            {titleAside}
+          </View>
+          {children}
         </View>
-        {children}
       </View>
     </PressableListItem>
   );
@@ -243,6 +250,15 @@ export function PullRequestRow({
   return (
     <PullRequestRowFrame
       ariaLabel={`Open ${pr.ownerRepo}#${String(pr.number)} ${pr.title}`}
+      avatar={
+        <PersonAvatar
+          person={
+            pr.author === null
+              ? null
+              : { login: pr.author, avatarUrl: pr.authorAvatarUrl }
+          }
+        />
+      }
       meta={<MetaLine pr={pr} />}
       title={pr.title}
       titleAside={

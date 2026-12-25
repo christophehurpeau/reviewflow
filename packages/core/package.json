@@ -1,6 +1,6 @@
 {
   "name": "@reviewflow/core",
-  "version": "7.16.1",
+  "version": "7.18.0",
   "private": true,
   "description": "mongo stores, models and account configs shared by the reviewflow servers",
   "homepage": "https://github.com/christophehurpeau/reviewflow",
@@ -44,7 +44,7 @@
   },
   "dependencies": {
     "@reviewflow/modules": "workspace:*",
-    "@sentry/node": "11.24.0",
+    "@sentry/node": "11.28.0",
     "emoji-regex": "11.0.0",
     "gemoji": "8.1.0",
     "liwi-mongo": "15.3.0",
@@ -59,10 +59,10 @@
     "@pob/rollup-esbuild": "12.4.0",
     "@slack/web-api": "8.8.0",
     "@types/node": "24.12.4",
-    "@typescript/native": "npm:typescript@7.0.2",
-    "tsrs": "7.1.0-rc.5",
+    "@typescript/native": "npm:typescript@7.1.2",
+    "tsrs": "7.1.0",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "vite": "8.4.4"
+    "vite": "8.4.5"
   },
   "engines": {
     "node": "^24.22.1 || >=26.13.0"

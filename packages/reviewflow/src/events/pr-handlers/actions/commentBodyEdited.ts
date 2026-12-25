@@ -20,6 +20,7 @@ import { updatePrCommentBodyIfNeeded } from "./updatePrCommentBody.ts";
 import { updateReviewStatus } from "./updateReviewStatus.ts";
 import { updateStatusCheckFromStepsState } from "./updateStatusCheckFromStepsState.ts";
 import { calcDefaultOptions } from "./utils/body/prOptions.ts";
+import { readCommentOptionsContext } from "./utils/body/readCommentOptionsContext.ts";
 import { updateCommentOptions } from "./utils/body/updateBody.ts";
 import { getSquashCoAuthors } from "./utils/commitCoAuthors.ts";
 import { getStateChecksLabelsToSync } from "./utils/labels/getStateChecksLabelsToSync.ts";
@@ -45,7 +46,7 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
   const { commentBody, options, actions } = updateCommentOptions(
     repoContext.settings,
     context.payload.repository.html_url,
-    repoContext.options.labels.roles,
+    await readCommentOptionsContext(repoContext, pullRequest),
     reviewflowPrContext.commentBody,
     calcDefaultOptions(repoContext, pullRequest.labels),
   );

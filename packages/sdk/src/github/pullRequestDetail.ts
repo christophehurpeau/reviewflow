@@ -1,5 +1,6 @@
 import type {
   PullRequestAutoMerge,
+  PullRequestCandidate,
   PullRequestCandidatesResponse,
   PullRequestCheck,
   PullRequestChecksResponse,
@@ -29,6 +30,7 @@ import type {
   PullRequestRequestedReviewer,
   PullRequestReview,
   PullRequestReviewState,
+  PullRequestTeam,
   PullRequestTimelineItem,
   PullRequestTimelineResponse,
   PullRequestViewerLastReview,
@@ -36,6 +38,8 @@ import type {
 import type { PrReviewDecision } from "../types/entities.ts";
 import { imageProxiesOf, mergeImageProxies } from "./imageProxies.ts";
 import { checkOutcomes, splitOwnerRepo } from "./prQuery.ts";
+import type { GhMergeProtections } from "./rulesetBypass.ts";
+import { canBypassRulesets, rulesetsHoldingMerge } from "./rulesetBypass.ts";
 import type { GitHubTransport } from "./transport.ts";
 
 const timelineItemTypes = [
@@ -122,6 +126,7 @@ export const pullRequestDetailQuery = pullRequestQuery({
       baseRefName
       headRefOid
       baseRefOid
+      baseRef { branchProtectionRule { id } rules(first: 50) { nodes { type repositoryRuleset { databaseId enforcement } } } }
       createdAt
       updatedAt
       lastEditedAt
@@ -135,6 +140,7 @@ export const pullRequestDetailQuery = pullRequestQuery({
       viewerCanApplySuggestion
       viewerCanEnableAutoMerge
       viewerCanDisableAutoMerge
+      viewerCanMergeAsAdmin
       autoMergeRequest { enabledAt enabledBy { login } mergeMethod }
       mergeCommitHeadline: viewerMergeHeadlineText(mergeType: MERGE)
       mergeCommitBody: viewerMergeBodyText(mergeType: MERGE)
@@ -151,7 +157,7 @@ export const pullRequestDetailQuery = pullRequestQuery({
             ... on User { login avatarUrl }
             ... on Bot { login avatarUrl }
             ... on Mannequin { login avatarUrl }
-            ... on Team { slug name }
+            ... on Team { slug name avatarUrl }
           }
         }
       }
@@ -303,7 +309,12 @@ type GhRequestedReviewer =
       login: string;
       avatarUrl: string | null;
     }
-  | { __typename: "Team"; slug: string; name: string };
+  | {
+      __typename: "Team";
+      slug: string;
+      name: string;
+      avatarUrl: string | null;
+    };
 
 type GhCheckContext =
   | {
@@ -469,6 +480,7 @@ export interface GhPullRequestDetail extends GhReactable {
   baseRefName: string;
   headRefOid: string;
   baseRefOid: string;
+  baseRef: GhMergeProtections["baseRef"];
   createdAt: string;
   updatedAt: string;
   lastEditedAt: string | null;
@@ -482,6 +494,7 @@ export interface GhPullRequestDetail extends GhReactable {
   viewerCanApplySuggestion: boolean;
   viewerCanEnableAutoMerge: boolean;
   viewerCanDisableAutoMerge: boolean;
+  viewerCanMergeAsAdmin: boolean;
   autoMergeRequest: {
     enabledAt: string | null;
     enabledBy: { login: string } | null;
@@ -655,7 +668,12 @@ const toReviewer = (
   reviewer: GhRequestedReviewer,
 ): PullRequestRequestedReviewer =>
   reviewer.__typename === "Team"
-    ? { kind: "team", slug: reviewer.slug, name: reviewer.name }
+    ? {
+        kind: "team",
+        slug: reviewer.slug,
+        name: reviewer.name,
+        avatarUrl: reviewer.avatarUrl,
+      }
     : {
         kind: "user",
         login: reviewer.login,
@@ -1118,6 +1136,7 @@ const toDetail = (
   autoMerge: toAutoMerge(pullRequest),
   viewerCanEnableAutoMerge: pullRequest.viewerCanEnableAutoMerge,
   viewerCanDisableAutoMerge: pullRequest.viewerCanDisableAutoMerge,
+  viewerCanMergeAsAdmin: pullRequest.viewerCanMergeAsAdmin,
   reviewDecision: toReviewDecision(pullRequest.reviewDecision),
   labels: present(pullRequest.labels?.nodes).map(toLabel),
   assignees: present(pullRequest.assignees?.nodes).map(toPerson),
@@ -1144,7 +1163,7 @@ export const pullRequestCandidatesQuery = `query PullRequestCandidates($owner: S
   repositoryOwner(login: $owner) {
     ... on Organization {
       teams(first: 100, orderBy: { field: NAME, direction: ASC }) {
-        nodes { slug name }
+        nodes { slug name avatarUrl }
       }
     }
   }
@@ -1152,48 +1171,58 @@ export const pullRequestCandidatesQuery = `query PullRequestCandidates($owner: S
     labels(first: 100, orderBy: { field: NAME, direction: ASC }) {
       nodes { name color description }
     }
-    assignableUsers(first: 100) { nodes { login avatarUrl } }
+    assignableUsers(first: 100) { nodes { login name avatarUrl } }
     pullRequest(number: $number) {
       author { login }
-      suggestedReviewers { reviewer { login avatarUrl } }
+      suggestedReviewers { reviewer { login name avatarUrl } }
     }
   }
 }`;
 
+interface GhCandidate extends GhActor {
+  name: string | null;
+}
+
 interface GhCandidatesPullRequest {
   author: { login: string } | null;
-  suggestedReviewers: ({ reviewer: GhActor | null } | null)[] | null;
+  suggestedReviewers: ({ reviewer: GhCandidate | null } | null)[] | null;
 }
 
 export interface PullRequestCandidatesData {
   /** `teams` only on an organisation: a user has none */
   repositoryOwner?: {
-    teams?: { nodes: ({ slug: string; name: string } | null)[] | null } | null;
+    teams?: { nodes: (PullRequestTeam | null)[] | null } | null;
   } | null;
   repository: {
     labels: { nodes: (GhLabel | null)[] | null } | null;
-    assignableUsers: { nodes: (GhActor | null)[] | null } | null;
+    assignableUsers: { nodes: (GhCandidate | null)[] | null } | null;
     pullRequest: GhCandidatesPullRequest | null;
   } | null;
 }
 
+const toCandidate = (candidate: GhCandidate): PullRequestCandidate => ({
+  ...toPerson(candidate),
+  // a profile whose name was cleared answers an empty one
+  name: nonEmpty(candidate.name),
+});
+
 /** Never the author, never anyone twice: GitHub refuses the author's review. */
 const reviewerCandidates = (
   pullRequest: GhCandidatesPullRequest,
-  assignable: GhActor[],
-): { suggested: PullRequestPerson[]; others: PullRequestPerson[] } => {
+  assignable: GhCandidate[],
+): { suggested: PullRequestCandidate[]; others: PullRequestCandidate[] } => {
   const author = pullRequest.author?.login;
   const seen = new Set<string>();
-  const unseen = (actors: GhActor[]): PullRequestPerson[] =>
-    actors.flatMap((actor) => {
-      if (actor.login === author || seen.has(actor.login)) return [];
-      seen.add(actor.login);
-      return [toPerson(actor)];
+  const unseen = (people: GhCandidate[]): PullRequestCandidate[] =>
+    people.flatMap((person) => {
+      if (person.login === author || seen.has(person.login)) return [];
+      seen.add(person.login);
+      return [toCandidate(person)];
     });
   const suggested = unseen(
     present(pullRequest.suggestedReviewers)
       .map(({ reviewer }) => reviewer)
-      .filter((reviewer): reviewer is GhActor => reviewer !== null),
+      .filter((reviewer) => reviewer !== null),
   );
   const others = unseen(
     assignable.toSorted((a, b) => a.login.localeCompare(b.login)),
@@ -1316,14 +1345,40 @@ const readGitHub = async <GhPart, Response>(
   });
 };
 
+const readPullRequestDetail = async (
+  transport: GitHubTransport,
+  ref: PullRequestRef,
+): Promise<PullRequestDetailResponse> => {
+  const { detail, rulesetIds } = await readGitHub(
+    transport,
+    ref,
+    pullRequestDetailQuery,
+    (params: PartParseParams<GhPullRequestDetail>) => ({
+      detail: parsePullRequestDetail(params),
+      rulesetIds: rulesetsHoldingMerge(readPart(params).pullRequest),
+    }),
+  );
+  const split = splitOwnerRepo(ref.ownerRepo);
+  if (
+    split === null ||
+    rulesetIds.length === 0 ||
+    !(await canBypassRulesets(transport, split, rulesetIds))
+  ) {
+    return detail;
+  }
+  return {
+    ...detail,
+    pullRequest: { ...detail.pullRequest, viewerCanMergeAsAdmin: true },
+  };
+};
+
 const partReaders: {
   [Part in PullRequestPart]: (
     transport: GitHubTransport,
     ref: PullRequestRef,
   ) => Promise<PullRequestPartResponse<Part>>;
 } = {
-  detail: (transport, ref) =>
-    readGitHub(transport, ref, pullRequestDetailQuery, parsePullRequestDetail),
+  detail: readPullRequestDetail,
   checks: (transport, ref) =>
     readGitHub(transport, ref, pullRequestChecksQuery, parsePullRequestChecks),
   timeline: (transport, ref) =>
@@ -1375,11 +1430,11 @@ export const parsePullRequestCandidates = ({
     suggestedReviewers: reviewers.suggested,
     reviewerCandidates: reviewers.others,
     teamCandidates: present(data?.repositoryOwner?.teams?.nodes).map(
-      ({ slug, name }) => ({ slug, name }),
+      ({ slug, name, avatarUrl }) => ({ slug, name, avatarUrl }),
     ),
     assigneeCandidates: assignable
       .toSorted((a, b) => a.login.localeCompare(b.login))
-      .map(toPerson),
+      .map(toCandidate),
     errors,
   };
 };

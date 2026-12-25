@@ -33,6 +33,7 @@ const pr = (overrides: Partial<PrSummary> = {}): PrSummary => ({
   creator: { id: 1, login: "ada" },
   unresolvedThreads: null,
   canEnableAutoMerge: false,
+  autoMergeSkipCi: null,
   ...overrides,
 });
 

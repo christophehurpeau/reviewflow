@@ -87,7 +87,7 @@ export const createAccountOptionsDocs = (
     },
     autoApproveLabel: {
       title: "Auto-approve label",
-      description: `The review/auto-approve label makes ${reviewflowName} approve a pull request of one of these authors on the default branch, only while it is a single signed commit of theirs changing the allowed files alone, package.json files moving devDependencies within their major: whoever can add the label is trusted to request that approval. Without this option, the label approves the pull requests of bots (GitHub Apps, github-actions[bot] excepted, and the bot accounts) without these conditions.`,
+      description: `The review/auto-approve label makes ${reviewflowName} approve a pull request of one of these authors on the default branch, only while it is a single signed commit of theirs changing the allowed files alone, package.json files moving devDependencies within their major: whoever can add the label is trusted to request that approval. Without this option, the label approves the pull requests of bots (GitHub Apps, github-actions[bot] excepted, and the bot accounts) without these conditions. ${reviewflowName} requests the reviewers of these authors' pull requests only once the checks of their head end without that approval, and withdraws the requests it made once the approval holds again: those made by a person stay.`,
     },
     labels: {
       title: "Labels",
@@ -193,6 +193,10 @@ export const createAccountOptionsDocs = (
       description:
         "The rule then holds only while every commit is authored, and every push made, by a member of these teams.",
       inFile: "Orgs only.",
+    },
+    slackChannelOnMerge: {
+      title: "Slack channel on merge",
+      description: `The id of a Slack channel, such as C0123ABCD, where ${reviewflowName} posts once a pull request carrying one of the rule's labels is merged. Invite the ${reviewflowName} bot to the channel first.`,
     },
   },
   autoApproveLabel: {

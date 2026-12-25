@@ -111,7 +111,7 @@ export default function convertedToDraft(
       ): string => {
         const ownerPart = toOwner
           ? "your PR"
-          : `${sender.id === owner!.id ? "his" : `${ownerMention}'s`} PR${
+          : `${sender.id === owner!.id ? "their own" : `${ownerMention}'s`} PR${
               isAssignedTo ? " you're assigned to" : ""
             }`;
 

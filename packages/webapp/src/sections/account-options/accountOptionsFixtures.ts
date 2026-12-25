@@ -59,6 +59,7 @@ export const allOrgOptions: AccountOptions = {
         { id: 2, name: "webapp" },
       ],
       commitAuthorsTeams: [{ id: 11, name: "devs" }],
+      slackChannelOnMerge: "C0123ABCD",
     },
     {
       labelNames: ["risk: low", "infra"],

@@ -431,6 +431,7 @@ describe("toPrSummary canEnableAutoMerge", () => {
     expect(
       toPrSummary(buildPr(ready), {
         automergeLabel: label,
+        skipCiLabel: null,
         checksAllowedToFail: [],
       }).canEnableAutoMerge,
     ).toBe(true);
@@ -440,6 +441,7 @@ describe("toPrSummary canEnableAutoMerge", () => {
     expect(
       toPrSummary(buildPr({ ...ready, labels: [{ id: 7, name: label }] }), {
         automergeLabel: label,
+        skipCiLabel: null,
         checksAllowedToFail: [],
       }).canEnableAutoMerge,
     ).toBe(false);
@@ -454,6 +456,7 @@ describe("toPrSummary canEnableAutoMerge", () => {
       expect(
         toPrSummary(buildPr({ ...ready, ...overrides }), {
           automergeLabel: label,
+          skipCiLabel: null,
           checksAllowedToFail: [],
         }).canEnableAutoMerge,
       ).toBe(false);
@@ -464,8 +467,31 @@ describe("toPrSummary canEnableAutoMerge", () => {
     expect(
       toPrSummary(buildPr(ready), {
         automergeLabel: null,
+        skipCiLabel: null,
         checksAllowedToFail: [],
       }).canEnableAutoMerge,
     ).toBe(false);
+  });
+});
+
+describe("toPrSummary autoMergeSkipCi", () => {
+  const skipCiLabel = ":vertical_traffic_light: skip-ci";
+  const skipCiOf = (
+    overrides: Partial<ReviewflowPr>,
+    label: string | null = skipCiLabel,
+  ) =>
+    toPrSummary(buildPr(overrides), {
+      automergeLabel: ":soon: automerge",
+      skipCiLabel: label,
+      checksAllowedToFail: [],
+    }).autoMergeSkipCi;
+
+  it("is on once the label is on the pull request, available before", () => {
+    expect(skipCiOf({})).toBe("available");
+    expect(skipCiOf({ labels: [{ id: 8, name: skipCiLabel }] })).toBe("on");
+  });
+
+  it("is null for an account without skip-ci label", () => {
+    expect(skipCiOf({}, null)).toBeNull();
   });
 });

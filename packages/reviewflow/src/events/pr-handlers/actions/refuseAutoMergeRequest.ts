@@ -103,6 +103,7 @@ export const refuseAutoMergeRequest = async <
       });
     }
     await updatePrCommentBodyOptions(
+      pullRequest,
       context,
       repoContext,
       reviewflowPrContext,

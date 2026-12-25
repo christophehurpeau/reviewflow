@@ -73,6 +73,7 @@ export interface OpenPullRequest {
   headOwnerRepo: string | null;
   /** null for a deleted account */
   author: string | null;
+  authorAvatarUrl: string | null;
   updatedAt: IsoDateTime;
 }
 

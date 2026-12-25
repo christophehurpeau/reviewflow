@@ -84,6 +84,7 @@ const detail = (
   unresolvedThreads: null,
   conversationResolutionRequired: null,
   automergeLabel: null,
+  skipCiLabel: null,
   autoMergeCommitMessage: null,
   mergeBy: null,
   mergeable: "mergeable",

@@ -7,7 +7,9 @@ import type { PullRequestFromRestEndpoint } from "../utils/PullRequestData.ts";
 import type { ReviewflowPrContext } from "../utils/createPullRequestContext.ts";
 import type { EventsWithPullRequest } from "../utils/createPullRequestHandler.ts";
 import { fetchPr } from "../utils/fetchPr.ts";
+import type { ReceivedReviewRequest } from "../utils/groupReviewsWithState.ts";
 import { groupReviewsState } from "../utils/groupReviewsWithState.ts";
+import { syncAutoApprovalReviewRequests } from "./syncAutoApprovalReviewRequests.ts";
 import { tryToAutomerge } from "./tryToAutomerge.ts";
 import { updateCommentBodyProgressFromStepsState } from "./updateCommentBodyProgressFromStepsState.ts";
 import { syncAutoMergeCommitMessage } from "./updatePr.ts";
@@ -30,7 +32,7 @@ export async function updateAfterReviewChange<
   repoContext: RepoContext,
   reviewflowPrContext: ReviewflowPrContext,
   reviewsState: ReviewsState,
-  requestedNow?: { reviewerId: number; at: Date },
+  requestedNow?: ReceivedReviewRequest,
 ): Promise<UpdateAfterReviewChangeResult> {
   // calcStepsState reads the reviews from the context
   reviewflowPrContext.reviewflowPr.reviews = groupReviewsState(
@@ -93,6 +95,13 @@ export async function updateAfterReviewChange<
       reviewflowPrContext,
     }),
   ]);
+
+  await syncAutoApprovalReviewRequests({
+    pullRequest,
+    context,
+    repoContext,
+    reviewflowPrContext,
+  });
 
   const { wasMerged } = await tryToAutomerge({
     pullRequest: await fetchPr(context, pullRequest.number),

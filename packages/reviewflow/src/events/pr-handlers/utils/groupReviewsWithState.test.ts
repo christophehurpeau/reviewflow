@@ -25,7 +25,7 @@ describe("groupReviewsState requestedAt", () => {
       requestedState(chris),
       createEmptyReviews(),
       noApprover,
-      { reviewerId: chris.id, at: now },
+      { reviewerId: chris.id, at: now, isByThisBot: false },
     );
 
     expect(reviews.reviewRequested).toEqual([{ ...chris, requestedAt: now }]);
@@ -41,7 +41,7 @@ describe("groupReviewsState requestedAt", () => {
       requestedState(dan, chris),
       previous,
       noApprover,
-      { reviewerId: chris.id, at: now },
+      { reviewerId: chris.id, at: now, isByThisBot: false },
     );
 
     expect(reviews.reviewRequested).toEqual([
@@ -99,13 +99,93 @@ describe("groupReviewsState requestedAt", () => {
       },
       undefined,
       noApprover,
-      { reviewerId: chris.id, at: now },
+      { reviewerId: chris.id, at: now, isByThisBot: false },
     );
 
     expect(reviews.reviewRequested).toEqual([{ ...chris, requestedAt: now }]);
     expect(reviews.reviewed).toEqual([
       { id: 42, login: "chris", endedAt: submittedAt, submittedAt },
     ]);
+  });
+});
+
+describe("groupReviewsState isRequestedByThisBot", () => {
+  it("tags the request the event is about when reviewflow made it", () => {
+    const reviews = groupReviewsState(
+      requestedState(chris),
+      createEmptyReviews(),
+      noApprover,
+      { reviewerId: chris.id, at: now, isByThisBot: true },
+    );
+
+    expect(reviews.reviewRequested).toEqual([
+      { ...chris, requestedAt: now, isRequestedByThisBot: true },
+    ]);
+  });
+
+  it("carries over the tag of a request still pending", () => {
+    const previous = {
+      ...createEmptyReviews(),
+      reviewRequested: [
+        { ...chris, requestedAt, isRequestedByThisBot: true as const },
+      ],
+    };
+
+    const reviews = groupReviewsState(
+      requestedState(chris, dan),
+      previous,
+      noApprover,
+      { reviewerId: dan.id, at: now, isByThisBot: false },
+    );
+
+    expect(reviews.reviewRequested).toEqual([
+      { ...chris, requestedAt, isRequestedByThisBot: true },
+      { ...dan, requestedAt: now },
+    ]);
+  });
+
+  it("drops the tag when a person requests the same reviewer again", () => {
+    const previous = {
+      ...createEmptyReviews(),
+      reviewRequested: [
+        { ...chris, requestedAt, isRequestedByThisBot: true as const },
+      ],
+    };
+
+    const reviews = groupReviewsState(
+      requestedState(chris),
+      previous,
+      noApprover,
+      { reviewerId: chris.id, at: now, isByThisBot: false },
+    );
+
+    expect(reviews.reviewRequested).toEqual([{ ...chris, requestedAt: now }]);
+  });
+
+  it("drops the tag with a request answered by a review", () => {
+    const previous = {
+      ...createEmptyReviews(),
+      reviewRequested: [
+        { ...chris, requestedAt, isRequestedByThisBot: true as const },
+      ],
+    };
+
+    const commented = groupReviewsState(
+      {
+        reviewersWithState: [{ ...chris, state: "CHANGES_REQUESTED" }],
+        requestedReviewers: [],
+        requestedTeam: [],
+      },
+      previous,
+      noApprover,
+    );
+    const requestedAgain = groupReviewsState(
+      requestedState(chris),
+      commented,
+      noApprover,
+    );
+
+    expect(requestedAgain.reviewRequested).toEqual([chris]);
   });
 });
 

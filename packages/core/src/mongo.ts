@@ -292,6 +292,12 @@ export interface ReviewflowPr extends MongoBaseModel {
    */
   autoApprovedHeadSha?: string;
   /**
+   * The last head commit the bot checked on the auto-approve label under the
+   * `autoApproveLabel` option, whatever it decided. Absent until it checked
+   * one: its decision is pending, so the review requests wait for it.
+   */
+  autoApproveLabelCheckedHeadSha?: string;
+  /**
    * The authors of the pull request's commits other than its own, credited in
    * the squash commit. Absent until the bot reads the commits.
    */

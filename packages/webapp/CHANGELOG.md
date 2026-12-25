@@ -3,6 +3,27 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.18.0](https://github.com/christophehurpeau/reviewflow/compare/v7.17.0...v7.18.0) (2026-12-23)
+
+### Features
+
+* **deps:** update alouette to 26.4.0
+* pick skip-ci when enabling auto-merge from the app and the webapp
+* show the author's avatar in the pull request lists
+
+Version bump for dependency: @reviewflow/modules
+
+
+## [7.17.0](https://github.com/christophehurpeau/reviewflow/compare/v7.16.1...v7.17.0) (2026-12-21)
+
+### Features
+
+* post in a slack channel when a pull request approved on a label is merged ([#1351](https://github.com/christophehurpeau/reviewflow/issues/1351))
+* show the sync repository's refused commits in the webapp
+
+Version bump for dependency: @reviewflow/modules
+
+
 ## [7.16.0](https://github.com/christophehurpeau/reviewflow/compare/v7.15.0...v7.16.0) (2026-12-20)
 
 ### Features

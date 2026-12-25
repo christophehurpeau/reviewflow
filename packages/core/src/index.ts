@@ -27,6 +27,7 @@ export * from "./paidFeatures.ts";
 export * from "./prBucketCriteria.ts";
 export * from "./prs/recordPrActivity.ts";
 export * from "./prs/reviewsAfterRequestingAgain.ts";
+export * from "./prs/skipCiCommitMessage.ts";
 export * from "./prs/toPrDetail.ts";
 export * from "./prs/toPrSummary.ts";
 export { default as mongoInit } from "./mongo.ts";

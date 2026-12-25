@@ -109,7 +109,7 @@ export default function reviewDismissed(
               repoContext.slack.postMessage("pr-review", ownerOrAssignee, {
                 text: `:recycle: ${repoContext.slack.mention(
                   reviewer.login,
-                )} dismissed his review on ${slackUtils.createPrLink(
+                )} dismissed their own review on ${slackUtils.createPrLink(
                   pullRequest,
                   repoContext,
                 )}`,

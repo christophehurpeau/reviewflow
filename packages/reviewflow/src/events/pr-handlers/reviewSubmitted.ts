@@ -113,6 +113,7 @@ export default function reviewSubmitted(
         state,
         body,
         id: reviewId,
+        commit_id: reviewCommitId,
         html_url: reviewUrl,
       } = payload.review;
 
@@ -137,7 +138,11 @@ export default function reviewSubmitted(
               context,
               appContext,
               reviewflowPrContext,
-              approval: { approverId: reviewer!.id, reviewId },
+              approval: {
+                approverId: reviewer!.id,
+                reviewId,
+                commitId: reviewCommitId,
+              },
             });
           }
 
@@ -390,7 +395,7 @@ export default function reviewSubmitted(
         const commentLink = slackUtils.createLink(reviewUrl, "commented");
 
         const message = createSlackMessageWithSecondaryBlock(
-          `:speech_balloon: ${mention} ${commentLink} on his PR ${prUrl}`,
+          `:speech_balloon: ${mention} ${commentLink} on their own PR ${prUrl}`,
           slackUtils.slackifyUntrustedMarkdown(body),
         );
 

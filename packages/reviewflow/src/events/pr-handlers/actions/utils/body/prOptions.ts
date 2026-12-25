@@ -4,7 +4,7 @@ import type {
   RepositorySettings,
 } from "@reviewflow/core";
 import { options } from "@reviewflow/core";
-import type { LabelRole } from "@reviewflow/modules";
+import type { AccountOptions, LabelRole } from "@reviewflow/modules";
 import type { RepoContext } from "../../../../../context/repoContext.ts";
 import type { PullRequestLabels } from "../../../utils/PullRequestData.ts";
 import hasLabelInPR from "../labels/hasLabelInPR.ts";
@@ -17,12 +17,30 @@ export const optionsRegexps: {
   regexp: new RegExp(`\\[([ xX]?)]\\s*<!-- reviewflow-${option} -->`),
 }));
 
+/** what the comment's options are written from, besides the repository's settings */
+export interface CommentOptionsContext extends Pick<
+  AccountOptions,
+  "disableAutoMerge" | "labels"
+> {
+  /** the merge setting that applies to the author has them merge themselves */
+  isMergedByAuthor: boolean;
+}
+
 interface OptionDisplay {
   key: OptionsKeys;
   labelKey?: LabelRole;
   icon?: string;
   description: string;
-  shouldAllow?: (settings: RepositorySettings) => boolean;
+  /** turned off on purpose by the account: not written at all */
+  isTurnedOff?: (optionsContext: CommentOptionsContext) => boolean;
+  /**
+   * Why the option cannot be used, null when it can. It is then written without
+   * a checkbox: its state is the one of its label, see `calcDefaultOptions`.
+   */
+  getUnavailableReason?: (
+    settings: RepositorySettings,
+    optionsContext: CommentOptionsContext,
+  ) => string | null;
   legacy?: {
     repositorySettingKey: keyof RepositorySettings;
     legacyMessage?: string;
@@ -35,10 +53,22 @@ export const optionsDescriptions: OptionDisplay[] = [
     labelKey: "merge/automerge",
     description:
       "Automatically merge when this PR is ready and has no failed statuses. When the repository requires _branches to be up to date before merging_, it merges default branch, with a queue per repo to prevent multiple merges when several PRs are ready. A fail job prevents the merge.",
-    shouldAllow: ({ defaultBranchProtectionRules, allowAutoMerge }) =>
-      (allowAutoMerge &&
-        defaultBranchProtectionRules?.requiresStatusChecks !== false) ||
-      false,
+    isTurnedOff: ({ disableAutoMerge }) => disableAutoMerge,
+    getUnavailableReason: (
+      { defaultBranchProtectionRules, allowAutoMerge },
+      { isMergedByAuthor },
+    ) => {
+      if (!allowAutoMerge) {
+        return "auto-merge is not allowed in the settings of this repository.";
+      }
+      if (defaultBranchProtectionRules?.requiresStatusChecks === false) {
+        return `the default branch requires no status checks. Make sure ${process.env.REVIEWFLOW_NAME} is one of them.`;
+      }
+      if (isMergedByAuthor) {
+        return "auto-merge is not allowed for this PR, its author merges it themselves.";
+      }
+      return null;
+    },
     // requiredStatusChecks.find(    ({ context }) => context === "reviewflow"      ),
   },
   {

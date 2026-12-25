@@ -12,6 +12,21 @@ export type AutoMergeVia =
   | { kind: "reviewflow"; label: string };
 
 /**
+ * `[skip ci]` in the commit message of the auto-merge asked for:
+ * - `available`: with `label` added first, so that the bot expects
+ *   `commitMessage`;
+ * - `on`: the pull request asks for it already, and the bot expects nothing
+ *   else.
+ */
+export type AutoMergeSkipCi =
+  | {
+      kind: "available";
+      label: string;
+      commitMessage: PullRequestMergeCommitMessage;
+    }
+  | { kind: "on" };
+
+/**
  * How the app asks for an auto-merge: always GitHub's, in the viewer's name.
  * With reviewflow, a squash with the commit message its bot expects, so the
  * bot leaves it to the viewer instead of taking it over in its own name.
@@ -21,6 +36,8 @@ export type AutoMergeRequestVia =
   | {
       kind: "githubWithCommitMessage";
       commitMessage: PullRequestMergeCommitMessage;
+      /** null when the account has no skip-ci label */
+      skipCi: AutoMergeSkipCi | null;
     };
 
 /**
@@ -62,7 +79,7 @@ export interface AutoMergeOfferParams {
   /** null: no reviewflow, no copy, or still reading (see `reviewflowReading`) */
   reviewflowPr: Pick<
     ReviewflowPrDetail,
-    "autoMergeCommitMessage" | "automergeLabel"
+    "autoMergeCommitMessage" | "automergeLabel" | "skipCiLabel"
   > | null;
   reviewflowReading: boolean;
 }
@@ -94,16 +111,58 @@ const squashCommitMessage = (
   );
 };
 
+/** `[skip ci]` sits between the title and the number, where the bot writes it. */
+const skipCiCommitMessage = (
+  { title, body }: PullRequestMergeCommitMessage,
+  number: number,
+): PullRequestMergeCommitMessage => {
+  const numberSuffix = ` (#${String(number)})`;
+  const skipCiSuffix = ` [skip ci]${numberSuffix}`;
+  if (title.endsWith(skipCiSuffix)) return { title, body };
+  const titleWithoutNumber = title.endsWith(numberSuffix)
+    ? title.slice(0, -numberSuffix.length)
+    : title;
+  return { title: `${titleWithoutNumber}${skipCiSuffix}`, body };
+};
+
+/**
+ * The label decides over the message read, which the bot writes again only
+ * once it heard of the label.
+ */
 const requestVia = (
-  pullRequest: Pick<PullRequestDetail, "mergeMethods" | "number" | "title">,
-  reviewflowPr: Pick<ReviewflowPrDetail, "autoMergeCommitMessage"> | null,
+  pullRequest: Pick<
+    PullRequestDetail,
+    "labels" | "mergeMethods" | "number" | "title"
+  >,
+  reviewflowPr: Pick<
+    ReviewflowPrDetail,
+    "autoMergeCommitMessage" | "skipCiLabel"
+  > | null,
 ): AutoMergeRequestVia => {
-  const commitMessage =
-    reviewflowPr === null
-      ? null
-      : squashCommitMessage(pullRequest, reviewflowPr);
+  if (reviewflowPr === null) return { kind: "github" };
+  const commitMessage = squashCommitMessage(pullRequest, reviewflowPr);
   if (commitMessage === null) return { kind: "github" };
-  return { kind: "githubWithCommitMessage", commitMessage };
+
+  const { skipCiLabel: label } = reviewflowPr;
+  if (label === null) {
+    return { kind: "githubWithCommitMessage", commitMessage, skipCi: null };
+  }
+  const withSkipCi = skipCiCommitMessage(commitMessage, pullRequest.number);
+  if (
+    withSkipCi.title === commitMessage.title ||
+    pullRequest.labels.some(({ name }) => name === label)
+  ) {
+    return {
+      kind: "githubWithCommitMessage",
+      commitMessage: withSkipCi,
+      skipCi: { kind: "on" },
+    };
+  }
+  return {
+    kind: "githubWithCommitMessage",
+    commitMessage,
+    skipCi: { kind: "available", label, commitMessage: withSkipCi },
+  };
 };
 
 const canAskForAutoMerge = (

@@ -201,7 +201,7 @@ export default function prCommentCreated(
       ): string => {
         const ownerPart = toOwner
           ? "your PR"
-          : `${ownerMention}'s PR${isAssignedTo ? " you're assigned to" : ""}`;
+          : `${comment.user!.id === prUser.id ? "their own" : `${ownerMention}'s`} PR${isAssignedTo ? " you're assigned to" : ""}`;
         return `:speech_balloon: ${mention} ${commentLink} on ${ownerPart} ${prUrl}`;
       };
 

@@ -1,12 +1,15 @@
 import type {
   LocalOnlyIgnored,
   ProcessInside,
+  UncommittedFile,
   WorktreeRemovalResult,
   WorktreeRemovalStatus,
 } from "@reviewflow/sdk";
 import {
   formatRelativeDate,
   pluralOf,
+  uncommittedFilesLimit,
+  withDiscardedFiles,
   worktreeRemovalRefusals,
 } from "@reviewflow/sdk";
 import {
@@ -125,6 +128,52 @@ export function IgnoredFiles({ entries }: IgnoredFilesProps): ReactNode {
   );
 }
 
+export interface DiscardFilesChoiceProps {
+  /** `WorktreeRemovalStatus.uncommittedFiles`: null when they cannot be approved one by one */
+  files: UncommittedFile[] | null;
+  /** the paths approved so far */
+  approved: ReadonlySet<string>;
+  onToggle: (path: string, approved: boolean) => void;
+}
+
+/**
+ * One box per uncommitted file and none for all of them: the box is the proof
+ * that this file's name was read before it is lost.
+ */
+export function DiscardFilesChoice({
+  files,
+  approved,
+  onToggle,
+}: DiscardFilesChoiceProps): ReactNode {
+  if (files === null) {
+    return (
+      <Text className="text-sm text-muted">
+        {`They cannot be discarded from here: there are ${String(uncommittedFilesLimit)} or more, or one is a repository of its own.`}
+      </Text>
+    );
+  }
+  if (files.length === 0) return null;
+  return (
+    <View className="gap-xxs">
+      <Text className="text-sm text-muted">
+        Or check every file you agree to lose. Its changes are discarded with
+        the worktree and cannot be recovered.
+      </Text>
+      {files.map(({ path, kind }) => (
+        <Checkbox
+          key={path}
+          label={`./${path} (${kind})`}
+          accent="danger"
+          checked={approved.has(path)}
+          onValueChange={(checked) => {
+            onToggle(path, checked);
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
 /** What a confirmation reads before it offers the removal. */
 export interface WorktreeRemovalCheck {
   status: WorktreeRemovalStatus;
@@ -207,10 +256,15 @@ export interface CloseProcessesOption {
   details?: string;
 }
 
-/** What the confirmation asked for beyond the branch; only passed with a `closeProcessesOption`. */
+/** What the confirmation asked for beyond the branch; only passed with a `closeProcessesOption` or `canDiscardFiles`. */
 export interface RemoveWorktreeOptions {
   /** the host ends the processes inside before its server reads the refusals again */
   closeProcesses: boolean;
+  /**
+   * Every uncommitted file, each approved, for `prepareWorktreeRemoval`; empty
+   * when there is none.
+   */
+  discardFiles: UncommittedFile[];
 }
 
 export interface RemoveWorktreeConfirmationProps {
@@ -220,7 +274,7 @@ export interface RemoveWorktreeConfirmationProps {
   readCheck: () => Promise<WorktreeRemovalCheck>;
   /**
    * runs the removal; the server reads every refusal again first. `options`
-   * is passed only with a `closeProcessesOption`.
+   * is passed only with a `closeProcessesOption` or `canDiscardFiles`.
    */
   onRemove: (
     deleteBranch: boolean,
@@ -243,6 +297,12 @@ export interface RemoveWorktreeConfirmationProps {
    * still does, and the server's own refusal shows in place. None unless set.
    */
   closeProcessesOption?: CloseProcessesOption;
+  /**
+   * The host's server takes `RemoveWorktreeOptions.discardFiles`: a box per
+   * uncommitted file is offered, and once all are checked they no longer
+   * disable the confirm button. False unless set.
+   */
+  canDiscardFiles?: boolean;
 }
 
 export interface RemoveWorktreeButtonProps extends RemoveWorktreeConfirmationProps {
@@ -273,7 +333,8 @@ const defaultDescription =
  * disabled until that read proves no uncommitted file, no commit only here, no
  * lock and no process inside; an unread or failed read disables it too, since
  * nothing is proven. A host's `closeProcessesOption` lifts the process one
- * alone, once checked. A `WarningAlertDialog`: one of the buttons deletes
+ * alone, once checked, and `canDiscardFiles` the uncommitted files, once each
+ * of them is. A `WarningAlertDialog`: one of the buttons deletes
  * files, and the icon says so before the copy is read.
  */
 export function useRemoveWorktreeConfirmation({
@@ -285,6 +346,7 @@ export function useRemoveWorktreeConfirmation({
   confirmText = "Remove",
   description = defaultDescription,
   closeProcessesOption,
+  canDiscardFiles = false,
 }: RemoveWorktreeConfirmationProps): RemoveWorktreeConfirmation {
   const [confirming, setConfirming] = useState(false);
   const [read, setRead] = useState<CheckState>(unread);
@@ -292,6 +354,9 @@ export function useRemoveWorktreeConfirmation({
     null,
   );
   const [pickedCloseProcesses, setPickedCloseProcesses] = useState(false);
+  const [approvedPaths, setApprovedPaths] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
   // an answer to an earlier opening must not land in this one
   const opening = useRef(0);
   const { check } = read;
@@ -302,12 +367,27 @@ export function useRemoveWorktreeConfirmation({
     closeProcessesOption !== undefined &&
     (check?.status.processesInside?.length ?? 0) > 0;
   const closeProcesses = offersCloseProcesses && pickedCloseProcesses;
-  // the host ends them before its server reads the status again, so only the other refusals count here
-  const removable =
+  const offersDiscardFiles =
+    canDiscardFiles &&
     check !== null &&
-    worktreeRemovalRefusals(
-      closeProcesses ? { ...check.status, processesInside: [] } : check.status,
-    ).length === 0;
+    check.status.modified + check.status.untracked > 0;
+  const discardFiles = offersDiscardFiles
+    ? (check.status.uncommittedFiles ?? []).filter(({ path }) =>
+        approvedPaths.has(path),
+      )
+    : [];
+  // the host ends the processes and discards the files itself, so only the other refusals count here
+  const removable = ((): boolean => {
+    if (check === null) return false;
+    const status = offersDiscardFiles
+      ? withDiscardedFiles(check.status, discardFiles)
+      : check.status;
+    return (
+      worktreeRemovalRefusals(
+        closeProcesses ? { ...status, processesInside: [] } : status,
+      ).length === 0
+    );
+  })();
 
   const open = (): void => {
     opening.current += 1;
@@ -316,6 +396,7 @@ export function useRemoveWorktreeConfirmation({
     setRead(unread);
     setPickedDeleteBranch(null);
     setPickedCloseProcesses(false);
+    setApprovedPaths(new Set());
     readCheck().then(
       (answer) => {
         if (opening.current === current) {
@@ -363,6 +444,20 @@ export function useRemoveWorktreeConfirmation({
           <View className="gap-sm">
             <Code>{path}</Code>
             {body}
+            {offersDiscardFiles ? (
+              <DiscardFilesChoice
+                files={check.status.uncommittedFiles}
+                approved={approvedPaths}
+                onToggle={(filePath, approved) => {
+                  setApprovedPaths((current) => {
+                    const next = new Set(current);
+                    if (approved) next.add(filePath);
+                    else next.delete(filePath);
+                    return next;
+                  });
+                }}
+              />
+            ) : null}
             {offersCloseProcesses ? (
               <View className="gap-xxs">
                 <Checkbox
@@ -390,9 +485,10 @@ export function useRemoveWorktreeConfirmation({
           </View>
         }
         onConfirm={async () => {
-          const result = await (closeProcessesOption === undefined
+          const result = await (closeProcessesOption === undefined &&
+          !canDiscardFiles
             ? onRemove(deleteBranch)
-            : onRemove(deleteBranch, { closeProcesses }));
+            : onRemove(deleteBranch, { closeProcesses, discardFiles }));
           close();
           onRemoved(result);
         }}

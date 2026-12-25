@@ -60,7 +60,10 @@ interface PrsScreenProps {
   /** must reject on failure: the row's button renders the message itself */
   onStartReview: (pr: PrSummary) => Promise<void>;
   /** must reject on failure: the row's button renders the message itself */
-  onEnableAutoMerge: (pr: PrSummary) => Promise<void>;
+  onEnableAutoMerge: (
+    pr: PrSummary,
+    options: { withSkipCi: boolean },
+  ) => Promise<void>;
 }
 
 function PrsNoMatch(): ReactNode {

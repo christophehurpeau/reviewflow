@@ -14,6 +14,7 @@ import {
   Text,
   TextArea,
   View,
+  WarningAlertDialog,
 } from "alouette";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -216,7 +217,9 @@ function MergeCommitMessageFields({
  * stale; GitHub's refusal, with the head sha the screen saw, is the guard.
  * The confirmation shows the commit GitHub would write, sent only when edited
  * so that an untouched one stays GitHub's own. A blocked merge offers
- * auto-merge beside it, and an auto-merge set or asked for takes its place;
+ * auto-merge beside it, with merging anyway in its menu for an admin: the same
+ * request, whose protections GitHub lifts by itself for who may bypass them.
+ * An auto-merge set or asked for takes its place;
  * each read of the pull request picks again, so an approval landing turns the
  * box back to the merge button.
  */
@@ -227,6 +230,8 @@ export function PullRequestMergeButton({
   const { pullRequest } = detail;
   const [chosen, setChosen] = useState<PullRequestMergeMethod | null>(null);
   const [confirming, setConfirming] = useState(false);
+  /** kept while the dialog fades out */
+  const [asAdmin, setAsAdmin] = useState(false);
   const [commit, setCommit] = useState<CommitMessageDraft | null>(null);
   const reviewflowRead = useReviewflowPrRead(pullRequest);
   if (pullRequest.state !== "open") return null;
@@ -255,6 +260,18 @@ export function PullRequestMergeButton({
     );
   }
 
+  const askToConfirm = (nextAsAdmin: boolean): void => {
+    if (method === undefined) return;
+    const prefilled = isCommittingMergeMethod(method)
+      ? pullRequest.mergeCommitMessages[method]
+      : null;
+    setCommit(prefilled === null ? null : { prefilled, draft: prefilled });
+    setAsAdmin(nextAsAdmin);
+    setConfirming(true);
+  };
+  const ConfirmDialog = asAdmin ? WarningAlertDialog : QuestionAlertDialog;
+  const destination = `#${String(pullRequest.number)} goes into ${pullRequest.baseRef} on GitHub, under your login`;
+
   return (
     <>
       <MergeButton
@@ -263,14 +280,7 @@ export function PullRequestMergeButton({
         blockReason={blockReason}
         onMethodChange={setChosen}
         onPress={() => {
-          if (method === undefined) return;
-          const prefilled = isCommittingMergeMethod(method)
-            ? pullRequest.mergeCommitMessages[method]
-            : null;
-          setCommit(
-            prefilled === null ? null : { prefilled, draft: prefilled },
-          );
-          setConfirming(true);
+          askToConfirm(false);
         }}
       />
       {method !== undefined &&
@@ -279,16 +289,31 @@ export function PullRequestMergeButton({
           pullRequest={pullRequest}
           offer={offer}
           method={method}
+          onMergeAsAdmin={
+            pullRequest.viewerCanMergeAsAdmin
+              ? () => {
+                  askToConfirm(true);
+                }
+              : null
+          }
           onEdit={onEdit}
         />
       ) : null}
       {method === undefined ? null : (
-        <QuestionAlertDialog
+        <ConfirmDialog
           expectedDurationMs={1000}
           visible={confirming}
-          accent="success"
-          title="Merge this pull request?"
-          confirmText={mergeMethodLabel(method)}
+          accent={asAdmin ? "warning" : "success"}
+          title={
+            asAdmin
+              ? "Merge this pull request as an admin?"
+              : "Merge this pull request?"
+          }
+          confirmText={
+            asAdmin
+              ? `${mergeMethodLabel(method)} as admin`
+              : mergeMethodLabel(method)
+          }
           confirmDisabled={commit !== null && commit.draft.title.trim() === ""}
           errorToMessage={errorToMessage}
           content={
@@ -315,8 +340,10 @@ export function PullRequestMergeButton({
             setConfirming(false);
           }}
         >
-          {`#${String(pullRequest.number)} goes into ${pullRequest.baseRef} on GitHub, under your login.`}
-        </QuestionAlertDialog>
+          {asAdmin
+            ? `${destination}, bypassing the branch protections.${blockReason === null ? "" : ` ${blockReason}`}`
+            : `${destination}.`}
+        </ConfirmDialog>
       )}
     </>
   );

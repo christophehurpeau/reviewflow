@@ -67,6 +67,7 @@ const pr = (
   unresolvedThreads: 0,
   conversationResolutionRequired: null,
   automergeLabel: null,
+  skipCiLabel: null,
   autoMergeCommitMessage: null,
   mergeBy: null,
   mergeable: "mergeable",
@@ -113,7 +114,7 @@ describe("provisionalDetailOf", () => {
             login: "me",
             avatarUrl: "https://avatars.githubusercontent.com/u/2?v=4",
           },
-          { kind: "team", slug: "core", name: "core" },
+          { kind: "team", slug: "core", name: "core", avatarUrl: null },
         ],
         reviews: [
           {
@@ -137,6 +138,7 @@ describe("provisionalDetailOf", () => {
       viewerCanApplySuggestion: false,
       viewerCanEnableAutoMerge: false,
       viewerCanDisableAutoMerge: false,
+      viewerCanMergeAsAdmin: false,
       mergeMethods: [],
       mergeState: "unknown",
       autoMerge: null,

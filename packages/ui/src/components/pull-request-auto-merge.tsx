@@ -7,12 +7,14 @@ import {
   ActionButton,
   Button,
   IconButton,
+  MenuItem,
   Text,
   Tooltip,
   View,
 } from "alouette";
 import { InfoRegularIcon } from "alouette-icons/phosphor-icons/Info";
 import type { ReactNode } from "react";
+import { useState } from "react";
 import { useOptionalPullRequestDataSource } from "../dataSource.ts";
 import { errorToMessage } from "../services/errorToMessage.ts";
 import type {
@@ -20,6 +22,8 @@ import type {
   AutoMergeRequestVia,
   AutoMergeVia,
 } from "./auto-merge-offer.ts";
+import { MenuSplitButton } from "./menu-split-button.tsx";
+import { useMenuSplitAction } from "./use-menu-split-action.ts";
 
 const methodNames: Record<PullRequestMergeMethod, string> = {
   merge: "merge commit",
@@ -131,10 +135,105 @@ function RequestAutoMergeButton({
   );
 }
 
+interface AutoMergeMenuButtonProps extends AutoMergeProps {
+  via: AutoMergeRequestVia;
+  method: PullRequestMergeMethod;
+  /** null when the viewer may not bypass what blocks the merge */
+  onMergeAsAdmin: (() => void) | null;
+}
+
+/**
+ * The button enables auto-merge. In its menu, whether the squash commit skips
+ * the CI is only picked, for the button to run; merging as an admin asks for
+ * its confirmation at once.
+ * Once the pull request asks for `[skip ci]` it is the only auto-merge left:
+ * the bot disables one without it. The button stays the same one, so that an
+ * auto-merge refused after its label was added keeps its error shown.
+ */
+function AutoMergeMenuButton({
+  pullRequest,
+  onEdit,
+  via,
+  method,
+  onMergeAsAdmin,
+}: AutoMergeMenuButtonProps): ReactNode {
+  const send = useSendAndFollow(pullRequest, onEdit);
+  const { status, run } = useMenuSplitAction();
+  const [skipCiChosen, setSkipCiChosen] = useState(false);
+  const skipCi = via.kind === "githubWithCommitMessage" ? via.skipCi : null;
+  const isOn = skipCi?.kind === "on";
+  const skipsCi = isOn || (skipCi !== null && skipCiChosen);
+  const edit: PullRequestEdit =
+    skipsCi && skipCi?.kind === "available"
+      ? {
+          kind: "enableAutoMerge",
+          method: "squash",
+          expectedHeadSha: pullRequest.headSha,
+          commitMessage: skipCi.commitMessage,
+          addLabels: [skipCi.label],
+        }
+      : enableEdit(via, pullRequest, method);
+
+  return (
+    <MenuSplitButton
+      text={skipsCi ? "Enable auto-merge [skip ci]" : "Enable auto-merge"}
+      aria-label={skipCi === null ? enableAriaLabel(via, method) : undefined}
+      menuLabel="Auto-merge options"
+      accent="success"
+      status={status}
+      expectedDurationMs={1000}
+      errorMessageVariant="flat"
+      onPress={() => {
+        run(() => send(edit));
+      }}
+    >
+      {via.kind === "githubWithCommitMessage" && via.skipCi !== null ? (
+        <>
+          <MenuItem
+            label="Enable auto-merge"
+            description={
+              isOn
+                ? "This pull request asks for [skip ci]."
+                : `In your name, squashing into "${via.commitMessage.title}"`
+            }
+            checked={!skipsCi}
+            disabled={isOn}
+            onPress={() => {
+              setSkipCiChosen(false);
+            }}
+          />
+          <MenuItem
+            label="Enable auto-merge [skip ci]"
+            description={
+              via.skipCi.kind === "on"
+                ? `In your name, squashing into "${via.commitMessage.title}"`
+                : `Adds the label ${via.skipCi.label}, then squashes in your name into "${via.skipCi.commitMessage.title}"`
+            }
+            checked={skipsCi}
+            onPress={() => {
+              setSkipCiChosen(true);
+            }}
+          />
+        </>
+      ) : null}
+      {onMergeAsAdmin === null ? null : (
+        <MenuItem
+          label="Merge as admin"
+          accent="warning"
+          description="Now, bypassing the branch protections"
+          onPress={onMergeAsAdmin}
+        />
+      )}
+    </MenuSplitButton>
+  );
+}
+
 interface EnableAutoMergeButtonProps extends AutoMergeProps {
   offer: Extract<AutoMergeOffer, { kind: "available" | "unavailable" }>;
   /** the method picked in the merge button, for GitHub's auto-merge without reviewflow */
   method: PullRequestMergeMethod;
+  /** asks to confirm the merge; null when the viewer may not merge as an admin */
+  onMergeAsAdmin: (() => void) | null;
 }
 
 /** Beside the blocked merge button: merge by itself once nothing blocks. */
@@ -143,6 +242,7 @@ export function EnableAutoMergeButton({
   onEdit,
   offer,
   method,
+  onMergeAsAdmin,
 }: EnableAutoMergeButtonProps): ReactNode {
   if (offer.kind === "unavailable") {
     return (
@@ -155,10 +255,24 @@ export function EnableAutoMergeButton({
       />
     );
   }
+  const { via } = offer;
+  const offersSkipCi =
+    via.kind === "githubWithCommitMessage" && via.skipCi !== null;
+  if (offersSkipCi || onMergeAsAdmin !== null) {
+    return (
+      <AutoMergeMenuButton
+        pullRequest={pullRequest}
+        via={via}
+        method={method}
+        onMergeAsAdmin={onMergeAsAdmin}
+        onEdit={onEdit}
+      />
+    );
+  }
   return (
     <RequestAutoMergeButton
       pullRequest={pullRequest}
-      via={offer.via}
+      via={via}
       method={method}
       text="Enable auto-merge"
       onEdit={onEdit}
