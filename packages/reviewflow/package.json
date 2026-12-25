@@ -33,8 +33,7 @@
     "start": "pnpm run clean:build && rollup --config rollup.config.mjs --watch",
     "test": "pnpm run --dir '../..' test -- 'packages/reviewflow'",
     "test:coverage:generate": "TZ=UTC POB_VITEST_COVERAGE=json vitest run --coverage",
-    "tsc": "tsrs",
-    "tsc:go": "tsc"
+    "tsc": "tsrs"
   },
   "dependencies": {
     "@commitlint/config-conventional": "21.3.0",
@@ -65,7 +64,6 @@
     "@types/express": "5.0.6",
     "@types/issue-parser": "3.0.5",
     "@types/node": "24.12.4",
-    "@typescript/native": "npm:typescript@7.1.2",
     "liwi-resources-client": "15.2.0",
     "liwi-resources-websocket-client-node": "15.4.0",
     "nock": "15.0.7",

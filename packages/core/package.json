@@ -39,8 +39,7 @@
     "lint:eslint": "pnpm --dir '../..' exec eslint --quiet 'packages/core'",
     "lint:oxlint": "pnpm --dir '../..' exec oxlint --quiet 'packages/core'",
     "start": "pnpm run clean:build && rollup --config rollup.config.mjs --watch",
-    "tsc": "tsrs",
-    "tsc:go": "tsc"
+    "tsc": "tsrs"
   },
   "dependencies": {
     "@reviewflow/modules": "workspace:*",
@@ -59,7 +58,6 @@
     "@pob/rollup-esbuild": "13.0.0",
     "@slack/web-api": "8.10.0",
     "@types/node": "24.12.4",
-    "@typescript/native": "npm:typescript@7.1.2",
     "tsrs": "7.1.0",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vite": "8.4.5"
