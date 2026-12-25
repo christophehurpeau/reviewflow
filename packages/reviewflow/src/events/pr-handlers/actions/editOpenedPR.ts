@@ -4,7 +4,12 @@ import type {
   ReviewflowStatus,
   StatusInfo,
 } from "@reviewflow/core";
-import { getKeys } from "@reviewflow/core";
+import {
+  closedAtUnset,
+  getKeys,
+  toClosedAtSet,
+  toFlowDatesSet,
+} from "@reviewflow/core";
 import type { Update } from "liwi-mongo";
 import type { AppContext } from "../../../context/AppContext.ts";
 import type {
@@ -285,6 +290,7 @@ export const editOpenedPR = async <EventName extends EventsWithRepository>({
     title,
     isDraft: pullRequest.draft === true,
     isClosed: !!pullRequest.closed_at,
+    ...(pullRequest.closed_at ? { isMerged: !!pullRequest.merged_at } : {}),
     reviewState: toReviewState(stepsState.codeReview),
     ...getBranchesFromPullRequest(pullRequest),
     ...mergeableUpdate,
@@ -301,18 +307,25 @@ export const editOpenedPR = async <EventName extends EventsWithRepository>({
 
   if (!reviewflowPrContext.reviewflowPr.flowDates) {
     const initialFlowDates = getInitialFlowDatesFromPullRequest(pullRequest);
-    partialUpdateReviewflowPr.flowDates =
-      initialFlowDates && pushedAt
-        ? { ...initialFlowDates, lastPushedAt: pushedAt }
-        : initialFlowDates;
+    if (initialFlowDates) {
+      Object.assign(
+        partialUpdateReviewflowPr,
+        toFlowDatesSet(
+          pushedAt
+            ? { ...initialFlowDates, lastPushedAt: pushedAt }
+            : initialFlowDates,
+        ),
+      );
+    }
   } else {
     const flowDates = reviewflowPrContext.reviewflowPr.flowDates;
     if (pushedAt) {
       partialUpdateReviewflowPr["flowDates.lastPushedAt"] = pushedAt;
     }
     if (pullRequest.closed_at && !flowDates.closedAt) {
-      partialUpdateReviewflowPr["flowDates.closedAt"] = new Date(
-        pullRequest.closed_at,
+      Object.assign(
+        partialUpdateReviewflowPr,
+        toClosedAtSet(new Date(pullRequest.closed_at)),
       );
     }
     if (pullRequest.draft === false && !flowDates.readyAt) {
@@ -369,6 +382,13 @@ export const editOpenedPR = async <EventName extends EventsWithRepository>({
     partialUpdateReviewflowPr.headSha = pullRequest.head.sha;
   }
 
+  // reopened without its webhook: the closing date would still count it as ended
+  const missedReopenUpdate =
+    !pullRequest.closed_at &&
+    reviewflowPrContext.reviewflowPr.flowDates?.closedAt
+      ? { $unset: closedAtUnset }
+      : {};
+
   const promises: (Promise<unknown> | undefined)[] = [
     Promise.all(updateStatusesPromises).then(() => {
       // only update reviewflowPr if all create successful
@@ -392,6 +412,7 @@ export const editOpenedPR = async <EventName extends EventsWithRepository>({
               statusesConclusion: checksAndStatuses.statusesConclusionRecord,
               ...(reviews ? { reviews } : {}),
             },
+            ...missedReopenUpdate,
           },
         )
       : appContext.mongoStores.prs.partialUpdateOne(
@@ -409,6 +430,7 @@ export const editOpenedPR = async <EventName extends EventsWithRepository>({
                   }
                 : {}),
             },
+            ...missedReopenUpdate,
           },
         ),
     mergeableUpdate &&

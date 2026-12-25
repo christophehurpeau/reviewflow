@@ -36,6 +36,7 @@ export interface OrgTeamSummary {
 export interface OrgTeamOption {
   _id: number;
   name: string;
+  slug: string;
 }
 
 export type OrgSlackState =

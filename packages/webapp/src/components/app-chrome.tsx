@@ -6,14 +6,18 @@ import type { ReactNode } from "react";
 import { serverUrl } from "#/services/serverUrl.ts";
 
 export const prsHref = "/prs";
+export const statsHref = "/stats";
 export const settingsHref = "/settings";
 
+const sectionHrefs = [prsHref, statsHref];
+
 /**
- * Every route but the pull requests one — user and org pages included — is
- * reached from the settings section, so it is what the nav marks as current.
+ * Every route but the pull requests and stats ones, user and org pages
+ * included, is reached from the settings section, so it is what the nav marks
+ * as current.
  */
 export const sectionOf = (pathname: string): string =>
-  pathname.startsWith(prsHref) ? prsHref : settingsHref;
+  sectionHrefs.find((href) => pathname.startsWith(href)) ?? settingsHref;
 
 export function ReviewflowBrand(): ReactNode {
   const router = useRouter();

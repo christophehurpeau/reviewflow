@@ -95,7 +95,7 @@ describe("syncRepository", () => {
     expect(partialUpdateByKey).not.toHaveBeenCalled();
   });
 
-  test("keeps the repository without its pull requests when it is archived", async () => {
+  test("keeps the repository without its open pull requests when it is archived", async () => {
     const result = await syncRepository({
       mongoStores,
       octokit: createOctokit([{ ...githubRepository, archived: true }]),

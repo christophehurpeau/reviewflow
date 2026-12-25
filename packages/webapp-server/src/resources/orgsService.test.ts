@@ -415,7 +415,7 @@ describe("queryOrgTeams", () => {
     };
   };
 
-  it("lists the org's teams to a member, by id and name", async () => {
+  it("lists the org's teams to a member, by id, name and slug", async () => {
     const { mongoStores, createTeamsQuery } = withOrgTeams(
       createStores().mongoStores,
     );
@@ -437,7 +437,7 @@ describe("queryOrgTeams", () => {
     )[0];
     expect(
       transformer({ _id: 9, org: { id: 1 }, name: "devs", slug: "devs" }),
-    ).toEqual({ _id: 9, name: "devs" });
+    ).toEqual({ _id: 9, name: "devs", slug: "devs" });
   });
 
   it("refuses a user outside the org", async () => {

@@ -10,6 +10,10 @@ import {
   View,
 } from "alouette";
 import {
+  ChartBarDuotoneIcon,
+  ChartBarRegularIcon,
+} from "alouette-icons/phosphor-icons/ChartBar";
+import {
   GearDuotoneIcon,
   GearRegularIcon,
 } from "alouette-icons/phosphor-icons/Gear";
@@ -25,6 +29,7 @@ import {
   prsHref,
   sectionOf,
   settingsHref,
+  statsHref,
 } from "#/components/app-chrome.tsx";
 import { useAuthenticatedUser } from "#/services/AuthenticatedUserProvider.tsx";
 import { useColorModePreference } from "#/services/ColorModeProvider.tsx";
@@ -85,6 +90,13 @@ export function ReviewflowSidebar(): ReactNode {
               label="Pull requests"
               icon={<GitPullRequestRegularIcon />}
               activeIcon={<GitPullRequestDuotoneIcon />}
+            />
+          </Link>
+          <Link asChild href={statsHref}>
+            <SidebarNavItem
+              label="Stats"
+              icon={<ChartBarRegularIcon />}
+              activeIcon={<ChartBarDuotoneIcon />}
             />
           </Link>
           <Link asChild href={settingsHref}>

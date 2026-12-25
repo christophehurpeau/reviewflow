@@ -283,6 +283,7 @@ describe("scheduleMergeableRefresh closing what github never sent", () => {
         isClosed: true,
         isMerged: true,
         "flowDates.closedAt": new Date("2026-11-09T09:58:13Z"),
+        statsEndedWeek: new Date("2026-11-09T00:00:00Z"),
       },
     });
     expect(markMergeConflictAsDone).toHaveBeenCalledWith(
@@ -318,6 +319,8 @@ describe("scheduleMergeableRefresh closing what github never sent", () => {
           readyAt: new Date("2026-11-01T00:00:00Z"),
           closedAt: new Date("2026-11-09T09:58:13Z"),
         },
+        statsOpenedWeek: new Date("2026-10-26T00:00:00Z"),
+        statsEndedWeek: new Date("2026-11-09T00:00:00Z"),
       },
     });
   });

@@ -1,3 +1,4 @@
+import { toClosedAtSet, toFlowDatesSet } from "@reviewflow/core";
 import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext.ts";
 import * as slackUtils from "../../slack/utils.ts";
@@ -34,6 +35,7 @@ export default function closed(app: Probot, appContext: AppContext): void {
         });
 
         const isMerged = (pullRequest as any).merged === true;
+        const closedAt = new Date(pullRequest.closed_at!);
 
         const updateClosedPromise = appContext.mongoStores.prs.partialUpdateOne(
           reviewflowPrContext.reviewflowPr,
@@ -43,14 +45,12 @@ export default function closed(app: Probot, appContext: AppContext): void {
               isMerged,
               reviewState: toReviewState(stepsState.codeReview),
               ...(reviewflowPrContext.reviewflowPr.flowDates
-                ? { "flowDates.closedAt": new Date(pullRequest.closed_at!) }
-                : {
-                    flowDates: {
-                      createdAt: new Date(pullRequest.created_at),
-                      openedAt: new Date(pullRequest.created_at),
-                      closedAt: new Date(pullRequest.closed_at!),
-                    },
-                  }),
+                ? toClosedAtSet(closedAt)
+                : toFlowDatesSet({
+                    createdAt: new Date(pullRequest.created_at),
+                    openedAt: new Date(pullRequest.created_at),
+                    closedAt,
+                  })),
             },
           },
         );

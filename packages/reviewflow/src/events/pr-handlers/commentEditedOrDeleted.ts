@@ -1,3 +1,4 @@
+import { toClosedAtSet } from "@reviewflow/core";
 import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext.ts";
 import { checkIfIsThisBot } from "../../utils/github/isBotUser.ts";
@@ -8,7 +9,7 @@ import {
   findSlackSentMessages,
   updateSlackSentMessages,
 } from "./actions/utils/slackUtils.ts";
-import { getInitialFlowDatesFromPullRequest } from "./utils/createPullRequestContext.ts";
+import { getInitialFlowDatesSetFromPullRequest } from "./utils/createPullRequestContext.ts";
 import { createPullRequestHandler } from "./utils/createPullRequestHandler.ts";
 import { fetchPr } from "./utils/fetchPr.ts";
 import { getPullRequestFromPayload } from "./utils/getPullRequestFromPayload.ts";
@@ -65,9 +66,10 @@ export default function prCommentEditedOrDeleted(
               {
                 $set: {
                   isClosed: true,
+                  isMerged: updatedPr.merged,
                   ...(reviewflowPrContext.reviewflowPr.flowDates
-                    ? { "flowDates.closedAt": new Date(updatedPr.closed_at) }
-                    : getInitialFlowDatesFromPullRequest(pullRequest)),
+                    ? toClosedAtSet(new Date(updatedPr.closed_at))
+                    : getInitialFlowDatesSetFromPullRequest(updatedPr)),
                 },
               },
             );

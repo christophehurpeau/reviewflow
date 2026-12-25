@@ -166,7 +166,11 @@ export const createOrgsService = (
       return mongoStores.orgTeams.createQueryCollection({
         criteria: { "org.id": orgId },
         sort: { name: 1 },
-        transformer: ({ _id, name }): OrgTeamOption => ({ _id, name }),
+        transformer: ({ _id, name, slug }): OrgTeamOption => ({
+          _id,
+          name,
+          slug,
+        }),
       });
     },
 

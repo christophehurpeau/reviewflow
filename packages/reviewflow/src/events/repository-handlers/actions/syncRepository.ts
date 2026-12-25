@@ -83,7 +83,7 @@ export const syncRepository = async ({
   }
 
   // an archived repository is still listed by the installation, and is kept
-  // without its pull requests, as the `repository.archived` handler does
+  // without its open pull requests, as the `repository.archived` handler does
   if (githubRepository.archived) {
     await setRepositoryArchived({
       mongoStores,

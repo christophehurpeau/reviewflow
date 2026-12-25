@@ -17,6 +17,7 @@ import { createPrsService } from "./prsService.ts";
 import { withoutQueryOperators } from "./queryOperatorsGuard.ts";
 import { createRepositoriesService } from "./repositoriesService.ts";
 import { requireAccount, requireAccounts } from "./requireAuth.ts";
+import { createStatsService } from "./statsService.ts";
 import type { SubscriptionSlots } from "./subscriptionLimits.ts";
 import {
   createSubscriptionSlots,
@@ -40,7 +41,8 @@ export const createResourcesServerService = (
     return [accountId];
   };
 
-  const accountsOfMyPrs: SpannedAccounts = async ({ accountId }, user) => {
+  /** the account selected, or every account of the user when none is */
+  const selectedAccounts: SpannedAccounts = async ({ accountId }, user) => {
     const { accounts } = await requireAccounts(mongoStores, accountId, user);
     return accounts.map((account) => account.accountId);
   };
@@ -66,7 +68,12 @@ export const createResourcesServerService = (
     [
       "prs",
       createPrsService(appContext, scopes),
-      { queryMyPrs: accountsOfMyPrs },
+      { queryMyPrs: selectedAccounts },
+    ],
+    [
+      "stats",
+      createStatsService(appContext, { scopes, paid }),
+      { queryPrStats: selectedAccounts },
     ],
     ["personalTokens", createPersonalTokensService(appContext)],
     ["authSessions", createAuthSessionsService(appContext)],

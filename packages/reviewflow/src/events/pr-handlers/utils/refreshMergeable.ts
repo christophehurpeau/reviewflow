@@ -1,3 +1,4 @@
+import { toClosedAtSet } from "@reviewflow/core";
 import type { PrMergeable } from "@reviewflow/modules";
 import type { AppContext } from "../../../context/AppContext.ts";
 import type {
@@ -10,7 +11,7 @@ import {
   syncMergeConflictSlackMessage,
 } from "../actions/mergeConflictSlackMessage.ts";
 import {
-  getInitialFlowDatesFromPullRequest,
+  getInitialFlowDatesSetFromPullRequest,
   getMergeableFromPullRequest,
 } from "./createPullRequestContext.ts";
 import { fetchPr } from "./fetchPr.ts";
@@ -169,11 +170,8 @@ const storeMissedClosings = async <EventName extends EventsWithRepository>(
                   isClosed: true,
                   isMerged: pullRequest.merged,
                   ...(storedPr.flowDates
-                    ? { "flowDates.closedAt": new Date(pullRequest.closed_at) }
-                    : {
-                        flowDates:
-                          getInitialFlowDatesFromPullRequest(pullRequest),
-                      }),
+                    ? toClosedAtSet(new Date(pullRequest.closed_at))
+                    : getInitialFlowDatesSetFromPullRequest(pullRequest)),
                 },
               }),
               markMergeConflictAsDone(

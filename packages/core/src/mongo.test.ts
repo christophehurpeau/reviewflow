@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import mongoInit from "./mongo.ts";
 import type { TestMongoStores } from "./tests/testMongoStores.ts";
 import { createTestMongoStores } from "./tests/testMongoStores.ts";
 
@@ -49,6 +50,55 @@ describe("mongo stores on a real mongod", () => {
     expect(indexes.map(({ name }) => name)).toContain(
       "account.id_1_repo.id_1_baseRef_1",
     );
+  });
+
+  it("indexes prs for the stats by ending week and by opening week", async () => {
+    const indexes = await stores.db.collection("prs").indexes();
+    expect(indexes.map(({ key }) => Object.keys(key))).toEqual(
+      expect.arrayContaining([
+        [
+          "account.id",
+          "statsEndedWeek",
+          "repo.id",
+          "creator.id",
+          "creator.type",
+          "isMerged",
+          "flowDates.closedAt",
+        ],
+        [
+          "account.id",
+          "statsOpenedWeek",
+          "repo.id",
+          "creator.id",
+          "creator.type",
+          "isClosed",
+          "isMerged",
+          "flowDates.createdAt",
+        ],
+      ]),
+    );
+  });
+
+  it("removes at startup the prs without activity for more than 400 days", async () => {
+    const daysAgo = (days: number): Date =>
+      new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const prs = stores.db.collection<{
+      _id: string;
+      pr: { number: number };
+      updated: Date;
+    }>("prs");
+    await prs.insertMany([
+      { _id: "kept", pr: { number: 1 }, updated: daysAgo(399) },
+      { _id: "removed", pr: { number: 2 }, updated: daysAgo(401) },
+    ]);
+
+    // `createTestMongoStores` left the environment on this database
+    const restarted = mongoInit();
+    await restarted.ready;
+    await restarted.connection.close();
+
+    expect(await prs.distinct("_id")).toEqual(["kept"]);
+    await prs.deleteMany({});
   });
 
   // index created by `init`

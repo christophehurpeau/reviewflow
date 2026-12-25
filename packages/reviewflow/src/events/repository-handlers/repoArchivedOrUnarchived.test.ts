@@ -56,7 +56,7 @@ describe("repository archived or unarchived", (): void => {
     });
   });
 
-  test("flags the repository and drops its pull requests when archived", async (): Promise<void> => {
+  test("flags the repository and drops its open pull requests when archived", async (): Promise<void> => {
     await probot.receive({
       id: "1",
       name: "repository",
@@ -66,7 +66,10 @@ describe("repository archived or unarchived", (): void => {
     expect(partialUpdateByKeyRepository).toHaveBeenCalledWith(42, {
       $set: { archived: true },
     });
-    expect(deleteManyPrs).toHaveBeenCalledWith({ "repo.id": 42 });
+    expect(deleteManyPrs).toHaveBeenCalledWith({
+      "repo.id": 42,
+      isClosed: false,
+    });
     expect(deleteManyLabels).not.toHaveBeenCalled();
     expect(deleteManyRepositories).not.toHaveBeenCalled();
   });
@@ -98,7 +101,7 @@ describe("repository archived or unarchived", (): void => {
     );
   });
 
-  test("still drops the pull requests when the repository is not stored", async (): Promise<void> => {
+  test("still drops the open pull requests when the repository is not stored", async (): Promise<void> => {
     partialUpdateByKeyRepository.mockRejectedValueOnce(new NotFoundError());
 
     await probot.receive({
@@ -107,7 +110,10 @@ describe("repository archived or unarchived", (): void => {
       payload: buildPayload("archived"),
     });
 
-    expect(deleteManyPrs).toHaveBeenCalledWith({ "repo.id": 42 });
+    expect(deleteManyPrs).toHaveBeenCalledWith({
+      "repo.id": 42,
+      isClosed: false,
+    });
   });
 
   test("clears the flag when unarchived", async (): Promise<void> => {

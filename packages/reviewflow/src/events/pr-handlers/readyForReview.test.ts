@@ -138,6 +138,7 @@ describe("edited", (): void => {
           openedAt: new Date("2021-11-10T16:18:08Z"),
           readyAt: new Date("2021-11-10T16:18:08Z"),
         },
+        statsOpenedWeek: new Date("2021-11-08T00:00:00Z"),
         title: "feat: test draft",
         creator: {
           avatar_url: "https://avatars.githubusercontent.com/u/302891?v=4",

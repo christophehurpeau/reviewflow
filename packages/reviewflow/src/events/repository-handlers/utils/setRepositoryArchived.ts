@@ -10,8 +10,10 @@ export interface SetRepositoryArchivedOptions {
 
 /**
  * An archive is reversible on github, so the repository, its settings and its
- * labels are kept and only flagged. Its pull requests are dropped: they can no
- * longer change, and reviewflow would keep showing them as open work.
+ * labels are kept and only flagged. Its open pull requests are dropped: they
+ * can no longer change, and reviewflow would keep showing them as open work.
+ * The closed ones are kept, so that archiving does not lower past stats, and
+ * age out with the retention.
  */
 export const setRepositoryArchived = async ({
   mongoStores,
@@ -23,7 +25,7 @@ export const setRepositoryArchived = async ({
   await deleteRepoContext(repositoryId);
 
   // the event can concern a repository the bot never stored: nothing to flag,
-  // and its pull requests are still dropped below
+  // and its open pull requests are still dropped below
   try {
     await mongoStores.repositories.partialUpdateByKey(repositoryId, {
       $set: { archived },
@@ -33,6 +35,9 @@ export const setRepositoryArchived = async ({
   }
 
   if (archived) {
-    await mongoStores.prs.deleteMany({ "repo.id": repositoryId });
+    await mongoStores.prs.deleteMany({
+      "repo.id": repositoryId,
+      isClosed: false,
+    });
   }
 };

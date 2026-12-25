@@ -1,3 +1,4 @@
+import { closedAtUnset, toFlowDatesSet } from "@reviewflow/core";
 import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext.ts";
 import * as slackUtils from "../../slack/utils.ts";
@@ -44,18 +45,14 @@ export default function reopened(app: Probot, appContext: AppContext): void {
                   ? {
                       "flowDates.readyAt": new Date(),
                     }
-                  : {
-                      flowDates: {
-                        createdAt: new Date(pullRequest.created_at),
-                        openedAt: new Date(),
-                        readyAt: pullRequest.draft ? undefined : new Date(),
-                      },
-                    }),
+                  : toFlowDatesSet({
+                      createdAt: new Date(pullRequest.created_at),
+                      openedAt: new Date(),
+                      readyAt: pullRequest.draft ? undefined : new Date(),
+                    })),
               },
               $unset: reviewflowPrContext.reviewflowPr.flowDates?.closedAt
-                ? {
-                    "flowDates.closedAt": true,
-                  }
+                ? closedAtUnset
                 : {},
             },
           ),

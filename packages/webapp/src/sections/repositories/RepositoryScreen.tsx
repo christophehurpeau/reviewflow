@@ -49,7 +49,7 @@ function RepositoryDetails({
       <View className="gap-m">
         {repository.archived ? (
           <WarningMessage>
-            This repository is archived on github. Its pull requests are no
+            This repository is archived on github. Its open pull requests are no
             longer available. Unarchiving it brings reviewflow back.
           </WarningMessage>
         ) : null}
@@ -60,7 +60,7 @@ function RepositoryDetails({
           <Text className="font-body text-muted">
             Resyncing reads the repository again from github: its name, its
             settings and its labels. An archived repository is kept without its
-            pull requests. One that is deleted or no longer part of the
+            open pull requests. One that is deleted or no longer part of the
             installation is removed from reviewflow.
           </Text>
           <View className="flex-row gap-sm">

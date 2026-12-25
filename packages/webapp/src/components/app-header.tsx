@@ -15,6 +15,7 @@ import {
   prsHref,
   sectionOf,
   settingsHref,
+  statsHref,
 } from "#/components/app-chrome.tsx";
 import { useAuthenticatedUser } from "#/services/AuthenticatedUserProvider.tsx";
 import { useColorModePreference } from "#/services/ColorModeProvider.tsx";
@@ -45,6 +46,9 @@ export function ReviewflowHeader(): ReactNode {
       <HeaderNav aria-label="Sections" value={sectionOf(pathname)}>
         <Link asChild href={prsHref}>
           <HeaderNavItem label="Pull requests" />
+        </Link>
+        <Link asChild href={statsHref}>
+          <HeaderNavItem label="Stats" />
         </Link>
         <Link asChild href={settingsHref}>
           <HeaderNavItem label="Settings" />

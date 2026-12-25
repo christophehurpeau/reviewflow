@@ -19,6 +19,7 @@ import type { RepositorySettings } from "./models/RepositorySettings.ts";
 import type { ReviewersGroupedByState } from "./models/ReviewersGroupedByState.ts";
 import type { ReviewflowStatus } from "./models/ReviewflowStatus.ts";
 import type { SlackMessage } from "./models/SlackMessage.ts";
+import { prStatsIndexes } from "./prs/prStatsIndexes.ts";
 
 // export interface PrEventsModel extends MongoModel {
 //   owner: string;
@@ -100,7 +101,7 @@ export interface Repository extends MongoBaseModel<number> {
   fullName: string;
   emoji: string;
   settings: RepositorySettings;
-  /** archived on github: kept, without its pull requests */
+  /** archived on github: kept, without its open pull requests */
   archived?: boolean;
   /**
    * the id of the label the bot last synced for each role of the account's
@@ -319,6 +320,15 @@ export interface ReviewflowPr extends MongoBaseModel {
     /** the description edited */
     lastBodyEditedAt?: Date;
   };
+  /**
+   * UTC Monday of `flowDates.createdAt`, and of `flowDates.closedAt` below:
+   * what stats group by. Written with these dates only, see
+   * `prs/statsWeeks.ts`. Top-level on purpose: mongo only answers a group from
+   * an index at full speed when the grouped field is not a dotted path.
+   */
+  statsOpenedWeek?: Date;
+  /** absent while open, never `null` */
+  statsEndedWeek?: Date;
   // flowHistory: FlowHistory[];
 }
 
@@ -466,6 +476,10 @@ export interface InitializedMongoStores extends MongoStores {
   ready: Promise<void>;
 }
 
+const dayMs = 24 * 60 * 60 * 1000;
+/** more than a year, so the 12-month stats are complete to their first week */
+const prsRetentionDays = 400;
+
 function isNamespaceNotFound(error: unknown): boolean {
   return (
     typeof error === "object" &&
@@ -475,18 +489,26 @@ function isNamespaceNotFound(error: unknown): boolean {
   );
 }
 
-export default function init(): InitializedMongoStores {
+/**
+ * The connection alone, from the `MONGO_*` env variables: what a script takes
+ * instead of `init()`, which also creates the indexes and runs the retention.
+ */
+export function createMongoConnection(): MongoConnection {
   if (!process.env.MONGO_DB) {
     throw new Error("MONGO_DB is missing in process.env");
   }
 
-  const connection = new MongoConnection({
+  return new MongoConnection({
     host: process.env.MONGO_HOST || "localhost",
     port: process.env.MONGO_PORT || "27017",
     database: process.env.MONGO_DB,
     user: process.env.MONGO_USER,
     password: process.env.MONGO_USER ? process.env.MONGO_PASSWORD : undefined,
   });
+}
+
+export default function init(): InitializedMongoStores {
+  const connection = createMongoConnection();
 
   // const prEvents = new MongoStore<PrEventsModel>(connection, 'prEvents');
   // prEvents.collection.then((coll) => {
@@ -614,9 +636,11 @@ export default function init(): InitializedMongoStores {
       isClosed: 1,
       "flowDates.closedAt": -1,
     });
-    // remove with no activity for 12 * 30 days
+    await coll.createIndex(prStatsIndexes.ended);
+    await coll.createIndex(prStatsIndexes.opened);
+    // remove with no activity
     await coll.deleteMany({
-      updated: { $lt: new Date(Date.now() - 12 * 30 * 24 * 60 * 60 * 1000) },
+      updated: { $lt: new Date(Date.now() - prsRetentionDays * dayMs) },
     });
   });
 

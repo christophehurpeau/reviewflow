@@ -6,6 +6,7 @@ import type {
   PersonalTokensService,
   PrsService,
   RepositoriesService,
+  StatsService,
   UsersService,
 } from "@reviewflow/modules";
 import { createResourceClientService } from "liwi-resources-client";
@@ -68,6 +69,11 @@ const createPrsServiceClient = createResourceClientService<PrsService>("prs", {
   operations: { getPrHeading: null, startReview: null, enableAutoMerge: null },
 });
 
+const createStatsServiceClient = createResourceClientService<StatsService>(
+  "stats",
+  { queries: { queryPrStats: null }, operations: {} },
+);
+
 const createPersonalTokensServiceClient =
   createResourceClientService<PersonalTokensService>("personalTokens", {
     queries: { queryMyPersonalTokens: null },
@@ -99,6 +105,7 @@ interface ReviewflowServices {
   accountOptionsService: AccountOptionsService;
   repositoriesService: RepositoriesService;
   prsService: PrsService;
+  statsService: StatsService;
   personalTokensService: PersonalTokensService;
   authSessionsService: AuthSessionsService;
 }
@@ -131,6 +138,7 @@ export function ReviewflowServicesProvider({
     accountOptionsService: createAccountOptionsServiceClient(transportClient),
     repositoriesService: createRepositoriesServiceClient(transportClient),
     prsService: createPrsServiceClient(transportClient),
+    statsService: createStatsServiceClient(transportClient),
     personalTokensService: createPersonalTokensServiceClient(transportClient),
     authSessionsService: createAuthSessionsServiceClient(transportClient),
   }));

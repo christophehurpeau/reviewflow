@@ -2,6 +2,7 @@ import type { OrgSummary } from "@reviewflow/modules";
 import { Avatar, Badge, Text, View, WarningMessage } from "alouette";
 import type { ReactNode } from "react";
 import { NotEnabledMessage } from "#/components/not-enabled-message.tsx";
+import { formatLogins } from "#/formatLogins.ts";
 
 type Reach = "allowed" | "notAllowed" | "notEnabled";
 
@@ -33,11 +34,6 @@ function ReachRow({ login, reach }: ReachRowProps): ReactNode {
     </View>
   );
 }
-
-const formatLogins = (logins: string[]): string =>
-  logins.length === 1
-    ? logins[0]!
-    : `${logins.slice(0, -1).join(", ")} and ${logins.at(-1)}`;
 
 const reachOfOrg = (org: OrgSummary): Reach => {
   if (!org.paidEnabled) return "notEnabled";

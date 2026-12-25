@@ -8,7 +8,7 @@ export interface RepositorySummary {
   fullName: string;
   emoji: string;
   accountLogin: string;
-  /** archived on github: kept, without its pull requests */
+  /** archived on github: kept, without its open pull requests */
   archived: boolean;
 }
 

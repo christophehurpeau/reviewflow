@@ -177,8 +177,9 @@ appear above the rows without a gesture (a read error) is held with them.
 The webapp ships its own palette instead of alouette's default: GitHub-Primer
 hues (green `brand` and `success`, Primer blue, red, amber, cool grays) declared
 in [packages/webapp/build-theme.ts](packages/webapp/build-theme.ts). It generates
-`src/palette.css`, `src/palette-oklch.css` and `src/themeVariables.ts` — all
-three generated, committed and never edited by hand. Change a hue in the script
+`src/palette.css`, `src/palette-oklch.css`, `src/themeVariables.ts` and
+`src/chart-palette.css` (the fills of the stats chart) — all four generated,
+committed and never edited by hand. Change a hue in the script
 then `pnpm --filter @reviewflow/webapp run build:theme`, which also regenerates the bot logos
 and the webapp favicon from the new brand green (`build:logos`).
 

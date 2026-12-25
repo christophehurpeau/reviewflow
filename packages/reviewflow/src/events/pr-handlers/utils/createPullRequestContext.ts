@@ -1,4 +1,5 @@
 import type { ReviewflowPr } from "@reviewflow/core";
+import { toFlowDatesSet } from "@reviewflow/core";
 import type { PrMergeable } from "@reviewflow/modules";
 import type { MongoInsertType } from "liwi-mongo";
 import type {
@@ -56,6 +57,13 @@ export const getInitialFlowDatesFromPullRequest = (
     };
   }
   return undefined;
+};
+
+export const getInitialFlowDatesSetFromPullRequest = (
+  pullRequest: PullRequestDataMinimumData | PullRequestWithDecentData,
+): ReturnType<typeof toFlowDatesSet> | undefined => {
+  const flowDates = getInitialFlowDatesFromPullRequest(pullRequest);
+  return flowDates && toFlowDatesSet(flowDates);
 };
 
 export const getBranchesFromPullRequest = (
@@ -131,10 +139,7 @@ export const getReviewflowPrContext = async <T extends EventsWithRepository>(
           : [],
       labels:
         "labels" in pullRequest ? toLabelEmbeds(pullRequest.labels) : undefined,
-      flowDates:
-        "created_at" in pullRequest
-          ? getInitialFlowDatesFromPullRequest(pullRequest)
-          : undefined,
+      ...getInitialFlowDatesSetFromPullRequest(pullRequest),
     });
     return { reviewflowPr, commentBody: comment.body! };
   }
