@@ -48,8 +48,8 @@ importers:
         specifier: workspace:*
         version: link:../sdk
       nightingale-app-console:
-        specifier: 18.2.0
-        version: 18.2.0
+        specifier: 18.3.0
+        version: 18.3.0
     devDependencies:
       '@pob/rollup-esbuild':
         specifier: 13.0.0
@@ -230,14 +230,14 @@ importers:
         specifier: 7.2.8
         version: 7.2.8
       nightingale:
-        specifier: 18.2.0
-        version: 18.2.0
+        specifier: 18.3.0
+        version: 18.3.0
       nightingale-logger:
-        specifier: 18.2.0
-        version: 18.2.0
+        specifier: 18.3.0
+        version: 18.3.0
       nightingale-sentry:
-        specifier: 18.2.0
-        version: 18.2.0(@sentry/core@11.28.0)
+        specifier: 18.3.0
+        version: 18.3.0(@sentry/core@11.28.0)
     devDependencies:
       '@octokit/rest':
         specifier: 22.0.1
@@ -340,8 +340,8 @@ importers:
         specifier: 1.1.0
         version: 1.1.0
       nightingale-logger:
-        specifier: 18.2.0
-        version: 18.2.0
+        specifier: 18.3.0
+        version: 18.3.0
       probot:
         specifier: 14.3.7
         version: 14.3.7
@@ -719,8 +719,8 @@ importers:
         specifier: 15.1.0
         version: 15.1.0
       nightingale-logger:
-        specifier: 18.2.0
-        version: 18.2.0
+        specifier: 18.3.0
+        version: 18.3.0
       simple-oauth2:
         specifier: 5.1.0
         version: 5.1.0(supports-color@8.1.1)
@@ -4476,10 +4476,6 @@ packages:
     resolution: {integrity: sha512-Cxwpt2SfTzTtXcfOlzGEee8O+c+MmUgGrNiBcXnuWxuFJHe6a5Hz7qwhwe5OgaSYI0IJvkLqWX1ASG+cJOkEiA==}
     engines: {node: '>=10'}
 
-  ansi-styles@6.2.3:
-    resolution: {integrity: sha512-4Dj6M28JB+oAH8kFkTLUo+a2jwOFkuqb3yucU0CANcRRUbxS0cP0nZYCGjcc3BNXwRIsUVmDGgzawme7zvJHvg==}
-    engines: {node: '>=12'}
-
   ansi-styles@7.0.0:
     resolution: {integrity: sha512-kKvt3m4uwzqL0wlkPd09CmljPJGOZZ4D0fP65sqFSvPkMRKhNi+74MgIJ5QxE6SxqB4t4KyUFGg8+n5zjo6hew==}
     engines: {node: '>=22'}
@@ -6544,9 +6540,9 @@ packages:
     resolution: {integrity: sha512-lDcBsjBSMlj3LXH2v/FW3txlh2pYTjmbOXPYJD93HI5EwuLzI11tdHSIpUMmfq/IOsldj4Ps8M8flhm+pCK4Ew==}
     engines: {node: '>=12.22.0'}
 
-  nightingale-app-console@18.2.0:
-    resolution: {integrity: sha512-QrAKF8i73hi9amEKa1EtNSvxmKbyJNuSF3PQm0LQpTc8C8IxPTXNKUSJFrRlcxIm2V1Ece62RXRiMjR6I+6/1g==}
-    engines: {node: '>=22.18.0'}
+  nightingale-app-console@18.3.0:
+    resolution: {integrity: sha512-dPYM/tUcQ9ORlWBTRLuadEccOKk/Ph+LPuI5xn2AkD1aDJQt4w8lL0QWN4x46AuT9TFfXp3+V/3l1DWKsv8pBw==}
+    engines: {node: ^22.23.4 || ^24.22.1 || >=26.13.0}
 
   nightingale-levels@18.2.0:
     resolution: {integrity: sha512-kl3OKYQCWjcTvlTDgwBq2QcRajmEyD5VV9jf2sHF27SOgY/Fhf2YxSzeqFO6u+GSyU1uNMD9xg2N04949022aA==}
@@ -6556,17 +6552,17 @@ packages:
     resolution: {integrity: sha512-Y5sQEaWgZN33OzvDLK6u5sYuVvr5iyCpJLQvmmXFS1jkLTa/k2xlclYbBgG9DOUsks1O9M9uO+vwoUxVsyAzpA==}
     engines: {node: ^24.24.0 || >=26.15.0}
 
-  nightingale-logger@18.2.0:
-    resolution: {integrity: sha512-ni7Qztw3bb2GTuNyyo0YxHEDaUNL14lP/fhJOjNFUqK8nc9ZGpBWmdp3+3MKrZbonEEvK7vkHo8ktTb+grqsOQ==}
-    engines: {node: '>=22.18.0'}
+  nightingale-logger@18.3.0:
+    resolution: {integrity: sha512-NboLpUO8mxUMA8vWdHcyLGPCk3gejvf/JhYjNRT84JSpXyzGiwztNAQ3wg2OXPKBnJMLtvZzHuK+8XqFo3SrCQ==}
+    engines: {node: ^22.23.4 || ^24.22.1 || >=26.13.0}
 
   nightingale-logger@19.0.0:
     resolution: {integrity: sha512-yltS+E0c6ljigL3Vvl7G50HZ3MfW8PntVaIwI8tJ+omQu+XeRWWLqtaJRX3FQcWhTCYTQdpp3CLsOE5pxeZ2fQ==}
     engines: {node: ^24.24.0 || >=26.15.0}
 
-  nightingale-sentry@18.2.0:
-    resolution: {integrity: sha512-eadLcq+NjY+Sp4zgtbejXhDKTc/fJ9yFb95F29y+MWsIvfuiddV9kwemL2sovIhmIdnnB6DmXh55wdVmFofVJA==}
-    engines: {node: '>=22.18.0'}
+  nightingale-sentry@18.3.0:
+    resolution: {integrity: sha512-GToxlk0VigDFLBg05HDzYH+NWs6rzCDi6NAjxuU6gEnznGlk1pqV2QmJLTIUhfMHgrfi8KTikZjZDfTO0FMzlA==}
+    engines: {node: ^22.23.4 || ^24.22.1 || >=26.13.0}
     peerDependencies:
       '@sentry/core': '>=10.57.0'
 
@@ -6578,9 +6574,9 @@ packages:
     resolution: {integrity: sha512-BoKo6+gKoJ9YKUFj3HJ10hL6XohrIwDZpzuEg3zxyF12X9M6rHV/ORABNkMeh45HG40q+mVae5kDgaQsjHWk0A==}
     engines: {node: ^24.24.0 || >=26.15.0}
 
-  nightingale@18.2.0:
-    resolution: {integrity: sha512-MGsxgfDURV6LOLc5joCtlD4HjraGQSZcdXz72O8NI+hEy838UhV+BT2bMy7asAB7cbwMfACZL7WyrqoLbHDwbg==}
-    engines: {node: '>=22.18.0'}
+  nightingale@18.3.0:
+    resolution: {integrity: sha512-1Gb2qhE3qdv3jUPtLxrbHvPGh227zUbw1L94C0JcjIYPbHyWs/eEQs9E05ubPG7/1zie2uS0v7CodynjHZqoYw==}
+    engines: {node: ^22.23.4 || ^24.22.1 || >=26.13.0}
 
   nightingale@19.0.0:
     resolution: {integrity: sha512-DLmEHXIUOCQcMD6VsZNB4QBsEnpopekMOueuKByt9F6KKgXKS6QNHKSC9PrbKkSAJ2dvwY7BmLlzSsrzJTA+pw==}
@@ -11630,8 +11626,6 @@ snapshots:
 
   ansi-styles@5.2.0: {}
 
-  ansi-styles@6.2.3: {}
-
   ansi-styles@7.0.0: {}
 
   arg@5.0.2: {}
@@ -13357,7 +13351,7 @@ snapshots:
       liwi-subscribe-store: 15.1.0
       mingo: 7.2.8
       mongodb: 7.10.1
-      nightingale-logger: 18.2.0
+      nightingale-logger: 18.3.0
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
       - '@mongodb-js/zstd'
@@ -13372,14 +13366,14 @@ snapshots:
       extended-json: 15.0.2
       liwi-resources: 15.2.0
       liwi-store: 15.1.0
-      nightingale-logger: 18.2.0
+      nightingale-logger: 18.3.0
 
   liwi-resources-server@15.2.0:
     dependencies:
       extended-json: 15.0.2
       liwi-resources: 15.2.0
       liwi-store: 15.1.0
-      nightingale-logger: 18.2.0
+      nightingale-logger: 18.3.0
 
   liwi-resources-void-client@15.2.0:
     dependencies:
@@ -13400,14 +13394,14 @@ snapshots:
       backo2: 1.0.2
       extended-json: 15.0.2
       liwi-resources-client: 15.2.0
-      nightingale-logger: 18.2.0
+      nightingale-logger: 18.3.0
 
   liwi-resources-websocket-server@15.4.0:
     dependencies:
       extended-json: 15.0.2
       liwi-resources-server: 15.2.0
       liwi-store: 15.1.0
-      nightingale-logger: 18.2.0
+      nightingale-logger: 18.3.0
       ws: 8.23.4(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     optionalDependencies:
       bufferutil: 4.2.0
@@ -14134,16 +14128,16 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  nightingale-app-console@18.2.0:
+  nightingale-app-console@18.3.0:
     dependencies:
       '@types/node': 24.12.4
-      nightingale: 18.2.0
+      nightingale: 18.3.0
 
   nightingale-levels@18.2.0: {}
 
   nightingale-levels@19.0.0: {}
 
-  nightingale-logger@18.2.0:
+  nightingale-logger@18.3.0:
     dependencies:
       '@types/node': 24.12.4
       nightingale-levels: 18.2.0
@@ -14155,7 +14149,7 @@ snapshots:
       nightingale-levels: 19.0.0
       nightingale-types: 19.0.0
 
-  nightingale-sentry@18.2.0(@sentry/core@11.28.0):
+  nightingale-sentry@18.3.0(@sentry/core@11.28.0):
     dependencies:
       '@sentry/core': 11.28.0
       nightingale-levels: 18.2.0
@@ -14169,12 +14163,12 @@ snapshots:
     dependencies:
       nightingale-levels: 19.0.0
 
-  nightingale@18.2.0:
+  nightingale@18.3.0:
     dependencies:
       '@types/node': 24.12.4
-      ansi-styles: 6.2.3
+      ansi-styles: 7.0.0
       nightingale-levels: 18.2.0
-      nightingale-logger: 18.2.0
+      nightingale-logger: 18.3.0
       nightingale-types: 18.2.0
 
   nightingale@19.0.0:
@@ -14750,7 +14744,7 @@ snapshots:
       liwi-resources-client: 15.2.0
       liwi-store: 15.1.0
       mingo: 7.2.8
-      nightingale-logger: 18.2.0
+      nightingale-logger: 18.3.0
       react: 19.3.0
 
   react-native-css@4.0.0-rc.1(@expo/metro-config@58.0.24(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.15)(@expo/metro-runtime@58.0.17)(@typescript/typescript6@6.0.2)(bufferutil@4.2.0)(expo-constants@58.0.16)(expo-linking@58.0.17)(expo-router@58.0.33)(expo@58.1.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(lightningcss@1.33.0)(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0)(supports-color@8.1.1):
