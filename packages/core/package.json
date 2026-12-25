@@ -57,7 +57,7 @@
   "devDependencies": {
     "@octokit/rest": "22.0.1",
     "@pob/rollup-esbuild": "13.0.0",
-    "@slack/web-api": "8.8.0",
+    "@slack/web-api": "8.10.0",
     "@types/node": "24.12.4",
     "@typescript/native": "npm:typescript@7.1.2",
     "tsrs": "7.1.0",
