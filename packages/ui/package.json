@@ -96,7 +96,7 @@
     "@storybook/react-native": "11.0.1",
     "@types/react": "19.3.3",
     "@typescript/native": "npm:typescript@7.0.2",
-    "alouette": "26.4.0",
+    "alouette": "26.5.0",
     "colorjs.io": "0.7.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
