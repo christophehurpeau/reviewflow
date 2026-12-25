@@ -57,10 +57,19 @@ export const PreviewStory: StoryObj<typeof StatsFilters> = {
       await userEvent.click(
         canvas.getByRole("button", { name: "Repositories" }),
       );
-      await userEvent.click(await page.findByRole("checkbox", { name: "api" }));
-      await userEvent.click(page.getByRole("checkbox", { name: "web" }));
+      const dialog = within(
+        await page.findByRole("dialog", { name: "Repositories" }),
+      );
+      await userEvent.click(dialog.getByRole("option", { name: "api" }));
+      await userEvent.type(dialog.getByRole("combobox"), "we");
+      await expect(
+        dialog.queryByRole("option", { name: "reviewflow" }),
+      ).not.toBeInTheDocument();
+      await userEvent.click(dialog.getByRole("option", { name: "web" }));
       await expect(args.onFiltersChange).not.toHaveBeenCalled();
-      await userEvent.click(page.getByRole("button", { name: "Apply" }));
+      await userEvent.click(
+        canvas.getByRole("button", { name: "Repositories" }),
+      );
       await expect(args.onFiltersChange).toHaveBeenCalledWith({
         ...defaultPrStatsFilters,
         repos: ["api", "web"],
@@ -84,7 +93,16 @@ export const PreviewStory: StoryObj<typeof StatsFilters> = {
 export const VariantsStory: StoryObj<typeof StatsFilters> = {
   name: "StatsFilters Variants",
   play: async ({ args, canvasElement }) => {
-    const [everyOutcome] = within(canvasElement).getAllByRole("checkbox", {
+    const canvas = within(canvasElement);
+    const [clearRepositories] = canvas.getAllByRole("button", {
+      name: "Show all repositories",
+    });
+    await userEvent.click(clearRepositories!);
+    await expect(args.onFiltersChange).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: "team", repos: [] }),
+    );
+
+    const [everyOutcome] = canvas.getAllByRole("checkbox", {
       name: "Closed",
     });
     await userEvent.click(everyOutcome!);
