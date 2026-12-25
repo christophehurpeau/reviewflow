@@ -86,7 +86,7 @@
     "@pierre/diffs": "1.7.3",
     "@pierre/trees": "1.4.0",
     "@reviewflow/sdk": "workspace:*",
-    "@tanstack/markdown": "1.2.1",
+    "@tanstack/markdown": "1.2.3",
     "alouette-icons": "13.0.2",
     "gemoji": "8.1.0",
     "htmlparser2": "12.0.0"
