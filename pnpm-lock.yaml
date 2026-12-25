@@ -227,8 +227,8 @@ importers:
         specifier: 8.1.0
         version: 8.1.0
       liwi-mongo:
-        specifier: 15.3.0
-        version: 15.3.0
+        specifier: 15.4.0
+        version: 15.4.0
       liwi-store:
         specifier: 15.1.0
         version: 15.1.0
@@ -273,8 +273,8 @@ importers:
   packages/modules:
     dependencies:
       liwi-mongo:
-        specifier: 15.3.0
-        version: 15.3.0
+        specifier: 15.4.0
+        version: 15.4.0
       liwi-resources-client:
         specifier: 15.2.0
         version: 15.2.0
@@ -337,14 +337,14 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
       liwi-mongo:
-        specifier: 15.3.0
-        version: 15.3.0
+        specifier: 15.4.0
+        version: 15.4.0
       liwi-resources-server:
         specifier: 15.2.0
         version: 15.2.0
       liwi-resources-websocket-server:
-        specifier: 15.3.0
-        version: 15.3.0
+        specifier: 15.4.0
+        version: 15.4.0
       liwi-store:
         specifier: 15.1.0
         version: 15.1.0
@@ -383,8 +383,8 @@ importers:
         specifier: 15.2.0
         version: 15.2.0
       liwi-resources-websocket-client-node:
-        specifier: 15.3.0
-        version: 15.3.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+        specifier: 15.4.0
+        version: 15.4.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       nock:
         specifier: 15.0.7
         version: 15.0.7(supports-color@8.1.1)
@@ -607,8 +607,8 @@ importers:
         specifier: 7.93.0
         version: 7.93.0(@types/react@19.3.3)(react@19.3.0)
       react-liwi:
-        specifier: 15.3.0
-        version: 15.3.0(react@19.3.0)
+        specifier: 15.3.1
+        version: 15.3.1(react@19.3.0)
       react-native:
         specifier: 0.88.1
         version: 0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0)
@@ -722,8 +722,8 @@ importers:
         specifier: 9.0.3
         version: 9.0.3
       liwi-mongo:
-        specifier: 15.3.0
-        version: 15.3.0
+        specifier: 15.4.0
+        version: 15.4.0
       liwi-resources-client:
         specifier: 15.2.0
         version: 15.2.0
@@ -731,11 +731,11 @@ importers:
         specifier: 15.2.0
         version: 15.2.0
       liwi-resources-websocket-client-node:
-        specifier: 15.3.0
-        version: 15.3.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+        specifier: 15.4.0
+        version: 15.4.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       liwi-resources-websocket-server:
-        specifier: 15.3.0
-        version: 15.3.0
+        specifier: 15.4.0
+        version: 15.4.0
       liwi-store:
         specifier: 15.1.0
         version: 15.1.0
@@ -6028,8 +6028,8 @@ packages:
     engines: {node: '>=22.22.1'}
     hasBin: true
 
-  liwi-mongo@15.3.0:
-    resolution: {integrity: sha512-E0HzJ3PsHy1zYfA9JMLal2mR5G4JaQlvl90Q8T4pXJ0w1/g2xJqttjkaUEDkYMlM5Uvsqm7Y7dVt/klT2jl+4Q==}
+  liwi-mongo@15.4.0:
+    resolution: {integrity: sha512-a70rYgTNs6FDetbfxXyzNnfTy57CmHVKaQxEtxKzX13FSIqd279kmzK6wauIZtVJatqElUvAwNoTvhlYTtPseA==}
     engines: {node: ^22.23.4 || ^24.22.1 || >=26.13.0}
 
   liwi-resources-client@15.2.0:
@@ -6044,16 +6044,16 @@ packages:
     resolution: {integrity: sha512-0Q+IChVqUa8ahM6plAsV9ZkBX8mhg2n+Iq44lMYdBwn40Kfe7etAbVJtACkqVWbGAC1HJjRi7tPjNBzvFSqAmw==}
     engines: {node: '>=22.18.0'}
 
-  liwi-resources-websocket-client-node@15.3.0:
-    resolution: {integrity: sha512-UoKNZXA9Bp/y18DngCzK1PF2BacTJq8wHlyUrBdw2tOg431JVQF1Ij+aW0nV3/qgBtKHGUFju/542drW5K7AjA==}
+  liwi-resources-websocket-client-node@15.4.0:
+    resolution: {integrity: sha512-kgm9jrsbm5l7D47CTMLJkGw9cTbQwva2uZ9DIXzmFUqwR8xOPyRFMw8N7yJqh8HyIrumbSfSwraOuLOWdrmX+g==}
     engines: {node: ^22.23.4 || ^24.22.1 || >=26.13.0}
 
   liwi-resources-websocket-client@15.2.0:
     resolution: {integrity: sha512-L2k7HoExsTy+oFoq8rotom/tuviT9Qbd0WJjZTHfinPM3erIZ/ntIkISY0Uv34jpOIApCZkkxF7KgS1VY4rMRw==}
     engines: {node: '>=22.18.0'}
 
-  liwi-resources-websocket-server@15.3.0:
-    resolution: {integrity: sha512-iNWy49/ByTdE82rQ3l/UcI28YzJ0lk3GJRA2Fbcfgb4mtjOtQ284vMEtwkVEq/aNT94QonsaSyWf7cfSas+L6g==}
+  liwi-resources-websocket-server@15.4.0:
+    resolution: {integrity: sha512-hjC7FyPyHQraUB+On9ntGGg/zMPCqTg1yqZx7i6agleNCzbSUc6QznIqlTCRUUMg7k/GBCTlqA2wYOpdUiNJZg==}
     engines: {node: ^22.23.4 || ^24.22.1 || >=26.13.0}
 
   liwi-resources@15.2.0:
@@ -6443,8 +6443,8 @@ packages:
     resolution: {integrity: sha512-UQFK8yQ0CESLLdBn/NLLeyQ0fXRpjTEksKE4zGOdrtIiT+Ktdxsd517ceI/os6kIfbyVNFRD1icoTQSRjPW6xg==}
     engines: {node: '>=20.19.0'}
 
-  mongodb@7.10.0:
-    resolution: {integrity: sha512-BQuCo2KC+3iqWKYDJNMX3m/v5brHryW8HFzNLhZ0JVhfAxmAYd9n7bnFrbUj01vhQB6jc3EibillgxioT9ruxw==}
+  mongodb@7.10.1:
+    resolution: {integrity: sha512-U6YbQgk4cW3Rj0JfCK/aIqIYeJiQufvj4IsLPrNY4jNyBCbxkSkkiv+Jy5sEY6lx1iWSgKAbr2yS2EL1gTWOPg==}
     engines: {node: '>=20.19.0'}
     peerDependencies:
       '@aws-sdk/credential-providers': ^3.806.0
@@ -6987,8 +6987,8 @@ packages:
   react-is@19.3.1:
     resolution: {integrity: sha512-RRieF6IyxQBkcK6pP8xOHprLTPW6QjRkbGdImtqNme+/hYVwCZkLQLdlZGOhUqXwkS9IEynaGvPJtv6XB/cz0Q==}
 
-  react-liwi@15.3.0:
-    resolution: {integrity: sha512-m7JGd4JYJnuFkYitwx+gEtaRzK8ZqDVFG4C7zsXUUPVw/MHIP5DB1UdRKswnV3lW/p43n0yXE6PlnR5JLWPt7A==}
+  react-liwi@15.3.1:
+    resolution: {integrity: sha512-/bYKOtz0qM4E/y+Tmrk5eXSh/sgH3lad0mhJGH5W0vL9tvlcWwVkz/QZ62Qlf90GEw+CTYMhAiL46zi7Rza2Hg==}
     engines: {node: ^22.23.4 || ^24.22.1 || >=26.13.0}
     peerDependencies:
       react: ^19.0.0
@@ -7945,8 +7945,8 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.23.1:
-    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -8918,7 +8918,7 @@ snapshots:
       '@expo/router-server': 58.0.24(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.15)(@expo/metro-runtime@58.0.17)(expo-constants@58.0.16)(expo-font@58.0.12(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.15)(@expo/metro-runtime@58.0.17)(expo-constants@58.0.16)(expo-linking@58.0.17)(expo-router@58.0.33)(expo@58.1.0)(react-native@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0))(expo-linking@58.0.17)(expo-router@58.0.33)(expo-server@58.1.0)(expo@58.1.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(supports-color@8.1.1)
       '@expo/schema-utils': 58.0.3
       '@expo/spawn-async': 1.8.0
-      '@expo/ws-tunnel': 2.1.1(@typescript/typescript6@6.0.2)(ws@8.23.1(bufferutil@4.2.0)(utf-8-validate@6.1.0))
+      '@expo/ws-tunnel': 2.1.1(@typescript/typescript6@6.0.2)(ws@8.23.4(bufferutil@4.2.0)(utf-8-validate@6.1.0))
       '@expo/xcpretty': 4.4.7
       '@react-native/asset-utils': 0.88.1
       '@react-native/dev-middleware': 0.88.1(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0)
@@ -8956,7 +8956,7 @@ snapshots:
       tinyglobby: 0.2.17
       toqr: 0.1.1
       wrap-ansi: 7.0.0
-      ws: 8.23.1(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+      ws: 8.23.4(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     optionalDependencies:
       expo-router: 58.0.33(c7ecc68c00e2407870791002720ee2fd)
       react-native: 0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0)
@@ -9297,11 +9297,11 @@ snapshots:
 
   '@expo/sudo-prompt@9.3.2': {}
 
-  '@expo/ws-tunnel@2.1.1(@typescript/typescript6@6.0.2)(ws@8.23.1(bufferutil@4.2.0)(utf-8-validate@6.1.0))':
+  '@expo/ws-tunnel@2.1.1(@typescript/typescript6@6.0.2)(ws@8.23.4(bufferutil@4.2.0)(utf-8-validate@6.1.0))':
     dependencies:
       2g: 1.0.1(@typescript/typescript6@6.0.2)
       fetch-nodeshim: 0.4.11
-      ws: 8.23.1(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+      ws: 8.23.4(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     transitivePeerDependencies:
       - typescript
 
@@ -10848,7 +10848,7 @@ snapshots:
       tmcp: 1.20.1(@typescript/typescript6@6.0.2)
       type-fest: 2.19.0
       valibot: 1.5.0(@typescript/typescript6@6.0.2)
-      ws: 8.23.1(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+      ws: 8.23.4(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     optionalDependencies:
       '@gorhom/bottom-sheet': 5.2.14(2ebfc16b4a1bf696a91d34b99f5c0e67)
       '@react-native-community/datetimepicker': 9.2.1(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.15)(@expo/metro-runtime@58.0.17)(expo-constants@58.0.16)(expo-linking@58.0.17)(expo-router@58.0.33)(expo@58.1.0)(react-native@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.17(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0)
@@ -11428,7 +11428,7 @@ snapshots:
       sirv: 3.0.2
       tinyrainbow: 3.2.0
       vitest: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.2(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
-      ws: 8.23.1(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+      ws: 8.23.4(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     transitivePeerDependencies:
       - bufferutil
       - msw
@@ -13298,12 +13298,12 @@ snapshots:
     optionalDependencies:
       yaml: 2.9.1
 
-  liwi-mongo@15.3.0:
+  liwi-mongo@15.4.0:
     dependencies:
       liwi-store: 15.1.0
       liwi-subscribe-store: 15.1.0
       mingo: 7.2.8
-      mongodb: 7.10.0
+      mongodb: 7.10.1
       nightingale-logger: 18.2.0
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
@@ -13333,11 +13333,11 @@ snapshots:
       liwi-resources-client: 15.2.0
       liwi-resources-server: 15.2.0
 
-  liwi-resources-websocket-client-node@15.3.0(bufferutil@4.2.0)(utf-8-validate@6.1.0):
+  liwi-resources-websocket-client-node@15.4.0(bufferutil@4.2.0)(utf-8-validate@6.1.0):
     dependencies:
       liwi-resources-client: 15.2.0
       liwi-resources-websocket-client: 15.2.0
-      ws: 8.23.1(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+      ws: 8.23.4(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -13349,13 +13349,13 @@ snapshots:
       liwi-resources-client: 15.2.0
       nightingale-logger: 18.2.0
 
-  liwi-resources-websocket-server@15.3.0:
+  liwi-resources-websocket-server@15.4.0:
     dependencies:
       extended-json: 15.0.2
       liwi-resources-server: 15.2.0
       liwi-store: 15.1.0
       nightingale-logger: 18.2.0
-      ws: 8.23.1(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+      ws: 8.23.4(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     optionalDependencies:
       bufferutil: 4.2.0
       utf-8-validate: 6.1.0
@@ -14004,7 +14004,7 @@ snapshots:
       find-cache-dir: 3.3.2
       follow-redirects: 1.16.3(debug@4.4.3(supports-color@8.1.1))
       https-proxy-agent: 7.0.6(supports-color@8.1.1)
-      mongodb: 7.10.0
+      mongodb: 7.10.1
       new-find-package-json: 2.0.0(supports-color@8.1.1)
       semver: 7.8.6
       tar-stream: 3.2.2
@@ -14040,7 +14040,7 @@ snapshots:
       - socks
       - supports-color
 
-  mongodb@7.10.0:
+  mongodb@7.10.1:
     dependencies:
       '@mongodb-js/saslprep': 1.5.4
       bson: 7.3.4
@@ -14672,7 +14672,7 @@ snapshots:
 
   react-is@19.3.1: {}
 
-  react-liwi@15.3.0(react@19.3.0):
+  react-liwi@15.3.1(react@19.3.0):
     dependencies:
       liwi-resources-client: 15.2.0
       liwi-store: 15.1.0
@@ -15723,7 +15723,7 @@ snapshots:
       bufferutil: 4.2.0
       utf-8-validate: 6.1.0
 
-  ws@8.23.1(bufferutil@4.2.0)(utf-8-validate@6.1.0):
+  ws@8.23.4(bufferutil@4.2.0)(utf-8-validate@6.1.0):
     optionalDependencies:
       bufferutil: 4.2.0
       utf-8-validate: 6.1.0
