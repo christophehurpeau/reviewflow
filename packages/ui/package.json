@@ -110,7 +110,7 @@
     "typescript": "npm:@typescript/typescript6@6.0.2"
   },
   "peerDependencies": {
-    "alouette": "^26.4.0",
+    "alouette": "^26.5.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "react-native": "*",
