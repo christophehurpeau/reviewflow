@@ -4,5 +4,20 @@
     "config:js-app",
     "github>christophehurpeau/renovate-presets",
     "github>christophehurpeau/renovate-presets:expo"
+  ],
+  "packageRules": [
+    {
+      "description": "@commitlint/config-conventional depends on conventional-changelog-conventionalcommits, and both are pinned in packages/reviewflow: check-package-dependencies fails when one moves alone, so update them together",
+      "groupName": "conventional commits",
+      "matchPackageNames": [
+        "conventional-changelog-conventionalcommits",
+        "@commitlint/config-conventional"
+      ]
+    },
+    {
+      "description": "@pierre/diffs depends on @pierre/theme, and both are pinned in packages/ui: check-package-dependencies fails when one moves alone (the @pierre/theme update passed only because @pierre/diffs 1.7.3 still depended on @pierre/theme 2.1.0), so update them together",
+      "groupName": "@pierre diffs and theme",
+      "matchPackageNames": ["@pierre/diffs", "@pierre/theme"]
+    }
   ]
 }
