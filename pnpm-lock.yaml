@@ -252,8 +252,8 @@ importers:
         specifier: 13.0.0
         version: 13.0.0(@typescript/typescript6@6.0.2)
       '@slack/web-api':
-        specifier: 8.8.0
-        version: 8.8.0
+        specifier: 8.10.0
+        version: 8.10.0
       '@types/node':
         specifier: 24.12.4
         version: 24.12.4
@@ -325,8 +325,8 @@ importers:
         specifier: workspace:*
         version: link:../modules
       '@slack/web-api':
-        specifier: 8.8.0
-        version: 8.8.0
+        specifier: 8.10.0
+        version: 8.10.0
       conventional-changelog-conventionalcommits:
         specifier: 10.4.1
         version: 10.4.1
@@ -710,8 +710,8 @@ importers:
         specifier: workspace:*
         version: link:../modules
       '@slack/web-api':
-        specifier: 8.8.0
-        version: 8.8.0
+        specifier: 8.10.0
+        version: 8.10.0
       cookie:
         specifier: 0.7.2
         version: 0.7.2
@@ -3495,12 +3495,12 @@ packages:
     resolution: {integrity: sha512-VGXhmmgsAo9shdQYh4tFDndd+7nsgp0Y5h0UPDaUp8K359pBasI6YdkMqFW3mCOxLQkq09qj7o7cq6f3DuXcJQ==}
     engines: {node: '>= 20', npm: '>=9.6.4'}
 
-  '@slack/types@3.4.0':
-    resolution: {integrity: sha512-DAsNSfq7lroDZtzouHvRdr+X+j92bDAXdaHPlF+aw/+JVZdWeoGUntSXnvIbc3xZwTj9yjMvmrV5bbeRdZWmHg==}
+  '@slack/types@3.6.0':
+    resolution: {integrity: sha512-6It3maxpJFEwTyAJV8JN1ndz8egTo/p94+GnMvUB6v1g3oA872TUUDzyHg9u277F2819szodSpmXpNHeOYmwsA==}
     engines: {node: '>= 20', npm: '>=9.6.4'}
 
-  '@slack/web-api@8.8.0':
-    resolution: {integrity: sha512-xap0oR53KAJlv5ULoa7Vye+CGUphfsISB3f5TmEuaHnFyeB/ncA+ArDKZyKLxrmSfbWRPWfRKVRlm3dWsjvZmg==}
+  '@slack/web-api@8.10.0':
+    resolution: {integrity: sha512-MuLiYxql02pbyaT60/DQVAklY/TMh9vifprFzTeWkv2gDqoECEzkf1FvWRIDqcPFUU8TyHeQgZyglnxrpBp6QA==}
     engines: {node: '>= 20', npm: '>=9.6.4'}
 
   '@standard-schema/spec@1.1.0':
@@ -10744,12 +10744,12 @@ snapshots:
     dependencies:
       '@types/node': 24.12.4
 
-  '@slack/types@3.4.0': {}
+  '@slack/types@3.6.0': {}
 
-  '@slack/web-api@8.8.0':
+  '@slack/web-api@8.10.0':
     dependencies:
       '@slack/logger': 5.0.0
-      '@slack/types': 3.4.0
+      '@slack/types': 3.6.0
       '@types/node': 24.12.4
       '@types/retry': 0.12.5
       eventemitter3: 5.0.4
