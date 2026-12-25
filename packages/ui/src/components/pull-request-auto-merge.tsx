@@ -4,6 +4,7 @@ import type {
   PullRequestMergeMethod,
 } from "@reviewflow/sdk";
 import {
+  AccentScope,
   ActionButton,
   Button,
   IconButton,
@@ -317,11 +318,13 @@ export function AutoMergeStatus({
       : offer.cancelVia;
   return (
     <View className="flex-row flex-wrap items-center gap-xs">
-      <Text className="text-sm font-body-bold text-success">
-        {offer.kind === "enabled"
-          ? enabledText(offer)
-          : "Auto-merge by reviewflow"}
-      </Text>
+      <AccentScope accent="success">
+        <Text className="text-sm font-body-bold text-accent">
+          {offer.kind === "enabled"
+            ? enabledText(offer)
+            : "Auto-merge by reviewflow"}
+        </Text>
+      </AccentScope>
       {offer.kind === "requested" ? (
         <Tooltip
           content={
