@@ -85,7 +85,9 @@ expressApp.get(/^(?!\/(?:api|app|ws)(?:\/|$)).*/, (req, res) => {
   res.sendFile(join(webappDistPath, "index.html"));
 });
 
-const server = expressApp.listen(port, () => {
+// express 5 also calls this back with the error of a failed listen (EADDRINUSE)
+const server = expressApp.listen(port, (error?: Error) => {
+  if (error) throw error;
   logger.info(`Webapp server is running at http://localhost:${port}`);
 });
 

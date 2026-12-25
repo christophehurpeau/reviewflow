@@ -92,7 +92,9 @@ expressApp.use(middleware);
 const internalApiApp = Express();
 internalApiApp.use("/api/internal", internalApiRouter(probot, appContext));
 
-const server = expressApp.listen(port, () => {
+// express 5 also calls these back with the error of a failed listen (EADDRINUSE)
+const server = expressApp.listen(port, (error?: Error) => {
+  if (error) throw error;
   logger.info(`Webhook server is running at http://localhost:${port}`);
   slackHome.scheduleUpdateAllOrgs((id) =>
     probot.auth(id).then((octokit) => octokit.rest),
@@ -104,7 +106,8 @@ const server = expressApp.listen(port, () => {
 const internalApiServer = internalApiApp.listen(
   internalApiPort,
   internalApiHost,
-  () => {
+  (error?: Error) => {
+    if (error) throw error;
     logger.info(
       `Internal api is running at http://${internalApiHost}:${internalApiPort}`,
     );
