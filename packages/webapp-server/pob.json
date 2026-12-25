@@ -6,7 +6,8 @@
   "app": {
     "type": "node",
     "testing": true,
-    "testRunner": "vitest"
+    "testRunner": "vitest",
+    "envLoader": "varlock"
   },
   "build": {
     "bundler": "rollup-esbuild",
