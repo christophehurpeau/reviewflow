@@ -216,7 +216,7 @@ export default function prCommentCreated(
         isReviewComment ? undefined : slackifiedBodyBlocks,
       );
       const assignedToSlackMessage = createSlackMessageWithSecondaryBlock(
-        createMessage(true, true),
+        createMessage(false, true),
         isReviewComment ? undefined : slackifiedBodyBlocks,
       );
       const notOwnerSlackMessage = createSlackMessageWithSecondaryBlock(
