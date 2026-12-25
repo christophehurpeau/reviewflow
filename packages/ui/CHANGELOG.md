@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.21.0](https://github.com/christophehurpeau/reviewflow/compare/v7.20.0...v7.21.0) (2026-12-25)
+
+### Features
+
+* **deps:** update dependency alouette to ^26.5.0 ([#1372](https://github.com/christophehurpeau/reviewflow/issues/1372))
+
+### Bug Fixes
+
+* **ui:** make the auto-merge status readable in dark mode
+
 ## [7.19.0](https://github.com/christophehurpeau/reviewflow/compare/v7.18.0...v7.19.0) (2026-12-25)
 
 ### Features
