@@ -75,7 +75,7 @@
     "@vitest/browser-playwright": "5.1.2",
     "playwright": "1.65.2",
     "storybook": "11.0.3",
-    "tsrs": "7.1.0-rc.2",
+    "tsrs": "7.1.0",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vite": "8.4.2",
     "vitest": "5.1.2"
