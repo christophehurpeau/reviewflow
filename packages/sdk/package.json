@@ -24,7 +24,9 @@
   "files": [
     "src",
     "build",
-    "!**/*.test.*"
+    "!**/*.test.*",
+    "!**/*.stories.*",
+    "!**/stories"
   ],
   "type": "module",
   "sideEffects": false,
@@ -81,7 +83,7 @@
     "oxc-parser": "0.162.0"
   },
   "devDependencies": {
-    "@pob/rollup-esbuild": "12.5.0",
+    "@pob/rollup-esbuild": "13.0.0",
     "@types/node": "24.12.4",
     "@typescript/native": "npm:typescript@7.1.2",
     "tsrs": "7.1.0",
@@ -97,6 +99,6 @@
     ]
   },
   "engines": {
-    "node": "^24.22.1 || >=26.13.0"
+    "node": "^24.24.0 || >=26.15.0"
   }
 }
