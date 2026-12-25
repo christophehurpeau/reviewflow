@@ -20,6 +20,7 @@
     "*.mobileprovision",
     "*.orig.*",
     "*.icon/",
+    "**/.claude/worktrees/",
     "CHANGELOG.md",
   ],
 }

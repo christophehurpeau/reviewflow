@@ -42,6 +42,7 @@
     "**/.next/",
     "**/.tamagui/",
     "**/.expo/",
+    "**/.claude/worktrees/",
     "**/*.d.ts",
     "**/storybook-static/",
     "**/.rnstorybook/",

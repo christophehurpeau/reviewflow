@@ -26,7 +26,6 @@
     "lint:oxlint": "pnpm --dir '../..' exec oxlint --quiet 'packages/app-expo'",
     "start": "expo start --web --port 8085",
     "tsc": "tsrs",
-    "tsc:go": "tsc",
     "upgrade-expo": "expo install expo@58 --fix"
   },
   "dependencies": {
@@ -70,7 +69,6 @@
     "@storybook/react-native-web-vite": "11.0.7",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@typescript/native": "npm:typescript@7.1.2",
     "@vitejs/plugin-react": "6.3.1",
     "@vitest/browser-playwright": "5.1.2",
     "playwright": "1.66.1",
