@@ -26,7 +26,9 @@
     "src",
     "!**/*.test.*",
     "!**/*.stories.*",
-    "!**/stories"
+    "!**/stories",
+    "!src/board/fixtures.ts",
+    "!src/board/mockDataSource.tsx"
   ],
   "type": "module",
   "sideEffects": [
