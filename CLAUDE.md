@@ -74,7 +74,10 @@ not hold, or when no reviewflow token is set.
 
 - **Runtime / packaging**: node, pnpm workspaces, ESM. Libraries and servers are
   bundled with rollup + esbuild via the `pob` toolchain; `pob` config lives in
-  each `package.json`. pob rewrites `pnpm-workspace.yaml` without comments, so
+  each package's `pob.json`; a package without one is skipped by `pob
+  update`. `packages/app` still keeps it under `pob` in its `package.json`,
+  so pob leaves it alone: pob would rewrite its `files`, `.gitignore` and
+  `start` script and drop the packed `client` directory. pob rewrites `pnpm-workspace.yaml` without comments, so
   its settings are explained here: the `rollup` override to
   `@rollup/wasm-node` is there because the native linux-x64 binary crashes
   with SIGILL on the production server cpu (Xeon E3-1245 V2, x86-64-v2, no
