@@ -285,8 +285,9 @@ Done 2026-12-11, except the live check on the test repository, left to the user.
 
 ## L5: Prod
 
-- [ ] Deploy L1, run the weeks backfill script as a dry run, then with `--write`.
-- [ ] Count the closed documents without `flowDates.closedAt` or with `isMerged` unknown: they are what the first weeks of the chart may miss.
+- [x] Deploy L1, run the weeks backfill script as a dry run, then with `--write`.
+- [x] Count the closed documents without `flowDates.closedAt` or with `isMerged` unknown: they are what the first weeks of the chart may miss. Counted 2026-12-25, out of 8,968: 4 and 1, and 17 without any flow date. The real gap is the author: 4,707 documents have none, it was not stored before 2026-09-11. They are missing from the "me" and team scopes, and a bot's count as a person's.
+- [ ] Run `node scripts/backfill-pr-facts.ts` from `packages/reviewflow` as a dry run, then with `--write`: it fills these from GitHub, weeks included, and closes the documents left open whose closing was missed.
 - [ ] After L2: time the org-wide query over 12 months on the largest org, and compare one org and month against GitHub (`is:pr is:merged author:<login> merged:<month>`, `is:pr author:<login> created:<month>`).
 - [ ] Delete `feat/stats` (local and origin) and `feat/stats2` (local).
 
