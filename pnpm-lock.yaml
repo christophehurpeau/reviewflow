@@ -498,12 +498,24 @@ importers:
       '@reviewflow/modules':
         specifier: workspace:*
         version: link:../modules
+      '@reviewflow/sdk':
+        specifier: workspace:*
+        version: link:../sdk
+      '@reviewflow/ui':
+        specifier: workspace:*
+        version: link:../ui
       '@storybook/react-native':
         specifier: 11.0.1
         version: 11.0.1(251cf4edf70ca5d2f0ce7ed97e483ab5)
+      '@tanstack/react-query':
+        specifier: 5.108.9
+        version: 5.108.9(@types/react@19.3.3)(react@19.3.0)
       alouette:
         specifier: 27.1.0
         version: 27.1.0(6c738ca5e3a0bbae57a91a884ee04f33)
+      alouette-editor:
+        specifier: 0.1.0
+        version: 0.1.0(9e25011501b64dea105b9dcad765e702)
       alouette-icons:
         specifier: 14.0.0
         version: 14.0.0(react-native-svg@15.16.0(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0)

@@ -142,7 +142,7 @@ export function PrRow({
                 size="sm"
                 href={link.url}
                 text={link.label}
-                // the whole row opens github, so the link must keep the press
+                // the whole row opens the pull request, so the link must keep the press
                 onPress={(event) => {
                   event.stopPropagation();
                 }}
@@ -158,7 +158,7 @@ export function PrRow({
                 href={`${pr.url}/files`}
                 openLinkBehavior={openLinkBehavior}
                 role="link"
-                // the whole row opens github, so the link must keep the press
+                // the whole row opens the pull request, so the link must keep the press
                 onPress={(event) => {
                   event.stopPropagation();
                 }}

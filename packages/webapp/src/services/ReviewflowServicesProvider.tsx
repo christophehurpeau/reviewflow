@@ -5,6 +5,7 @@ import type {
   OrgsService,
   PersonalTokensService,
   PrsService,
+  PullRequestsService,
   RepositoriesService,
   StatsService,
   UsersService,
@@ -69,6 +70,19 @@ const createPrsServiceClient = createResourceClientService<PrsService>("prs", {
   operations: { getPrHeading: null, startReview: null, enableAutoMerge: null },
 });
 
+const createPullRequestsServiceClient =
+  createResourceClientService<PullRequestsService>("pullRequests", {
+    queries: {},
+    operations: {
+      getReviewflowPr: null,
+      getPart: null,
+      getCandidates: null,
+      getRevisions: null,
+      getDiff: null,
+      edit: null,
+    },
+  });
+
 const createStatsServiceClient = createResourceClientService<StatsService>(
   "stats",
   { queries: { queryPrStats: null, queryPrCycleTimes: null }, operations: {} },
@@ -105,6 +119,7 @@ interface ReviewflowServices {
   accountOptionsService: AccountOptionsService;
   repositoriesService: RepositoriesService;
   prsService: PrsService;
+  pullRequestsService: PullRequestsService;
   statsService: StatsService;
   personalTokensService: PersonalTokensService;
   authSessionsService: AuthSessionsService;
@@ -138,6 +153,7 @@ export function ReviewflowServicesProvider({
     accountOptionsService: createAccountOptionsServiceClient(transportClient),
     repositoriesService: createRepositoriesServiceClient(transportClient),
     prsService: createPrsServiceClient(transportClient),
+    pullRequestsService: createPullRequestsServiceClient(transportClient),
     statsService: createStatsServiceClient(transportClient),
     personalTokensService: createPersonalTokensServiceClient(transportClient),
     authSessionsService: createAuthSessionsServiceClient(transportClient),

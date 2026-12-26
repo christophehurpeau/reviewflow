@@ -10,14 +10,18 @@ export const statsHref = "/stats";
 export const settingsHref = "/settings";
 
 const sectionHrefs = [prsHref, statsHref];
+/** one pull request, opened from the list */
+const prPathPrefix = "/pr/";
 
 /**
  * Every route but the pull requests and stats ones, user and org pages
  * included, is reached from the settings section, so it is what the nav marks
  * as current.
  */
-export const sectionOf = (pathname: string): string =>
-  sectionHrefs.find((href) => pathname.startsWith(href)) ?? settingsHref;
+export const sectionOf = (pathname: string): string => {
+  if (pathname.startsWith(prPathPrefix)) return prsHref;
+  return sectionHrefs.find((href) => pathname.startsWith(href)) ?? settingsHref;
+};
 
 export function ReviewflowBrand(): ReactNode {
   const router = useRouter();

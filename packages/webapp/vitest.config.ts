@@ -18,7 +18,14 @@ export default defineConfig({
   resolve: {
     alias: {
       "@reviewflow/modules": path.join(dirname, "../modules/src/index.ts"),
+      "@reviewflow/sdk": path.join(dirname, "../sdk/src/index.ts"),
+      "@reviewflow/ui": path.join(dirname, "../ui/src/index.ts"),
     },
+  },
+  // only a web worker imports it, so the dependency scan misses it: found
+  // mid-run, vite re-optimizes and reloads, and stories still loading fail
+  optimizeDeps: {
+    include: ["@pierre/diffs/worker/worker-portable.js"],
   },
   test: {
     name: "webapp-storybook",

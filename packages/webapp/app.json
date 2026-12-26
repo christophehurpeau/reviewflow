@@ -14,7 +14,8 @@
     },
     "plugins": ["expo-router", "expo-web-browser"],
     "experiments": {
-      "typedRoutes": true
+      "typedRoutes": true,
+      "chunking": { "mode": "granular" }
     }
   }
 }

@@ -24,7 +24,7 @@ const noPrFilterParams = {
   label: undefined,
 } satisfies Record<keyof PrFilters, undefined>;
 
-const openPr = (url: string): void => {
+const openPrOnGithub = (url: string): void => {
   globalThis.open(url, "_blank", "noopener");
 };
 
@@ -126,13 +126,20 @@ export default function PrsPage(): ReactNode {
         });
       }}
       onSelectPr={(pr) => {
-        openPr(pr.url);
+        router.push({
+          pathname: "/pr/[owner]/[repo]/[number]",
+          params: {
+            owner: pr.orgLogin,
+            repo: pr.repoName,
+            number: String(pr.number),
+          },
+        });
       }}
       onStartReview={async (pr) => {
         // opened first, and synchronously: the review is done on github, and a
         // tab opened after awaiting is no longer part of the press the browser
         // is willing to open one for
-        openPr(pr.url);
+        openPrOnGithub(pr.url);
         await prsService.operations.startReview({ prId: pr._id });
       }}
       onEnableAutoMerge={async (pr, { withSkipCi }) => {

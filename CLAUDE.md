@@ -27,7 +27,7 @@ reverse proxy) and for deployment.
 | [packages/app](packages/app)                     | local server  | `npx @reviewflow/app`: loopback-only server, GitHub through the `gh` token, diffs from local checkouts |
 | [packages/app-expo](packages/app-expo)           | local app     | Expo client of the app opening any pull request to review it; the board when connected to reviewflow   |
 | [packages/sdk](packages/sdk)                     | shared lib    | Pull request model, GitHub layer, git diff and reading order, reviewflow api client                    |
-| [packages/ui](packages/ui)                       | shared lib    | React Native pull request screens of the app, consumed as sources                                      |
+| [packages/ui](packages/ui)                       | shared lib    | React Native pull request screens of the app and the webapp, as sources                                |
 
 `core` is node-only; `modules` builds for both node and browser, which is why
 anything the webapp needs must live there and not in `core`.
@@ -61,14 +61,23 @@ GitHub is renamed back rather than duplicated.
 
 "The app" means `@reviewflow/app` (`packages/app`, published for `npx`, which
 embeds the `app-expo` web export at pack time), never the webapp. Every
-package is named `@reviewflow/<directory>`. The app family (`app`,
-`app-expo`, `sdk`, `ui`) shares no code with the webapp, `core` or `modules`:
-it reaches reviewflow only through its public api, with a user's api token.
+package is named `@reviewflow/<directory>`. The app (`app`, `app-expo`) shares
+no code with the webapp, `core` or `modules`: it reaches reviewflow only through
+its public api, with a user's api token. `sdk` and `ui` are shared by the app and
+the webapp, and depend on none of the other packages.
 When data is available from both, the app reads it from the reviewflow api
 rather than through `gh`: its rate limit does not spend the user's GitHub
 quota, its data is synced from webhooks, and its endpoints can be extended for
 the app's needs ([docs/api.md](docs/api.md)). `gh` is for what reviewflow does
 not hold, or when no reviewflow token is set.
+
+The webapp's pull request page (`/pr/<owner>/<repo>/<number>`) reads and edits
+GitHub through `webapp-server`'s `pullRequests` operations, with the signed-in
+user's token: their rate limit is spent, never the installation's. The token
+never reaches the page's scripts, a repository outside the user's accounts is refused
+before GitHub is asked, and GitHub's answers are not cached on the server, where
+they would be served to someone GitHub refuses. `webapp-server` imports
+`@reviewflow/sdk` only, never `@reviewflow/sdk/git`, which loads a native parser.
 
 ## Technology
 
