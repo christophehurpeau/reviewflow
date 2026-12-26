@@ -5,7 +5,8 @@ import {
   PullRequestScreen,
   createExpiringDraftStore,
 } from "@reviewflow/ui";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { View } from "alouette";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
@@ -14,25 +15,7 @@ import { useAuthenticatedUser } from "#/services/AuthenticatedUserProvider.tsx";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
 import type { PullRequestDataSourceParams } from "./pullRequestDataSource.ts";
 import { createPullRequestDataSource } from "./pullRequestDataSource.ts";
-
-export const createQueryClient = (): QueryClient =>
-  new QueryClient({
-    // a failure is shown by the screen as it happens; a refetch nobody asked for
-    // would spend the user's GitHub quota
-    defaultOptions: {
-      queries: {
-        retry: false,
-        refetchOnWindowFocus: false,
-        refetchOnReconnect: false,
-      },
-    },
-  });
-
-/**
- * Outlives the screen, so going back to a pull request shows it at once.
- * Signing in or out loads the page again, so it never serves another user.
- */
-const queryClient = createQueryClient();
+import { queryClient } from "./pullRequestQueries.ts";
 
 /** Undefined without localStorage: drafts then live as long as the screen. */
 const createDraftStore = (): DraftStore | undefined => {

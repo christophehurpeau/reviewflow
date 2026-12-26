@@ -15,7 +15,7 @@ const meta = {
   component: StartReviewScreen,
   parameters: {
     componentSubtitle:
-      "Names the pull request, starts the review on press, then leaves for github",
+      "Names the pull request, starts the review on press, then opens it",
   },
   args: { onStartReview: fn(() => Promise.resolve()) },
 } satisfies Meta<typeof StartReviewScreen>;

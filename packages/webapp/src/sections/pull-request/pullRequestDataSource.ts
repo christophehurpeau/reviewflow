@@ -26,14 +26,12 @@ import {
 import type { QueryClient } from "@tanstack/react-query";
 import { ResourcesServerError } from "liwi-resources-client";
 import { errorToMessage } from "#/errorToMessage.ts";
+import { pullRequestKey } from "./pullRequestQueries.ts";
 
 type Operations = PullRequestsService["operations"];
 
 /** a part shown again within this delay is not read again: each read spends the user's GitHub quota */
 const staleTime = 60_000;
-
-const pullRequestKey = ({ ownerRepo, number }: PullRequestRef) =>
-  ["pullRequest", ownerRepo.toLowerCase(), number] as const;
 
 const partsKey = (ref: PullRequestRef) =>
   [...pullRequestKey(ref), "part"] as const;

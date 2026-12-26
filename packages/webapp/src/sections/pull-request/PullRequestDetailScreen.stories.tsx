@@ -9,10 +9,8 @@ import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 // the ui package publishes no fixtures: its exports cannot name them
 // eslint-disable-next-line import-x/no-relative-packages
 import * as fixtures from "../../../../ui/src/stories/fixtures.ts";
-import {
-  PullRequestDetailScreen,
-  createQueryClient,
-} from "./PullRequestView.tsx";
+import { PullRequestDetailScreen } from "./PullRequestView.tsx";
+import { createQueryClient } from "./pullRequestQueries.ts";
 
 type Operations = PullRequestsService["operations"];
 

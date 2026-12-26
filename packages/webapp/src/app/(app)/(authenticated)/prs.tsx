@@ -10,6 +10,8 @@ import type { ReactNode } from "react";
 import { useResource } from "react-liwi";
 import { PrsScreen } from "#/sections/prs/PrsScreen.tsx";
 import { buildPrAccounts } from "#/sections/prs/prAccounts.ts";
+import { pullRequestHref } from "#/sections/pull-request/pullRequestHref.ts";
+import { forgetPullRequest } from "#/sections/pull-request/pullRequestQueries.ts";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
 import { useMyPrsByBucket } from "#/services/useMyPrsByBucket.ts";
 
@@ -23,10 +25,6 @@ const noPrFilterParams = {
   review: undefined,
   label: undefined,
 } satisfies Record<keyof PrFilters, undefined>;
-
-const openPrOnGithub = (url: string): void => {
-  globalThis.open(url, "_blank", "noopener");
-};
 
 export default function PrsPage(): ReactNode {
   const router = useRouter();
@@ -126,21 +124,16 @@ export default function PrsPage(): ReactNode {
         });
       }}
       onSelectPr={(pr) => {
-        router.push({
-          pathname: "/pr/[owner]/[repo]/[number]",
-          params: {
-            owner: pr.orgLogin,
-            repo: pr.repoName,
-            number: String(pr.number),
-          },
-        });
+        router.push(pullRequestHref(pr));
       }}
       onStartReview={async (pr) => {
-        // opened first, and synchronously: the review is done on github, and a
-        // tab opened after awaiting is no longer part of the press the browser
-        // is willing to open one for
-        openPrOnGithub(pr.url);
+        // a refusal is shown on the row, so the page opens only once started
         await prsService.operations.startReview({ prId: pr._id });
+        forgetPullRequest({
+          ownerRepo: `${pr.orgLogin}/${pr.repoName}`,
+          number: pr.number,
+        });
+        router.push(pullRequestHref(pr, "review"));
       }}
       onEnableAutoMerge={async (pr, { withSkipCi }) => {
         await prsService.operations.enableAutoMerge({

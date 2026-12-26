@@ -1,15 +1,11 @@
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useTransportClientIsReady } from "react-liwi";
 import type { StartReviewTarget } from "#/sections/prs/StartReviewScreen.tsx";
 import { StartReviewScreen } from "#/sections/prs/StartReviewScreen.tsx";
+import { pullRequestHref } from "#/sections/pull-request/pullRequestHref.ts";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
-
-/** web only, as the pull request links of the prs screen are */
-const leaveFor = (url: string): void => {
-  globalThis.location.replace(url);
-};
 
 const missingPrId: StartReviewTarget = {
   status: "failed",
@@ -22,6 +18,7 @@ const missingPrId: StartReviewTarget = {
  * here, where the reviewer confirms, then goes on to the pull request.
  */
 export default function StartReviewPage(): ReactNode {
+  const router = useRouter();
   const { prId } = useLocalSearchParams<{ prId?: string }>();
   const { prsService } = useReviewflowServices();
   const isReady = useTransportClientIsReady();
@@ -49,10 +46,10 @@ export default function StartReviewPage(): ReactNode {
     <StartReviewScreen
       target={prId ? loadedTarget : missingPrId}
       onStartReview={async () => {
-        if (!prId) return;
-        const { prUrl } = await prsService.operations.startReview({ prId });
+        if (!prId || loadedTarget.status !== "loaded") return;
+        await prsService.operations.startReview({ prId });
         // replaced rather than pushed: going back lands before this page
-        leaveFor(prUrl);
+        router.replace(pullRequestHref(loadedTarget.pr, "review"));
       }}
     />
   );

@@ -18,7 +18,7 @@ export function StartReviewButton({
       errorToMessage={errorToMessage}
       // the row is already a raised surface, so the failure message is flat
       errorMessageVariant="flat"
-      // the whole row opens github, so the button must keep the press
+      // the whole row opens the pull request, so the button must keep the press
       onPress={(event) => {
         event.stopPropagation();
         return onStartReview();

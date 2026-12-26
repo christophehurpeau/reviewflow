@@ -66,7 +66,7 @@ function StartReviewConfirm({
       </View>
       <Text className="font-body text-muted">
         Posts a comment saying you started the review, asks for your review
-        again, then opens the pull request on github.
+        again, then opens the pull request.
       </Text>
       <View className="flex-row">
         <ActionButton
