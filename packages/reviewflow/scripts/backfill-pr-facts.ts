@@ -15,50 +15,11 @@
  * it again resumes where it stopped.
  */
 
-/* oxlint-disable no-console -- this is a cli script, its output is the point */
-
 import "varlock/auto-load";
-import { argv, env, exit } from "node:process";
-import { createMongoConnection } from "@reviewflow/core";
-import { createProbot } from "probot";
 import { backfillPrFacts } from "../src/backfills/backfillPrFacts.ts";
+import { runGithubBackfill } from "./runGithubBackfill.ts";
 
-const args = argv.slice(2);
-const unknownArg = args.find((arg) => arg !== "--write");
-if (unknownArg) {
-  console.error(`Unknown argument: ${unknownArg}`);
-  console.error("Usage: node scripts/backfill-pr-facts.ts [--write]");
-  exit(1);
-}
-
-const dryRun = !args.includes("--write");
-
-const probot = createProbot({ env: { ...env, LOG_LEVEL: "error" } });
-await probot.ready();
-const connection = createMongoConnection();
-
-try {
-  const reports = await backfillPrFacts({
-    mongoStores: { connection },
-    auth: (installationId) => probot.auth(installationId),
-    dryRun,
-    onReport: ({ fullName, error, ...counts }) => {
-      const shown = Object.entries(counts)
-        .filter(([, count]) => count > 0)
-        .map(([name, count]) => `${name} ${count}`)
-        .join(", ");
-      console.log(
-        `${fullName}: ${shown}${error ? ` | STOPPED: ${error}` : ""}`,
-      );
-    },
-  });
-
-  const stopped = reports.filter(({ error }) => error !== undefined).length;
-  console.log(
-    `${reports.length} repositories read, ${stopped} stopped before their end.`,
-  );
-  if (dryRun) console.log("Dry run: nothing written. Pass --write to write.");
-  if (stopped > 0) process.exitCode = 1;
-} finally {
-  await connection.close();
-}
+await runGithubBackfill({
+  scriptName: "backfill-pr-facts.ts",
+  backfill: backfillPrFacts,
+});

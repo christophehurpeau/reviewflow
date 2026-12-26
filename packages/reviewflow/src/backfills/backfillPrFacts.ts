@@ -1,22 +1,20 @@
-import {
-  getRawPrsCollection,
-  toClosedAtSet,
-  toFlowDatesSet,
-} from "@reviewflow/core";
-import type {
-  MongoStores,
-  Org,
-  RawPrsCollection,
-  Repository,
-  ReviewflowPr,
-  User,
-} from "@reviewflow/core";
+import { toClosedAtSet, toFlowDatesSet } from "@reviewflow/core";
+import type { ReviewflowPr } from "@reviewflow/core";
 import { toBasicUser } from "../events/pr-handlers/utils/PullRequestData.ts";
 import type { OctokitRestCompat, RestEndpointMethodTypes } from "../octokit";
+import {
+  RateLimitReserveError,
+  backfillRepositories,
+  isUnderReserve,
+  writeRepair,
+} from "./backfillRepositories.ts";
+import type {
+  BackfillOptions,
+  RepositoryReport,
+  RepositoryRun,
+} from "./backfillRepositories.ts";
 
 const pageSize = 100;
-/** the share of the installation's hourly rate limit left to the live events */
-const rateLimitReserveRatio = 0.5;
 /** open for that long without any event: its closing may have been missed */
 const inactiveOpenDays = 30;
 const dayMs = 24 * 60 * 60 * 1000;
@@ -29,18 +27,11 @@ type StoredPr = Pick<
   "_id" | "creator" | "flowDates" | "isClosed" | "isMerged" | "pr" | "updated"
 >;
 
-export interface BackfillPrFactsOptions {
-  mongoStores: Pick<MongoStores, "connection">;
-  auth: (installationId: number) => Promise<{ rest: OctokitRestCompat }>;
-  dryRun: boolean;
-  /** called after each repository */
-  onReport?: (report: BackfillPrFactsReport) => void;
+interface RestOctokit {
+  rest: OctokitRestCompat;
 }
 
-export interface BackfillPrFactsReport {
-  fullName: string;
-  /** documents to look at on github */
-  candidates: number;
+export interface BackfillPrFactsReport extends RepositoryReport {
   /** what was written, or would be in a dry run; one document can count in several */
   creators: number;
   flowDates: number;
@@ -48,11 +39,12 @@ export interface BackfillPrFactsReport {
   closings: number;
   /** documents still open here, closed on github */
   missedClosings: number;
-  /** not listed by github, or written by the bot meanwhile */
-  skipped: number;
-  /** what stopped this repository before its end: run again to resume */
-  error?: string;
 }
+
+export type BackfillPrFactsOptions = BackfillOptions<
+  RestOctokit,
+  BackfillPrFactsReport
+>;
 
 /** `null` matches a field that is absent as well */
 const buildCandidatesCriteria = (repositoryId: number, now: Date) => ({
@@ -127,58 +119,26 @@ const toRepair = (stored: StoredPr, pullRequest: ListedPullRequest): Repair => {
   return repair;
 };
 
-const isUnderReserve = (
-  headers: Record<string, number | string | undefined>,
-): boolean => {
-  const remaining = Number(headers["x-ratelimit-remaining"]);
-  const limit = Number(headers["x-ratelimit-limit"]);
-  // a header absent is NaN, which compares false
-  return remaining < limit * rateLimitReserveRatio;
-};
-
-class RateLimitReserveError extends Error {
-  override name = "RateLimitReserveError";
-
-  constructor() {
-    super("rate limit reserve reached, run again in an hour");
-  }
-}
-
-interface RepositoryRun {
-  prs: RawPrsCollection;
-  octokit: { rest: OctokitRestCompat };
-  repository: Repository;
-  dryRun: boolean;
-  report: BackfillPrFactsReport;
-}
+type PrFactsRun = RepositoryRun<RestOctokit, BackfillPrFactsReport>;
 
 const writeRepairs = async (
-  { prs, dryRun, report }: RepositoryRun,
+  run: PrFactsRun,
   repairs: { stored: StoredPr; repair: Repair }[],
 ): Promise<void> => {
   for (const { stored, repair } of repairs) {
     if (repair.kinds.length === 0) continue;
-    if (!dryRun) {
-      // `updated` unchanged since it was read: the bot did not write meanwhile
-      const { matchedCount } = await prs.updateOne(
-        { _id: stored._id, updated: stored.updated },
-        {
-          $set: repair.set,
-          ...(repair.unset ? { $unset: repair.unset } : {}),
-        },
-      );
-      if (matchedCount === 0) {
-        report.skipped++;
-        continue;
-      }
-    }
-    for (const kind of repair.kinds) report[kind]++;
+    const isWritten = await writeRepair(run, stored, {
+      $set: repair.set,
+      ...(repair.unset ? { $unset: repair.unset } : {}),
+    });
+    if (!isWritten) continue;
+    for (const kind of repair.kinds) run.report[kind]++;
   }
 };
 
 /** newest first, 100 a request, down to the oldest pull request to repair */
 const repairFromGithub = async (
-  run: RepositoryRun,
+  run: PrFactsRun,
   candidates: StoredPr[],
 ): Promise<void> => {
   const { octokit, repository, report } = run;
@@ -212,7 +172,11 @@ const repairFromGithub = async (
     const oldestListed = data.at(-1)?.number;
     if (data.length < pageSize || oldestListed === undefined) break;
     if (Math.min(...pending.keys()) > oldestListed) break;
-    if (isUnderReserve(headers)) throw new RateLimitReserveError();
+    const rateLimit = {
+      remaining: Number(headers["x-ratelimit-remaining"]),
+      limit: Number(headers["x-ratelimit-limit"]),
+    };
+    if (isUnderReserve(rateLimit)) throw new RateLimitReserveError();
   }
 
   report.skipped += pending.size;
@@ -223,78 +187,33 @@ const repairFromGithub = async (
  * before 2026-09-11, the flow dates with their stats weeks, whether a closed
  * pull request was merged, and the closing of those left open here.
  *
- * Writes on the raw collection: `updated` keeps dating the documents' own
- * activity, which the retention reads, and nothing is relayed to the webapp
- * server. Running it again resumes where it stopped.
+ * Running it again resumes where it stopped.
  */
-export const backfillPrFacts = async ({
-  mongoStores,
-  auth,
-  dryRun,
-  onReport,
-}: BackfillPrFactsOptions): Promise<BackfillPrFactsReport[]> => {
-  const prs = await getRawPrsCollection(mongoStores);
-  const client = await mongoStores.connection.getConnection();
-  const db = client.db();
+export const backfillPrFacts = (
+  options: BackfillPrFactsOptions,
+): Promise<BackfillPrFactsReport[]> => {
   const now = new Date();
-  const reports: BackfillPrFactsReport[] = [];
-  const installationsUnderReserve = new Set<number>();
-
-  const repositories = await db
-    .collection<Repository>("repositories")
-    .find()
-    .sort({ fullName: 1 })
-    .toArray();
-
-  for (const repository of repositories) {
-    const candidates = await prs
-      .find(buildCandidatesCriteria(repository._id, now))
-      .project<StoredPr>({
-        creator: 1,
-        flowDates: 1,
-        isClosed: 1,
-        isMerged: 1,
-        pr: 1,
-        updated: 1,
-      })
-      .toArray();
-    if (candidates.length === 0) continue;
-
-    const report: BackfillPrFactsReport = {
-      fullName: repository.fullName,
-      candidates: candidates.length,
+  return backfillRepositories({
+    ...options,
+    findCandidates: (prs, repository) =>
+      prs
+        .find(buildCandidatesCriteria(repository._id, now))
+        .project<StoredPr>({
+          creator: 1,
+          flowDates: 1,
+          isClosed: 1,
+          isMerged: 1,
+          pr: 1,
+          updated: 1,
+        })
+        .toArray(),
+    createReport: (report) => ({
+      ...report,
       creators: 0,
       flowDates: 0,
       closings: 0,
       missedClosings: 0,
-      skipped: 0,
-    };
-    const { id: accountId, type } = repository.account;
-    const account = await db
-      .collection<Org | User>(type === "Organization" ? "orgs" : "users")
-      .findOne({ _id: accountId });
-    const installationId = account?.installationId;
-
-    try {
-      if (!installationId) throw new Error("no installation");
-      if (installationsUnderReserve.has(installationId)) {
-        throw new RateLimitReserveError();
-      }
-      const octokit = await auth(installationId);
-      await repairFromGithub(
-        { prs, octokit, repository, dryRun, report },
-        candidates,
-      );
-    } catch (error) {
-      if (error instanceof RateLimitReserveError && installationId) {
-        installationsUnderReserve.add(installationId);
-      }
-      report.error = error instanceof Error ? error.message : String(error);
-    }
-
-    onReport?.(report);
-    reports.push(report);
-  }
-
-  return reports;
+    }),
+    repair: repairFromGithub,
+  });
 };
