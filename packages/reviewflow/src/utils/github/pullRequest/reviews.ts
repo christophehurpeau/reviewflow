@@ -68,6 +68,7 @@ export const getReviewsState = async <EventName extends EventsWithRepository>(
         const state = review.state.toUpperCase();
         if (review.submitted_at) {
           const submittedAt = new Date(review.submitted_at);
+          reviewer.review.firstSubmittedAt ??= submittedAt;
           reviewer.review.submittedAt = submittedAt;
           submittedReviews.push({
             reviewer: {
@@ -77,6 +78,7 @@ export const getReviewsState = async <EventName extends EventsWithRepository>(
             },
             state,
             submittedAt,
+            commitId: review.commit_id,
           });
         }
         if (state !== "COMMENTED") {

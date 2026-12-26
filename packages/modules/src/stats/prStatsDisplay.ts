@@ -4,14 +4,57 @@ import type { PrStatsCountView } from "./toPrStatsSeries.ts";
 import type { UrlParam } from "./urlParams.ts";
 import { allUrlValuesOf, firstUrlValueOf } from "./urlParams.ts";
 
-/** `cycle`: how long the pull requests merged took, by merge date */
-export type PrStatsView = PrStatsCountView | "cycle";
+/**
+ * - `cycle`: how long the pull requests merged took, by merge date;
+ * - `waiting`: the open ones waiting now for their first review;
+ * - `load`: the reviews made, by the date of the review;
+ * - `results`: how the pull requests merged were reviewed, by merge date.
+ */
+export type PrStatsView =
+  | PrStatsCountView
+  | "cycle"
+  | "load"
+  | "results"
+  | "waiting";
 
-const prStatsViews: readonly PrStatsView[] = ["merged", "opened", "cycle"];
+export type PrStatsViewGroup = "delays" | "reviews" | "volume";
+
+/** the views of each group, its default one first */
+export const prStatsViewsByGroup: Readonly<
+  Record<PrStatsViewGroup, readonly PrStatsView[]>
+> = {
+  volume: ["merged", "opened"],
+  delays: ["cycle", "waiting"],
+  reviews: ["load", "results"],
+};
+
+const prStatsViewGroups: readonly PrStatsViewGroup[] = [
+  "volume",
+  "delays",
+  "reviews",
+];
+
+export const getPrStatsViewGroup = (view: PrStatsView): PrStatsViewGroup =>
+  prStatsViewGroups.find((group) =>
+    prStatsViewsByGroup[group].includes(view),
+  ) ?? "volume";
+
+/** the default view of a group, the first one for a group no longer understood */
+export const getPrStatsGroupView = (value: string): PrStatsView => {
+  const group =
+    prStatsViewGroups.find((candidate) => candidate === value) ?? "volume";
+  return prStatsViewsByGroup[group][0]!;
+};
 
 /** `merged`, the default, for a view no longer understood */
 export const parsePrStatsView = (value: string | undefined): PrStatsView =>
-  prStatsViews.find((view) => view === value) ?? "merged";
+  Object.values(prStatsViewsByGroup)
+    .flat()
+    .find((view) => view === value) ?? "merged";
+
+/** a view of what is waiting now has no period */
+export const isPrStatsViewOverTime = (view: PrStatsView): boolean =>
+  view !== "waiting";
 
 /**
  * What the stats screen shows, kept in its url. The `merged` and `opened`
@@ -23,7 +66,7 @@ export interface PrStatsDisplay {
   outcomes: PrOutcome[];
 }
 
-/** a display counting pull requests, the `cycle` view timing them instead */
+/** a display counting pull requests by outcome */
 export interface PrStatsCountDisplay extends PrStatsDisplay {
   view: PrStatsCountView;
 }

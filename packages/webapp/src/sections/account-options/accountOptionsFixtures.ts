@@ -3,6 +3,7 @@ import type {
   AccountOptions,
   AccountOptionsRepositorySyncSummary,
   AccountOptionsSummary,
+  PublicHolidaysCountry,
   TeamRef,
 } from "@reviewflow/modules";
 import { defaultAccountOptions } from "@reviewflow/modules";
@@ -114,7 +115,17 @@ export const allOrgOptions: AccountOptions = {
     patterns: ["main", "main-*"],
     helpUrl: "https://example.com/target-main",
   },
+  publicHolidays: "FR-57",
 };
+
+export const publicHolidaysCountries: PublicHolidaysCountry[] = [
+  { code: "BE", name: "Belgium", regions: [] },
+  {
+    code: "FR",
+    name: "France",
+    regions: [{ code: "57", name: "Département Moselle" }],
+  },
+];
 
 const changedAt = new Date("2026-12-14T09:30:00Z");
 

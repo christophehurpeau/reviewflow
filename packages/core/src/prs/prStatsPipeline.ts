@@ -40,7 +40,7 @@ export const openedPaths = {
 };
 
 export const buildScopeMatch = (
-  { repoIds, includeBots }: PrStatsReadParams,
+  { repoIds, includeBots }: Pick<PrStatsReadParams, "includeBots" | "repoIds">,
   { accountIds, creatorIds }: ResolvedPrStatsScope,
 ): Record<string, unknown> => ({
   "account.id": { $in: accountIds },

@@ -10,10 +10,13 @@ import {
   formatPrStatsPeriod,
   getPrDelayAxisTicks,
 } from "@reviewflow/modules";
-import { Box, EmptyState, Text, View } from "alouette";
+import { Box, EmptyState, Text } from "alouette";
 import { ChartBarRegularIcon } from "alouette-icons/phosphor-icons/ChartBar";
 import type { ReactNode } from "react";
+import { PrCycleTimesBySize } from "./PrCycleTimesBySize.tsx";
+import { StatsCardSkeleton } from "./StatsCardSkeleton.tsx";
 import { StatsChartFrame } from "./StatsChartFrame.tsx";
+import { StatsHeadline } from "./StatsHeadline.tsx";
 import type { StatsPlotBar } from "./StatsPlot.tsx";
 import { StatsPlot } from "./StatsPlot.tsx";
 
@@ -21,6 +24,7 @@ const neverReachedTexts: Record<PrCycleStep, string> = {
   firstReview: "No merged pull request was reviewed",
   approval: "No merged pull request was approved",
   merge: "No pull request merged",
+  mergeAfterApproval: "No pull request was merged after its approval",
 };
 
 /** the fill of merged pull requests in the other views: they are what is timed */
@@ -67,10 +71,7 @@ function PrCycleStepCard({
 
   return (
     <Box className="surface surface-sm gap-m md:surface-md">
-      <View className="flex-row flex-wrap items-baseline gap-x-xs">
-        <Text className="font-heading-extrabold text-2xl">{median}</Text>
-        <Text className="text-muted">{label}</Text>
-      </View>
+      <StatsHeadline value={median} label={label} />
       <StatsPlot
         bars={points.map(toBar)}
         ticks={getPrDelayAxisTicks(longest).map((tick) => ({
@@ -81,15 +82,6 @@ function PrCycleStepCard({
         summary={`${median} ${label} over ${points.length} ${granularity}s, since ${formatPrStatsPeriod(firstPeriod, granularity)} (UTC)`}
         plotClassName="h-[120px]"
       />
-    </Box>
-  );
-}
-
-function PrCycleStepSkeleton(): ReactNode {
-  return (
-    <Box className="surface surface-sm gap-m md:surface-md">
-      <View className="skeleton h-[32px] w-[220px]" />
-      <View className="skeleton h-[148px]" />
     </Box>
   );
 }
@@ -106,7 +98,8 @@ interface PrCycleTimesChartProps {
 
 /**
  * How long merged pull requests took to reach each step: one chart per step,
- * each on its own axis, a review being hours where a merge can be days.
+ * each on its own axis, a review being hours where a merge can be days. Then
+ * the same medians per size.
  */
 export function PrCycleTimesChart({
   series,
@@ -120,9 +113,9 @@ export function PrCycleTimesChart({
     <StatsChartFrame
       skeleton={
         <>
-          <PrCycleStepSkeleton />
-          <PrCycleStepSkeleton />
-          <PrCycleStepSkeleton />
+          <StatsCardSkeleton />
+          <StatsCardSkeleton />
+          <StatsCardSkeleton />
         </>
       }
       errorMessage={errorMessage}
@@ -134,13 +127,18 @@ export function PrCycleTimesChart({
           title={neverReachedTexts.merge}
         />
       ) : (
-        series?.map((stepSeries) => (
-          <PrCycleStepCard
-            key={stepSeries.step}
-            series={stepSeries}
-            granularity={granularity}
-          />
-        ))
+        series && (
+          <>
+            {series.map((stepSeries) => (
+              <PrCycleStepCard
+                key={stepSeries.step}
+                series={stepSeries}
+                granularity={granularity}
+              />
+            ))}
+            <PrCycleTimesBySize series={series} />
+          </>
+        )
       )}
     </StatsChartFrame>
   );

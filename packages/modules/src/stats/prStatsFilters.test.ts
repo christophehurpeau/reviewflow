@@ -68,6 +68,7 @@ describe("parsePrStatsFilters", () => {
       granularity: "week",
       range: "90d",
       includeBots: false,
+      workingDaysOnly: true,
     });
   });
 
@@ -80,6 +81,7 @@ describe("parsePrStatsFilters", () => {
         by: "day",
         range: "30d",
         bots: "1",
+        days: "all",
       }),
     ).toEqual({
       scope: "team",
@@ -88,6 +90,7 @@ describe("parsePrStatsFilters", () => {
       granularity: "day",
       range: "30d",
       includeBots: true,
+      workingDaysOnly: false,
     });
   });
 
@@ -105,6 +108,7 @@ describe("parsePrStatsFilters", () => {
         by: "month",
         range: "5y",
         bots: "yes",
+        days: "none",
       }),
     ).toEqual(defaultPrStatsFilters);
   });
@@ -142,20 +146,14 @@ describe("toPrStatsFilterParams", () => {
       by: undefined,
       range: undefined,
       bots: undefined,
+      days: undefined,
     });
   });
 
-  it("forgets the bots with the user's own pull requests", () => {
+  it("keeps the bots with the scope of the user: they may review a bot's pull request", () => {
     expect(
       toPrStatsFilterParams({ ...defaultPrStatsFilters, includeBots: true })
         .bots,
-    ).toBe(undefined);
-    expect(
-      toPrStatsFilterParams({
-        ...defaultPrStatsFilters,
-        scope: "account",
-        includeBots: true,
-      }).bots,
     ).toBe("1");
   });
 
@@ -169,6 +167,7 @@ describe("toPrStatsFilterParams", () => {
         granularity: "day",
         range: "30d",
         includeBots: true,
+        workingDaysOnly: true,
       },
       {
         scope: "account",
@@ -176,6 +175,7 @@ describe("toPrStatsFilterParams", () => {
         granularity: "week",
         range: "12m",
         includeBots: false,
+        workingDaysOnly: false,
       },
     ];
     for (const each of filters) {
@@ -192,6 +192,7 @@ describe("prStatsFiltersForAccount", () => {
     granularity: "day",
     range: "30d",
     includeBots: true,
+    workingDaysOnly: true,
   };
 
   it("forgets the team and the repositories of the account left", () => {
@@ -201,6 +202,7 @@ describe("prStatsFiltersForAccount", () => {
       granularity: "day",
       range: "30d",
       includeBots: true,
+      workingDaysOnly: true,
     });
   });
 

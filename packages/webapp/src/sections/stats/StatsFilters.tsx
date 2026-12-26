@@ -4,12 +4,17 @@ import type {
   PrStatsDisplay,
   PrStatsFilters,
   PrStatsRange,
+  PrStatsView,
 } from "@reviewflow/modules";
 import {
   defaultPrStatsRange,
+  getPrStatsGroupView,
+  getPrStatsViewGroup,
   isPrStatsPerDayAvailable,
+  isPrStatsViewOverTime,
   parsePrStatsView,
   prStatsFiltersForRange,
+  prStatsViewsByGroup,
   selectPrOutcomes,
 } from "@reviewflow/modules";
 import {
@@ -24,6 +29,7 @@ import {
   View,
 } from "alouette";
 import { CalendarBlankRegularIcon } from "alouette-icons/phosphor-icons/CalendarBlank";
+import { CalendarXRegularIcon } from "alouette-icons/phosphor-icons/CalendarX";
 import { RobotRegularIcon } from "alouette-icons/phosphor-icons/Robot";
 import { UsersRegularIcon } from "alouette-icons/phosphor-icons/Users";
 import type { ReactNode } from "react";
@@ -107,20 +113,34 @@ function StatsRangeFilter({
   );
 }
 
-const myPrsLabel = "My pull requests";
+interface ScopeLabels {
+  label: string;
+  mine: string;
+}
+
+const authorLabels: ScopeLabels = {
+  label: "Authors",
+  mine: "My pull requests",
+};
+/** the people of the scope are those who review there */
+const reviewerLabels: ScopeLabels = { label: "Reviewers", mine: "My reviews" };
+
 const everyoneLabel = "Everyone";
 
 interface StatsScopeFilterProps {
+  view: PrStatsView;
   filters: PrStatsFilters;
   teams: readonly OrgTeamOption[];
   onFiltersChange: (filters: PrStatsFilters) => void;
 }
 
 function StatsScopeFilter({
+  view,
   filters,
   teams,
   onFiltersChange,
 }: StatsScopeFilterProps): ReactNode {
+  const { label, mine } = view === "load" ? reviewerLabels : authorLabels;
   const selectedLabel = ((): string | undefined => {
     if (filters.scope === "me") return undefined;
     if (filters.scope === "account") return everyoneLabel;
@@ -129,20 +149,20 @@ function StatsScopeFilter({
 
   return (
     <Menu
-      label="Authors"
+      label={label}
       align="start"
       render={(triggerProps) => (
         <CompactFilterChip
           {...triggerProps}
-          label="Authors"
+          label={label}
           value={selectedLabel}
-          placeholder={myPrsLabel}
+          placeholder={mine}
           icon={<UsersRegularIcon />}
         />
       )}
     >
       <MenuItem
-        label={myPrsLabel}
+        label={mine}
         checked={filters.scope === "me"}
         onPress={() => {
           onFiltersChange({ ...filters, scope: "me", team: undefined });
@@ -214,6 +234,98 @@ function StatsBotsFilter({
   );
 }
 
+const daysOffLeftOutLabel = "Left out";
+const daysOffCountedLabel = "Counted";
+
+interface StatsDaysOffFilterProps {
+  workingDaysOnly: boolean;
+  onWorkingDaysOnlyChange: (workingDaysOnly: boolean) => void;
+}
+
+function StatsDaysOffFilter({
+  workingDaysOnly,
+  onWorkingDaysOnlyChange,
+}: StatsDaysOffFilterProps): ReactNode {
+  return (
+    <Menu
+      label="Days off"
+      align="start"
+      render={(triggerProps) => (
+        <CompactFilterChip
+          {...triggerProps}
+          label="Days off"
+          value={workingDaysOnly ? undefined : daysOffCountedLabel}
+          placeholder={daysOffLeftOutLabel}
+          icon={<CalendarXRegularIcon />}
+        />
+      )}
+    >
+      <MenuItem
+        label={daysOffLeftOutLabel}
+        checked={workingDaysOnly}
+        onPress={() => {
+          onWorkingDaysOnlyChange(true);
+        }}
+      />
+      <MenuItem
+        label={daysOffCountedLabel}
+        checked={!workingDaysOnly}
+        onPress={() => {
+          onWorkingDaysOnlyChange(false);
+        }}
+      />
+    </Menu>
+  );
+}
+
+const viewLabels: Record<PrStatsView, string> = {
+  merged: "Merged",
+  opened: "Opened",
+  cycle: "Cycle time",
+  waiting: "Waiting now",
+  load: "Load",
+  results: "Results",
+};
+
+interface StatsViewTabsProps {
+  view: PrStatsView;
+  onViewChange: (view: PrStatsView) => void;
+}
+
+/** Two rows of tabs rather than one of six, which no phone is wide enough for. */
+function StatsViewTabs({ view, onViewChange }: StatsViewTabsProps): ReactNode {
+  const group = getPrStatsViewGroup(view);
+
+  return (
+    <>
+      <Tabs
+        aria-label="Stats"
+        value={group}
+        onValueChange={(next) => {
+          onViewChange(getPrStatsGroupView(next));
+        }}
+      >
+        <Tab value="volume" label="Volume" />
+        <Tab value="delays" label="Delays" />
+        <Tab value="reviews" label="Reviews" />
+      </Tabs>
+      <Tabs
+        // the views are others in each group
+        key={group}
+        aria-label="View"
+        value={view}
+        onValueChange={(next) => {
+          onViewChange(parsePrStatsView(next));
+        }}
+      >
+        {prStatsViewsByGroup[group].map((each) => (
+          <Tab key={each} value={each} label={viewLabels[each]} />
+        ))}
+      </Tabs>
+    </>
+  );
+}
+
 interface StatsFiltersProps {
   accounts: PrStatsAccount[];
   /** `undefined`: every account of the user */
@@ -258,51 +370,56 @@ export function StatsFilters({
   }
 
   const perDayAvailable = isPrStatsPerDayAvailable(filters.range);
+  const { view } = display;
+  const isOverTime = isPrStatsViewOverTime(view);
+  const isOfDelays = getPrStatsViewGroup(view) === "delays";
+  // the user's own pull requests are not a bot's, those they review can be
+  const canBeOfBots = filters.scope !== "me" || view === "load";
 
   return (
     <View className="gap-sm">
       <View className="flex-row flex-wrap items-center gap-sm">
-        <Tabs
-          aria-label="View"
-          value={display.view}
-          onValueChange={(next) => {
-            onDisplayChange({ ...display, view: parsePrStatsView(next) });
+        <StatsViewTabs
+          view={view}
+          onViewChange={(next) => {
+            onDisplayChange({ ...display, view: next });
           }}
-        >
-          <Tab value="merged" label="Merged" />
-          <Tab value="opened" label="Opened" />
-          <Tab value="cycle" label="Cycle time" />
-        </Tabs>
-        <Tabs
-          aria-label="Period"
-          value={filters.granularity}
-          onValueChange={(next) => {
-            onFiltersChange({
-              ...filters,
-              granularity: next === "day" ? "day" : "week",
-            });
-          }}
-        >
-          <Tab value="week" label="Per week" />
-          <Tab value="day" label="Per day" disabled={!perDayAvailable} />
-        </Tabs>
-        {perDayAvailable ? null : (
+        />
+        {isOverTime ? (
+          <Tabs
+            aria-label="Period"
+            value={filters.granularity}
+            onValueChange={(next) => {
+              onFiltersChange({
+                ...filters,
+                granularity: next === "day" ? "day" : "week",
+              });
+            }}
+          >
+            <Tab value="week" label="Per week" />
+            <Tab value="day" label="Per day" disabled={!perDayAvailable} />
+          </Tabs>
+        ) : null}
+        {perDayAvailable || !isOverTime ? null : (
           <Text className="text-sm text-muted">
             Per day is available up to 90 days.
           </Text>
         )}
       </View>
       <View className="flex-row flex-wrap items-center gap-xs">
-        <StatsRangeFilter
-          range={filters.range}
-          onRangeChange={(range) => {
-            onFiltersChange(prStatsFiltersForRange(filters, range));
-          }}
-        />
+        {isOverTime ? (
+          <StatsRangeFilter
+            range={filters.range}
+            onRangeChange={(range) => {
+              onFiltersChange(prStatsFiltersForRange(filters, range));
+            }}
+          />
+        ) : null}
         {accountFilter}
         {account ? (
           <>
             <StatsScopeFilter
+              view={view}
               filters={filters}
               teams={teams}
               onFiltersChange={onFiltersChange}
@@ -316,16 +433,24 @@ export function StatsFilters({
             />
           </>
         ) : null}
-        {filters.scope === "me" ? null : (
+        {canBeOfBots ? (
           <StatsBotsFilter
             includeBots={filters.includeBots}
             onIncludeBotsChange={(includeBots) => {
               onFiltersChange({ ...filters, includeBots });
             }}
           />
-        )}
+        ) : null}
+        {isOfDelays ? (
+          <StatsDaysOffFilter
+            workingDaysOnly={filters.workingDaysOnly}
+            onWorkingDaysOnlyChange={(workingDaysOnly) => {
+              onFiltersChange({ ...filters, workingDaysOnly });
+            }}
+          />
+        ) : null}
       </View>
-      {display.view === "opened" ? (
+      {view === "opened" ? (
         <CheckboxGroup
           aria-label="Outcomes"
           className="flex-row flex-wrap gap-x-m"

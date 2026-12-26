@@ -6,6 +6,7 @@ import type {
   AccountOptionsSummary,
   ApproveOnLabel,
   MessageCategory,
+  PublicHolidaysCountry,
   RepositoryRef,
   TeamRef,
 } from "@reviewflow/modules";
@@ -45,6 +46,10 @@ import {
   PrLintFields,
   ReviewsFields,
 } from "./MoreOptionsFields.tsx";
+import {
+  PublicHolidaysField,
+  formatPublicHolidays,
+} from "./PublicHolidaysField.tsx";
 import type { AccountOptionsFormValues } from "./accountOptionsForm.ts";
 import {
   toAccountOptionsFormValues,
@@ -365,6 +370,8 @@ export interface AccountOptionsSectionProps {
   repositories: AccountRepository[];
   /** the org's teams, to pick from; none on a personal account */
   teams: TeamRef[];
+  /** to pick from, and to name the one picked; none while not read */
+  publicHolidaysCountries: PublicHolidaysCountry[];
   onSave: (options: AccountOptionsInput) => Promise<void>;
 }
 
@@ -378,6 +385,7 @@ export function AccountOptionsSection({
   summary,
   repositories,
   teams,
+  publicHolidaysCountries,
   onSave,
 }: AccountOptionsSectionProps): ReactNode {
   const divergence =
@@ -643,6 +651,31 @@ export function AccountOptionsSection({
         >
           <OptionValue>
             {listText(loginsOf(options.trustedApprovalApps))}
+          </OptionValue>
+        </OptionRow>
+      </OptionsCard>
+      <OptionsCard
+        {...cardProps}
+        title="Stats"
+        editAriaLabel="Edit the stats options"
+        renderFields={(control) => (
+          <PublicHolidaysField
+            control={control}
+            countries={publicHolidaysCountries}
+          />
+        )}
+      >
+        <OptionRow
+          label={optionDocs.options.publicHolidays.title}
+          description={optionDocs.options.publicHolidays.description}
+        >
+          <OptionValue>
+            {options.publicHolidays
+              ? formatPublicHolidays(
+                  options.publicHolidays,
+                  publicHolidaysCountries,
+                )
+              : "none"}
           </OptionValue>
         </OptionRow>
       </OptionsCard>

@@ -2,24 +2,35 @@ import type {
   OrgSummary,
   OrgTeamOption,
   PrCycleTimes,
+  PrReviewResults,
   PrStatsCountDisplay,
   PrStatsDisplay,
   PrStatsFilters,
   PrStatsGranularity,
   PrStatsPoint,
+  PrStatsView,
+  PrSummary,
   QueryAccountRepositoriesParams,
   QueryOrgTeamsParams,
+  QueryPrCycleTimesParams,
   QueryPrStatsParams,
+  QueryStatsCalendarsParams,
+  QueryWaitingPrsParams,
   RepositorySummary,
+  ReviewLoad,
+  StatsCalendar,
   UserSummary,
+  WaitingPrs,
 } from "@reviewflow/modules";
 import {
   buildPrStatsAccounts,
   formatPrStatsTotalLabel,
   getPrStatsReach,
   getPrStatsShownOutcomes,
+  getPrStatsViewGroup,
   prOutcomes,
   toPrCycleTimesSeries,
+  toPrReviewResultsSeries,
   toPrStatsSeries,
 } from "@reviewflow/modules";
 import { ErrorMessage, ExternalLinkButton, InfoMessage, View } from "alouette";
@@ -32,8 +43,12 @@ import { formatLogins } from "#/formatLogins.ts";
 import { reviewflowName } from "#/reviewflowName.ts";
 import { getScreenLiveUpdatesPausedBy } from "#/services/getScreenLiveUpdatesPausedBy.ts";
 import { PrCycleTimesChart } from "./PrCycleTimesChart.tsx";
+import { PrReviewResultsChart } from "./PrReviewResultsChart.tsx";
 import { PrStatsChart } from "./PrStatsChart.tsx";
+import { ReviewLoadChart } from "./ReviewLoadChart.tsx";
+import { StatsCalendarNote } from "./StatsCalendarNote.tsx";
 import { StatsFilters } from "./StatsFilters.tsx";
+import { WaitingPrsList } from "./WaitingPrsList.tsx";
 
 const installUrl = `https://github.com/apps/${reviewflowName}/installations/new`;
 
@@ -52,7 +67,22 @@ export type PrStatsResource = ResourceResult<
 
 export type PrCycleTimesResource = ResourceResult<
   PrCycleTimes[],
+  QueryPrCycleTimesParams
+>;
+
+export type PrReviewResultsResource = ResourceResult<
+  PrReviewResults[],
   QueryPrStatsParams
+>;
+
+export type ReviewLoadResource = ResourceResult<
+  ReviewLoad[],
+  QueryPrStatsParams
+>;
+
+export type WaitingPrsResource = ResourceResult<
+  WaitingPrs[],
+  QueryWaitingPrsParams
 >;
 
 /** a resource, and what it was read for */
@@ -64,6 +94,16 @@ export interface StatsRead<Resource> {
    * yet.
    */
   periods: PrStatsPeriods | undefined;
+}
+
+/** what each view reads, only while it is the one shown */
+export interface StatsReads {
+  /** of the views counting pull requests */
+  stats: StatsRead<PrStatsResource>;
+  cycleTimes: StatsRead<PrCycleTimesResource>;
+  reviewResults: StatsRead<PrReviewResultsResource>;
+  reviewLoad: StatsRead<ReviewLoadResource>;
+  waitingPrs: WaitingPrsResource;
 }
 
 interface StatsScreenProps {
@@ -81,13 +121,14 @@ interface StatsScreenProps {
     RepositorySummary[],
     QueryAccountRepositoriesParams
   >;
-  /** read in the views counting pull requests only */
-  stats: StatsRead<PrStatsResource>;
-  /** read in the `cycle` view only */
-  cycleTimes: StatsRead<PrCycleTimesResource>;
+  /** never read but for the views of the delays */
+  calendars: ResourceResult<StatsCalendar[], QueryStatsCalendarsParams>;
+  reads: StatsReads;
+  now: Date;
   onSelectAccountLogin: (accountLogin: string | undefined) => void;
   onFiltersChange: (filters: PrStatsFilters) => void;
   onDisplayChange: (display: PrStatsDisplay) => void;
+  onSelectPr: (pr: PrSummary) => void;
 }
 
 const getEmptyTitle = ({ view, outcomes }: PrStatsCountDisplay): string => {
@@ -147,22 +188,105 @@ function StatsCycleTimes({
   );
 }
 
-type StatsViewProps = Pick<
-  StatsScreenProps,
-  "cycleTimes" | "display" | "stats"
->;
+interface StatsReviewResultsProps {
+  reviewResults: StatsRead<PrReviewResultsResource>;
+}
 
-function StatsView({
-  stats,
-  cycleTimes,
-  display: { view, outcomes },
-}: StatsViewProps): ReactNode {
-  return view === "cycle" ? (
-    <StatsCycleTimes cycleTimes={cycleTimes} />
-  ) : (
-    <StatsChart stats={stats} display={{ view, outcomes }} />
+function StatsReviewResults({
+  reviewResults: { resource, periods },
+}: StatsReviewResultsProps): ReactNode {
+  const series =
+    resource.fetched && periods
+      ? toPrReviewResultsSeries(resource.data, periods)
+      : undefined;
+
+  return (
+    <PrReviewResultsChart
+      series={series}
+      granularity={periods?.granularity ?? "week"}
+      errorMessage={resource.error?.message}
+      refreshing={resource.fetched ? resource.fetching : false}
+    />
   );
 }
+
+interface StatsReviewLoadProps {
+  reviewLoad: StatsRead<ReviewLoadResource>;
+}
+
+function StatsReviewLoad({
+  reviewLoad: { resource, periods },
+}: StatsReviewLoadProps): ReactNode {
+  return (
+    <ReviewLoadChart
+      load={resource.data?.[0]}
+      periods={resource.fetched ? periods : undefined}
+      errorMessage={resource.error?.message}
+      refreshing={resource.fetched ? resource.fetching : false}
+    />
+  );
+}
+
+interface StatsViewProps extends Pick<StatsScreenProps, "now" | "onSelectPr"> {
+  reads: StatsReads;
+  display: PrStatsDisplay;
+  currentUserLogin: string | undefined;
+}
+
+function StatsView({
+  reads,
+  display: { view, outcomes },
+  now,
+  currentUserLogin,
+  onSelectPr,
+}: StatsViewProps): ReactNode {
+  switch (view) {
+    case "cycle":
+      return <StatsCycleTimes cycleTimes={reads.cycleTimes} />;
+    case "waiting":
+      return (
+        <WaitingPrsList
+          waiting={reads.waitingPrs.data?.[0]}
+          isRead={reads.waitingPrs.fetched}
+          now={now}
+          errorMessage={reads.waitingPrs.error?.message}
+          refreshing={
+            reads.waitingPrs.fetched ? reads.waitingPrs.fetching : false
+          }
+          currentUserLogin={currentUserLogin}
+          onSelectPr={onSelectPr}
+        />
+      );
+    case "load":
+      return <StatsReviewLoad reviewLoad={reads.reviewLoad} />;
+    case "results":
+      return <StatsReviewResults reviewResults={reads.reviewResults} />;
+    case "merged":
+    case "opened":
+    default:
+      return <StatsChart stats={reads.stats} display={{ view, outcomes }} />;
+  }
+}
+
+const getShownResource = (
+  { stats, cycleTimes, reviewResults, reviewLoad, waitingPrs }: StatsReads,
+  view: PrStatsView,
+) => {
+  switch (view) {
+    case "cycle":
+      return cycleTimes.resource;
+    case "waiting":
+      return waitingPrs;
+    case "load":
+      return reviewLoad.resource;
+    case "results":
+      return reviewResults.resource;
+    case "merged":
+    case "opened":
+    default:
+      return stats.resource;
+  }
+};
 
 export function StatsScreen({
   me,
@@ -172,11 +296,13 @@ export function StatsScreen({
   display,
   teams,
   repositories,
-  stats,
-  cycleTimes,
+  calendars,
+  reads,
+  now,
   onSelectAccountLogin,
   onFiltersChange,
   onDisplayChange,
+  onSelectPr,
 }: StatsScreenProps): ReactNode {
   return (
     <Screen
@@ -184,7 +310,7 @@ export function StatsScreen({
       liveUpdatesPausedBy={getScreenLiveUpdatesPausedBy([
         me,
         orgs,
-        display.view === "cycle" ? cycleTimes.resource : stats.resource,
+        getShownResource(reads, display.view),
       ])}
     >
       <ResourceView resource={me}>
@@ -234,6 +360,14 @@ export function StatsScreen({
                     onFiltersChange={onFiltersChange}
                     onDisplayChange={onDisplayChange}
                   />
+                  {enabled &&
+                  filters.workingDaysOnly &&
+                  getPrStatsViewGroup(display.view) === "delays" ? (
+                    <StatsCalendarNote
+                      account={account}
+                      calendars={calendars.data}
+                    />
+                  ) : null}
                   {notEnabledLogins.length > 0 ? (
                     <NotEnabledMessage>
                       {`Pull request stats are not enabled for ${formatLogins(notEnabledLogins)}.`}
@@ -244,9 +378,11 @@ export function StatsScreen({
                   ) : null}
                   {enabled ? (
                     <StatsView
-                      stats={stats}
-                      cycleTimes={cycleTimes}
+                      reads={reads}
                       display={display}
+                      now={now}
+                      currentUserLogin={user?.login}
+                      onSelectPr={onSelectPr}
                     />
                   ) : null}
                 </View>

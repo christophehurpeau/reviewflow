@@ -1,15 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
+  MergedPrFacts,
   MongoStores,
   OrgMember,
   OrgTeam,
   ReviewflowPr,
 } from "@reviewflow/core";
-import type {
-  PrCycleTimes,
-  PrStatsPoint,
-  QueryPrStatsParams,
-} from "@reviewflow/modules";
+import { defaultAccountOptions } from "@reviewflow/modules";
+import type { PrStatsPoint, QueryPrStatsParams } from "@reviewflow/modules";
 import type { QuerySubscription, SubscribeCallback } from "liwi-store";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import { withLiveUpdatesGate } from "./liveUpdatesGate.ts";
@@ -25,7 +23,12 @@ import {
 type OrgMembersListener = Parameters<MongoStores["orgMembers"]["subscribe"]>[0];
 type PrsListener = Parameters<MongoStores["prs"]["subscribe"]>[0];
 type ReadStats = NonNullable<StatsServiceDependencies["readStats"]>;
-type ReadCycleTimes = NonNullable<StatsServiceDependencies["readCycleTimes"]>;
+type ReadMergedPrs = NonNullable<StatsServiceDependencies["readMergedPrs"]>;
+type ReadLoad = NonNullable<StatsServiceDependencies["readLoad"]>;
+type FindWaiting = NonNullable<StatsServiceDependencies["findWaiting"]>;
+type ReadReadableRepositoryIds = NonNullable<
+  StatsServiceDependencies["readReadableRepositoryIds"]
+>;
 
 const org = 1;
 const otherOrg = 2;
@@ -74,11 +77,17 @@ const point = (start: string, merged: number): PrStatsPoint => ({
   opened: { merged: 0, closed: 0, open: 0 },
 });
 
-const mergedIn = (medianMs: number): PrCycleTimes => ({
-  step: "merge",
-  overall: { medianMs, count: 1 },
-  points: [{ start: "2026-12-07", medianMs, count: 1 }],
-});
+const hourMs = 60 * 60 * 1000;
+
+/** ready on a Friday at noon, merged `hours` later */
+const mergedAfter = (hours: number): MergedPrFacts => {
+  const readyAt = new Date("2026-12-04T12:00:00Z");
+  return {
+    accountId: org,
+    readyAt,
+    closedAt: new Date(readyAt.getTime() + hours * hourMs),
+  };
+};
 
 const mine: QueryPrStatsParams = {
   accountId: org,
@@ -93,6 +102,7 @@ const ofBackend: QueryPrStatsParams = {
   scope: "team",
   teamId: backend,
 };
+const workingDays = { workingDaysOnly: true };
 
 interface HarnessData {
   members: OrgMember[];
@@ -101,8 +111,11 @@ interface HarnessData {
   paidAccountIds: Set<number>;
   /** what the pipelines would count */
   points: PrStatsPoint[];
-  /** what the cycle times pipeline would measure */
-  cycleTimes: PrCycleTimes[];
+  /** what the merged pull requests would be read as */
+  mergedPrs: MergedPrFacts[];
+  waitingPrs: Awaited<ReturnType<FindWaiting>>;
+  /** the public holidays option of the accounts having one */
+  publicHolidays: Map<number, string>;
 }
 
 interface Harness {
@@ -113,7 +126,12 @@ interface Harness {
   user: AuthenticatedWsUser;
   service: ReturnType<typeof createStatsService>;
   readStats: ReturnType<typeof vi.fn<ReadStats>>;
-  readCycleTimes: ReturnType<typeof vi.fn<ReadCycleTimes>>;
+  readMergedPrs: ReturnType<typeof vi.fn<ReadMergedPrs>>;
+  readLoad: ReturnType<typeof vi.fn<ReadLoad>>;
+  findWaiting: ReturnType<typeof vi.fn<FindWaiting>>;
+  readReadableRepositoryIds: ReturnType<
+    typeof vi.fn<ReadReadableRepositoryIds>
+  >;
   /** the scope and params of the last read */
   lastRead: () => Parameters<ReadStats>[0];
   emitPrs: PrsListener;
@@ -170,7 +188,9 @@ const createHarness = (): Harness => {
     teams: [orgTeam(backend, org), orgTeam(strangersTeam, strangersOrg)],
     paidAccountIds: new Set([me, org, otherOrg]),
     points: [point("2026-12-07", 1)],
-    cycleTimes: [mergedIn(3000)],
+    mergedPrs: [mergedAfter(3)],
+    waitingPrs: [],
+    publicHolidays: new Map(),
   };
   const paidWatchers = new Set<{
     getAccountIds: () => readonly number[];
@@ -188,11 +208,41 @@ const createHarness = (): Harness => {
   const readStats = vi.fn<ReadStats>(() =>
     Promise.resolve(structuredClone(data.points)),
   );
-  const readCycleTimes = vi.fn<ReadCycleTimes>(() =>
-    Promise.resolve(structuredClone(data.cycleTimes)),
+  const readMergedPrs = vi.fn<ReadMergedPrs>(() =>
+    Promise.resolve(structuredClone(data.mergedPrs)),
+  );
+  const readLoad = vi.fn<ReadLoad>(({ statsScope }) =>
+    Promise.resolve({
+      scope: statsScope,
+      reviews: 0,
+      reviewers: 0,
+      points: [],
+    }),
+  );
+  const findWaiting = vi.fn<FindWaiting>(() =>
+    Promise.resolve(data.waitingPrs),
+  );
+  const readReadableRepositoryIds = vi.fn<ReadReadableRepositoryIds>(
+    (reader, repositories) =>
+      Promise.resolve(new Set(repositories.map(({ id }) => id))),
   );
 
   const mongoStores: any = {
+    accountOptions: {
+      findAll: ({ _id: { $in: accountIds } }: { _id: { $in: number[] } }) =>
+        Promise.resolve(
+          accountIds
+            .filter((_id) => data.publicHolidays.has(_id))
+            .map((_id) => ({
+              _id,
+              options: {
+                ...defaultAccountOptions,
+                publicHolidays: data.publicHolidays.get(_id),
+                botUsers: [{ id: 99, login: "ci" }],
+              },
+            })),
+        ),
+    },
     orgMembers: {
       findAll: (criteria: Record<string, number>) =>
         Promise.resolve(data.members.filter(matchesMember(criteria))),
@@ -232,7 +282,10 @@ const createHarness = (): Harness => {
       scopes: createMembershipScopes(mongoStores.orgMembers),
       paid,
       readStats,
-      readCycleTimes,
+      readMergedPrs,
+      readLoad,
+      findWaiting,
+      readReadableRepositoryIds,
       now: () => now,
       settleMs,
       minIntervalMs,
@@ -254,7 +307,10 @@ const createHarness = (): Harness => {
     user,
     service,
     readStats,
-    readCycleTimes,
+    readMergedPrs,
+    readLoad,
+    findWaiting,
+    readReadableRepositoryIds,
     lastRead: () => readStats.mock.lastCall![0],
     emitPrs: (action) => {
       prsListeners.forEach((listener) => listener(action));
@@ -887,95 +943,285 @@ describe("queryPrStats", () => {
   });
 });
 
-describe("queryPrCycleTimes", () => {
+describe("the other queries", () => {
   beforeEach(() => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ now });
   });
 
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it("times the scope the user was proved to read, and counts nothing", async () => {
-    const harness = createHarness();
+  const queriesOf = (harness: Harness) => harness.service.queries;
 
-    const query = await harness.service.queries.queryPrCycleTimes(
-      ofBackend,
-      harness.user,
-    );
+  describe.each([
+    ["queryPrCycleTimes", "readMergedPrs"],
+    ["queryPrReviewResults", "readMergedPrs"],
+    ["queryReviewLoad", "readLoad"],
+    ["queryWaitingPrs", "findWaiting"],
+  ] as const)("%s", (queryName, readName) => {
+    const open = (harness: Harness, params: QueryPrStatsParams) =>
+      queriesOf(harness)[queryName](
+        { ...params, ...workingDays },
+        harness.user,
+      );
 
-    expect(await query.fetch(({ result }) => result)).toEqual([mergedIn(3000)]);
-    expect(harness.readCycleTimes.mock.lastCall![0]).toMatchObject({
-      scope: { accountIds: [org], creatorIds: [me, teammate] },
-      params: {
-        granularity: "week",
-        from: new Date("2026-10-01T00:00:00Z"),
-        includeBots: false,
-      },
+    it("reads the scope the user was proved to read, and nothing else", async () => {
+      const harness = createHarness();
+
+      const query = await open(harness, ofBackend);
+      await query.fetch(() => undefined);
+
+      expect(harness[readName].mock.lastCall![0].scope).toEqual({
+        accountIds: [org],
+        creatorIds: [me, teammate],
+      });
+      expect(harness.readStats).not.toHaveBeenCalled();
     });
-    expect(harness.readStats).not.toHaveBeenCalled();
+
+    it.each([
+      [
+        "an org the user does not belong to",
+        { ...everyone, accountId: strangersOrg },
+        "FORBIDDEN",
+      ],
+      [
+        "a team of another org",
+        { ...ofBackend, teamId: strangersTeam },
+        "NOT_FOUND",
+      ],
+      [
+        "repositories that are not ids",
+        { ...everyone, repoIds: [{ $gt: 0 }] as unknown as number[] },
+        "BAD_REQUEST",
+      ],
+    ])("refuses %s", async (name, params, code) => {
+      const harness = createHarness();
+
+      await expect(open(harness, params)).rejects.toMatchObject({ code });
+      expect(harness[readName]).not.toHaveBeenCalled();
+    });
+
+    it("refuses an account without the paid features", async () => {
+      const harness = createHarness();
+      harness.setPaidEnabled(org, false);
+
+      await expect(open(harness, everyone)).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+    });
+
+    it("reads again when a pull request of the account changes", async () => {
+      const harness = createHarness();
+      const query = await open(harness, everyone);
+      await query.fetchAndSubscribe(() => undefined);
+
+      harness.emitPrs({ type: "changed", keys: ["a"], next: [prOf(org, "a")] });
+      await vi.advanceTimersByTimeAsync(settleMs);
+
+      expect(harness[readName]).toHaveBeenCalledTimes(2);
+    });
   });
 
-  it.each([
-    [
-      "an org the user does not belong to",
-      { ...everyone, accountId: strangersOrg },
-      "FORBIDDEN",
-    ],
-    [
-      "a team of another org",
-      { ...ofBackend, teamId: strangersTeam },
-      "NOT_FOUND",
-    ],
-    [
-      "params it does not understand",
-      { ...everyone, from: "last year" },
-      "BAD_REQUEST",
-    ],
-  ])("refuses %s", async (name, params, code) => {
-    const harness = createHarness();
+  it.each(["queryPrCycleTimes", "queryWaitingPrs"] as const)(
+    "%s refuses a working days switch that is not one",
+    async (queryName) => {
+      const harness = createHarness();
 
-    await expect(
-      harness.service.queries.queryPrCycleTimes(params, harness.user),
-    ).rejects.toMatchObject({ code });
-    expect(harness.readCycleTimes).not.toHaveBeenCalled();
+      await expect(
+        queriesOf(harness)[queryName](
+          { ...everyone, workingDaysOnly: "yes" as unknown as boolean },
+          harness.user,
+        ),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    },
+  );
+
+  describe("the days off of the cycle times", () => {
+    const readMergeMs = async (
+      harness: Harness,
+      workingDaysOnly: boolean,
+    ): Promise<number | undefined> => {
+      const query = await queriesOf(harness).queryPrCycleTimes(
+        { ...everyone, workingDaysOnly },
+        harness.user,
+      );
+      const times = await query.fetch(({ result }) => result);
+      return times.find(({ step }) => step === "merge")?.overall?.medianMs;
+    };
+
+    it("leaves out the weekend, unless every day is asked for", async () => {
+      const harness = createHarness();
+      harness.data.mergedPrs = [mergedAfter(72)];
+
+      expect(await readMergeMs(harness, true)).toBe(24 * hourMs);
+      expect(await readMergeMs(harness, false)).toBe(72 * hourMs);
+    });
+
+    it("leaves out the public holidays the account chose", async () => {
+      const harness = createHarness();
+      const readyAt = new Date("2026-05-07T10:00:00Z");
+      harness.data.mergedPrs = [
+        // over May 8th, a Friday, and the weekend
+        { accountId: org, readyAt, closedAt: new Date("2026-05-11T10:00:00Z") },
+      ];
+
+      expect(await readMergeMs(harness, true)).toBe(48 * hourMs);
+      harness.data.publicHolidays.set(org, "FR");
+      expect(await readMergeMs(harness, true)).toBe(24 * hourMs);
+    });
   });
 
-  it("refuses an account without the paid features", async () => {
-    const harness = createHarness();
-    harness.setPaidEnabled(org, false);
+  describe("queryReviewLoad", () => {
+    const load = async (harness: Harness, params: QueryPrStatsParams) => {
+      const query = await queriesOf(harness).queryReviewLoad(
+        params,
+        harness.user,
+      );
+      await query.fetch(() => undefined);
+      return harness.readLoad.mock.lastCall![0];
+    };
 
-    await expect(
-      harness.service.queries.queryPrCycleTimes(everyone, harness.user),
-    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    it("tells the user's part, and leaves out the bot accounts", async () => {
+      const harness = createHarness();
+      harness.data.publicHolidays.set(org, "FR");
+
+      expect(await load(harness, everyone)).toMatchObject({
+        statsScope: "account",
+        viewerId: me,
+        botUserIds: [99],
+      });
+    });
+
+    it("only counts the reviews of bots' pull requests when asked, the user's own too", async () => {
+      const harness = createHarness();
+
+      const own = await load(harness, mine);
+      const ownWithBots = await load(harness, { ...mine, includeBots: true });
+
+      expect(own.params.includeBots).toBe(false);
+      expect(ownWithBots.params.includeBots).toBe(true);
+    });
   });
 
-  it("sends the steps again when a pull request of the account changes them", async () => {
-    const harness = createHarness();
-    const received: Parameters<SubscribeCallback<any, PrCycleTimes[]>>[] = [];
-    const query = await harness.service.queries.queryPrCycleTimes(
-      everyone,
-      harness.user,
-    );
-    await query.fetchAndSubscribe((...args) => received.push(args));
-    harness.data.cycleTimes = [mergedIn(5000)];
+  describe("queryWaitingPrs", () => {
+    const waitingPr = (
+      id: string,
+      repoId: number,
+      readyAt: string,
+    ): Awaited<ReturnType<FindWaiting>>[number] =>
+      ({
+        ...prOf(org, id),
+        repo: { id: repoId, name: `repo-${repoId}` },
+        pr: { number: 1 },
+        title: id,
+        isDraft: false,
+        isClosed: false,
+        flowDates: { readyAt: new Date(readyAt) },
+      }) as unknown as Awaited<ReturnType<FindWaiting>>[number];
 
-    harness.emitPrs({ type: "changed", keys: ["a"], next: [prOf(org, "a")] });
-    await vi.advanceTimersByTimeAsync(settleMs);
+    const readWaiting = async (
+      harness: Harness,
+      params: QueryPrStatsParams,
+      workingDaysOnly = true,
+    ) => {
+      const query = await queriesOf(harness).queryWaitingPrs(
+        { ...params, workingDaysOnly },
+        harness.user,
+      );
+      const [waiting] = await query.fetch(({ result }) => result);
+      return waiting!;
+    };
 
-    expect(received.map(([, [change]]) => change)).toEqual([
-      {
-        type: "initial",
-        initial: [mergedIn(3000)],
-        meta: { total: 1 },
-        queryInfo: { keyPath: "step" },
-      },
-      {
-        type: "initial",
-        initial: [mergedIn(5000)],
-        meta: { total: 1 },
-        queryInfo: { keyPath: "step" },
-      },
-    ]);
+    it("counts, but never lists, those in repositories the user cannot read", async () => {
+      const harness = createHarness();
+      harness.data.waitingPrs = [
+        waitingPr("secret", 11, "2026-12-08T10:00:00Z"),
+        waitingPr("shown", 10, "2026-12-09T10:00:00Z"),
+      ];
+      harness.readReadableRepositoryIds.mockResolvedValue(new Set([10]));
+
+      const waiting = await readWaiting(harness, everyone);
+
+      expect(waiting).toMatchObject({ total: 2, notReadable: 1 });
+      expect(waiting.prs.map(({ title }) => title)).toEqual(["shown"]);
+      expect(JSON.stringify(waiting)).not.toContain("secret");
+      expect(harness.readReadableRepositoryIds).toHaveBeenCalledWith(
+        harness.user,
+        [
+          { id: 11, owner: "org-1", name: "repo-11" },
+          { id: 10, owner: "org-1", name: "repo-10" },
+        ],
+      );
+    });
+
+    it("does not ask github about the user's own pull requests", async () => {
+      const harness = createHarness();
+      harness.data.waitingPrs = [waitingPr("a", 10, "2026-12-08T10:00:00Z")];
+
+      const { prs } = await readWaiting(harness, mine);
+
+      expect(prs).toHaveLength(1);
+      expect(harness.readReadableRepositoryIds).not.toHaveBeenCalled();
+    });
+
+    it("says how much of the wait was off", async () => {
+      const harness = createHarness();
+      // from Friday to Thursday, over a weekend
+      harness.data.waitingPrs = [waitingPr("a", 10, "2026-12-04T15:00:00Z")];
+
+      const daysOffMs = async (workingDaysOnly: boolean): Promise<number> => {
+        const { prs } = await readWaiting(harness, everyone, workingDaysOnly);
+        return prs[0]!.daysOffMs;
+      };
+
+      expect(await daysOffMs(true)).toBe(48 * hourMs);
+      expect(await daysOffMs(false)).toBe(0);
+    });
+
+    it("lists 100 at most, and counts them all", async () => {
+      const harness = createHarness();
+      harness.data.waitingPrs = Array.from({ length: 120 }, (_, index) =>
+        waitingPr(`pr-${index}`, 10, "2026-12-08T10:00:00Z"),
+      );
+
+      const waiting = await readWaiting(harness, everyone);
+
+      expect(waiting.prs).toHaveLength(100);
+      expect(waiting).toMatchObject({ total: 120, notReadable: 0 });
+    });
+  });
+
+  describe("queryStatsCalendars", () => {
+    const readCalendars = async (
+      harness: Harness,
+      accountId: number | null,
+    ) => {
+      const query = await queriesOf(harness).queryStatsCalendars(
+        { accountId },
+        harness.user,
+      );
+      return query.fetch(({ result }) => result);
+    };
+
+    it("says which holidays each account of the user leaves out", async () => {
+      const harness = createHarness();
+      harness.data.publicHolidays.set(org, "FR-57");
+
+      expect(await readCalendars(harness, org)).toEqual([
+        { accountId: org, publicHolidaysOf: "France, Département Moselle" },
+      ]);
+      expect(await readCalendars(harness, null)).toEqual([
+        { accountId: me },
+        { accountId: org, publicHolidaysOf: "France, Département Moselle" },
+        { accountId: otherOrg },
+      ]);
+    });
+
+    it("refuses an org the user does not belong to", async () => {
+      await expect(
+        readCalendars(createHarness(), strangersOrg),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    });
   });
 });

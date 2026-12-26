@@ -22,9 +22,10 @@ import { argv, env } from "node:process";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoInit from "../src/mongo.ts";
 import {
-  buildPrCycleTimesPipeline,
-  readPrCycleTimes,
-} from "../src/prs/prCycleTimes.ts";
+  buildMergedPrFactsPipeline,
+  readMergedPrFacts,
+} from "../src/prs/mergedPrFacts.ts";
+import { toPrCycleTimes } from "../src/prs/prCycleTimes.ts";
 import { buildPrStatsPipelines, readPrStats } from "../src/prs/prStats.ts";
 import type {
   PrStatsPipeline,
@@ -32,6 +33,8 @@ import type {
   ResolvedPrStatsScope,
 } from "../src/prs/prStatsPipeline.ts";
 import { getRawPrsCollection } from "../src/prs/prsCollection.ts";
+import { readReviewLoad } from "../src/prs/reviewLoad.ts";
+import { createAccountDelayMeasure } from "../src/prs/statsAccounts.ts";
 import { toFlowDatesSet } from "../src/prs/statsWeeks.ts";
 
 const database = "bench_pr_stats";
@@ -102,6 +105,23 @@ const createPr = (
       type: userIndex < account.users / 10 ? "Bot" : "User",
     },
     assignees: [],
+    sentBackCount: pick(3),
+    changesInformation: {
+      changedFiles: 3,
+      additions: pick(600),
+      deletions: pick(200),
+    },
+    reviews: {
+      reviewed: Array.from({ length: 1 + pick(2) }, () => {
+        const reviewerIndex = pick(account.users);
+        return {
+          id: toUserId(account, reviewerIndex),
+          login: `user-${reviewerIndex}`,
+          type: "User",
+          firstSubmittedAt: reviewedAt,
+        };
+      }),
+    },
     ...toFlowDatesSet({
       createdAt,
       openedAt: createdAt,
@@ -231,14 +251,24 @@ console.log(statsIndexSizes.join("\n"));
 const aggregate = ({ stages, hint }: PrStatsPipeline) =>
   prs.aggregate(stages, hint ? { hint } : {});
 
+const measureDelay = createAccountDelayMeasure({
+  accounts: accounts.map(({ id }) => ({
+    accountId: id,
+    publicHolidays: "FR",
+    botUserIds: [],
+  })),
+  workingDaysOnly: true,
+  from: new Date(now - 2 * seededRangeMs),
+  to: new Date(now),
+});
+
 const results = [];
 for (const { name, params, scope } of cases) {
   const pipelines = buildPrStatsPipelines(params, scope);
-  const cycleTimesPipeline = buildPrCycleTimesPipeline(params, scope);
-  const [ended, opened, cycle] = await Promise.all(
-    [pipelines.ended, pipelines.opened, cycleTimesPipeline].map(
-      async (pipeline) =>
-        findExecutionStats(await aggregate(pipeline).explain("executionStats")),
+  const factsPipeline = buildMergedPrFactsPipeline(params, scope);
+  const [ended, opened, facts] = await Promise.all(
+    [pipelines.ended, pipelines.opened, factsPipeline].map(async (pipeline) =>
+      findExecutionStats(await aggregate(pipeline).explain("executionStats")),
     ),
   );
 
@@ -249,14 +279,27 @@ for (const { name, params, scope } of cases) {
     "both ms": await timeMs(() =>
       readPrStats({ mongoStores: stores, params, scope }),
     ),
-    "cycle ms": await timeMs(() =>
-      readPrCycleTimes({ mongoStores: stores, params, scope }),
+    "cycle ms": await timeMs(async () =>
+      toPrCycleTimes(
+        await readMergedPrFacts({ mongoStores: stores, params, scope }),
+        { granularity: params.granularity, measureDelay },
+      ),
+    ),
+    "load ms": await timeMs(() =>
+      readReviewLoad({
+        mongoStores: stores,
+        params,
+        scope,
+        statsScope: scope.creatorIds?.length === 1 ? "me" : "account",
+        viewerId: toUserId(largeOrg, 20),
+        botUserIds: [],
+      }),
     ),
     "ended keys": ended.totalKeysExamined,
     "ended docs": ended.totalDocsExamined,
     "opened keys": opened.totalKeysExamined,
     "opened docs": opened.totalDocsExamined,
-    "cycle docs": cycle.totalDocsExamined,
+    "facts docs": facts.totalDocsExamined,
   });
 }
 console.table(results);

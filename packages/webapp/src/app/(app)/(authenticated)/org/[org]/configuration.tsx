@@ -30,6 +30,11 @@ export default function OrgConfigurationPage(): ReactNode {
     { params: { accountId: org._id }, subscribe: true },
     [org._id],
   );
+  const publicHolidaysCountries = useResource(
+    accountOptionsService.queries.queryPublicHolidaysCountries,
+    {},
+    [],
+  );
   const repositories = useResource(
     repositoriesService.queries.queryAccountRepositories,
     { params: { accountId: org._id }, subscribe: true },
@@ -51,6 +56,7 @@ export default function OrgConfigurationPage(): ReactNode {
         options: accountOptions,
         repositories,
         teams,
+        publicHolidaysCountries,
         onSaveOptions: (options) =>
           accountOptionsService.operations.setAccountOptions({
             accountId: org._id,

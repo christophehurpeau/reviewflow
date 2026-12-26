@@ -51,7 +51,7 @@ const createOrgsServiceClient = createResourceClientService<OrgsService>(
 
 const createAccountOptionsServiceClient =
   createResourceClientService<AccountOptionsService>("accountOptions", {
-    queries: { queryAccountOptions: null },
+    queries: { queryAccountOptions: null, queryPublicHolidaysCountries: null },
     operations: {
       setAccountOptions: null,
       setAccountOptionsRepositorySync: null,
@@ -85,7 +85,17 @@ const createPullRequestsServiceClient =
 
 const createStatsServiceClient = createResourceClientService<StatsService>(
   "stats",
-  { queries: { queryPrStats: null, queryPrCycleTimes: null }, operations: {} },
+  {
+    queries: {
+      queryPrStats: null,
+      queryPrCycleTimes: null,
+      queryPrReviewResults: null,
+      queryReviewLoad: null,
+      queryWaitingPrs: null,
+      queryStatsCalendars: null,
+    },
+    operations: {},
+  },
 );
 
 const createPersonalTokensServiceClient =

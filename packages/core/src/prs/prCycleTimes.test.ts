@@ -3,12 +3,14 @@ import type { PrCycleStep, PrCycleTimes } from "@reviewflow/modules";
 import { explainPrStatsPipeline } from "../tests/explainPrStatsPipeline.ts";
 import type { TestMongoStores } from "../tests/testMongoStores.ts";
 import { createTestMongoStores } from "../tests/testMongoStores.ts";
+import type { MergedPrFacts } from "./mergedPrFacts.ts";
 import {
-  buildPrCycleTimesPipeline,
-  readPrCycleTimes,
-  toPrCycleTimes,
-} from "./prCycleTimes.ts";
-import { prCycleTimesIndex } from "./prStatsIndexes.ts";
+  buildMergedPrFactsPipeline,
+  readMergedPrFacts,
+} from "./mergedPrFacts.ts";
+import { toPrCycleTimes } from "./prCycleTimes.ts";
+import { toPrReviewResults } from "./prReviewResults.ts";
+import { mergedPrFactsIndex } from "./prStatsIndexes.ts";
 import type {
   PrStatsReadParams,
   ResolvedPrStatsScope,
@@ -39,6 +41,8 @@ interface PrFixture {
   firstReviewedAt?: string | null;
   approvedAt?: string | null;
   closedAt: string;
+  sentBackCount?: number;
+  changes?: { additions: number; deletions: number };
 }
 
 const toDate = (iso: string | null): Date | null =>
@@ -56,6 +60,8 @@ const toPrDocument = ({
   firstReviewedAt,
   approvedAt,
   closedAt,
+  sentBackCount,
+  changes,
 }: PrFixture): Record<string, unknown> => {
   const number = nextPrNumber++;
   const createdAt = new Date("2026-11-01T09:00:00Z");
@@ -73,6 +79,8 @@ const toPrDocument = ({
     isMerged,
     creator: { id: creator, login: `user-${creator}`, type: creatorType },
     ...weeks,
+    ...(sentBackCount === undefined ? {} : { sentBackCount }),
+    ...(changes ? { changesInformation: { changedFiles: 1, ...changes } } : {}),
     flowDates: {
       ...flowDates,
       ...(readyAt === undefined ? {} : { readyAt: toDate(readyAt) }),
@@ -93,44 +101,80 @@ const perDay: PrStatsReadParams = { ...perWeek, granularity: "day" };
 const everyoneInOrg: ResolvedPrStatsScope = { accountIds: [org] };
 
 const nothingTimed: PrCycleTimes[] = [
-  { step: "firstReview", points: [] },
-  { step: "approval", points: [] },
-  { step: "merge", points: [] },
+  { step: "firstReview", points: [], bySize: {} },
+  { step: "approval", points: [], bySize: {} },
+  { step: "merge", points: [], bySize: {} },
+  { step: "mergeAfterApproval", points: [], bySize: {} },
 ];
 
+const everyDay = {
+  granularity: "week",
+  measureDelay: (accountId: number, start: Date, end: Date) =>
+    end.getTime() - start.getTime(),
+} as const;
+
 describe("toPrCycleTimes", () => {
-  const row = (start: string, merge: number[]) => ({
-    _id: new Date(`${start}T00:00:00Z`),
-    firstReview: [],
-    approval: [],
-    merge,
-  });
-  const mergeOf = (...rows: ReturnType<typeof row>[]): PrCycleTimes =>
-    toPrCycleTimes(rows).at(-1)!;
+  const readyAt = new Date("2026-11-20T00:00:00Z");
+  const mergedAfter = (
+    week: string,
+    delayMs: number,
+    changedLines?: number,
+  ): MergedPrFacts => {
+    const closedAt = new Date(`${week}T12:00:00Z`);
+    return {
+      accountId: org,
+      readyAt: new Date(closedAt.getTime() - delayMs),
+      closedAt,
+      ...(changedLines === undefined ? {} : { changedLines }),
+    };
+  };
+  const stepOf = (
+    step: PrCycleStep,
+    mergedPrs: MergedPrFacts[],
+  ): PrCycleTimes =>
+    toPrCycleTimes(mergedPrs, everyDay).find(
+      (candidate) => candidate.step === step,
+    )!;
+  const mergeOf = (...mergedPrs: MergedPrFacts[]): PrCycleTimes =>
+    stepOf("merge", mergedPrs);
 
   it("takes the median, which one endless pull request does not move", () => {
-    expect(mergeOf(row("2026-12-07", [5000, 1000, 9_000_000]))).toEqual({
+    expect(
+      mergeOf(
+        ...[5000, 1000, 9_000_000].map((delayMs) =>
+          mergedAfter("2026-12-07", delayMs),
+        ),
+      ),
+    ).toEqual({
       step: "merge",
       overall: { medianMs: 5000, count: 3 },
       points: [{ start: "2026-12-07", medianMs: 5000, count: 3 }],
+      bySize: {},
     });
   });
 
   it("takes the middle of the two central delays of an even count", () => {
-    expect(mergeOf(row("2026-12-07", [40, 10, 20, 31])).overall).toEqual({
-      medianMs: 26,
-      count: 4,
-    });
+    expect(
+      mergeOf(
+        ...[40, 10, 20, 31].map((delayMs) =>
+          mergedAfter("2026-12-07", delayMs),
+        ),
+      ).overall,
+    ).toEqual({ medianMs: 26, count: 4 });
   });
 
   it("sorts delays as numbers", () => {
-    expect(mergeOf(row("2026-12-07", [100, 9, 20])).overall?.medianMs).toBe(20);
+    expect(
+      mergeOf(
+        ...[100, 9, 20].map((delayMs) => mergedAfter("2026-12-07", delayMs)),
+      ).overall?.medianMs,
+    ).toBe(20);
   });
 
   it("times the range on its pull requests, not on the medians of its periods", () => {
     const merge = mergeOf(
-      row("2026-12-07", [100]),
-      row("2026-11-30", [10, 10, 10, 10]),
+      mergedAfter("2026-12-07", 100),
+      ...[10, 10, 10, 10].map((delayMs) => mergedAfter("2026-11-30", delayMs)),
     );
 
     expect(merge.overall).toEqual({ medianMs: 10, count: 5 });
@@ -139,20 +183,121 @@ describe("toPrCycleTimes", () => {
       "2026-12-07",
     ]);
   });
+
+  it("times each size apart, a size unknown in none", () => {
+    expect(
+      mergeOf(
+        mergedAfter("2026-12-07", 10, 20),
+        mergedAfter("2026-12-07", 30, 100),
+        mergedAfter("2026-12-07", 900, 2000),
+        mergedAfter("2026-12-07", 50),
+      ).bySize,
+    ).toEqual({
+      small: { medianMs: 20, count: 2 },
+      large: { medianMs: 900, count: 1 },
+    });
+  });
+
+  it("times the merge from the approval, or from the draft it was approved as", () => {
+    const at = (hours: number): Date =>
+      new Date(readyAt.getTime() + hours * hourMs);
+    const approvedThenMerged = (
+      ready: number,
+      approved: number,
+      closed: number,
+    ): number | undefined =>
+      stepOf("mergeAfterApproval", [
+        {
+          accountId: org,
+          readyAt: at(ready),
+          approvedAt: at(approved),
+          closedAt: at(closed),
+        },
+      ]).overall?.medianMs;
+
+    expect(approvedThenMerged(0, 5, 7)).toBe(2 * hourMs);
+    expect(approvedThenMerged(5, 0, 8)).toBe(3 * hourMs);
+    expect(approvedThenMerged(0, 9, 8)).toBeUndefined();
+  });
+
+  it("measures with the calendar of the account of each pull request", () => {
+    const prs = [
+      mergedAfter("2026-12-07", 1000),
+      { ...mergedAfter("2026-12-07", 1000), accountId: otherOrg },
+    ];
+    const merge = toPrCycleTimes(prs, {
+      granularity: "week",
+      measureDelay: (accountId) => (accountId === org ? 200 : 400),
+    })[2];
+    expect(merge?.overall).toEqual({ medianMs: 300, count: 2 });
+  });
 });
 
-describe("readPrCycleTimes on a real mongod", () => {
+describe("toPrReviewResults", () => {
+  const closedAt = new Date("2026-12-08T12:00:00Z");
+  const before = new Date("2026-12-08T10:00:00Z");
+  const after = new Date("2026-12-08T14:00:00Z");
+  const merged: MergedPrFacts = { accountId: org, closedAt };
+
+  it("counts what the merge went without, one after it being without", () => {
+    const results = toPrReviewResults(
+      [
+        { ...merged, firstReviewedAt: before, approvedAt: before },
+        { ...merged, firstReviewedAt: before, sentBackCount: 2 },
+        { ...merged, firstReviewedAt: after, approvedAt: after },
+        { ...merged, sentBackCount: 0, approvedAt: null },
+      ],
+      "week",
+    );
+
+    expect(results).toEqual([
+      {
+        result: "sentBack",
+        overall: { count: 1, total: 4 },
+        timesSentBack: { once: 0, twice: 1, more: 0 },
+        points: [{ start: "2026-12-07", count: 1, total: 4 }],
+      },
+      {
+        result: "noApproval",
+        overall: { count: 3, total: 4 },
+        points: [{ start: "2026-12-07", count: 3, total: 4 }],
+      },
+      {
+        result: "noReview",
+        overall: { count: 2, total: 4 },
+        points: [{ start: "2026-12-07", count: 2, total: 4 }],
+      },
+    ]);
+  });
+
+  it("has no share of nothing", () => {
+    expect(toPrReviewResults([], "week")).toEqual([
+      {
+        result: "sentBack",
+        timesSentBack: { once: 0, twice: 0, more: 0 },
+        points: [],
+      },
+      { result: "noApproval", points: [] },
+      { result: "noReview", points: [] },
+    ]);
+  });
+});
+
+describe("readMergedPrFacts on a real mongod", () => {
   let stores: TestMongoStores;
 
   const insertPrs = async (fixtures: PrFixture[]): Promise<void> => {
     await stores.db.collection("prs").insertMany(fixtures.map(toPrDocument));
   };
 
-  const read = (
+  const read = async (
     params: PrStatsReadParams,
     scope: ResolvedPrStatsScope,
   ): Promise<PrCycleTimes[]> =>
-    readPrCycleTimes({ mongoStores: stores, params, scope });
+    toPrCycleTimes(
+      await readMergedPrFacts({ mongoStores: stores, params, scope }),
+      { ...everyDay, granularity: params.granularity },
+    );
 
   const readStep = async (
     step: PrCycleStep,
@@ -199,16 +344,25 @@ describe("readPrCycleTimes on a real mongod", () => {
         step: "firstReview",
         overall: { medianMs: hourMs, count: 1 },
         points: [{ start: "2026-12-07", medianMs: hourMs, count: 1 }],
+        bySize: {},
       },
       {
         step: "approval",
         overall: { medianMs: dayMs, count: 1 },
         points: [{ start: "2026-12-07", medianMs: dayMs, count: 1 }],
+        bySize: {},
       },
       {
         step: "merge",
         overall: { medianMs: 5 * dayMs, count: 1 },
         points: [{ start: "2026-12-07", medianMs: 5 * dayMs, count: 1 }],
+        bySize: {},
+      },
+      {
+        step: "mergeAfterApproval",
+        overall: { medianMs: 4 * dayMs, count: 1 },
+        points: [{ start: "2026-12-07", medianMs: 4 * dayMs, count: 1 }],
+        bySize: {},
       },
     ]);
   });
@@ -225,8 +379,12 @@ describe("readPrCycleTimes on a real mongod", () => {
     ]);
 
     const [firstReview, approval, merge] = await read(perWeek, everyoneInOrg);
-    expect(firstReview).toEqual({ step: "firstReview", points: [] });
-    expect(approval).toEqual({ step: "approval", points: [] });
+    expect(firstReview).toEqual({
+      step: "firstReview",
+      points: [],
+      bySize: {},
+    });
+    expect(approval).toEqual({ step: "approval", points: [], bySize: {} });
     expect(merge!.overall).toEqual({ medianMs: hourMs, count: 2 });
   });
 
@@ -309,6 +467,7 @@ describe("readPrCycleTimes on a real mongod", () => {
         { start: "2026-12-02", medianMs: dayMs, count: 1 },
         { start: "2026-12-04", medianMs: 3 * dayMs, count: 1 },
       ],
+      bySize: {},
     });
   });
 
@@ -346,6 +505,35 @@ describe("readPrCycleTimes on a real mongod", () => {
     ).toBe(2);
   });
 
+  it("reads the size and how many times a pull request was sent back", async () => {
+    await insertPrs([
+      {
+        closedAt: "2026-12-08T10:00:00Z",
+        sentBackCount: 2,
+        changes: { additions: 120, deletions: 30 },
+      },
+      { closedAt: "2026-12-08T11:00:00Z" },
+    ]);
+
+    const facts = await readMergedPrFacts({
+      mongoStores: stores,
+      params: perWeek,
+      scope: everyoneInOrg,
+    });
+
+    expect(
+      facts
+        .toSorted((a, b) => a.closedAt.getTime() - b.closedAt.getTime())
+        .map(({ changedLines, sentBackCount }) => ({
+          changedLines: changedLines ?? null,
+          sentBackCount: sentBackCount ?? null,
+        })),
+    ).toEqual([
+      { changedLines: 150, sentBackCount: 2 },
+      { changedLines: null, sentBackCount: null },
+    ]);
+  });
+
   it("times nothing for a scope selecting nothing, without a query", async () => {
     const unreachable: any = {
       connection: {
@@ -354,12 +542,12 @@ describe("readPrCycleTimes on a real mongod", () => {
     };
 
     expect(
-      await readPrCycleTimes({
+      await readMergedPrFacts({
         mongoStores: unreachable,
         params: perWeek,
         scope: { accountIds: [org], creatorIds: [] },
       }),
-    ).toEqual(nothingTimed);
+    ).toEqual([]);
   });
 
   describe("query plans", () => {
@@ -409,8 +597,8 @@ describe("readPrCycleTimes on a real mongod", () => {
     )(
       "answers $name per $params.granularity from the index alone",
       async ({ params, scope }) => {
-        const pipeline = buildPrCycleTimesPipeline(params, scope);
-        expect(pipeline.hint).toBe(prCycleTimesIndex);
+        const pipeline = buildMergedPrFactsPipeline(params, scope);
+        expect(pipeline.hint).toBe(mergedPrFactsIndex);
 
         const { stages, docsExamined } = await explainPrStatsPipeline(
           stores,
@@ -427,7 +615,7 @@ describe("readPrCycleTimes on a real mongod", () => {
     it.each([perWeek, perDay])(
       "never scans the collection for one person per $granularity",
       async (params) => {
-        const pipeline = buildPrCycleTimesPipeline(params, {
+        const pipeline = buildMergedPrFactsPipeline(params, {
           accountIds: [org, otherOrg],
           creatorIds: [alice],
         });

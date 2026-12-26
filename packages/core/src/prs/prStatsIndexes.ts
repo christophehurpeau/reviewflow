@@ -27,15 +27,15 @@ export const prStatsIndexes = {
   },
 } as const;
 
-/** what `prCycleTimesIndex` holds: a query has to include it to be answered from it */
+/** what `mergedPrFactsIndex` holds: a query has to include it to be answered from it */
 export const mergedPrsFilter = { isMerged: true } as const;
 
 /**
- * The index the cycle times (`prCycleTimes.ts`) are answered from, without
- * fetching a document. Partial, so a review only writes to it once its pull
- * request is merged.
+ * The index the facts of the merged pull requests (`mergedPrFacts.ts`) are
+ * answered from, without fetching a document. Partial, so a review or a push
+ * only writes to it once its pull request is merged.
  */
-export const prCycleTimesIndex = {
+export const mergedPrFactsIndex = {
   "account.id": 1,
   statsEndedWeek: 1,
   "repo.id": 1,
@@ -46,4 +46,18 @@ export const prCycleTimesIndex = {
   "flowDates.readyAt": 1,
   "flowDates.firstReviewedAt": 1,
   "flowDates.approvedAt": 1,
+  sentBackCount: 1,
+  "changesInformation.additions": 1,
+  "changesInformation.deletions": 1,
+} as const;
+
+/** `mergedPrFactsIndex` replaces it: created by reviewflow 8.1.0 */
+export const legacyCycleTimesIndexName =
+  "account.id_1_statsEndedWeek_1_repo.id_1_creator.id_1_creator.type_1_isMerged_1_flowDates.closedAt_1_flowDates.readyAt_1_flowDates.firstReviewedAt_1_flowDates.approvedAt_1";
+
+/** What the reviews of a range are found with, whoever made them (`reviewLoad.ts`). */
+export const reviewsByDateIndex = {
+  "account.id": 1,
+  "reviews.reviewed.firstSubmittedAt": 1,
+  "reviews.reviewed.id": 1,
 } as const;

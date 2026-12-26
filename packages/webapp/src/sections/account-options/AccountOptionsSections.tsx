@@ -2,6 +2,7 @@ import type {
   AccountOptionsInput,
   AccountOptionsSummary,
   OrgTeamOption,
+  PublicHolidaysCountry,
   QueryAccountOptionsParams,
   QueryAccountRepositoriesParams,
   QueryOrgTeamsParams,
@@ -50,6 +51,10 @@ export interface AccountOptionsSectionsProps {
   >;
   /** an org's teams; absent on a personal account */
   teams?: TeamsResource;
+  publicHolidaysCountries: ResourceResult<
+    PublicHolidaysCountry[],
+    Record<string, never>
+  >;
   onSaveOptions: (options: AccountOptionsInput) => Promise<void>;
   onSetRepositorySync: (repositoryId: number | null) => Promise<void>;
   onOverwriteRepository: () => Promise<void>;
@@ -106,6 +111,7 @@ export function LoadedAccountOptionsSection({
   options,
   repositories,
   teams,
+  publicHolidaysCountries,
   onSaveOptions,
 }: AccountOptionsSectionsProps): ReactNode {
   return (
@@ -120,6 +126,9 @@ export function LoadedAccountOptionsSection({
           summary={loaded.summary}
           repositories={loaded.repositories}
           teams={loaded.teams}
+          publicHolidaysCountries={
+            publicHolidaysCountries.fetched ? publicHolidaysCountries.data : []
+          }
           onSave={onSaveOptions}
         />
       )}

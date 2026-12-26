@@ -108,6 +108,8 @@ export interface AccountOptionsFormValues {
   allowedBaseBranchPatterns: string[];
   /** empty: no link */
   allowedBaseBranchesHelpUrl: string;
+  /** empty: weekends only */
+  publicHolidays: string;
 }
 
 export const emptyTicketLink: TicketLink = { keyPrefix: "", url: "" };
@@ -271,6 +273,7 @@ export const toAccountOptionsFormValues = (
       "main",
     ],
     allowedBaseBranchesHelpUrl: options.allowedBaseBranches?.helpUrl ?? "",
+    publicHolidays: options.publicHolidays ?? "",
   };
 };
 
@@ -380,6 +383,7 @@ export const toAccountOptionsInput = ({
       ...(helpUrl && { helpUrl }),
     };
   }
+  if (values.publicHolidays) input.publicHolidays = values.publicHolidays;
   if (values.restrictAutoMergeToEnabled) {
     input.restrictAutoMergeTo = toUserInputs(
       values.restrictAutoMergeTo,

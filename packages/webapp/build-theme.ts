@@ -18,18 +18,23 @@ const githubPalette = {
   warning: { type: "brightAccent", hue: 52, hueHi: 99 },
 } satisfies Partial<Record<AccentName, PaletteSpec>>;
 
-// The fill of a chart mark per pull request outcome: a step of an accent's
+// The fill of a chart mark: per pull request outcome, `review` for the reviews
+// made, and `other` for what is only there to be compared with. A step of an accent's
 // light scale, kept in dark mode. alouette's tokens are inks and grounds, none
 // a mark. These steps were picked with the dataviz validator: on the `surface`
 // of each mode (#f8f8f9, #25292e) they pass its lightness band, chroma floor,
 // 3:1 contrast, and the separation of every pair under protan and deutan, all
 // pairs since the outcome filter can leave any two side by side. Merged and
 // closed sit right at that separation's target: validate again after changing
-// a hue above or a step here.
+// a hue above or a step here. Review and other only stand side by side in the
+// bar of the spread: well apart, but other is under 3:1 on the light surface,
+// so its legend writes the shares.
 const chartFills = {
   merged: { accent: "brand", step: 8 },
   closed: { accent: "danger", step: 7 },
   open: { accent: "info", step: 7 },
+  review: { accent: "warning", step: 8 },
+  other: { accent: "grayscale", step: 6 },
 } as const;
 
 writeTheme({ outDir: "src", overrides: githubPalette });
@@ -52,9 +57,9 @@ writeFileSync(
 /* The fills of chart marks. Import after "./palette.css". */
 @theme {
 ${Object.entries(chartFills)
-  .map(([outcome, { accent, step }]) => {
+  .map(([mark, { accent, step }]) => {
     const fill = createColorScale(githubPalette[accent], "light")[step];
-    return `  --color-chart-${outcome}: ${fill.toLowerCase()};`;
+    return `  --color-chart-${mark}: ${fill.toLowerCase()};`;
   })
   .join("\n")}
 }

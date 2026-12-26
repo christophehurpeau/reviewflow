@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import mongoInit from "./mongo.ts";
+import { legacyCycleTimesIndexName } from "./prs/prStatsIndexes.ts";
 import type { TestMongoStores } from "./tests/testMongoStores.ts";
 import { createTestMongoStores } from "./tests/testMongoStores.ts";
 
@@ -77,6 +78,23 @@ describe("mongo stores on a real mongod", () => {
         ],
       ]),
     );
+  });
+
+  it("drops at startup the index the merged facts one replaces, once", async () => {
+    const prs = stores.db.collection("prs");
+    await prs.createIndex(
+      { "account.id": 1 },
+      { name: legacyCycleTimesIndexName },
+    );
+
+    // the second start finds it gone
+    for (let start = 0; start < 2; start++) {
+      const restarted = mongoInit();
+      await restarted.ready;
+      await restarted.connection.close();
+    }
+
+    expect(await prs.indexExists(legacyCycleTimesIndexName)).toBe(false);
   });
 
   it("removes at startup the prs without activity for more than 400 days", async () => {

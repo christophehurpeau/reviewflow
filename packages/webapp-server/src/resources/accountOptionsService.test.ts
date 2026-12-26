@@ -463,6 +463,22 @@ describe("setAccountOptions", () => {
     expect(writesOf(calls)).toEqual([]);
   });
 
+  it("forwards the public holidays, and refuses those of an unknown place", async () => {
+    const calls = stubBot({ role: "admin" });
+    const { mongoStores } = createStores();
+
+    await setOptions(mongoStores, orgId, options({ publicHolidays: "FR-57" }));
+    expect(writesOf(calls)).toHaveLength(1);
+
+    await expect(
+      setOptions(mongoStores, orgId, options({ publicHolidays: "FR-ZZ" })),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "No country or region has the code `FR-ZZ`",
+    });
+    expect(writesOf(calls)).toHaveLength(1);
+  });
+
   it("refuses an archived repository, naming it", async () => {
     const calls = stubBot({ role: "admin" });
     const { mongoStores } = createStores();

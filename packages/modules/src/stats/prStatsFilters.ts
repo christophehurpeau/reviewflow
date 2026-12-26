@@ -59,6 +59,8 @@ export interface PrStatsFilters {
   granularity: PrStatsGranularity;
   range: PrStatsRange;
   includeBots: boolean;
+  /** weekends and public holidays do not count in the delays */
+  workingDaysOnly: boolean;
 }
 
 export const defaultPrStatsFilters: PrStatsFilters = {
@@ -67,6 +69,7 @@ export const defaultPrStatsFilters: PrStatsFilters = {
   granularity: "week",
   range: defaultPrStatsRange,
   includeBots: false,
+  workingDaysOnly: true,
 };
 
 export interface PrStatsFilterParams {
@@ -76,7 +79,10 @@ export interface PrStatsFilterParams {
   by?: UrlParam;
   range?: UrlParam;
   bots?: UrlParam;
+  days?: UrlParam;
 }
+
+const everyDayParam = "all";
 
 const parseScope = (
   scope: string | undefined,
@@ -107,14 +113,14 @@ export const parsePrStatsFilters = (
     granularity: perDay ? "day" : "week",
     range,
     includeBots: firstUrlValueOf(params.bots) === "1",
+    workingDaysOnly: firstUrlValueOf(params.days) !== everyDayParam,
   };
 };
 
 /**
  * The filters written as url parameters. A default is `undefined` rather than
  * left out: `setParams` merges into the url, so a parameter no longer set has
- * to be unset. Bots are a filter of the team and account scopes: the url does
- * not keep it for the user's own pull requests, where nothing shows it.
+ * to be unset.
  */
 export const toPrStatsFilterParams = ({
   scope,
@@ -123,6 +129,7 @@ export const toPrStatsFilterParams = ({
   granularity,
   range,
   includeBots,
+  workingDaysOnly,
 }: PrStatsFilters): Record<
   keyof PrStatsFilterParams,
   string[] | string | undefined
@@ -132,7 +139,8 @@ export const toPrStatsFilterParams = ({
   repo: repos.length > 0 ? repos : undefined,
   by: granularity === "day" ? "day" : undefined,
   range: range === defaultPrStatsRange ? undefined : range,
-  bots: includeBots && scope !== "me" ? "1" : undefined,
+  bots: includeBots ? "1" : undefined,
+  days: workingDaysOnly ? undefined : everyDayParam,
 });
 
 /** Teams and repositories belong to an account: another one, or none, forgets them. */
@@ -148,6 +156,7 @@ export const prStatsFiltersForAccount = (
   granularity: filters.granularity,
   range: filters.range,
   includeBots: filters.includeBots,
+  workingDaysOnly: filters.workingDaysOnly,
 });
 
 /** A range per day cannot show goes back to per week, the range being what was just picked. */

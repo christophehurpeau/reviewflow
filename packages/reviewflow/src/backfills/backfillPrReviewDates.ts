@@ -1,11 +1,16 @@
 import type {
   AccountOptionsDocument,
+  ReviewerReview,
   ReviewersGroupedByState,
   ReviewflowPr,
 } from "@reviewflow/core";
 import type { BotUsersContext } from "../utils/github/isBotUser.ts";
 import { checkIfUserIsBot } from "../utils/github/isBotUser.ts";
-import { toReviewDates } from "../utils/github/pullRequest/reviewDates.ts";
+import {
+  countTimesSentBack,
+  toReviewDates,
+} from "../utils/github/pullRequest/reviewDates.ts";
+import type { SubmittedReview } from "../utils/github/pullRequest/reviewDates.ts";
 import {
   RateLimitReserveError,
   backfillRepositories,
@@ -24,17 +29,28 @@ const pullRequestsPerRequest = 50;
 
 type StoredPr = Pick<
   ReviewflowPr,
-  "_id" | "creator" | "flowDates" | "isMerged" | "pr" | "updated"
+  | "_id"
+  | "creator"
+  | "flowDates"
+  | "isMerged"
+  | "pr"
+  | "sentBackCount"
+  | "updated"
 > & {
   /** absent on the oldest documents */
   reviews?: Partial<ReviewersGroupedByState>;
 };
 
-type RepairedDate = "approvedAt" | "firstReviewedAt" | "readyAt";
+type RepairedField =
+  | "flowDates.approvedAt"
+  | "flowDates.firstReviewedAt"
+  | "flowDates.readyAt"
+  | "reviews.reviewed"
+  | "sentBackCount";
 
 interface Candidate {
   stored: StoredPr;
-  missing: RepairedDate[];
+  missing: RepairedField[];
 }
 
 export interface BackfillPrReviewDatesReport extends RepositoryReport {
@@ -42,6 +58,9 @@ export interface BackfillPrReviewDatesReport extends RepositoryReport {
   firstReviews: number;
   approvals: number;
   readyDates: number;
+  /** who reviewed, and when first */
+  reviewers: number;
+  sentBackCounts: number;
 }
 
 export type BackfillPrReviewDatesOptions = BackfillOptions<
@@ -50,10 +69,12 @@ export type BackfillPrReviewDatesOptions = BackfillOptions<
 >;
 
 const reportNames = {
-  firstReviewedAt: "firstReviews",
-  approvedAt: "approvals",
-  readyAt: "readyDates",
-} as const satisfies Record<RepairedDate, keyof BackfillPrReviewDatesReport>;
+  "flowDates.firstReviewedAt": "firstReviews",
+  "flowDates.approvedAt": "approvals",
+  "flowDates.readyAt": "readyDates",
+  "reviews.reviewed": "reviewers",
+  sentBackCount: "sentBackCounts",
+} as const satisfies Record<RepairedField, keyof BackfillPrReviewDatesReport>;
 
 /** as stored: a review request replaces the state its reviewer had reached */
 const listStoredReviewers = ({
@@ -74,15 +95,16 @@ const listStoredReviewers = ({
 ];
 
 /**
- * Only what github can fill: a pull request nobody reviewed lacks no date, so
+ * Only what github can fill: a pull request nobody reviewed lacks nothing, so
  * it is not read again at each run.
  */
-const findMissingDates = (
-  { creator, flowDates, isMerged, reviews = {} }: StoredPr,
+const findMissingFields = (
+  { creator, flowDates, isMerged, reviews = {}, sentBackCount }: StoredPr,
   botUsersContext: BotUsersContext,
-): RepairedDate[] => {
+): RepairedField[] => {
   const { firstReviewedAt, approvedAt, readyAt, closedAt } = flowDates!;
-  const isReviewedByPerson = listStoredReviewers(reviews).some(
+  const reviewers = listStoredReviewers(reviews);
+  const isReviewedByPerson = reviewers.some(
     (reviewer) =>
       reviewer.id !== creator?.id &&
       !checkIfUserIsBot(botUsersContext, reviewer),
@@ -91,60 +113,92 @@ const findMissingDates = (
     !!reviews.approved?.length && !reviews.changesRequested?.length;
   // one set by an event received after the merge is not the real one
   const isReadyDateKnown = readyAt && (!closedAt || readyAt <= closedAt);
+  const isEveryReviewDated = reviewers.every(
+    ({ id }) =>
+      reviews.reviewed?.find((review) => review.id === id)?.firstSubmittedAt,
+  );
 
-  const missing: RepairedDate[] = [];
-  if (!firstReviewedAt && isReviewedByPerson) missing.push("firstReviewedAt");
-  if (!approvedAt && isApproved) missing.push("approvedAt");
-  if (!isReadyDateKnown && isMerged) missing.push("readyAt");
+  const missing: RepairedField[] = [];
+  if (!firstReviewedAt && isReviewedByPerson) {
+    missing.push("flowDates.firstReviewedAt");
+  }
+  if (!approvedAt && isApproved) missing.push("flowDates.approvedAt");
+  if (!isReadyDateKnown && isMerged) missing.push("flowDates.readyAt");
+  if (!isEveryReviewDated) missing.push("reviews.reviewed");
+  if (sentBackCount === undefined && reviewers.length > 0) {
+    missing.push("sentBackCount");
+  }
   return missing;
 };
+
+/** as `getReviewsState` dates them for the webhooks */
+const toReviewerReviews = (
+  reviews: readonly SubmittedReview[],
+): ReviewerReview[] =>
+  [...Map.groupBy(reviews, ({ reviewer }) => reviewer.id).values()].map(
+    (ofReviewer) => {
+      const [first] = ofReviewer as [SubmittedReview, ...SubmittedReview[]];
+      const lastDecision = ofReviewer.findLast(
+        ({ state }) => state !== "COMMENTED",
+      );
+      return {
+        ...first.reviewer,
+        ...(lastDecision ? { endedAt: lastDecision.submittedAt } : {}),
+        firstSubmittedAt: first.submittedAt,
+        submittedAt: ofReviewer.at(-1)!.submittedAt,
+      };
+    },
+  );
 
 type PrReviewDatesRun = RepositoryRun<
   GraphqlOctokit,
   BackfillPrReviewDatesReport
 >;
 
-interface RepairDatesOptions {
+interface RepairOptions {
   run: PrReviewDatesRun;
   candidate: Candidate;
   facts: ReviewFacts;
   botUsersContext: BotUsersContext;
 }
 
-const repairDates = async ({
+const repairPr = async ({
   run,
   candidate: { stored, missing },
   facts,
   botUsersContext,
-}: RepairDatesOptions): Promise<void> => {
-  const dates = {
-    readyAt: facts.readyAt,
-    ...toReviewDates({
-      reviews: facts.reviews,
-      authorId: facts.authorId,
-      // those reviewflow counted at the time: the permissions may have changed
-      countedApproverIds: new Set(
-        stored.reviews?.approved?.map(({ id }) => id),
-      ),
-      botUsersContext,
-    }),
+}: RepairOptions): Promise<void> => {
+  const { authorId, readyAt, reviews } = facts;
+  const { firstReviewedAt, approvedAt } = toReviewDates({
+    reviews,
+    authorId,
+    // those reviewflow counted at the time: the permissions may have changed
+    countedApproverIds: new Set(stored.reviews?.approved?.map(({ id }) => id)),
+    botUsersContext,
+  });
+  const values: Record<RepairedField, unknown> = {
+    "flowDates.firstReviewedAt": firstReviewedAt,
+    "flowDates.approvedAt": approvedAt,
+    "flowDates.readyAt": readyAt,
+    "reviews.reviewed":
+      reviews.length > 0 ? toReviewerReviews(reviews) : undefined,
+    sentBackCount: countTimesSentBack({ reviews, authorId, botUsersContext }),
   };
-  const found = missing.filter((name) => dates[name]);
+  const found = missing.filter((field) => values[field] !== undefined);
   if (found.length === 0) return;
 
   const isWritten = await writeRepair(run, stored, {
-    $set: Object.fromEntries(
-      found.map((name) => [`flowDates.${name}`, dates[name]]),
-    ),
+    $set: Object.fromEntries(found.map((field) => [field, values[field]])),
   });
   if (!isWritten) return;
-  for (const name of found) run.report[reportNames[name]]++;
+  for (const field of found) run.report[reportNames[field]]++;
 };
 
 /**
- * Fills from github the dates the cycle times are measured with, on the pull
- * requests stored before reviewflow wrote them: the first review, the approval,
- * and when a merged pull request was ready if it is unknown. A pull request
+ * Fills from github what the stats read of the reviews, on the pull requests
+ * stored before reviewflow wrote it: the first review, the approval, who
+ * reviewed and when first, how many times it was sent back, and when a merged
+ * pull request was ready if it is unknown. A pull request
  * without `flowDates` is left to `backfillPrFacts`, to run first.
  *
  * Only what is missing is written, and running it again resumes where it
@@ -183,11 +237,12 @@ export const backfillPrReviewDates = async (
           isMerged: 1,
           pr: 1,
           reviews: 1,
+          sentBackCount: 1,
           updated: 1,
         })
         .toArray();
       return storedPrs.flatMap((stored) => {
-        const missing = findMissingDates(stored, botUsersContext);
+        const missing = findMissingFields(stored, botUsersContext);
         return missing.length > 0 ? [{ stored, missing }] : [];
       });
     },
@@ -196,6 +251,8 @@ export const backfillPrReviewDates = async (
       firstReviews: 0,
       approvals: 0,
       readyDates: 0,
+      reviewers: 0,
+      sentBackCounts: 0,
     }),
     repair: async (run, candidates) => {
       const { octokit, repository, report } = run;
@@ -217,7 +274,7 @@ export const backfillPrReviewDates = async (
         for (const candidate of batch) {
           const facts = factsByNumber.get(candidate.stored.pr.number);
           if (facts) {
-            await repairDates({ run, candidate, facts, botUsersContext });
+            await repairPr({ run, candidate, facts, botUsersContext });
           } else {
             report.skipped++;
           }

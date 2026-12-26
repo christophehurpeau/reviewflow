@@ -536,6 +536,30 @@ describe("serializeAccountOptionsFile", () => {
   });
 });
 
+describe("publicHolidays", () => {
+  test.each(["FR", "FR-57", "GB-ENG"])("reads %s", (publicHolidays) => {
+    expect(parseFile({ publicHolidays }).publicHolidays).toBe(publicHolidays);
+  });
+
+  test.each(["France", "fr", "FR-", ""])("refuses %j", (publicHolidays) => {
+    expect(
+      parseAccountOptionsFile(JSON.stringify({ publicHolidays })),
+    ).toMatchObject({
+      valid: false,
+      reason: expect.stringContaining("publicHolidays"),
+    });
+  });
+
+  test("is written back, and left out when there is none", () => {
+    const resolved = resolveAccountOptionsFile(
+      parseFile({ publicHolidays: "FR" }),
+      known,
+      defaultAccountLabels,
+    );
+    expect(resolved).toMatchObject({ options: { publicHolidays: "FR" } });
+  });
+});
+
 describe("resolveAccountOptionsFile", () => {
   test("resolves the entries written with a name only", () => {
     const file = parseFile({

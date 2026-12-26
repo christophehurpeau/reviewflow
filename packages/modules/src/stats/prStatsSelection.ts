@@ -108,7 +108,7 @@ export const resolvePrStatsQuery = ({
   repositories,
   now,
 }: ResolvePrStatsQueryOptions): ResolvedPrStatsQuery => {
-  const { granularity, range } = filters;
+  const { granularity, range, includeBots, workingDaysOnly } = filters;
   const from = clampPrStatsFrom({
     from: getPrStatsRangeFrom(range, now),
     granularity,
@@ -123,10 +123,11 @@ export const resolvePrStatsQuery = ({
         repos: [],
         granularity,
         range,
-        includeBots: false,
+        includeBots,
+        workingDaysOnly,
       },
       from,
-      params: { accountId: null, scope: "me", includeBots: false, ...period },
+      params: { accountId: null, scope: "me", includeBots, ...period },
     };
   }
 
@@ -143,7 +144,6 @@ export const resolvePrStatsQuery = ({
   const selectedRepositories = (repositories ?? []).filter(({ name }) =>
     filters.repos.includes(name),
   );
-  const includeBots = scope !== "me" && filters.includeBots;
 
   return {
     filters: {
@@ -153,6 +153,7 @@ export const resolvePrStatsQuery = ({
       granularity,
       range,
       includeBots,
+      workingDaysOnly,
     },
     from,
     params: {

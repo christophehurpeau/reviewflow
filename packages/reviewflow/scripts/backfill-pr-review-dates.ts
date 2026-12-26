@@ -1,8 +1,8 @@
 /**
- * Fills the dates the cycle times of the stats are measured with on the pull
- * requests stored before reviewflow wrote them, read again from GitHub: their
- * first review, their approval, and when a merged one was ready for review if
- * it is unknown.
+ * Fills what the stats read of the reviews on the pull requests stored before
+ * reviewflow wrote it, read again from GitHub: their first review, their
+ * approval, who reviewed them and when first, how many times they were sent
+ * back, and when a merged one was ready for review if it is unknown.
  *
  * Usage (run from packages/reviewflow, `@reviewflow/core` built):
  *   node scripts/backfill-pr-review-dates.ts [--write]

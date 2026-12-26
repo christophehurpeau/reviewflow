@@ -173,6 +173,7 @@ export const resolveAccountOptionsInput = async (
   if (input.allowedBaseBranches) {
     options.allowedBaseBranches = input.allowedBaseBranches;
   }
+  if (input.publicHolidays) options.publicHolidays = input.publicHolidays;
   if (input.restrictAutoMergeTo) {
     options.restrictAutoMergeTo = await resolveAuthors(
       octokit,

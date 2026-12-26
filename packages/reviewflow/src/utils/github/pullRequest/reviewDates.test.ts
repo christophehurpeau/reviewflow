@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SubmittedReview, ToReviewDatesOptions } from "./reviewDates.ts";
-import { toReviewDates } from "./reviewDates.ts";
+import { countTimesSentBack, toReviewDates } from "./reviewDates.ts";
 
 const author = { id: 1, login: "ada", type: "User" };
 const bob = { id: 2, login: "bob", type: "User" };
@@ -15,7 +15,8 @@ const review = (
   reviewer: SubmittedReview["reviewer"],
   state: string,
   hour: number,
-): SubmittedReview => ({ reviewer, state, submittedAt: at(hour) });
+  commitId: string | null = `commit-${hour}`,
+): SubmittedReview => ({ reviewer, state, submittedAt: at(hour), commitId });
 
 const datesOf = (
   reviews: SubmittedReview[],
@@ -119,6 +120,49 @@ describe("approvedAt", () => {
       approvedAtOf(review(passerby, "APPROVED", 8), review(bob, "APPROVED", 9)),
     ).toEqual(at(9));
     expect(approvedAtOf(review(passerby, "APPROVED", 8))).toBeUndefined();
+  });
+});
+
+describe("countTimesSentBack", () => {
+  const countOf = (...reviews: SubmittedReview[]): number | undefined =>
+    countTimesSentBack({
+      reviews,
+      authorId: author.id,
+      botUsersContext: { options: { botUsers: [] } },
+    });
+
+  it("counts the commits changes were requested on, not the requests", () => {
+    expect(
+      countOf(
+        review(bob, "CHANGES_REQUESTED", 8, "a"),
+        review(carol, "CHANGES_REQUESTED", 9, "a"),
+        review(bob, "CHANGES_REQUESTED", 12, "b"),
+        review(bob, "APPROVED", 14, "c"),
+      ),
+    ).toBe(2);
+  });
+
+  it("counts apart the requests on commits github forgot", () => {
+    expect(
+      countOf(
+        review(bob, "CHANGES_REQUESTED", 8, null),
+        review(bob, "CHANGES_REQUESTED", 9, null),
+      ),
+    ).toBe(2);
+  });
+
+  it("ignores bots, and what was not a request", () => {
+    expect(
+      countOf(
+        review(copilot, "CHANGES_REQUESTED", 8),
+        review(bob, "COMMENTED", 9),
+        review(carol, "DISMISSED", 10),
+      ),
+    ).toBe(0);
+  });
+
+  it("is unknown without a review", () => {
+    expect(countOf()).toBeUndefined();
   });
 });
 

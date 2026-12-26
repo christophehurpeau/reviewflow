@@ -178,6 +178,13 @@ export const createAccountOptionsDocs = (
       title: "Restrict the base branches",
       description: "A pull request targeting another branch fails the lint.",
     },
+    publicHolidays: {
+      title: "Public holidays",
+      description:
+        "The delays of the stats leave out weekends and the public holidays of this country, in its time zone. Absent: weekends only, in UTC.",
+      inFile:
+        "An ISO 3166 country code, such as FR, or FR-57 for a region having holidays of its own.",
+    },
   },
   approveOnLabel: {
     labelNames: {

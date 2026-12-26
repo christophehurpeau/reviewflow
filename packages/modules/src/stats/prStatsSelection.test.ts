@@ -141,12 +141,12 @@ describe("resolvePrStatsQuery", () => {
         now,
       }),
     ).toEqual({
-      filters: defaultPrStatsFilters,
+      filters: { ...defaultPrStatsFilters, includeBots: true },
       from: new Date("2026-09-11T00:00:00.000Z"),
       params: {
         accountId: null,
         scope: "me",
-        includeBots: false,
+        includeBots: true,
         granularity: "week",
         from: "2026-09-11",
       },
@@ -244,8 +244,11 @@ describe("resolvePrStatsQuery", () => {
       repositories,
       now,
     });
-    expect(resolved.filters).toEqual(defaultPrStatsFilters);
-    expect(resolved.params).toMatchObject({ scope: "me", includeBots: false });
+    expect(resolved.filters).toEqual({
+      ...defaultPrStatsFilters,
+      includeBots: true,
+    });
+    expect(resolved.params).toMatchObject({ scope: "me", includeBots: true });
     expect(resolved.params).not.toHaveProperty("teamId");
   });
 
@@ -285,7 +288,7 @@ describe("resolvePrStatsQuery", () => {
     expect(resolved.params).not.toHaveProperty("repoIds");
   });
 
-  it("never includes bots in the user's own pull requests", () => {
+  it("keeps the bots asked for, whatever the scope", () => {
     expect(
       resolvePrStatsQuery({
         account: elax,
@@ -294,7 +297,7 @@ describe("resolvePrStatsQuery", () => {
         repositories,
         now,
       }).params?.includeBots,
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it("starts where the range and the granularity say", () => {

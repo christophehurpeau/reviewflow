@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   defaultPrStatsDisplay,
   formatPrStatsTotalLabel,
+  getPrStatsGroupView,
   getPrStatsShownOutcomes,
+  getPrStatsViewGroup,
   parsePrStatsDisplay,
   selectPrOutcomes,
   toPrStatsDisplayParams,
@@ -28,9 +30,12 @@ describe("parsePrStatsDisplay", () => {
     });
   });
 
-  it("reads the cycle time view", () => {
-    expect(parsePrStatsDisplay({ view: "cycle" }).view).toBe("cycle");
-  });
+  it.each(["cycle", "waiting", "load", "results"] as const)(
+    "reads the %s view",
+    (view) => {
+      expect(parsePrStatsDisplay({ view }).view).toBe(view);
+    },
+  );
 
   it("puts the outcomes in the order a bar stacks them, each once", () => {
     expect(
@@ -93,6 +98,21 @@ describe("toPrStatsDisplayParams", () => {
     expect(
       toPrStatsDisplayParams({ view: "opened", outcomes: [] }).outcome,
     ).toBe("none");
+  });
+});
+
+describe("the groups of views", () => {
+  it("puts every view in one group", () => {
+    expect(getPrStatsViewGroup("opened")).toBe("volume");
+    expect(getPrStatsViewGroup("waiting")).toBe("delays");
+    expect(getPrStatsViewGroup("results")).toBe("reviews");
+  });
+
+  it("opens a group on its first view", () => {
+    expect(getPrStatsGroupView("volume")).toBe("merged");
+    expect(getPrStatsGroupView("delays")).toBe("cycle");
+    expect(getPrStatsGroupView("reviews")).toBe("load");
+    expect(getPrStatsGroupView("gone")).toBe("merged");
   });
 });
 

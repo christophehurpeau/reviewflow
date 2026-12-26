@@ -1,3 +1,4 @@
+import { arePublicHolidaysKnown } from "@reviewflow/core";
 import type {
   AccountOptionsChangedBy,
   AccountOptionsDocument,
@@ -255,6 +256,13 @@ const readArchivedRepositoriesRefusal = (
     : `repositories ${names.join(", ")} are archived`;
 };
 
+const readPublicHolidaysRefusal = ({
+  publicHolidays,
+}: AccountOptions): string | undefined =>
+  publicHolidays === undefined || arePublicHolidaysKnown(publicHolidays)
+    ? undefined
+    : `no country or region has the code \`${publicHolidays}\``;
+
 const isFileStored = (
   { repositorySync }: DocumentWithActiveSync,
   file: OptionsFileAtCommit,
@@ -328,14 +336,13 @@ const readPushedOptions = async (
       reason: `${ACCOUNT_OPTIONS_FILE_PATH} is invalid: ${resolved.reason}`,
     };
   }
-  const archivedRefusal = readArchivedRepositoriesRefusal(
-    resolved.options,
-    archivedRepositoryIds,
-  );
-  if (archivedRefusal) {
+  const refusal =
+    readArchivedRepositoriesRefusal(resolved.options, archivedRepositoryIds) ??
+    readPublicHolidaysRefusal(resolved.options);
+  if (refusal) {
     return {
       applicable: false,
-      reason: `${ACCOUNT_OPTIONS_FILE_PATH} is invalid: ${archivedRefusal}`,
+      reason: `${ACCOUNT_OPTIONS_FILE_PATH} is invalid: ${refusal}`,
     };
   }
   return {

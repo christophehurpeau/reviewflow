@@ -283,3 +283,9 @@ A pull request targeting another branch fails the lint.
 | ---------- | -------------- | ---------------------------------------------------------------------------------------------- |
 | `patterns` | name pattern[] | **Allowed base branches**. Name patterns of the branches a pull request may target. (required) |
 | `helpUrl`  | string         | **Help link (optional)**. Linked from the failure, to explain why.                             |
+
+### `publicHolidays`
+
+**Public holidays**. Type: string, optional.
+
+The delays of the stats leave out weekends and the public holidays of this country, in its time zone. Absent: weekends only, in UTC. An ISO 3166 country code, such as FR, or FR-57 for a region having holidays of its own.

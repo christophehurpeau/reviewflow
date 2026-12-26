@@ -191,7 +191,19 @@ export interface AccountOptions {
    */
   suggestBranchName: boolean;
   allowedBaseBranches?: AllowedBaseBranches;
+  /**
+   * The public holidays the delays of the stats leave out: an ISO 3166 country
+   * (`FR`), with a region having its own when there is one (`FR-57`). Absent:
+   * weekends only.
+   */
+  publicHolidays?: string;
 }
+
+/** `FR`, `FR-57`; whether the place exists is checked by the servers */
+export const publicHolidaysPattern = "^[A-Z]{2}(?:-[A-Za-z0-9]+)?$";
+
+export const isPublicHolidaysFormat = (value: string): boolean =>
+  new RegExp(publicHolidaysPattern).test(value);
 
 /** the ids of the public and private channels of Slack */
 export const slackChannelIdPattern = "^[CG][A-Z0-9]+$";

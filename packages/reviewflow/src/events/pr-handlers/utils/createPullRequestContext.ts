@@ -8,7 +8,10 @@ import type {
 } from "../../../context/repoContext.ts";
 import { ExcludesFalsy } from "../../../utils/Excludes.ts";
 import { readCountedApproverIds } from "../../../utils/github/pullRequest/countedApprovals.ts";
-import { toReviewDates } from "../../../utils/github/pullRequest/reviewDates.ts";
+import {
+  countTimesSentBack,
+  toReviewDates,
+} from "../../../utils/github/pullRequest/reviewDates.ts";
 import { getReviewsState } from "../../../utils/github/pullRequest/reviews.ts";
 import type { ReviewsState } from "../../../utils/github/pullRequest/reviews.ts";
 import type { ProbotEvent } from "../../probot-types.ts";
@@ -108,7 +111,7 @@ const getCreatorFromPullRequest = (
     ? toBasicUser(pullRequest.user)
     : undefined;
 
-interface FirstSeenFlowDatesOptions {
+interface FirstSeenFactsOptions {
   pullRequest: PullRequestDataMinimumData | PullRequestWithDecentData;
   repoContext: RepoContext;
   reviewsState: ReviewsState;
@@ -116,27 +119,30 @@ interface FirstSeenFlowDatesOptions {
 }
 
 /** Of a pull request met after its opening: it may have been reviewed already. */
-const getFirstSeenFlowDatesSet = ({
+const getFirstSeenFacts = ({
   pullRequest,
   repoContext,
   reviewsState,
   countedApproverIds,
-}: FirstSeenFlowDatesOptions):
-  | ReturnType<typeof toFlowDatesSet>
+}: FirstSeenFactsOptions):
+  | (Pick<ReviewflowPr, "sentBackCount"> & ReturnType<typeof toFlowDatesSet>)
   | undefined => {
   const flowDates = getInitialFlowDatesFromPullRequest(pullRequest);
-  return (
-    flowDates &&
-    toFlowDatesSet({
+  if (!flowDates) return undefined;
+
+  const reviewsOptions = {
+    reviews: reviewsState.submittedReviews,
+    authorId: getCreatorFromPullRequest(pullRequest)?.id,
+    botUsersContext: repoContext,
+  };
+  const sentBackCount = countTimesSentBack(reviewsOptions);
+  return {
+    ...toFlowDatesSet({
       ...flowDates,
-      ...toReviewDates({
-        reviews: reviewsState.submittedReviews,
-        authorId: getCreatorFromPullRequest(pullRequest)?.id,
-        countedApproverIds,
-        botUsersContext: repoContext,
-      }),
-    })
-  );
+      ...toReviewDates({ ...reviewsOptions, countedApproverIds }),
+    }),
+    ...(sentBackCount === undefined ? {} : { sentBackCount }),
+  };
 };
 
 export const getReviewflowPrContext = async <T extends EventsWithRepository>(
@@ -242,7 +248,7 @@ export const getReviewflowPrContext = async <T extends EventsWithRepository>(
         : [],
     labels:
       "labels" in pullRequest ? toLabelEmbeds(pullRequest.labels) : undefined,
-    ...getFirstSeenFlowDatesSet({
+    ...getFirstSeenFacts({
       pullRequest,
       repoContext,
       reviewsState: reviewsState!,

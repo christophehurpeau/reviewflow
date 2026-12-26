@@ -3,12 +3,14 @@ import type {
   PrStatsDisplay,
   PrStatsFilters,
   PrStatsReach,
+  PrStatsView,
   QueryPrStatsParams,
   UserSummary,
 } from "@reviewflow/modules";
 import {
   buildPrStatsAccounts,
   getPrStatsReach,
+  getPrStatsViewGroup,
   parsePrStatsDisplay,
   parsePrStatsFilters,
   prStatsFiltersForAccount,
@@ -22,6 +24,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import type { ResourceResult } from "react-liwi";
 import { useResource } from "react-liwi";
+import { openPullRequest } from "#/openPullRequest.ts";
 import type {
   PrStatsPeriods,
   StatsRead,
@@ -74,32 +77,30 @@ const useAnsweredPeriods = <Item,>(
   return items ? answered?.periods : undefined;
 };
 
-interface UseStatsReadOptions {
-  /** `undefined`: nothing to read, no subscription is held */
-  params: QueryPrStatsParams | undefined;
+interface UseStatsReadOptions<Params> {
+  params: Params;
+  /** nothing is read, and no subscription is held */
+  skip: boolean;
   asked: AskedPeriods;
   now: Date;
 }
 
-const useStatsRead = <Item,>(
-  createQuery: (
-    params: QueryPrStatsParams,
-  ) => Query<Item[], QueryPrStatsParams>,
-  { params, asked, now }: UseStatsReadOptions,
-): StatsRead<ResourceResult<Item[], QueryPrStatsParams>> => {
+const useStatsRead = <Item, Params extends QueryParams<Params>>(
+  createQuery: (params: Params) => Query<Item[], Params>,
+  { params, skip, asked, now }: UseStatsReadOptions<Params>,
+): StatsRead<ResourceResult<Item[], Params>> => {
   const resource = useResource(
     createQuery,
-    {
-      params: params ?? unresolvedStatsParams,
-      subscribe: true,
-      skip: !params,
-    },
+    // typescript does not resolve the options of a generic `Params`
+    { params, subscribe: true, skip } as Parameters<
+      typeof useResource<Item[], Params>
+    >[1],
     [JSON.stringify(params)],
   );
   const answered = useAnsweredPeriods(resource.data, asked);
   return {
     resource,
-    periods: params && answered ? { ...answered, to: now } : undefined,
+    periods: !skip && answered ? { ...answered, to: now } : undefined,
   };
 };
 
@@ -164,17 +165,48 @@ function StatsAccountPage({
     granularity: resolved.filters.granularity,
     from: resolved.from,
   };
-  const isCycleView = display.view === "cycle";
+  const { workingDaysOnly } = resolved.filters;
+  const isShown = (...views: PrStatsView[]): boolean =>
+    params !== undefined && views.includes(display.view);
+  const queryParams = params ?? unresolvedStatsParams;
+  const { granularity, from, ...scopeParams } = queryParams;
+
   const stats = useStatsRead(statsService.queries.queryPrStats, {
-    params: isCycleView ? undefined : params,
+    params: queryParams,
+    skip: !isShown("merged", "opened"),
     asked,
     now,
   });
   const cycleTimes = useStatsRead(statsService.queries.queryPrCycleTimes, {
-    params: isCycleView ? params : undefined,
+    params: { ...queryParams, workingDaysOnly },
+    skip: !isShown("cycle"),
     asked,
     now,
   });
+  const reviewResults = useStatsRead(
+    statsService.queries.queryPrReviewResults,
+    { params: queryParams, skip: !isShown("results"), asked, now },
+  );
+  const reviewLoad = useStatsRead(statsService.queries.queryReviewLoad, {
+    params: queryParams,
+    skip: !isShown("load"),
+    asked,
+    now,
+  });
+  const waitingParams = { ...scopeParams, workingDaysOnly };
+  const waitingPrs = useResource(
+    statsService.queries.queryWaitingPrs,
+    { params: waitingParams, subscribe: true, skip: !isShown("waiting") },
+    [JSON.stringify(waitingParams)],
+  );
+  const calendars = useResource(
+    statsService.queries.queryStatsCalendars,
+    {
+      params: { accountId: account?.id ?? null },
+      skip: !reach?.enabled || getPrStatsViewGroup(display.view) !== "delays",
+    },
+    [account?.id],
+  );
 
   return (
     <StatsScreen
@@ -185,11 +217,15 @@ function StatsAccountPage({
       display={display}
       teams={teams}
       repositories={repositories}
-      stats={stats}
-      cycleTimes={cycleTimes}
+      calendars={calendars}
+      reads={{ stats, cycleTimes, reviewResults, reviewLoad, waitingPrs }}
+      now={now}
       onSelectAccountLogin={onSelectAccountLogin}
       onFiltersChange={onFiltersChange}
       onDisplayChange={onDisplayChange}
+      onSelectPr={(pr) => {
+        openPullRequest(pr.url);
+      }}
     />
   );
 }
@@ -204,6 +240,7 @@ export default function StatsPage(): ReactNode {
     by?: string;
     range?: string;
     bots?: string;
+    days?: string;
     view?: string;
     outcome?: string[] | string;
   }>();

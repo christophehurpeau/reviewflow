@@ -9,6 +9,7 @@ import {
 } from "./AccountLabels.ts";
 import {
   defaultAccountOptions,
+  publicHolidaysPattern,
   slackChannelIdPattern,
 } from "./AccountOptions.ts";
 import type { OptionDoc } from "./accountOptionsDocs.ts";
@@ -397,6 +398,10 @@ export const createAccountOptionsSchema = (
           ["patterns"],
         ),
       ),
+      publicHolidays: documented(options.publicHolidays, {
+        type: "string",
+        pattern: publicHolidaysPattern,
+      }),
     },
   };
 };

@@ -97,6 +97,19 @@ export interface OverwriteAccountOptionsRepositoryParams {
   accountId: number;
 }
 
+export interface PublicHolidaysRegion {
+  code: string;
+  name: string;
+}
+
+/** A choice of the `publicHolidays` option: `code`, or `code-region`. */
+export interface PublicHolidaysCountry {
+  code: string;
+  name: string;
+  /** those with holidays of their own */
+  regions: PublicHolidaysRegion[];
+}
+
 /**
  * Any member of the account reads its options; only its owners write them: the
  * GitHub owners of an org, the user themselves for a personal account. A write
@@ -108,6 +121,11 @@ export interface AccountOptionsService {
     queryAccountOptions: ServiceQuery<
       AccountOptionsSummary | undefined,
       QueryAccountOptionsParams
+    >;
+    /** the same for everyone, never changing while the server runs */
+    queryPublicHolidaysCountries: ServiceQuery<
+      PublicHolidaysCountry[],
+      Record<string, never>
     >;
   };
   operations: {

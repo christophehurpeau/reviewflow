@@ -75,7 +75,13 @@ export const createResourcesServerService = (
     [
       "stats",
       createStatsService(appContext, { scopes, paid }),
-      { queryPrStats: selectedAccounts, queryPrCycleTimes: selectedAccounts },
+      {
+        queryPrStats: selectedAccounts,
+        queryPrCycleTimes: selectedAccounts,
+        queryPrReviewResults: selectedAccounts,
+        queryReviewLoad: selectedAccounts,
+        queryWaitingPrs: selectedAccounts,
+      },
     ],
     ["personalTokens", createPersonalTokensService(appContext)],
     ["authSessions", createAuthSessionsService(appContext)],

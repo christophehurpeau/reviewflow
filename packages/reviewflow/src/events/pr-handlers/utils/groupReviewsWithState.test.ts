@@ -104,7 +104,7 @@ describe("groupReviewsState requestedAt", () => {
 
     expect(reviews.reviewRequested).toEqual([{ ...chris, requestedAt: now }]);
     expect(reviews.reviewed).toEqual([
-      { id: 42, login: "chris", endedAt: submittedAt, submittedAt },
+      { ...chris, endedAt: submittedAt, submittedAt },
     ]);
   });
 });

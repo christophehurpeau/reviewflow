@@ -84,7 +84,7 @@ export const PreviewStory: StoryObj<typeof StatsFilters> = {
           ...defaultPrStatsDisplay,
           view: "opened",
         });
-        await userEvent.click(canvas.getByRole("tab", { name: "Cycle time" }));
+        await userEvent.click(canvas.getByRole("tab", { name: "Delays" }));
         await expect(args.onDisplayChange).toHaveBeenLastCalledWith({
           ...defaultPrStatsDisplay,
           view: "cycle",
@@ -155,6 +155,7 @@ export const VariantsStory: StoryObj<typeof StatsFilters> = {
             granularity: "day",
             range: "30d",
             includeBots: true,
+            workingDaysOnly: true,
           }}
         />
       </Story.Section>
@@ -189,10 +190,29 @@ export const VariantsStory: StoryObj<typeof StatsFilters> = {
       <Story.Section title="opened view, no outcome">
         <StatsFilters {...args} display={{ view: "opened", outcomes: [] }} />
       </Story.Section>
-      <Story.Section title="cycle time view: no outcome to choose">
+      <Story.Section title="cycle time view: the days off can count">
         <StatsFilters
           {...args}
           display={{ ...defaultPrStatsDisplay, view: "cycle" }}
+          filters={{ ...defaultPrStatsFilters, workingDaysOnly: false }}
+        />
+      </Story.Section>
+      <Story.Section title="waiting now: neither a period nor a range">
+        <StatsFilters
+          {...args}
+          display={{ ...defaultPrStatsDisplay, view: "waiting" }}
+        />
+      </Story.Section>
+      <Story.Section title="review load: the scope is the reviewers', bots' pull requests a choice">
+        <StatsFilters
+          {...args}
+          display={{ ...defaultPrStatsDisplay, view: "load" }}
+        />
+      </Story.Section>
+      <Story.Section title="review results">
+        <StatsFilters
+          {...args}
+          display={{ ...defaultPrStatsDisplay, view: "results" }}
         />
       </Story.Section>
       <Story.Section title="teams and repositories not read yet">

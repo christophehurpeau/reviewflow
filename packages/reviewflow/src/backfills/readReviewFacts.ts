@@ -21,6 +21,7 @@ interface PullRequestNode {
     nodes: {
       state: string;
       submittedAt: string | null;
+      commit: { oid: string } | null;
       author: AccountNode | null;
     }[];
   };
@@ -74,6 +75,9 @@ fragment reviewsPage on PullRequestReviewConnection {
   nodes {
     state
     submittedAt
+    commit {
+      oid
+    }
     author {
       ...account
     }
@@ -131,20 +135,25 @@ const queryReviewFacts = async (
   }
 };
 
+/** the rest api, which the webhooks go by, ends the login of an app with `[bot]` */
+const toRestLogin = ({ __typename: type, login }: AccountNode): string =>
+  type === "Bot" ? `${login}[bot]` : login;
+
 const toSubmittedReviews = (
   nodes: PullRequestNode["reviews"]["nodes"],
 ): SubmittedReview[] =>
-  nodes.flatMap(({ author, state, submittedAt }) =>
+  nodes.flatMap(({ author, commit, state, submittedAt }) =>
     author?.databaseId && submittedAt
       ? [
           {
             reviewer: {
               id: author.databaseId,
-              login: author.login,
+              login: toRestLogin(author),
               type: author.__typename,
             },
             state,
             submittedAt: new Date(submittedAt),
+            commitId: commit?.oid ?? null,
           },
         ]
       : [],

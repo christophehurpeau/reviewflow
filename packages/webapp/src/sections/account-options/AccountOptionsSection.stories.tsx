@@ -21,6 +21,7 @@ import {
   defaultsSummary,
   divergedSync,
   orgTeams,
+  publicHolidaysCountries,
 } from "./accountOptionsFixtures.ts";
 
 const onSave = fn(() => Promise.resolve());
@@ -48,6 +49,7 @@ const meta = {
     },
     repositories: accountRepositories,
     teams: orgTeams,
+    publicHolidaysCountries,
     onSave,
   },
 } satisfies Meta<typeof AccountOptionsSection>;
@@ -67,6 +69,7 @@ export const VariantsStory: StoryObj<typeof meta> = {
           accountLogin="reviewflow"
           summary={defaultsSummary}
           repositories={accountRepositories}
+          publicHolidaysCountries={publicHolidaysCountries}
           teams={orgTeams}
           onSave={onSave}
         />
@@ -76,6 +79,7 @@ export const VariantsStory: StoryObj<typeof meta> = {
           accountLogin="reviewflow"
           summary={allOptionsSummary}
           repositories={accountRepositories}
+          publicHolidaysCountries={publicHolidaysCountries}
           teams={orgTeams}
           onSave={onSave}
         />
@@ -85,6 +89,7 @@ export const VariantsStory: StoryObj<typeof meta> = {
           accountLogin="reviewflow"
           summary={{ ...allOptionsSummary, viewerCanEdit: false }}
           repositories={accountRepositories}
+          publicHolidaysCountries={publicHolidaysCountries}
           teams={orgTeams}
           onSave={onSave}
         />
@@ -117,6 +122,7 @@ export const VariantsStory: StoryObj<typeof meta> = {
             viewerCanEdit: true,
           }}
           repositories={accountRepositories}
+          publicHolidaysCountries={publicHolidaysCountries}
           teams={[]}
           onSave={onSave}
         />
@@ -133,6 +139,7 @@ export const VariantsStory: StoryObj<typeof meta> = {
             },
           }}
           repositories={accountRepositories}
+          publicHolidaysCountries={publicHolidaysCountries}
           teams={orgTeams}
           onSave={onSave}
         />
@@ -142,6 +149,7 @@ export const VariantsStory: StoryObj<typeof meta> = {
           accountLogin="reviewflow"
           summary={{ ...allOptionsSummary, repositorySync: divergedSync }}
           repositories={accountRepositories}
+          publicHolidaysCountries={publicHolidaysCountries}
           teams={orgTeams}
           onSave={onSave}
         />
@@ -159,6 +167,7 @@ export const VariantsStory: StoryObj<typeof meta> = {
             },
           }}
           repositories={accountRepositories}
+          publicHolidaysCountries={publicHolidaysCountries}
           teams={orgTeams}
           onSave={onSave}
         />

@@ -20,17 +20,20 @@ const weeklySeries = toPrCycleTimesSeries(
 
 /** merged on its own approval, within the minute, by a bot */
 const oneMergedAtOnce: PrCycleTimes[] = [
-  { step: "firstReview", points: [] },
+  { step: "firstReview", points: [], bySize: {} },
   {
     step: "approval",
     overall: { medianMs: 0, count: 1 },
     points: [{ start: "2026-11-02", medianMs: 0, count: 1 }],
+    bySize: { small: { medianMs: 0, count: 1 } },
   },
   {
     step: "merge",
     overall: { medianMs: 12 * minuteMs, count: 1 },
     points: [{ start: "2026-11-02", medianMs: 12 * minuteMs, count: 1 }],
+    bySize: { small: { medianMs: 12 * minuteMs, count: 1 } },
   },
+  { step: "mergeAfterApproval", points: [], bySize: {} },
 ];
 
 const meta = {
@@ -58,6 +61,24 @@ export const PreviewStory: StoryObj<typeof PrCycleTimesChart> = {
         "3h 30m from ready to first review, median of 93 merged pull requests over 14 weeks, since week of Sep 7, 2026 (UTC)",
         "14h from ready to approval, median of 93 merged pull requests over 14 weeks, since week of Sep 7, 2026 (UTC)",
         "1d 8h from ready to merge, median of 93 merged pull requests over 14 weeks, since week of Sep 7, 2026 (UTC)",
+        "7h from approval to merge, median of 93 merged pull requests over 14 weeks, since week of Sep 7, 2026 (UTC)",
+      ]);
+    });
+
+    await step("the sizes are compared in a table", async () => {
+      const table = within(
+        canvas.getByRole("table", { name: "Median times by lines changed" }),
+      );
+      const rowTexts = table
+        .getAllByRole("row")
+        .map((row) => [...row.children].map(({ textContent }) => textContent));
+      await expect(rowTexts).toEqual([
+        ["Lines changed", "≤ 100", "≤ 500", "> 500"],
+        ["To first review", "1h 45m", "3h 30m", "10h 30m"],
+        ["To approval", "7h", "14h", "1d 18h"],
+        ["To merge", "15h 45m", "1d 8h", "3d 23h"],
+        ["Approval to merge", "3h 30m", "7h", "21h"],
+        ["Pull requests", "51", "30", "12"],
       ]);
     });
 

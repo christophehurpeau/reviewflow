@@ -123,9 +123,9 @@ editing the pull request is the way to trigger that by hand. For example:
   Who pushed it is then unknown, so on a fork the automerge request ends as
   after a push without write access. A pull request with no `headSha` yet
   (met first by `edited`) has its head recorded there, without that ending.
-- review dates: `flowDates.firstReviewedAt` and `approvedAt` are computed whole
-  from GitHub's list of reviews (`toReviewDates`) at each review event, never
-  from the one received.
+- reviews: what the stats read of them (`flowDates.firstReviewedAt` and
+  `approvedAt`, `sentBackCount`, `reviews.reviewed`) is computed whole from
+  GitHub's list of reviews at each review event, never from the one received.
 - repositories given to an installation (`installation.created`,
   `installation_repositories.added`, `repository.created`) are imported with
   their open pull requests by `repository-import`: jobs stored in
@@ -137,6 +137,14 @@ editing the pull request is the way to trigger that by hand. For example:
   refuse an org whose `status` is `suspended` or `deleted`
   (`isOrgInstallationActive`); `created` and `unsuspend` resync the members,
   and so does the next event whose installation id is not the stored one.
+
+## Stats
+
+They describe how work flows and are never a target: no name, rank, goal nor
+good or bad color on what people do, and no id of a person sent to the client
+([docs/pr-stats-tracking.md](docs/pr-stats-tracking.md), D16 to D19). A pull
+request of someone else is listed only when GitHub shows its repository to the
+reader (`createReadableRepositories`).
 
 ## Bot: identifying GitHub accounts
 

@@ -20,7 +20,11 @@ import type {
   TitleTicket,
   UserRef,
 } from "./AccountOptions.ts";
-import { defaultAccountOptions, isSlackChannelId } from "./AccountOptions.ts";
+import {
+  defaultAccountOptions,
+  isPublicHolidaysFormat,
+  isSlackChannelId,
+} from "./AccountOptions.ts";
 
 /** at the root of the account's sync repository */
 export const ACCOUNT_OPTIONS_FILE_PATH = "reviewflow.json";
@@ -72,6 +76,7 @@ export interface AccountOptionsFile {
   requireDescription: boolean;
   suggestBranchName: boolean;
   allowedBaseBranches?: AllowedBaseBranches;
+  publicHolidays?: string;
 }
 
 /** every GitHub account the file names, to resolve */
@@ -133,6 +138,16 @@ const readNonEmptyString = (value: unknown, path: string): string => {
     throw new InvalidFileError(`\`${path}\` must be a non-empty string`);
   }
   return value;
+};
+
+const readPublicHolidays = (value: unknown, path: string): string => {
+  const publicHolidays = readNonEmptyString(value, path);
+  if (!isPublicHolidaysFormat(publicHolidays)) {
+    throw new InvalidFileError(
+      `\`${path}\` must be the code of a country, such as FR, or of one of its regions, such as FR-57`,
+    );
+  }
+  return publicHolidays;
 };
 
 const readSlackChannelId = (value: unknown, path: string): string => {
@@ -502,6 +517,7 @@ const ACCOUNT_OPTIONS_KEYS = [
   "requireDescription",
   "suggestBranchName",
   "allowedBaseBranches",
+  "publicHolidays",
 ] as const satisfies readonly (keyof AccountOptions)[];
 
 /** names the JSON Schema of the file for editors: read, never applied */
@@ -589,6 +605,12 @@ const readAccountOptionsFile = (value: unknown): AccountOptionsFile => {
     file.allowedBaseBranches = readAllowedBaseBranches(
       object.allowedBaseBranches,
       "allowedBaseBranches",
+    );
+  }
+  if (object.publicHolidays !== undefined) {
+    file.publicHolidays = readPublicHolidays(
+      object.publicHolidays,
+      "publicHolidays",
     );
   }
   if (object.restrictAutoMergeTo !== undefined) {
@@ -780,6 +802,7 @@ export const serializeAccountOptionsFile = (
         options.allowedBaseBranches,
       ),
     }),
+    ...(options.publicHolidays && { publicHolidays: options.publicHolidays }),
   };
   return `${JSON.stringify(file, null, 2)}\n`;
 };
@@ -909,6 +932,7 @@ export const resolveAccountOptionsFile = (
     if (file.allowedBaseBranches) {
       options.allowedBaseBranches = file.allowedBaseBranches;
     }
+    if (file.publicHolidays) options.publicHolidays = file.publicHolidays;
     if (file.restrictAutoMergeTo) {
       options.restrictAutoMergeTo = file.restrictAutoMergeTo.map(resolveUser);
     }

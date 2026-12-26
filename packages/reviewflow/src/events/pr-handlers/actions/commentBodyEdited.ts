@@ -13,7 +13,7 @@ import { getFailedOrWaitingChecksAndStatuses } from "../utils/getFailedOrWaiting
 import { groupReviewsState } from "../utils/groupReviewsWithState.ts";
 import { editOpenedPR } from "./editOpenedPR.ts";
 import { disableGithubAutoMerge } from "./enableGithubAutoMerge.ts";
-import { storeReviewDates } from "./storeReviewDates.ts";
+import { storeReviewFacts } from "./storeReviewFacts.ts";
 import { tryToAutomerge } from "./tryToAutomerge.ts";
 import { updateBranch } from "./updateBranch.ts";
 import { syncAutoMergeCommitMessage } from "./updatePr.ts";
@@ -215,7 +215,7 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
       });
 
       await Promise.all([
-        storeReviewDates({
+        storeReviewFacts({
           appContext,
           repoContext,
           pullRequest,

@@ -2,7 +2,10 @@ import type { ReviewflowPr } from "@reviewflow/core";
 import type { Update } from "liwi-mongo";
 import type { AppContext } from "../../../context/AppContext.ts";
 import type { RepoContext } from "../../../context/repoContext.ts";
-import { toReviewDates } from "../../../utils/github/pullRequest/reviewDates.ts";
+import {
+  countTimesSentBack,
+  toReviewDates,
+} from "../../../utils/github/pullRequest/reviewDates.ts";
 import type { ReviewDates } from "../../../utils/github/pullRequest/reviewDates.ts";
 import type { ReviewsState } from "../../../utils/github/pullRequest/reviews.ts";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData.ts";
@@ -10,11 +13,17 @@ import type { PullRequestWithDecentData } from "../utils/PullRequestData.ts";
 const isSameDate = (a: Date | undefined, b: Date | undefined): boolean =>
   a?.getTime() === b?.getTime();
 
-const toReviewDatesUpdate = ({
+interface ReviewFacts extends ReviewDates {
+  sentBackCount: number | undefined;
+}
+
+const toReviewFactsUpdate = ({
   firstReviewedAt,
   approvedAt,
-}: ReviewDates): Update<ReviewflowPr> => ({
+  sentBackCount,
+}: ReviewFacts): Update<ReviewflowPr> => ({
   $set: {
+    ...(sentBackCount !== undefined && { sentBackCount }),
     ...(firstReviewedAt && { "flowDates.firstReviewedAt": firstReviewedAt }),
     ...(approvedAt && { "flowDates.approvedAt": approvedAt }),
   },
@@ -24,7 +33,7 @@ const toReviewDatesUpdate = ({
   },
 });
 
-export interface StoreReviewDatesOptions {
+export interface StoreReviewFactsOptions {
   appContext: AppContext;
   repoContext: RepoContext;
   pullRequest: Pick<PullRequestWithDecentData, "user">;
@@ -34,36 +43,42 @@ export interface StoreReviewDatesOptions {
 }
 
 /**
- * Writes nothing on a document without `flowDates`: it would create the
- * object without its opening date.
+ * What the stats read of the reviews. Writes nothing on a document without
+ * `flowDates`: it would create the object without its opening date.
  */
-export const storeReviewDates = async ({
+export const storeReviewFacts = async ({
   appContext,
   repoContext,
   pullRequest,
   reviewflowPr,
   reviewsState,
   countedApproverIds,
-}: StoreReviewDatesOptions): Promise<void> => {
+}: StoreReviewFactsOptions): Promise<void> => {
   const { flowDates } = reviewflowPr;
   if (!flowDates) return;
 
-  const { firstReviewedAt, approvedAt } = toReviewDates({
+  const reviewsOptions = {
     reviews: reviewsState.submittedReviews,
     authorId: pullRequest.user ? Number(pullRequest.user.id) : undefined,
-    countedApproverIds,
     botUsersContext: repoContext,
+  };
+  const { firstReviewedAt, approvedAt } = toReviewDates({
+    ...reviewsOptions,
+    countedApproverIds,
   });
+  const sentBackCount = countTimesSentBack(reviewsOptions);
   if (
     isSameDate(flowDates.firstReviewedAt, firstReviewedAt) &&
-    isSameDate(flowDates.approvedAt, approvedAt)
+    isSameDate(flowDates.approvedAt, approvedAt) &&
+    reviewflowPr.sentBackCount === sentBackCount
   ) {
     return;
   }
 
   reviewflowPr.flowDates = { ...flowDates, firstReviewedAt, approvedAt };
+  reviewflowPr.sentBackCount = sentBackCount;
   await appContext.mongoStores.prs.partialUpdateOne(
     reviewflowPr,
-    toReviewDatesUpdate({ firstReviewedAt, approvedAt }),
+    toReviewFactsUpdate({ firstReviewedAt, approvedAt, sentBackCount }),
   );
 };

@@ -547,6 +547,11 @@ describe("handleSyncRepositoryPush", () => {
       }),
       "reviewflow.json is invalid: no account has the id 404 (`renovate[bot]`)",
     ],
+    [
+      "naming the public holidays of an unknown country",
+      JSON.stringify({ publicHolidays: "ZZ" }),
+      "reviewflow.json is invalid: no country or region has the code `ZZ`",
+    ],
   ])(
     "records a divergence with the commit and keeps the options for a file %s",
     async (_, content, reason) => {

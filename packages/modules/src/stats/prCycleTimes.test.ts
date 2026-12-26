@@ -21,9 +21,10 @@ describe("toPrCycleTimesSeries", () => {
         { start: "2026-11-23", medianMs: 2 * hourMs, count: 4 },
         { start: "2026-12-07", medianMs: 0, count: 1 },
       ],
+      bySize: { small: { medianMs: hourMs, count: 5 } },
     };
 
-    expect(toPrCycleTimesSeries([merge], threeWeeks).at(-1)).toEqual({
+    expect(toPrCycleTimesSeries([merge], threeWeeks)[2]).toEqual({
       step: "merge",
       overall: { medianMs: 3 * hourMs, count: 5 },
       points: [
@@ -31,23 +32,26 @@ describe("toPrCycleTimesSeries", () => {
         { start: "2026-11-30", delay: undefined },
         { start: "2026-12-07", delay: { medianMs: 0, count: 1 } },
       ],
+      bySize: { small: { medianMs: hourMs, count: 5 } },
     });
   });
 
-  it("has the three steps in the order they are reached, even when nothing was sent", () => {
+  it("has every step in the order they are reached, even when nothing was sent", () => {
     const series = toPrCycleTimesSeries([], threeWeeks);
 
     expect(series.map(({ step }) => step)).toEqual([
       "firstReview",
       "approval",
       "merge",
+      "mergeAfterApproval",
     ]);
     expect(series.map(({ overall }) => overall)).toEqual([
       undefined,
       undefined,
       undefined,
+      undefined,
     ]);
-    expect(series.map(({ points }) => points.length)).toEqual([3, 3, 3]);
+    expect(series.map(({ points }) => points.length)).toEqual([3, 3, 3, 3]);
   });
 });
 
@@ -58,6 +62,9 @@ describe("formatPrCycleStepLabel", () => {
     );
     expect(formatPrCycleStepLabel("merge", 1)).toBe(
       "from ready to merge, median of 1 merged pull request",
+    );
+    expect(formatPrCycleStepLabel("mergeAfterApproval", 2)).toBe(
+      "from approval to merge, median of 2 merged pull requests",
     );
   });
 });

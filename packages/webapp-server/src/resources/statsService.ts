@@ -1,24 +1,44 @@
-import { readPrCycleTimes, readPrStats } from "@reviewflow/core";
+import {
+  createAccountDelayMeasure,
+  findWaitingPrs,
+  getPublicHolidaysName,
+  prAccountOptionsOf,
+  readMergedPrFacts,
+  readPrAccountsOptions,
+  readPrStats,
+  readReviewLoad,
+  readStatsAccounts,
+  toPrCycleTimes,
+  toPrReviewResults,
+  toPrSummary,
+} from "@reviewflow/core";
 import type {
+  MeasureAccountDelay,
   MongoStores,
   PrStatsReadParams,
-  ReadPrStatsOptions,
   ResolvedPrStatsScope,
 } from "@reviewflow/core";
 import {
   clampPrStatsFrom,
+  maxWaitingPrs,
   paidFeaturesContactEmail,
   parseUtcDay,
 } from "@reviewflow/modules";
 import type {
   PrStatsGranularity,
+  PrStatsScope,
+  PrStatsScopeParams,
   QueryPrStatsParams,
   StatsService,
+  WaitingPrs,
+  WorkingDaysParams,
 } from "@reviewflow/modules";
 import { ResourcesServerError } from "liwi-resources-server";
 import type { ServiceResource } from "liwi-resources-server";
 import type { Query } from "liwi-store";
 import type { ResourcesContext } from "../ResourcesContext.ts";
+import type { ReadReadableRepositoryIds } from "../github/readableRepositories.ts";
+import { createReadableRepositories } from "../github/readableRepositories.ts";
 import { createComputedQuery } from "./computedQuery.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import type { MembershipScopes } from "./membershipScopes.ts";
@@ -42,14 +62,24 @@ type PrStatsCreators =
   | { of: "me"; accountId: number | null }
   | { of: "team"; accountId: number; teamId: number };
 
-/** `params` once checked: it comes from the client, whatever its type says */
-interface PrStatsRequest {
+/* the params once checked: they come from the client, whatever their types say */
+
+interface PrStatsScopeRequest {
   creators: PrStatsCreators;
-  granularity: PrStatsGranularity;
-  from: Date;
   repoIds?: number[];
   includeBots: boolean;
 }
+
+interface PrStatsPeriodRequest {
+  granularity: PrStatsGranularity;
+  from: Date;
+}
+
+const statsScopes: Record<PrStatsCreators["of"], PrStatsScope> = {
+  everyone: "account",
+  me: "me",
+  team: "team",
+};
 
 const badRequest = (message: string): ResourcesServerError =>
   new ResourcesServerError("BAD_REQUEST", message);
@@ -58,7 +88,7 @@ const parseCreators = ({
   accountId,
   scope,
   teamId,
-}: QueryPrStatsParams): PrStatsCreators => {
+}: PrStatsScopeParams): PrStatsCreators => {
   if (accountId !== null && !Number.isInteger(accountId)) {
     throw badRequest("Invalid accountId");
   }
@@ -86,28 +116,37 @@ const parseRepoIds = (repoIds: unknown): number[] | undefined => {
   return repoIds;
 };
 
-const parsePrStatsParams = (params: QueryPrStatsParams): PrStatsRequest => {
+const parseBoolean = (value: unknown, name: string): boolean => {
+  if (typeof value !== "boolean") throw badRequest(`Invalid ${name}`);
+  return value;
+};
+
+const parseScopeParams = (params: PrStatsScopeParams): PrStatsScopeRequest => {
   const creators = parseCreators(params);
   const repoIds = parseRepoIds(params.repoIds);
+  return {
+    creators,
+    ...(repoIds ? { repoIds } : {}),
+    includeBots: parseBoolean(params.includeBots, "includeBots"),
+  };
+};
+
+const parsePeriodParams = (
+  params: Pick<QueryPrStatsParams, "from" | "granularity">,
+): PrStatsPeriodRequest => {
   if (!granularities.includes(params.granularity)) {
     throw badRequest("Invalid granularity");
-  }
-  if (typeof params.includeBots !== "boolean") {
-    throw badRequest("Invalid includeBots");
   }
   const from =
     typeof params.from === "string" ? parseUtcDay(params.from) : undefined;
   if (!from) throw badRequest("Invalid from");
-
-  return {
-    creators,
-    granularity: params.granularity,
-    from,
-    ...(repoIds ? { repoIds } : {}),
-    // nobody signs in as a bot: filtering on it would only cost an index key
-    includeBots: creators.of === "me" || params.includeBots,
-  };
+  return { granularity: params.granularity, from };
 };
+
+const parseWorkingDaysOnly = ({
+  workingDaysOnly,
+}: WorkingDaysParams): boolean =>
+  parseBoolean(workingDaysOnly, "workingDaysOnly");
 
 interface StatsScopeSources {
   mongoStores: MongoStores;
@@ -242,8 +281,32 @@ const getConcernedAccountIds = (
   }
 };
 
-interface StatsReader<Item> {
-  read: (options: ReadPrStatsOptions) => Promise<Item[]>;
+/** a loop: as many dates as merged pull requests do not fit in the arguments of `Math.min` */
+const findEarliest = (
+  dates: readonly (Date | null | undefined)[],
+  latest: Date,
+): Date => {
+  let earliest = latest;
+  for (const date of dates) {
+    if (date && date < earliest) earliest = date;
+  }
+  return earliest;
+};
+
+/** what a read is given: a scope it was proved the user may read */
+interface StatsReadContext {
+  user: AuthenticatedWsUser;
+  scope: ResolvedPrStatsScope;
+  now: Date;
+}
+
+interface StatsQueryOptions<Item> {
+  loggedInUser: AuthenticatedWsUser | undefined;
+  /** throws on params it refuses, before anything is read */
+  parse: () => {
+    creators: PrStatsCreators;
+    read: (context: StatsReadContext) => Promise<Item[]>;
+  };
   keyPath: string & keyof Item;
 }
 
@@ -251,7 +314,10 @@ export interface StatsServiceDependencies {
   scopes: MembershipScopes;
   paid: PaidAccounts;
   readStats?: typeof readPrStats;
-  readCycleTimes?: typeof readPrCycleTimes;
+  readMergedPrs?: typeof readMergedPrFacts;
+  readLoad?: typeof readReviewLoad;
+  findWaiting?: typeof findWaitingPrs;
+  readReadableRepositoryIds?: ReadReadableRepositoryIds;
   now?: () => Date;
   settleMs?: number;
   minIntervalMs?: number;
@@ -263,21 +329,23 @@ export const createStatsService = (
     scopes,
     paid,
     readStats = readPrStats,
-    readCycleTimes = readPrCycleTimes,
+    readMergedPrs = readMergedPrFacts,
+    readLoad = readReviewLoad,
+    findWaiting = findWaitingPrs,
+    readReadableRepositoryIds = createReadableRepositories(),
     now = () => new Date(),
     settleMs = defaultSettleMs,
     minIntervalMs = defaultMinIntervalMs,
   }: StatsServiceDependencies,
 ): ServiceResource<StatsService, AuthenticatedWsUser> => {
-  /** a live query of what `read` makes of the pull requests `params` ask for */
-  const createStatsQuery = async <Item>(
-    params: QueryPrStatsParams,
-    loggedInUser: AuthenticatedWsUser | undefined,
-    { read, keyPath }: StatsReader<Item>,
-  ): Promise<Query<Item[], any>> => {
+  /** a live query of what `read` makes of the scope asked for */
+  const createStatsQuery = async <Item>({
+    loggedInUser,
+    parse,
+    keyPath,
+  }: StatsQueryOptions<Item>): Promise<Query<Item[], any>> => {
     const user = requireAuthenticatedUser(loggedInUser);
-    const { creators, granularity, from, repoIds, includeBots } =
-      parsePrStatsParams(params);
+    const { creators, read } = parse();
     const resolve = (): Promise<AuthorizedScope> =>
       resolveScope({ mongoStores, paid }, creators, user);
 
@@ -298,20 +366,12 @@ export const createStatsService = (
       return resolved?.scope;
     };
 
-    const toReadParams = (): PrStatsReadParams => ({
-      granularity,
-      // at each read: the range of a subscription left open follows the days
-      from: clampPrStatsFrom({ from, granularity, now: now() }),
-      ...(repoIds ? { repoIds } : {}),
-      includeBots,
-    });
-
     return createComputedQuery({
       keyPath,
       read: async () => {
         const scope = await takeScope();
         if (!scope || scope.accountIds.length === 0) return [];
-        return read({ mongoStores, scope, params: toReadParams() });
+        return read({ user, scope, now: now() });
       },
       live: {
         settleMs,
@@ -339,18 +399,246 @@ export const createStatsService = (
     });
   };
 
+  interface PullRequestsRequest {
+    creators: PrStatsCreators;
+    granularity: PrStatsGranularity;
+    toReadParams: (at: Date) => PrStatsReadParams;
+  }
+
+  const parsePullRequestsParams = (
+    params: QueryPrStatsParams,
+  ): PullRequestsRequest => {
+    const { creators, repoIds, includeBots } = parseScopeParams(params);
+    const { granularity, from } = parsePeriodParams(params);
+    return {
+      creators,
+      granularity,
+      toReadParams: (at) => ({
+        granularity,
+        // at each read: the range of a subscription left open follows the days
+        from: clampPrStatsFrom({ from, granularity, now: at }),
+        ...(repoIds ? { repoIds } : {}),
+        // nobody signs in as a bot: filtering on it would only cost an index key
+        includeBots: creators.of === "me" || includeBots,
+      }),
+    };
+  };
+
+  interface DelayMeasureOptions extends StatsReadContext {
+    workingDaysOnly: boolean;
+    /** what the measured delays start from */
+    starts: readonly (Date | null | undefined)[];
+  }
+
+  const readDelayMeasure = async ({
+    scope: { accountIds },
+    now: to,
+    workingDaysOnly,
+    starts,
+  }: DelayMeasureOptions): Promise<MeasureAccountDelay> =>
+    createAccountDelayMeasure({
+      accounts: workingDaysOnly
+        ? await readStatsAccounts(mongoStores, accountIds)
+        : [],
+      workingDaysOnly,
+      from: findEarliest(starts, to),
+      to,
+    });
+
   return {
     queries: {
       queryPrStats: (params, loggedInUser) =>
-        createStatsQuery(params, loggedInUser, {
-          read: readStats,
+        createStatsQuery({
+          loggedInUser,
           keyPath: "start",
+          parse: () => {
+            const { creators, toReadParams } = parsePullRequestsParams(params);
+            return {
+              creators,
+              read: ({ scope, now: at }) =>
+                readStats({ mongoStores, scope, params: toReadParams(at) }),
+            };
+          },
         }),
+
       queryPrCycleTimes: (params, loggedInUser) =>
-        createStatsQuery(params, loggedInUser, {
-          read: readCycleTimes,
+        createStatsQuery({
+          loggedInUser,
           keyPath: "step",
+          parse: () => {
+            const { creators, granularity, toReadParams } =
+              parsePullRequestsParams(params);
+            const workingDaysOnly = parseWorkingDaysOnly(params);
+            return {
+              creators,
+              read: async (context) => {
+                const mergedPrs = await readMergedPrs({
+                  mongoStores,
+                  scope: context.scope,
+                  params: toReadParams(context.now),
+                });
+                return toPrCycleTimes(mergedPrs, {
+                  granularity,
+                  measureDelay: await readDelayMeasure({
+                    ...context,
+                    workingDaysOnly,
+                    starts: mergedPrs.map(({ readyAt }) => readyAt),
+                  }),
+                });
+              },
+            };
+          },
         }),
+
+      queryPrReviewResults: (params, loggedInUser) =>
+        createStatsQuery({
+          loggedInUser,
+          keyPath: "result",
+          parse: () => {
+            const { creators, granularity, toReadParams } =
+              parsePullRequestsParams(params);
+            return {
+              creators,
+              read: async ({ scope, now: at }) =>
+                toPrReviewResults(
+                  await readMergedPrs({
+                    mongoStores,
+                    scope,
+                    params: toReadParams(at),
+                  }),
+                  granularity,
+                ),
+            };
+          },
+        }),
+
+      queryReviewLoad: (params, loggedInUser) =>
+        createStatsQuery({
+          loggedInUser,
+          keyPath: "scope",
+          parse: () => {
+            const { creators, toReadParams } = parsePullRequestsParams(params);
+            // the scope is the reviewers here: the user may review a bot's
+            const { includeBots } = parseScopeParams(params);
+            return {
+              creators,
+              read: async ({ user, scope, now: at }) => {
+                const accounts = await readStatsAccounts(
+                  mongoStores,
+                  scope.accountIds,
+                );
+                return [
+                  await readLoad({
+                    mongoStores,
+                    scope,
+                    params: { ...toReadParams(at), includeBots },
+                    statsScope: statsScopes[creators.of],
+                    viewerId: user.id,
+                    botUserIds: accounts.flatMap(
+                      ({ botUserIds }) => botUserIds,
+                    ),
+                  }),
+                ];
+              },
+            };
+          },
+        }),
+
+      queryWaitingPrs: (params, loggedInUser) =>
+        createStatsQuery<WaitingPrs>({
+          loggedInUser,
+          keyPath: "scope",
+          parse: () => {
+            const { creators, repoIds, includeBots } = parseScopeParams(params);
+            const workingDaysOnly = parseWorkingDaysOnly(params);
+            return {
+              creators,
+              read: async (context) => {
+                const { scope, user, now: at } = context;
+                const waiting = await findWaiting({
+                  mongoStores,
+                  scope,
+                  params: {
+                    ...(repoIds ? { repoIds } : {}),
+                    includeBots: creators.of === "me" || includeBots,
+                  },
+                });
+                // belonging to an org is not reading each of its repositories
+                const readableIds =
+                  creators.of === "me"
+                    ? undefined
+                    : await readReadableRepositoryIds(
+                        user,
+                        waiting.map(({ account, repo }) => ({
+                          id: repo.id,
+                          owner: account.login,
+                          name: repo.name,
+                        })),
+                      );
+                const readable = readableIds
+                  ? waiting.filter(({ repo }) => readableIds.has(repo.id))
+                  : waiting;
+                const listed = readable.slice(0, maxWaitingPrs);
+                const [accountsOptions, measureDelay] = await Promise.all([
+                  readPrAccountsOptions(mongoStores, [...scope.accountIds]),
+                  readDelayMeasure({
+                    ...context,
+                    workingDaysOnly,
+                    starts: listed.map(({ flowDates }) => flowDates.readyAt),
+                  }),
+                ]);
+                return [
+                  {
+                    scope: statsScopes[creators.of],
+                    prs: listed.map((pr) => {
+                      const { readyAt } = pr.flowDates;
+                      return {
+                        ...toPrSummary(
+                          pr,
+                          prAccountOptionsOf(accountsOptions, pr.account.id),
+                        ),
+                        readyAt,
+                        daysOffMs:
+                          at.getTime() -
+                          readyAt.getTime() -
+                          measureDelay(pr.account.id, readyAt, at),
+                      };
+                    }),
+                    total: waiting.length,
+                    notReadable: waiting.length - readable.length,
+                  },
+                ];
+              },
+            };
+          },
+        }),
+
+      queryStatsCalendars: async ({ accountId }, loggedInUser) => {
+        const user = requireAuthenticatedUser(loggedInUser);
+        if (accountId !== null && !Number.isInteger(accountId)) {
+          throw badRequest("Invalid accountId");
+        }
+        const { accounts } = await requireAccounts(
+          mongoStores,
+          accountId,
+          user,
+        );
+        return createComputedQuery({
+          keyPath: "accountId",
+          read: async () => {
+            const statsAccounts = await readStatsAccounts(
+              mongoStores,
+              accounts.map((account) => account.accountId),
+            );
+            return statsAccounts.map(({ accountId: id, publicHolidays }) => ({
+              accountId: id,
+              ...(publicHolidays
+                ? { publicHolidaysOf: getPublicHolidaysName(publicHolidays) }
+                : {}),
+            }));
+          },
+        });
+      },
     },
     operations: {},
   };

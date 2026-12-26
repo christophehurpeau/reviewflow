@@ -14,6 +14,11 @@ export default function UserConfigurationPage(): ReactNode {
     { params: { accountId: user.id }, subscribe: true },
     [user.id],
   );
+  const publicHolidaysCountries = useResource(
+    accountOptionsService.queries.queryPublicHolidaysCountries,
+    {},
+    [],
+  );
   const repositories = useResource(
     repositoriesService.queries.queryAccountRepositories,
     { params: { accountId: user.id }, subscribe: true },
@@ -26,6 +31,7 @@ export default function UserConfigurationPage(): ReactNode {
       accountOptions={{
         options: accountOptions,
         repositories,
+        publicHolidaysCountries,
         onSaveOptions: (options) =>
           accountOptionsService.operations.setAccountOptions({
             accountId: user.id,

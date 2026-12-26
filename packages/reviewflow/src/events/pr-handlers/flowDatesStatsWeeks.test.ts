@@ -368,6 +368,14 @@ describe("flow dates and stats weeks written by the handlers", (): void => {
         firstReviewedAt: new Date(approvedAt),
       });
       expect(pr.flowDates).not.toHaveProperty("approvedAt");
+      expect(pr.sentBackCount).toBe(1);
+      expect(pr.reviews.reviewed).toMatchObject([
+        {
+          ...reviewer,
+          firstSubmittedAt: new Date(approvedAt),
+          submittedAt: new Date(changesRequestedAt),
+        },
+      ]);
     });
 
     test("a review whose webhook was missed is dated with the next one", async () => {
@@ -401,6 +409,7 @@ describe("flow dates and stats weeks written by the handlers", (): void => {
         firstReviewedAt: new Date(commentedAt),
         approvedAt: new Date(approvedAt),
       });
+      expect(pr.sentBackCount).toBe(0);
       expectWeeksToAgreeWithDates(pr);
     });
 

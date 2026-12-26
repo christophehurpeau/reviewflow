@@ -1,3 +1,7 @@
+import {
+  arePublicHolidaysKnown,
+  listPublicHolidaysCountries,
+} from "@reviewflow/core";
 import type { AccountOptionsDocument, MongoStores } from "@reviewflow/core";
 import {
   defaultAccountOptions,
@@ -17,6 +21,7 @@ import type { ServiceResource } from "liwi-resources-server";
 import { ResourcesServerError } from "liwi-resources-server";
 import type { ResourcesContext } from "../ResourcesContext.ts";
 import { callBotApi } from "../botApi.ts";
+import { createComputedQuery } from "./computedQuery.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import type { MembershipScopes } from "./membershipScopes.ts";
 import {
@@ -272,6 +277,14 @@ const validateOptionsInput = async (
   if (file.allowedBaseBranches) {
     input.allowedBaseBranches = file.allowedBaseBranches;
   }
+  if (file.publicHolidays) {
+    if (!arePublicHolidaysKnown(file.publicHolidays)) {
+      throw badRequest(
+        `No country or region has the code \`${file.publicHolidays}\``,
+      );
+    }
+    input.publicHolidays = file.publicHolidays;
+  }
   if (file.restrictAutoMergeTo) {
     input.restrictAutoMergeTo = file.restrictAutoMergeTo;
   }
@@ -349,6 +362,14 @@ export const createAccountOptionsService = (
 
   return {
     queries: {
+      queryPublicHolidaysCountries: (params, loggedInUser) => {
+        requireAuthenticatedUser(loggedInUser);
+        return createComputedQuery({
+          keyPath: "code",
+          read: () => Promise.resolve(listPublicHolidaysCountries()),
+        });
+      },
+
       queryAccountOptions: async ({ accountId }, loggedInUser) => {
         const { user, account } = await requireAccount(
           mongoStores,

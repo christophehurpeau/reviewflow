@@ -20,9 +20,11 @@ import type { ReviewersGroupedByState } from "./models/ReviewersGroupedByState.t
 import type { ReviewflowStatus } from "./models/ReviewflowStatus.ts";
 import type { SlackMessage } from "./models/SlackMessage.ts";
 import {
+  legacyCycleTimesIndexName,
+  mergedPrFactsIndex,
   mergedPrsFilter,
-  prCycleTimesIndex,
   prStatsIndexes,
+  reviewsByDateIndex,
 } from "./prs/prStatsIndexes.ts";
 
 // export interface PrEventsModel extends MongoModel {
@@ -338,6 +340,11 @@ export interface ReviewflowPr extends MongoBaseModel {
   statsOpenedWeek?: Date;
   /** absent while open, never `null` */
   statsEndedWeek?: Date;
+  /**
+   * How many of its commits someone requested changes on. Two people requesting
+   * changes on the same commit send it back once. Absent until its first review.
+   */
+  sentBackCount?: number;
   // flowHistory: FlowHistory[];
 }
 
@@ -489,14 +496,17 @@ const dayMs = 24 * 60 * 60 * 1000;
 /** more than a year, so the 12-month stats are complete to their first week */
 const prsRetentionDays = 400;
 
-function isNamespaceNotFound(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "codeName" in error &&
-    error.codeName === "NamespaceNotFound"
-  );
-}
+const hasCodeName = (error: unknown, codeName: string): boolean =>
+  typeof error === "object" &&
+  error !== null &&
+  "codeName" in error &&
+  error.codeName === codeName;
+
+const isNamespaceNotFound = (error: unknown): boolean =>
+  hasCodeName(error, "NamespaceNotFound");
+
+const isIndexNotFound = (error: unknown): boolean =>
+  hasCodeName(error, "IndexNotFound");
 
 /**
  * The connection alone, from the `MONGO_*` env variables: what a script takes
@@ -647,9 +657,14 @@ export default function init(): InitializedMongoStores {
     });
     await coll.createIndex(prStatsIndexes.ended);
     await coll.createIndex(prStatsIndexes.opened);
-    await coll.createIndex(prCycleTimesIndex, {
+    await coll.createIndex(mergedPrFactsIndex, {
       partialFilterExpression: mergedPrsFilter,
     });
+    // the two servers start together: the other one may have dropped it first
+    await coll.dropIndex(legacyCycleTimesIndexName).catch((error: unknown) => {
+      if (!isIndexNotFound(error)) throw error;
+    });
+    await coll.createIndex(reviewsByDateIndex);
     // remove with no activity
     await coll.deleteMany({
       updated: { $lt: new Date(Date.now() - prsRetentionDays * dayMs) },

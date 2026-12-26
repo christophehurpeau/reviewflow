@@ -5,6 +5,7 @@ interface FakeReview {
   user: { id: number; login: string; type?: string; avatar_url?: string };
   state: string;
   submitted_at: string;
+  commit_id?: string;
 }
 
 const review = (
@@ -12,7 +13,12 @@ const review = (
   login: string,
   state: string,
   submittedAt: string,
-): FakeReview => ({ user: { id, login }, state, submitted_at: submittedAt });
+): FakeReview => ({
+  user: { id, login },
+  state,
+  submitted_at: submittedAt,
+  commit_id: "head",
+});
 
 /** the paginate contract: the mapper is handed one page and its results joined */
 const buildContext = (reviews: FakeReview[]): any => ({
@@ -54,6 +60,7 @@ describe("getReviewsState reviewed", () => {
         id: 42,
         login: "chris",
         endedAt: undefined,
+        firstSubmittedAt: new Date("2026-03-01T09:00:00Z"),
         submittedAt: new Date("2026-03-01T09:00:00Z"),
       },
     ]);
@@ -70,6 +77,7 @@ describe("getReviewsState reviewed", () => {
         id: 42,
         login: "chris",
         endedAt: new Date("2026-03-01T11:00:00Z"),
+        firstSubmittedAt: new Date("2026-03-01T09:00:00Z"),
         submittedAt: new Date("2026-03-01T11:00:00Z"),
       },
     ]);
@@ -86,6 +94,7 @@ describe("getReviewsState reviewed", () => {
         id: 42,
         login: "chris",
         endedAt: new Date("2026-03-01T09:00:00Z"),
+        firstSubmittedAt: new Date("2026-03-01T09:00:00Z"),
         submittedAt: new Date("2026-03-01T09:00:00Z"),
       },
     ]);
@@ -103,6 +112,7 @@ describe("getReviewsState reviewed", () => {
         id: 42,
         login: "chris",
         endedAt: new Date("2026-03-01T11:00:00Z"),
+        firstSubmittedAt: new Date("2026-03-01T11:00:00Z"),
         submittedAt: new Date("2026-03-05T08:00:00Z"),
       },
     ]);
@@ -119,6 +129,7 @@ describe("getReviewsState reviewed", () => {
         id: 42,
         login: "chris",
         endedAt: new Date("2026-03-05T08:00:00Z"),
+        firstSubmittedAt: new Date("2026-03-01T11:00:00Z"),
         submittedAt: new Date("2026-03-05T08:00:00Z"),
       },
     ]);
@@ -135,12 +146,14 @@ describe("getReviewsState reviewed", () => {
         id: 42,
         login: "chris",
         endedAt: undefined,
+        firstSubmittedAt: new Date("2026-03-01T09:00:00Z"),
         submittedAt: new Date("2026-03-01T09:00:00Z"),
       },
       {
         id: 7,
         login: "dan",
         endedAt: new Date("2026-03-02T09:00:00Z"),
+        firstSubmittedAt: new Date("2026-03-02T09:00:00Z"),
         submittedAt: new Date("2026-03-02T09:00:00Z"),
       },
     ]);
@@ -168,6 +181,7 @@ describe("getReviewsState reviewed", () => {
         state: "REVIEW_REQUESTED",
         review: {
           endedAt: new Date("2026-03-01T09:00:00Z"),
+          firstSubmittedAt: new Date("2026-03-01T09:00:00Z"),
           submittedAt: new Date("2026-03-01T09:00:00Z"),
         },
       },
@@ -191,11 +205,13 @@ describe("getReviewsState submittedReviews", () => {
         reviewer,
         state: "COMMENTED",
         submittedAt: new Date("2026-03-01T09:00:00Z"),
+        commitId: "head",
       },
       {
         reviewer,
         state: "APPROVED",
         submittedAt: new Date("2026-03-01T11:00:00Z"),
+        commitId: "head",
       },
     ]);
   });

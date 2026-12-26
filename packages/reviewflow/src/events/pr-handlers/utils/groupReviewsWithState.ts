@@ -101,6 +101,7 @@ export function groupReviewsState(
         reviews.reviewed!.push({
           id: reviewer.id,
           login: reviewer.login,
+          type: reviewer.type,
           ...review,
         });
       }

@@ -21,6 +21,10 @@ const installationId = 7;
 const jane = { id: 10, login: "jane", type: "User" };
 const bob = { id: 11, login: "bob", type: "User" };
 const copilot = { id: 12, login: "copilot[bot]", type: "Bot" };
+const copilotReviewed = {
+  ...copilot,
+  firstSubmittedAt: new Date("2026-06-02T11:00:00Z"),
+};
 const machineUser = { id: 13, login: "ci", type: "User" };
 
 const createdAt = new Date("2026-06-01T10:00:00Z");
@@ -34,6 +38,8 @@ const emptyCounts = {
   firstReviews: 0,
   approvals: 0,
   readyDates: 0,
+  reviewers: 0,
+  sentBackCounts: 0,
   skipped: 0,
 };
 
@@ -47,6 +53,18 @@ const emptyReviews = {
   reviewed: [],
 };
 const approvedByBob = { ...emptyReviews, approved: [bob] };
+const bobReviewed = {
+  ...bob,
+  endedAt: approvedAt,
+  firstSubmittedAt: reviewedAt,
+  submittedAt: approvedAt,
+};
+/** a document that lacks nothing */
+const completeFields = {
+  flowDates: { createdAt, openedAt: createdAt, readyAt, closedAt },
+  reviews: { ...approvedByBob, reviewed: [bobReviewed] },
+  sentBackCount: 0,
+};
 
 const flowDates = { createdAt, openedAt: createdAt, readyAt, closedAt };
 
@@ -57,7 +75,13 @@ const reviewNode = (
 ) => ({
   state,
   submittedAt: submittedAt.toISOString(),
-  author: { __typename: type, login, databaseId: id },
+  commit: { oid: `commit-${submittedAt.getTime()}` },
+  // graphql names an app without its `[bot]`
+  author: {
+    __typename: type,
+    login: login.replace("[bot]", ""),
+    databaseId: id,
+  },
 });
 
 const bobsReviews = [
@@ -199,12 +223,16 @@ describe("backfillPrReviewDates", () => {
         candidates: 1,
         firstReviews: 1,
         approvals: 1,
+        reviewers: 1,
+        sentBackCounts: 1,
       },
     ]);
     expect(auth).toHaveBeenCalledWith(installationId);
     expect(await readPr(1)).toEqual({
       ...before,
       flowDates: { ...flowDates, firstReviewedAt: reviewedAt, approvedAt },
+      reviews: { ...approvedByBob, reviewed: [bobReviewed] },
+      sentBackCount: 0,
     });
   });
 
@@ -224,12 +252,18 @@ describe("backfillPrReviewDates", () => {
   it.each([
     ["nobody reviewed", { reviews: emptyReviews }],
     [
-      "only its author reviewed",
-      { reviews: { ...emptyReviews, commented: [jane] } },
-    ],
-    [
-      "only bots reviewed",
-      { reviews: { ...emptyReviews, commented: [copilot, machineUser] } },
+      "only its author and bots reviewed",
+      {
+        reviews: {
+          ...emptyReviews,
+          commented: [jane, copilot, machineUser],
+          reviewed: [jane, copilot, machineUser].map((reviewer) => ({
+            ...reviewer,
+            firstSubmittedAt: reviewedAt,
+          })),
+        },
+        sentBackCount: 0,
+      },
     ],
     [
       "a reviewer was only asked",
@@ -237,8 +271,11 @@ describe("backfillPrReviewDates", () => {
     ],
     ["has no opening date yet", { flowDates: undefined }],
     [
-      "has every date",
-      { flowDates: { ...flowDates, firstReviewedAt: reviewedAt, approvedAt } },
+      "lacks nothing",
+      {
+        ...completeFields,
+        flowDates: { ...flowDates, firstReviewedAt: reviewedAt, approvedAt },
+      },
     ],
   ])("asks github nothing for a pull request that %s", async (name, fields) => {
     await insertPr(1, fields);
@@ -259,6 +296,55 @@ describe("backfillPrReviewDates", () => {
 
     // the approval is not one reviewflow counts any more
     expect(await run()).toMatchObject([{ firstReviews: 1, approvals: 0 }]);
+  });
+
+  it("dates every reviewer, apps included, and counts what sent it back", async () => {
+    await insertPr(1, {
+      reviews: { ...approvedByBob, commented: [copilot] },
+    });
+    const changesRequestedAt = new Date("2026-06-03T12:00:00Z");
+    mockAnswer({
+      pr1: pullRequestNode({
+        reviews: [
+          reviewNode(copilot, "COMMENTED", copilotReviewed.firstSubmittedAt),
+          reviewNode(bob, "CHANGES_REQUESTED", changesRequestedAt),
+          reviewNode(bob, "APPROVED", approvedAt),
+        ],
+      }),
+    });
+
+    expect(await run()).toMatchObject([{ reviewers: 1, sentBackCounts: 1 }]);
+    expect(await readPr(1)).toMatchObject({
+      sentBackCount: 1,
+      reviews: {
+        approved: [bob],
+        reviewed: [
+          { ...copilotReviewed, submittedAt: copilotReviewed.firstSubmittedAt },
+          { ...bobReviewed, firstSubmittedAt: changesRequestedAt },
+        ],
+      },
+    });
+  });
+
+  it("dates the reviewers stored without a date", async () => {
+    await insertPr(1, {
+      ...completeFields,
+      flowDates: { ...flowDates, firstReviewedAt: reviewedAt, approvedAt },
+      reviews: {
+        ...approvedByBob,
+        reviewed: [{ id: bob.id, login: bob.login, submittedAt: approvedAt }],
+      },
+    });
+    mockAnswer({ pr1: pullRequestNode() });
+
+    expect(await run()).toEqual([
+      {
+        ...emptyCounts,
+        fullName: "reviewflow/api",
+        candidates: 1,
+        reviewers: 1,
+      },
+    ]);
   });
 
   describe("the ready date of a merged pull request", () => {

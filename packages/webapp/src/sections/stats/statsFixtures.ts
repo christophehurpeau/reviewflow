@@ -1,8 +1,14 @@
 import type {
+  PrCycleStep,
   PrCycleTimes,
   PrCycleTimesPoint,
+  PrReviewResults,
   PrStatsPoint,
   PrStatsSeriesPoint,
+  ReviewLoad,
+  ReviewLoadPoint,
+  WaitingPr,
+  WaitingPrs,
 } from "@reviewflow/modules";
 import {
   listPrStatsPeriodStarts,
@@ -17,7 +23,7 @@ import type { QueryParams } from "liwi-resources-client";
 import type { ResourceResult } from "react-liwi";
 import type { PrStatsPeriods } from "./StatsScreen.tsx";
 
-const today = new Date("2026-12-10T15:42:00.000Z");
+export const today = new Date("2026-12-10T15:42:00.000Z");
 const ninetyDaysAgo = new Date("2026-09-11T00:00:00.000Z");
 const twelveMonthsAgo = new Date("2025-12-10T00:00:00.000Z");
 
@@ -82,24 +88,151 @@ export const buildMergedSeries = (
 const hourMs = 60 * 60 * 1000;
 
 /** what a step takes against the first review */
-const stepScales = { firstReview: 1, approval: 4, merge: 9 };
+const stepScales: Record<PrCycleStep, number> = {
+  firstReview: 1,
+  approval: 4,
+  merge: 9,
+  mergeAfterApproval: 2,
+};
 
 /** a delay per period following a fixed wave, but for one period in 7 where nothing merged */
 export const buildCycleTimes = (
   periods: PrStatsPeriods,
   scale = 1,
 ): PrCycleTimes[] =>
-  prCycleSteps.map((step) => ({
-    step,
-    overall: { medianMs: 3.5 * hourMs * stepScales[step] * scale, count: 93 },
-    points: listPrStatsPeriodStarts(periods).flatMap(
-      (start, index): PrCycleTimesPoint[] => {
-        if (index % 7 === 4) return [];
-        const hours = (((index * 5) % 9) + 1) * stepScales[step] * scale;
-        return [{ start, medianMs: hours * hourMs, count: (index % 6) + 1 }];
+  prCycleSteps.map((step) => {
+    const medianMs = 3.5 * hourMs * stepScales[step] * scale;
+    return {
+      step,
+      overall: { medianMs, count: 93 },
+      points: listPrStatsPeriodStarts(periods).flatMap(
+        (start, index): PrCycleTimesPoint[] => {
+          if (index % 7 === 4) return [];
+          const hours = (((index * 5) % 9) + 1) * stepScales[step] * scale;
+          return [{ start, medianMs: hours * hourMs, count: (index % 6) + 1 }];
+        },
+      ),
+      bySize: {
+        small: { medianMs: medianMs / 2, count: 51 },
+        medium: { medianMs, count: 30 },
+        large: { medianMs: medianMs * 3, count: 12 },
       },
-    ),
+    };
+  });
+
+export const buildReviewResults = (
+  periods: PrStatsPeriods,
+): PrReviewResults[] => {
+  const pointsOf = (offset: number) =>
+    listPrStatsPeriodStarts(periods).flatMap((start, index) =>
+      index % 7 === 4
+        ? []
+        : [{ start, count: (index * offset) % 4, total: (index % 6) + 4 }],
+    );
+  return [
+    {
+      result: "sentBack",
+      overall: { count: 26, total: 93 },
+      timesSentBack: { once: 20, twice: 5, more: 1 },
+      points: pointsOf(3),
+    },
+    {
+      result: "noApproval",
+      overall: { count: 7, total: 93 },
+      points: pointsOf(2),
+    },
+    {
+      result: "noReview",
+      overall: { count: 0, total: 93 },
+      points: pointsOf(0),
+    },
+  ];
+};
+
+const buildReviewLoadPoints = (periods: PrStatsPeriods): ReviewLoadPoint[] =>
+  listPrStatsPeriodStarts(periods).map((start, index) => ({
+    start,
+    reviews: ((index * 7) % 11) + 2,
+    reviewers: (index % 4) + 1,
   }));
+
+/** nine people of ten made 100 reviews, the user 18 of them */
+export const buildTeamReviewLoad = (periods: PrStatsPeriods): ReviewLoad => ({
+  scope: "team",
+  reviews: 100,
+  reviewers: 9,
+  members: 10,
+  outsideTeam: 23,
+  spread: { counts: [34, 21, 18, 9, 7, 5, 3, 2, 1], viewerIndex: 2 },
+  points: buildReviewLoadPoints(periods),
+});
+
+export const buildMyReviewLoad = (periods: PrStatsPeriods): ReviewLoad => ({
+  scope: "me",
+  reviews: 24,
+  reviewers: 1,
+  received: 15,
+  points: buildReviewLoadPoints(periods),
+});
+
+const dayMs = 24 * hourMs;
+
+const buildWaitingPr = (number: number, waitDays: number): WaitingPr => {
+  const readyAt = new Date(today.getTime() - waitDays * dayMs);
+  return {
+    _id: `pr-${number}`,
+    orgLogin: "elax",
+    repoName: number % 2 === 0 ? "api" : "web",
+    number,
+    title:
+      number % 2 === 0
+        ? "feat(api): read the invoices of a customer by page"
+        : "fix: keep the filters when the screen is rotated",
+    url: `https://github.com/elax/api/pull/${number}`,
+    headRef: "feat/branch",
+    isDraft: false,
+    checks: {
+      conclusion: "passed",
+      runningCount: 0,
+      failedNames: [],
+    },
+    lintFailed: false,
+    statusLinks: [],
+    labels: [],
+    reviewState: "requested",
+    approvedBy: [],
+    changesRequestedBy: [],
+    requestedReviewers: [{ id: 5, login: "grace" }],
+    reRequestedReviewers: [],
+    requestedTeams: [],
+    assignees: [],
+    creator: { id: 6, login: "linus" },
+    unresolvedThreads: 0,
+    openedAt: readyAt,
+    canEnableAutoMerge: false,
+    autoMergeSkipCi: null,
+    readyAt,
+    daysOffMs: waitDays > 4 ? 2 * dayMs : 0,
+  };
+};
+
+export const waitingPrs: WaitingPrs = {
+  scope: "team",
+  prs: [
+    buildWaitingPr(412, 9.2),
+    buildWaitingPr(437, 3.4),
+    buildWaitingPr(440, 0.2),
+  ],
+  total: 5,
+  notReadable: 2,
+};
+
+export const noWaitingPrs: WaitingPrs = {
+  scope: "team",
+  prs: [],
+  total: 0,
+  notReadable: 0,
+};
 
 type WithoutQuery<Resource> = Resource extends unknown
   ? Omit<Resource, "query" | "queryInfo">
