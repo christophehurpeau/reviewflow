@@ -106,7 +106,8 @@ function PullRequestBody({
     checks.reading ||
     timeline.reading ||
     partsReadInTabs.count > 0;
-  const githubUrl = detail?.pullRequest.url ?? summary?.url ?? null;
+  // known before any read, and when none succeeds: GitHub may show what this cannot
+  const githubUrl = `https://github.com/${ownerRepo}/pull/${String(number)}`;
   const detailImages = detail?.images;
   const timelineImages = timeline.value?.images;
   const images = useMemo(
@@ -155,16 +156,14 @@ function PullRequestBody({
             reload(ref).catch(() => undefined);
           }}
         />
-        {githubUrl === null ? null : (
-          <ExternalLinkButton
-            text="Open on GitHub"
-            accent="neutral"
-            variant="tonal"
-            size="sm"
-            href={githubUrl}
-            openLinkBehavior={{ native: "webBrowser", web: "targetBlank" }}
-          />
-        )}
+        <ExternalLinkButton
+          text="Open on GitHub"
+          accent="neutral"
+          variant="tonal"
+          size="sm"
+          href={githubUrl}
+          openLinkBehavior={{ native: "webBrowser", web: "targetBlank" }}
+        />
         {headerEnd}
       </View>
       {renderBelowHeader?.(ref, detail)}
