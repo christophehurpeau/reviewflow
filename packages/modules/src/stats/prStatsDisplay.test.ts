@@ -28,6 +28,10 @@ describe("parsePrStatsDisplay", () => {
     });
   });
 
+  it("reads the cycle time view", () => {
+    expect(parsePrStatsDisplay({ view: "cycle" }).view).toBe("cycle");
+  });
+
   it("puts the outcomes in the order a bar stacks them, each once", () => {
     expect(
       parsePrStatsDisplay({ outcome: ["open", "merged", "open"] }).outcomes,
@@ -76,6 +80,7 @@ describe("toPrStatsDisplayParams", () => {
       { view: "opened", outcomes: ["open"] },
       { view: "opened", outcomes: [] },
       { view: "merged", outcomes: ["closed"] },
+      { view: "cycle", outcomes: ["merged", "open"] },
     ];
     for (const display of displays) {
       expect(parsePrStatsDisplay(toPrStatsDisplayParams(display))).toEqual(
@@ -120,9 +125,9 @@ describe("getPrStatsShownOutcomes", () => {
 
 describe("formatPrStatsTotalLabel", () => {
   it("names what the merged view counts", () => {
-    expect(formatPrStatsTotalLabel(defaultPrStatsDisplay)).toBe(
-      "pull requests merged",
-    );
+    expect(
+      formatPrStatsTotalLabel({ view: "merged", outcomes: ["closed"] }),
+    ).toBe("pull requests merged");
   });
 
   it("names what the opened view counts with every outcome", () => {

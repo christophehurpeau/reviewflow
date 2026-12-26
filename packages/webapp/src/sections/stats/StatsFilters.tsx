@@ -8,6 +8,7 @@ import type {
 import {
   defaultPrStatsRange,
   isPrStatsPerDayAvailable,
+  parsePrStatsView,
   prStatsFiltersForRange,
   selectPrOutcomes,
 } from "@reviewflow/modules";
@@ -187,7 +188,6 @@ interface StatsFiltersProps {
   repositories: readonly string[];
   onSelectAccountLogin: (accountLogin: string | undefined) => void;
   onFiltersChange: (filters: PrStatsFilters) => void;
-  /** opens no query: it changes what is shown of the points read */
   onDisplayChange: (display: PrStatsDisplay) => void;
 }
 
@@ -226,14 +226,12 @@ export function StatsFilters({
           aria-label="View"
           value={display.view}
           onValueChange={(next) => {
-            onDisplayChange({
-              ...display,
-              view: next === "opened" ? "opened" : "merged",
-            });
+            onDisplayChange({ ...display, view: parsePrStatsView(next) });
           }}
         >
           <Tab value="merged" label="Merged" />
           <Tab value="opened" label="Opened" />
+          <Tab value="cycle" label="Cycle time" />
         </Tabs>
         <Tabs
           aria-label="Period"

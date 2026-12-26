@@ -1,0 +1,74 @@
+import type { AccountInfo, PrFlowDates } from "@reviewflow/core";
+import type { BotUsersContext } from "../isBotUser.ts";
+import { checkIfUserIsBot } from "../isBotUser.ts";
+
+export interface SubmittedReview {
+  reviewer: Pick<AccountInfo, "id" | "login" | "type">;
+  /** github's, in capitals: `APPROVED`, `CHANGES_REQUESTED`, `COMMENTED`, `DISMISSED` */
+  state: string;
+  submittedAt: Date;
+}
+
+export type ReviewDates = Pick<PrFlowDates, "approvedAt" | "firstReviewedAt">;
+
+export interface ToReviewDatesOptions {
+  /** every review of the pull request, oldest first */
+  reviews: readonly SubmittedReview[];
+  authorId: number | undefined;
+  /** the approvals that count, see `readCountedApproverIds` */
+  countedApproverIds: ReadonlySet<number>;
+  botUsersContext: BotUsersContext;
+}
+
+/**
+ * A bot reviews within minutes of the opening, and replying in a thread makes
+ * the author a reviewer: neither is the review the pull request waits for.
+ */
+const findFirstReviewedAt = ({
+  reviews,
+  authorId,
+  botUsersContext,
+}: ToReviewDatesOptions): Date | undefined =>
+  reviews.find(
+    ({ reviewer }) =>
+      reviewer.id !== authorId && !checkIfUserIsBot(botUsersContext, reviewer),
+  )?.submittedAt;
+
+/**
+ * Replays the decisions: approved from the moment one counted approval stands
+ * and nobody requests changes, until that ends. Github rewrites a dismissed
+ * review as `DISMISSED` in place, so a dismissed approval never stood.
+ */
+const findApprovedAt = ({
+  reviews,
+  countedApproverIds,
+}: ToReviewDatesOptions): Date | undefined => {
+  const approverIds = new Set<number>();
+  const changesRequesterIds = new Set<number>();
+  let approvedAt: Date | undefined;
+
+  for (const { reviewer, state, submittedAt } of reviews) {
+    if (state === "COMMENTED") continue;
+    approverIds.delete(reviewer.id);
+    changesRequesterIds.delete(reviewer.id);
+    if (state === "CHANGES_REQUESTED") changesRequesterIds.add(reviewer.id);
+    if (state === "APPROVED" && countedApproverIds.has(reviewer.id)) {
+      approverIds.add(reviewer.id);
+    }
+
+    const isApproved = approverIds.size > 0 && changesRequesterIds.size === 0;
+    approvedAt = isApproved ? (approvedAt ?? submittedAt) : undefined;
+  }
+
+  return approvedAt;
+};
+
+/** What the reviews of a pull request date, computed whole: a missed webhook leaves no gap. */
+export const toReviewDates = (options: ToReviewDatesOptions): ReviewDates => {
+  const firstReviewedAt = findFirstReviewedAt(options);
+  const approvedAt = findApprovedAt(options);
+  return {
+    ...(firstReviewedAt ? { firstReviewedAt } : {}),
+    ...(approvedAt ? { approvedAt } : {}),
+  };
+};

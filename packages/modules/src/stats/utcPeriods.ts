@@ -47,3 +47,29 @@ export const toNextPrStatsPeriodStart = (
   granularity: PrStatsGranularity,
 ): Date =>
   new Date(periodStart.getTime() + (granularity === "week" ? 7 : 1) * dayMs);
+
+export interface PrStatsPeriodsRange {
+  granularity: PrStatsGranularity;
+  /** the period holding `from` is the first */
+  from: Date;
+  /** the period holding `to` is the last */
+  to: Date;
+}
+
+/** every period of the range, as `YYYY-MM-DD`, oldest first */
+export const listPrStatsPeriodStarts = ({
+  granularity,
+  from,
+  to,
+}: PrStatsPeriodsRange): string[] => {
+  const lastStart = toPrStatsPeriodStart(to, granularity);
+  const starts: string[] = [];
+  for (
+    let periodStart = toPrStatsPeriodStart(from, granularity);
+    periodStart <= lastStart;
+    periodStart = toNextPrStatsPeriodStart(periodStart, granularity)
+  ) {
+    starts.push(toUtcDayString(periodStart));
+  }
+  return starts;
+};

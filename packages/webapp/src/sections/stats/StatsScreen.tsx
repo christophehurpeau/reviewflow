@@ -1,6 +1,8 @@
 import type {
   OrgSummary,
   OrgTeamOption,
+  PrCycleTimes,
+  PrStatsCountDisplay,
   PrStatsDisplay,
   PrStatsFilters,
   PrStatsGranularity,
@@ -17,6 +19,7 @@ import {
   getPrStatsReach,
   getPrStatsShownOutcomes,
   prOutcomes,
+  toPrCycleTimesSeries,
   toPrStatsSeries,
 } from "@reviewflow/modules";
 import { ErrorMessage, ExternalLinkButton, InfoMessage, View } from "alouette";
@@ -28,6 +31,7 @@ import { Screen } from "#/components/screen.tsx";
 import { formatLogins } from "#/formatLogins.ts";
 import { reviewflowName } from "#/reviewflowName.ts";
 import { getScreenLiveUpdatesPausedBy } from "#/services/getScreenLiveUpdatesPausedBy.ts";
+import { PrCycleTimesChart } from "./PrCycleTimesChart.tsx";
 import { PrStatsChart } from "./PrStatsChart.tsx";
 import { StatsFilters } from "./StatsFilters.tsx";
 
@@ -46,6 +50,22 @@ export type PrStatsResource = ResourceResult<
   QueryPrStatsParams
 >;
 
+export type PrCycleTimesResource = ResourceResult<
+  PrCycleTimes[],
+  QueryPrStatsParams
+>;
+
+/** a resource, and what it was read for */
+export interface StatsRead<Resource> {
+  resource: Resource;
+  /**
+   * What the data was read for, which is not what the filters ask while the
+   * next read is on its way. `undefined`: nothing is read for the selection
+   * yet.
+   */
+  periods: PrStatsPeriods | undefined;
+}
+
 interface StatsScreenProps {
   me: ResourceResult<UserSummary | undefined, Record<string, never>>;
   orgs: ResourceResult<OrgSummary[], Record<string, never>>;
@@ -61,19 +81,16 @@ interface StatsScreenProps {
     RepositorySummary[],
     QueryAccountRepositoriesParams
   >;
-  stats: PrStatsResource;
-  /**
-   * What the points of `stats` were read for, which is not what `filters` asks
-   * while the next read is on its way. `undefined`: nothing is read for the
-   * selection yet.
-   */
-  periods: PrStatsPeriods | undefined;
+  /** read in the views counting pull requests only */
+  stats: StatsRead<PrStatsResource>;
+  /** read in the `cycle` view only */
+  cycleTimes: StatsRead<PrCycleTimesResource>;
   onSelectAccountLogin: (accountLogin: string | undefined) => void;
   onFiltersChange: (filters: PrStatsFilters) => void;
   onDisplayChange: (display: PrStatsDisplay) => void;
 }
 
-const getEmptyTitle = ({ view, outcomes }: PrStatsDisplay): string => {
+const getEmptyTitle = ({ view, outcomes }: PrStatsCountDisplay): string => {
   if (view === "merged") return "No pull request merged";
   if (outcomes.length === 0) return "No outcome selected";
   return outcomes.length === prOutcomes.length
@@ -82,15 +99,17 @@ const getEmptyTitle = ({ view, outcomes }: PrStatsDisplay): string => {
 };
 
 interface StatsChartProps {
-  stats: PrStatsResource;
-  periods: PrStatsPeriods | undefined;
-  display: PrStatsDisplay;
+  stats: StatsRead<PrStatsResource>;
+  display: PrStatsCountDisplay;
 }
 
-function StatsChart({ stats, periods, display }: StatsChartProps): ReactNode {
+function StatsChart({
+  stats: { resource, periods },
+  display,
+}: StatsChartProps): ReactNode {
   const series =
-    stats.fetched && periods
-      ? toPrStatsSeries(stats.data, { ...display, ...periods })
+    resource.fetched && periods
+      ? toPrStatsSeries(resource.data, { ...display, ...periods })
       : undefined;
 
   return (
@@ -100,9 +119,48 @@ function StatsChart({ stats, periods, display }: StatsChartProps): ReactNode {
       granularity={periods?.granularity ?? "week"}
       totalLabel={formatPrStatsTotalLabel(display)}
       emptyTitle={getEmptyTitle(display)}
-      errorMessage={stats.error?.message}
-      refreshing={stats.fetched ? stats.fetching : false}
+      errorMessage={resource.error?.message}
+      refreshing={resource.fetched ? resource.fetching : false}
     />
+  );
+}
+
+interface StatsCycleTimesProps {
+  cycleTimes: StatsRead<PrCycleTimesResource>;
+}
+
+function StatsCycleTimes({
+  cycleTimes: { resource, periods },
+}: StatsCycleTimesProps): ReactNode {
+  const series =
+    resource.fetched && periods
+      ? toPrCycleTimesSeries(resource.data, periods)
+      : undefined;
+
+  return (
+    <PrCycleTimesChart
+      series={series}
+      granularity={periods?.granularity ?? "week"}
+      errorMessage={resource.error?.message}
+      refreshing={resource.fetched ? resource.fetching : false}
+    />
+  );
+}
+
+type StatsViewProps = Pick<
+  StatsScreenProps,
+  "cycleTimes" | "display" | "stats"
+>;
+
+function StatsView({
+  stats,
+  cycleTimes,
+  display: { view, outcomes },
+}: StatsViewProps): ReactNode {
+  return view === "cycle" ? (
+    <StatsCycleTimes cycleTimes={cycleTimes} />
+  ) : (
+    <StatsChart stats={stats} display={{ view, outcomes }} />
   );
 }
 
@@ -115,7 +173,7 @@ export function StatsScreen({
   teams,
   repositories,
   stats,
-  periods,
+  cycleTimes,
   onSelectAccountLogin,
   onFiltersChange,
   onDisplayChange,
@@ -123,7 +181,11 @@ export function StatsScreen({
   return (
     <Screen
       title="Stats"
-      liveUpdatesPausedBy={getScreenLiveUpdatesPausedBy([me, orgs, stats])}
+      liveUpdatesPausedBy={getScreenLiveUpdatesPausedBy([
+        me,
+        orgs,
+        display.view === "cycle" ? cycleTimes.resource : stats.resource,
+      ])}
     >
       <ResourceView resource={me}>
         {(user) => (
@@ -181,9 +243,9 @@ export function StatsScreen({
                     <ErrorMessage>{listError.message}</ErrorMessage>
                   ) : null}
                   {enabled ? (
-                    <StatsChart
+                    <StatsView
                       stats={stats}
-                      periods={periods}
+                      cycleTimes={cycleTimes}
                       display={display}
                     />
                   ) : null}

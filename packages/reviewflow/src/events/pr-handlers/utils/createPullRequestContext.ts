@@ -8,7 +8,9 @@ import type {
 } from "../../../context/repoContext.ts";
 import { ExcludesFalsy } from "../../../utils/Excludes.ts";
 import { readCountedApproverIds } from "../../../utils/github/pullRequest/countedApprovals.ts";
+import { toReviewDates } from "../../../utils/github/pullRequest/reviewDates.ts";
 import { getReviewsState } from "../../../utils/github/pullRequest/reviews.ts";
+import type { ReviewsState } from "../../../utils/github/pullRequest/reviews.ts";
 import type { ProbotEvent } from "../../probot-types.ts";
 import { defaultCommentBody } from "../actions/utils/body/updateBody.ts";
 import {
@@ -105,6 +107,37 @@ const getCreatorFromPullRequest = (
   "user" in pullRequest && pullRequest.user
     ? toBasicUser(pullRequest.user)
     : undefined;
+
+interface FirstSeenFlowDatesOptions {
+  pullRequest: PullRequestDataMinimumData | PullRequestWithDecentData;
+  repoContext: RepoContext;
+  reviewsState: ReviewsState;
+  countedApproverIds: ReadonlySet<number>;
+}
+
+/** Of a pull request met after its opening: it may have been reviewed already. */
+const getFirstSeenFlowDatesSet = ({
+  pullRequest,
+  repoContext,
+  reviewsState,
+  countedApproverIds,
+}: FirstSeenFlowDatesOptions):
+  | ReturnType<typeof toFlowDatesSet>
+  | undefined => {
+  const flowDates = getInitialFlowDatesFromPullRequest(pullRequest);
+  return (
+    flowDates &&
+    toFlowDatesSet({
+      ...flowDates,
+      ...toReviewDates({
+        reviews: reviewsState.submittedReviews,
+        authorId: getCreatorFromPullRequest(pullRequest)?.id,
+        countedApproverIds,
+        botUsersContext: repoContext,
+      }),
+    })
+  );
+};
 
 export const getReviewflowPrContext = async <T extends EventsWithRepository>(
   pullRequest: PullRequestDataMinimumData | PullRequestWithDecentData,
@@ -209,6 +242,12 @@ export const getReviewflowPrContext = async <T extends EventsWithRepository>(
         : [],
     labels:
       "labels" in pullRequest ? toLabelEmbeds(pullRequest.labels) : undefined,
+    ...getFirstSeenFlowDatesSet({
+      pullRequest,
+      repoContext,
+      reviewsState: reviewsState!,
+      countedApproverIds,
+    }),
   });
 
   if (!comment) {

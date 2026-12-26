@@ -91,6 +91,7 @@ export interface PrDetail extends Omit<
     openedAt: string | null;
     readyAt: string | null;
     reviewStartedAt: string | null;
+    firstReviewedAt: string | null;
     approvedAt: string | null;
     closedAt: string | null;
     lastPushedAt: string | null;

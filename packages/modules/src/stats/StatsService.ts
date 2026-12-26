@@ -35,6 +35,34 @@ export interface PrStatsPoint {
   opened: Record<PrOutcome, number>;
 }
 
+/** what a merged pull request reached, each timed from the day it was ready for review */
+export type PrCycleStep = "approval" | "firstReview" | "merge";
+
+export interface PrDelay {
+  medianMs: number;
+  /** the pull requests it is the median of, never 0 */
+  count: number;
+}
+
+/** One UTC period. A period without a pull request to time is absent: see `toPrCycleTimesSeries`. */
+export interface PrCycleTimesPoint extends PrDelay {
+  /** `YYYY-MM-DD`, UTC: the Monday of the week, or the day */
+  start: string;
+}
+
+/**
+ * How long the pull requests merged in the range took to reach a step, by
+ * merge date. One merged without reaching the step, or having reached it
+ * before it was last ready for review, is left out of that step.
+ */
+export interface PrCycleTimes {
+  step: PrCycleStep;
+  /** of the whole range, which its periods' medians do not give; absent without a pull request to time */
+  overall?: PrDelay;
+  /** oldest first */
+  points: PrCycleTimesPoint[];
+}
+
 export interface StatsService {
   queries: {
     /**
@@ -43,6 +71,8 @@ export interface StatsService {
      * are counted, which may be none.
      */
     queryPrStats: ServiceQuery<PrStatsPoint[], QueryPrStatsParams>;
+    /** as `queryPrStats`: one item per step, or none when nothing is in scope */
+    queryPrCycleTimes: ServiceQuery<PrCycleTimes[], QueryPrStatsParams>;
   };
   operations: Record<string, never>;
 }

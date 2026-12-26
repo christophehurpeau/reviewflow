@@ -13,6 +13,11 @@ const getAxisStep = (max: number): number => {
   }
 };
 
+const toAxisTicks = (max: number, step: number): number[] => {
+  const intervals = Math.max(1, Math.ceil(max / step));
+  return Array.from({ length: intervals + 1 }, (_, index) => index * step);
+};
+
 /**
  * The values a count axis draws a line at, from 0 to the first one reaching
  * `max`: whole numbers, 1, 2 or 5 times a power of ten apart, 4 intervals at
@@ -20,9 +25,45 @@ const getAxisStep = (max: number): number => {
  */
 export const getPrStatsAxisTicks = (max: number): number[] => {
   const top = Number.isFinite(max) ? max : 0;
-  const step = getAxisStep(top);
-  const intervals = Math.max(1, Math.ceil(top / step));
-  return Array.from({ length: intervals + 1 }, (_, index) => index * step);
+  return toAxisTicks(top, getAxisStep(top));
+};
+
+export interface PrDelayAxisTick {
+  valueMs: number;
+  label: string;
+}
+
+const minuteMs = 60 * 1000;
+const hourMs = 60 * minuteMs;
+const dayMs = 24 * hourMs;
+
+/** the steps of an axis shorter than days, each dividing the next unit evenly */
+const delayAxisSteps = [
+  ...[1, 2, 5, 10, 15, 30].map((count) => ({
+    count,
+    unitMs: minuteMs,
+    unit: "m",
+  })),
+  ...[1, 2, 3, 6, 12].map((count) => ({ count, unitMs: hourMs, unit: "h" })),
+];
+
+/**
+ * As `getPrStatsAxisTicks` for a duration, in the one unit its step is a whole
+ * number of: minutes, hours or days.
+ */
+export const getPrDelayAxisTicks = (maxMs: number): PrDelayAxisTick[] => {
+  const step = delayAxisSteps.find(
+    ({ count, unitMs }) => maxMs <= count * unitMs * maxAxisIntervals,
+  );
+  const { unitMs, unit } = step ?? { unitMs: dayMs, unit: "d" };
+  const ticks = step
+    ? toAxisTicks(maxMs / unitMs, step.count)
+    : getPrStatsAxisTicks(maxMs / unitMs);
+
+  return ticks.map((tick) => ({
+    valueMs: tick * unitMs,
+    label: tick === 0 ? "0" : `${tick}${unit}`,
+  }));
 };
 
 export interface PrStatsAxisLabel {

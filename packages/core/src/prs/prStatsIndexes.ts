@@ -26,3 +26,24 @@ export const prStatsIndexes = {
     "flowDates.createdAt": 1,
   },
 } as const;
+
+/** what `prCycleTimesIndex` holds: a query has to include it to be answered from it */
+export const mergedPrsFilter = { isMerged: true } as const;
+
+/**
+ * The index the cycle times (`prCycleTimes.ts`) are answered from, without
+ * fetching a document. Partial, so a review only writes to it once its pull
+ * request is merged.
+ */
+export const prCycleTimesIndex = {
+  "account.id": 1,
+  statsEndedWeek: 1,
+  "repo.id": 1,
+  "creator.id": 1,
+  "creator.type": 1,
+  isMerged: 1,
+  "flowDates.closedAt": 1,
+  "flowDates.readyAt": 1,
+  "flowDates.firstReviewedAt": 1,
+  "flowDates.approvedAt": 1,
+} as const;

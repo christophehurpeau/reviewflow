@@ -21,6 +21,8 @@ Legend: `[ ]` todo, `[~]` in progress, `[x]` done, `[-]` dropped (say why). One 
 | L4  | Webapp: opened over time, by outcome                   | L3         | done        |
 | L5  | Prod: backfill the weeks, measure, delete old branches | L1         | todo        |
 | L6  | Weekly rollup collection                               | L2         | conditional |
+| L7  | Cycle time: to first review, approval and merge        | L4         | done        |
+| L8  | Prod: backfill the review dates                        | L7, L5     | todo        |
 
 ## What exists today
 
@@ -177,18 +179,23 @@ Two views of the same result:
 
 ## Decisions
 
-| #   | Decision                         | Options                                                                                     | Recommendation                                                                                                                                                                                                                                                      |
-| --- | -------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | Whose pull request is it         | creator / creator + assignees (what "Your PRs" uses)                                        | Creator only: a pull request counts once, so team and org totals are sums without double counting.                                                                                                                                                                  |
-| D2  | Retention                        | `prs` as it is (360 days without activity) / raised to cover a full year / 24 months        | Raise the `prs` retention from 360 to 400 days so the 12-month view is complete to its first week. 24 months would double a collection of multi-kB documents: go through L6 instead if it is wanted.                                                                |
-| D3  | Day and week boundary            | UTC / the viewer's timezone                                                                 | UTC, ISO weeks. The viewer's timezone means a computed date per pull request, 5 times slower org-wide. A merge between midnight and 1 or 2 AM on a Monday in Paris lands in the previous week.                                                                      |
-| D4  | Source of the stats              | `prs` / a dedicated collection, one small document per pull request / counters              | `prs`: already exact, already live, no sync code and no backfill of facts. A dedicated collection measured no faster (the index hides the document size), and counters per repository, user and day hold about one pull request each.                               |
-| D5  | Archived repository              | drop its pull requests (today) / keep the closed ones                                       | Keep the closed ones, delete only the open ones: archiving a repository must not lower last quarter's totals. They then age out with the normal retention.                                                                                                          |
-| D6  | Paid gate                        | readable by everyone, live when paid / only for the accounts with the paid features enabled | Only for the accounts with the paid features enabled (decided by the user, 2026-12-10). The server refuses a not-enabled account and counts only the enabled ones when the scope spans several; the screen says which accounts are left out and how to enable them. |
-| D7  | Bots (renovate)                  | always counted / excluded by default, with a switch                                         | Team and org views exclude them by default, a switch includes them: a bot would otherwise dominate the org chart.                                                                                                                                                   |
-| D8  | Members of a team over time      | current members for the whole range / membership at the time of each pull request           | Current members: membership history is not stored. Someone who left the team leaves its past totals too.                                                                                                                                                            |
-| D9  | Looking at someone else's stats  | allowed to org members / self, team and org only                                            | Self, team and org only. Nothing stored prevents it later.                                                                                                                                                                                                          |
-| D10 | Pre-aggregated weekly collection | from the start / when measured                                                              | When measured (L6). With the stored week, a year of an org of 100 000 pull requests is grouped in about 100 ms locally. The rollup is derived from `prs` and can be added without changing the service or the screen.                                               |
+| #   | Decision                                  | Options                                                                                     | Recommendation                                                                                                                                                                                                                                                                   |
+| --- | ----------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Whose pull request is it                  | creator / creator + assignees (what "Your PRs" uses)                                        | Creator only: a pull request counts once, so team and org totals are sums without double counting.                                                                                                                                                                               |
+| D2  | Retention                                 | `prs` as it is (360 days without activity) / raised to cover a full year / 24 months        | Raise the `prs` retention from 360 to 400 days so the 12-month view is complete to its first week. 24 months would double a collection of multi-kB documents: go through L6 instead if it is wanted.                                                                             |
+| D3  | Day and week boundary                     | UTC / the viewer's timezone                                                                 | UTC, ISO weeks. The viewer's timezone means a computed date per pull request, 5 times slower org-wide. A merge between midnight and 1 or 2 AM on a Monday in Paris lands in the previous week.                                                                                   |
+| D4  | Source of the stats                       | `prs` / a dedicated collection, one small document per pull request / counters              | `prs`: already exact, already live, no sync code and no backfill of facts. A dedicated collection measured no faster (the index hides the document size), and counters per repository, user and day hold about one pull request each.                                            |
+| D5  | Archived repository                       | drop its pull requests (today) / keep the closed ones                                       | Keep the closed ones, delete only the open ones: archiving a repository must not lower last quarter's totals. They then age out with the normal retention.                                                                                                                       |
+| D6  | Paid gate                                 | readable by everyone, live when paid / only for the accounts with the paid features enabled | Only for the accounts with the paid features enabled (decided by the user, 2026-12-10). The server refuses a not-enabled account and counts only the enabled ones when the scope spans several; the screen says which accounts are left out and how to enable them.              |
+| D7  | Bots (renovate)                           | always counted / excluded by default, with a switch                                         | Team and org views exclude them by default, a switch includes them: a bot would otherwise dominate the org chart.                                                                                                                                                                |
+| D8  | Members of a team over time               | current members for the whole range / membership at the time of each pull request           | Current members: membership history is not stored. Someone who left the team leaves its past totals too.                                                                                                                                                                         |
+| D9  | Looking at someone else's stats           | allowed to org members / self, team and org only                                            | Self, team and org only. Nothing stored prevents it later.                                                                                                                                                                                                                       |
+| D10 | Pre-aggregated weekly collection          | from the start / when measured                                                              | When measured (L6). With the stored week, a year of an org of 100 000 pull requests is grouped in about 100 ms locally. The rollup is derived from `prs` and can be added without changing the service or the screen.                                                            |
+| D11 | Pull requests a cycle time is measured on | merged ones, by merge date / each step by its own date                                      | Merged ones, by merge date: the three steps describe the same pull requests, and a past period no longer moves. One still waiting for its review only shows once merged.                                                                                                         |
+| D12 | Mean or median                            | mean / median / percentiles                                                                 | Median: one pull request left open for months does not hide the others. Computed in node, `$median` being mongo 7.0 and approximate.                                                                                                                                             |
+| D13 | Where the time starts                     | opening / ready for review                                                                  | `flowDates.readyAt`, the last time it left draft or was reopened. A step reached before it (reviewed as a draft) has no known delay: the pull request is left out of that step, not counted as 0. Same for a review after the merge.                                             |
+| D14 | What a review and an approval are         | any / by a person, counted                                                                  | First review: by a person other than the author, a bot answering within minutes. Approval: since when a counted approval stands with no changes requested, so one dismissed then given again counts from the second. An approval of the bot counts, as everywhere in reviewflow. |
+| D15 | Nights and weekends                       | elapsed time / working hours                                                                | Elapsed time: working hours need a timezone and a calendar per person, neither stored.                                                                                                                                                                                           |
 
 ## L1: `prs`: stored weeks, stats indexes, archive, retention
 
@@ -307,9 +314,33 @@ of history is wanted.
   it was counted from. That is also what lets the rollup keep 24 months.
 - Read instead of `prs` for the per-week views; per day stays on `prs`.
 
+## L7: Cycle time: to first review, approval and merge
+
+The dates it needed were not all stored: `flowDates.approvedAt` was declared
+and read, but nothing wrote it, and `reviewStartedAt` is the first review
+_request_ seen, not the first review.
+
+- [x] Bot: `flowDates.firstReviewedAt` (new) and `approvedAt`, computed by `toReviewDates` from GitHub's whole list of reviews at each review event, and when a pull request already reviewed is first stored.
+- [x] Bot: `readyAt` is no longer set on a draft reopened, nor by an event received after the closing.
+- [x] `readPrCycleTimes` in `core`, on a partial index of the merged pull requests (`prCycleTimesIndex`), without fetching a document.
+- [x] `queryPrCycleTimes` on `StatsService`: same params, authorization, paid gate and live updates as `queryPrStats`. A query of its own, only open while the view is shown.
+- [x] Webapp: a third view, `view=cycle`, one chart per step on its own axis.
+- [x] `backfillPrReviewDates` and its script; the loop over the repositories is shared with `backfillPrFacts` (`backfillRepositories.ts`).
+
+Done 2026-12-26, except the live check on the test repository. Outcome:
+
+- An approved open pull request now shows "approved" and its date in the rows of the webapp, of the Slack home and of the app, instead of its opening date: they already read `approvedAt`.
+- `firstReviewedAt` is added to the `flowDates` of the public api.
+- `bench-pr-stats.ts` on 100 000 pull requests of one org over 12 months, on a loaded machine: 500 ms to 1 s for the org, 3 to 5 times the counts, 50 ms for 3 repositories, 60 to 80 ms for a team of 10, 5 to 15 ms for one person. Pushing raw dates or returning rows measured the same. L6 would not help here: a median cannot be added up.
+
+## L8: Prod: review dates
+
+- [ ] Run `node scripts/backfill-pr-facts.ts` first (L5): a pull request without its opening date is not looked at.
+- [ ] Run `node scripts/backfill-pr-review-dates.ts` from `packages/reviewflow` as a dry run, then with `--write`. About one GraphQL request per 50 pull requests reviewed. Until then, the view only times the pull requests reviewed since the deploy.
+
 ## Out of scope, kept possible
 
 - Breakdown by repository or by person within a team or org: another `$group` in the same pipeline.
 - Closed-without-merge over time: already in the result, only the view is missing.
-- Time to merge: `flowDates.closedAt - flowDates.createdAt` on merged pull requests.
+- The pull requests waiting right now for their first review, and since when: `readyAt` without `firstReviewedAt` on open ones.
 - The app and the public api (`docs/api.md`): a `GET` over the same pipeline.

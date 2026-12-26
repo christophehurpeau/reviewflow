@@ -1,5 +1,6 @@
 import type {
   OrgSummary,
+  PrStatsDisplay,
   PrStatsFilters,
   UserSummary,
 } from "@reviewflow/modules";
@@ -11,6 +12,7 @@ import type { Meta, StoryObj } from "@storybook/react-native";
 import { fn } from "storybook/test";
 import { StatsScreen } from "./StatsScreen.tsx";
 import {
+  buildCycleTimes,
   buildPoints,
   daysOver90Days,
   failed,
@@ -72,8 +74,11 @@ const meta = {
       buildRepository(101, "reviewflow"),
       buildRepository(102, "web"),
     ]),
-    stats: loaded(buildPoints(weeksOver90Days)),
-    periods: weeksOver90Days,
+    stats: {
+      resource: loaded(buildPoints(weeksOver90Days)),
+      periods: weeksOver90Days,
+    },
+    cycleTimes: { resource: loading(), periods: undefined },
     onSelectAccountLogin: fn(),
     onFiltersChange: fn(),
     onDisplayChange: fn(),
@@ -84,17 +89,17 @@ export default meta;
 
 export const LoadingStory: StoryObj<typeof StatsScreen> = {
   name: "StatsScreen Loading",
-  args: { stats: loading(), periods: undefined },
+  args: { stats: { resource: loading(), periods: undefined } },
 };
 
 export const EmptyStory: StoryObj<typeof StatsScreen> = {
   name: "StatsScreen Empty",
-  args: { stats: loaded([]) },
+  args: { stats: { resource: loaded([]), periods: weeksOver90Days } },
 };
 
 export const ReadFailedStory: StoryObj<typeof StatsScreen> = {
   name: "StatsScreen Read failed",
-  args: { stats: failed(), periods: undefined },
+  args: { stats: { resource: failed(), periods: undefined } },
 };
 
 export const MeStory: StoryObj<typeof StatsScreen> = {
@@ -110,7 +115,10 @@ export const TeamStory: StoryObj<typeof StatsScreen> = {
   name: "StatsScreen A team",
   args: {
     filters: teamFilters,
-    stats: loaded(buildPoints(weeksOver90Days, 4)),
+    stats: {
+      resource: loaded(buildPoints(weeksOver90Days, 4)),
+      periods: weeksOver90Days,
+    },
   },
 };
 
@@ -118,7 +126,10 @@ export const EveryoneStory: StoryObj<typeof StatsScreen> = {
   name: "StatsScreen Everyone, bots included",
   args: {
     filters: { ...defaultPrStatsFilters, scope: "account", includeBots: true },
-    stats: loaded(buildPoints(weeksOver90Days, 12)),
+    stats: {
+      resource: loaded(buildPoints(weeksOver90Days, 12)),
+      periods: weeksOver90Days,
+    },
   },
 };
 
@@ -126,8 +137,10 @@ export const PerWeekStory: StoryObj<typeof StatsScreen> = {
   name: "StatsScreen Per week, 12 months",
   args: {
     filters: { ...teamFilters, range: "12m" },
-    stats: loaded(buildPoints(weeksOver12Months, 4)),
-    periods: weeksOver12Months,
+    stats: {
+      resource: loaded(buildPoints(weeksOver12Months, 4)),
+      periods: weeksOver12Months,
+    },
   },
 };
 
@@ -135,8 +148,10 @@ export const PerDayStory: StoryObj<typeof StatsScreen> = {
   name: "StatsScreen Per day",
   args: {
     filters: { ...teamFilters, granularity: "day" },
-    stats: loaded(buildPoints(daysOver90Days)),
-    periods: daysOver90Days,
+    stats: {
+      resource: loaded(buildPoints(daysOver90Days)),
+      periods: daysOver90Days,
+    },
   },
 };
 
@@ -146,8 +161,7 @@ export const NotEnabledStory: StoryObj<typeof StatsScreen> = {
     accountLogin: "ada",
     teams: loading(),
     repositories: loading(),
-    stats: loading(),
-    periods: undefined,
+    stats: { resource: loading(), periods: undefined },
   },
 };
 
@@ -156,7 +170,10 @@ export const OpenedStory: StoryObj<typeof StatsScreen> = {
   args: {
     filters: teamFilters,
     display: { view: "opened", outcomes: ["merged", "closed", "open"] },
-    stats: loaded(buildPoints(weeksOver90Days, 4)),
+    stats: {
+      resource: loaded(buildPoints(weeksOver90Days, 4)),
+      periods: weeksOver90Days,
+    },
   },
 };
 
@@ -165,7 +182,10 @@ export const OpenedOneOutcomeStory: StoryObj<typeof StatsScreen> = {
   args: {
     filters: teamFilters,
     display: { view: "opened", outcomes: ["open"] },
-    stats: loaded(buildPoints(weeksOver90Days, 4)),
+    stats: {
+      resource: loaded(buildPoints(weeksOver90Days, 4)),
+      periods: weeksOver90Days,
+    },
   },
 };
 
@@ -174,6 +194,32 @@ export const OpenedNoOutcomeStory: StoryObj<typeof StatsScreen> = {
   args: {
     filters: teamFilters,
     display: { view: "opened", outcomes: [] },
-    stats: loaded(buildPoints(weeksOver90Days, 4)),
+    stats: {
+      resource: loaded(buildPoints(weeksOver90Days, 4)),
+      periods: weeksOver90Days,
+    },
   },
+};
+
+const cycleDisplay: PrStatsDisplay = {
+  ...defaultPrStatsDisplay,
+  view: "cycle",
+};
+
+export const CycleTimeStory: StoryObj<typeof StatsScreen> = {
+  name: "StatsScreen Cycle time",
+  args: {
+    filters: teamFilters,
+    display: cycleDisplay,
+    stats: { resource: loading(), periods: undefined },
+    cycleTimes: {
+      resource: loaded(buildCycleTimes(weeksOver90Days)),
+      periods: weeksOver90Days,
+    },
+  },
+};
+
+export const CycleTimeLoadingStory: StoryObj<typeof StatsScreen> = {
+  name: "StatsScreen Cycle time, loading",
+  args: { filters: teamFilters, display: cycleDisplay },
 };

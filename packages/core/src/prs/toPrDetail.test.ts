@@ -68,6 +68,7 @@ describe("identity and branches", () => {
         openedAt: null,
         readyAt: null,
         reviewStartedAt: null,
+        firstReviewedAt: null,
         approvedAt: null,
         closedAt: null,
         lastPushedAt: null,

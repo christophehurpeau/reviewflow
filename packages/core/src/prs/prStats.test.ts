@@ -1,12 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { PrStatsPoint } from "@reviewflow/modules";
+import { explainPrStatsPipeline } from "../tests/explainPrStatsPipeline.ts";
 import type { TestMongoStores } from "../tests/testMongoStores.ts";
 import { createTestMongoStores } from "../tests/testMongoStores.ts";
-import type {
-  PrStatsPipeline,
-  PrStatsReadParams,
-  ResolvedPrStatsScope,
-} from "./prStats.ts";
 import {
   buildPrStatsPipelines,
   readPrStats,
@@ -14,6 +10,10 @@ import {
   toPrStatsPoints,
 } from "./prStats.ts";
 import { prStatsIndexes } from "./prStatsIndexes.ts";
+import type {
+  PrStatsReadParams,
+  ResolvedPrStatsScope,
+} from "./prStatsPipeline.ts";
 import type { PrFlowDates } from "./statsWeeks.ts";
 import { toFlowDatesSet } from "./statsWeeks.ts";
 
@@ -428,44 +428,6 @@ describe("readPrStats on a real mongod", () => {
   });
 
   describe("query plans", () => {
-    interface PlanSummary {
-      stages: string[];
-      docsExamined: number;
-    }
-
-    /** the winning plan only: mongo also reports the plans it rejected */
-    const collectStages = (value: unknown, stages: string[] = []): string[] => {
-      if (Array.isArray(value)) {
-        value.forEach((item) => collectStages(item, stages));
-      } else if (typeof value === "object" && value !== null) {
-        for (const [key, child] of Object.entries(value)) {
-          if (key === "rejectedPlans") continue;
-          if (key === "stage" && typeof child === "string") stages.push(child);
-          else collectStages(child, stages);
-        }
-      }
-      return stages;
-    };
-
-    /** at the root, or under `$cursor` when the `$group` is not pushed down */
-    const findDocsExamined = (explained: any): number =>
-      explained.executionStats?.totalDocsExamined ??
-      explained.stages?.[0]?.$cursor?.executionStats?.totalDocsExamined;
-
-    const explain = async ({
-      stages,
-      hint,
-    }: PrStatsPipeline): Promise<PlanSummary> => {
-      const explained = await stores.db
-        .collection("prs")
-        .aggregate(stages, hint ? { hint } : {})
-        .explain("executionStats");
-      return {
-        stages: collectStages(explained),
-        docsExamined: findDocsExamined(explained),
-      };
-    };
-
     const team: ResolvedPrStatsScope = {
       accountIds: [org],
       creatorIds: [alice, bob],
@@ -526,7 +488,10 @@ describe("readPrStats on a real mongod", () => {
       async ({ params, scope, pipelineName }) => {
         const pipelines = buildPrStatsPipelines(params, scope);
 
-        const { stages, docsExamined } = await explain(pipelines[pipelineName]);
+        const { stages, docsExamined } = await explainPrStatsPipeline(
+          stores,
+          pipelines[pipelineName],
+        );
 
         expect(stages).toContain("IXSCAN");
         expect(stages).not.toContain("COLLSCAN");
@@ -548,7 +513,10 @@ describe("readPrStats on a real mongod", () => {
       async ({ params, pipelineName }) => {
         const pipelines = buildPrStatsPipelines(params, me);
 
-        const { stages } = await explain(pipelines[pipelineName]);
+        const { stages } = await explainPrStatsPipeline(
+          stores,
+          pipelines[pipelineName],
+        );
 
         expect(stages).toContain("IXSCAN");
         expect(stages).not.toContain("COLLSCAN");

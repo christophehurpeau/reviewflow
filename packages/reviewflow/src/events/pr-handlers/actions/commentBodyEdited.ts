@@ -13,6 +13,7 @@ import { getFailedOrWaitingChecksAndStatuses } from "../utils/getFailedOrWaiting
 import { groupReviewsState } from "../utils/groupReviewsWithState.ts";
 import { editOpenedPR } from "./editOpenedPR.ts";
 import { disableGithubAutoMerge } from "./enableGithubAutoMerge.ts";
+import { storeReviewDates } from "./storeReviewDates.ts";
 import { tryToAutomerge } from "./tryToAutomerge.ts";
 import { updateBranch } from "./updateBranch.ts";
 import { syncAutoMergeCommitMessage } from "./updatePr.ts";
@@ -192,10 +193,15 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
 
     // update checks and reviews after labels update.
     if (shouldUpdateChecks && checksAndStatuses && reviewsState) {
+      const countedApproverIds = await readCountedApproverIds({
+        context,
+        repoContext,
+        reviewsState,
+      });
       reviewflowPrContext.reviewflowPr.reviews = groupReviewsState(
         reviewsState,
         reviewflowPrContext.reviewflowPr.reviews,
-        await readCountedApproverIds({ context, repoContext, reviewsState }),
+        countedApproverIds,
       );
       reviewflowPrContext.reviewflowPr.checksConclusion =
         checksAndStatuses.checksConclusionRecord;
@@ -209,6 +215,14 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
       });
 
       await Promise.all([
+        storeReviewDates({
+          appContext,
+          repoContext,
+          pullRequest,
+          reviewflowPr: reviewflowPrContext.reviewflowPr,
+          reviewsState,
+          countedApproverIds,
+        }),
         updateReviewStatus(
           pullRequest,
           context,

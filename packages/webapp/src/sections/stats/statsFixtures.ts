@@ -1,5 +1,12 @@
-import type { PrStatsPoint, PrStatsSeriesPoint } from "@reviewflow/modules";
+import type {
+  PrCycleTimes,
+  PrCycleTimesPoint,
+  PrStatsPoint,
+  PrStatsSeriesPoint,
+} from "@reviewflow/modules";
 import {
+  listPrStatsPeriodStarts,
+  prCycleSteps,
   toNextPrStatsPeriodStart,
   toPrStatsPeriodStart,
   toPrStatsSeries,
@@ -71,6 +78,28 @@ export const buildMergedSeries = (
     outcomes: ["merged"],
     ...periods,
   });
+
+const hourMs = 60 * 60 * 1000;
+
+/** what a step takes against the first review */
+const stepScales = { firstReview: 1, approval: 4, merge: 9 };
+
+/** a delay per period following a fixed wave, but for one period in 7 where nothing merged */
+export const buildCycleTimes = (
+  periods: PrStatsPeriods,
+  scale = 1,
+): PrCycleTimes[] =>
+  prCycleSteps.map((step) => ({
+    step,
+    overall: { medianMs: 3.5 * hourMs * stepScales[step] * scale, count: 93 },
+    points: listPrStatsPeriodStarts(periods).flatMap(
+      (start, index): PrCycleTimesPoint[] => {
+        if (index % 7 === 4) return [];
+        const hours = (((index * 5) % 9) + 1) * stepScales[step] * scale;
+        return [{ start, medianMs: hours * hourMs, count: (index % 6) + 1 }];
+      },
+    ),
+  }));
 
 type WithoutQuery<Resource> = Resource extends unknown
   ? Omit<Resource, "query" | "queryInfo">

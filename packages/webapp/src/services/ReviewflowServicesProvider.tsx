@@ -71,7 +71,7 @@ const createPrsServiceClient = createResourceClientService<PrsService>("prs", {
 
 const createStatsServiceClient = createResourceClientService<StatsService>(
   "stats",
-  { queries: { queryPrStats: null }, operations: {} },
+  { queries: { queryPrStats: null, queryPrCycleTimes: null }, operations: {} },
 );
 
 const createPersonalTokensServiceClient =

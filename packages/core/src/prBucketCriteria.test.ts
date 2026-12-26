@@ -401,6 +401,7 @@ describe("buildPrBucketQuery", () => {
       "flowDates.openedAt",
       "flowDates.readyAt",
       "flowDates.reviewStartedAt",
+      "flowDates.firstReviewedAt",
       "flowDates.approvedAt",
       "flowDates.closedAt",
     ]);

@@ -84,6 +84,11 @@ export const PreviewStory: StoryObj<typeof StatsFilters> = {
           ...defaultPrStatsDisplay,
           view: "opened",
         });
+        await userEvent.click(canvas.getByRole("tab", { name: "Cycle time" }));
+        await expect(args.onDisplayChange).toHaveBeenLastCalledWith({
+          ...defaultPrStatsDisplay,
+          view: "cycle",
+        });
         await expect(args.onFiltersChange).toHaveBeenCalledTimes(1);
       },
     );
@@ -170,6 +175,12 @@ export const VariantsStory: StoryObj<typeof StatsFilters> = {
       </Story.Section>
       <Story.Section title="opened view, no outcome">
         <StatsFilters {...args} display={{ view: "opened", outcomes: [] }} />
+      </Story.Section>
+      <Story.Section title="cycle time view: no outcome to choose">
+        <StatsFilters
+          {...args}
+          display={{ ...defaultPrStatsDisplay, view: "cycle" }}
+        />
       </Story.Section>
       <Story.Section title="teams and repositories not read yet">
         <StatsFilters {...args} teams={[]} repositories={[]} />

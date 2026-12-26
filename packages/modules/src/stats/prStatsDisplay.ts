@@ -1,17 +1,31 @@
 import type { PrOutcome } from "./StatsService.ts";
 import { prOutcomes } from "./toPrStatsSeries.ts";
-import type { PrStatsView } from "./toPrStatsSeries.ts";
+import type { PrStatsCountView } from "./toPrStatsSeries.ts";
 import type { UrlParam } from "./urlParams.ts";
 import { allUrlValuesOf, firstUrlValueOf } from "./urlParams.ts";
 
+/** `cycle`: how long the pull requests merged took, by merge date */
+export type PrStatsView = PrStatsCountView | "cycle";
+
+const prStatsViews: readonly PrStatsView[] = ["merged", "opened", "cycle"];
+
+/** `merged`, the default, for a view no longer understood */
+export const parsePrStatsView = (value: string | undefined): PrStatsView =>
+  prStatsViews.find((view) => view === value) ?? "merged";
+
 /**
- * What the stats screen shows of the points it read, kept in its url: a
- * change opens no query.
+ * What the stats screen shows, kept in its url. The `merged` and `opened`
+ * views show the same points: switching between them opens no query.
  */
 export interface PrStatsDisplay {
   view: PrStatsView;
   /** counted in the `opened` view, in the order of `prOutcomes`; none is a choice */
   outcomes: PrOutcome[];
+}
+
+/** a display counting pull requests, the `cycle` view timing them instead */
+export interface PrStatsCountDisplay extends PrStatsDisplay {
+  view: PrStatsCountView;
 }
 
 export const defaultPrStatsDisplay: PrStatsDisplay = {
@@ -40,7 +54,7 @@ export const parsePrStatsDisplay = (
   const asksForNone = outcomes.length === 0 && asked.includes(noOutcomeParam);
 
   return {
-    view: firstUrlValueOf(params.view) === "opened" ? "opened" : "merged",
+    view: parsePrStatsView(firstUrlValueOf(params.view)),
     outcomes:
       outcomes.length > 0 || asksForNone
         ? outcomes
@@ -60,8 +74,8 @@ const toOutcomeParam = (
 /**
  * The display written as url parameters. A default is `undefined` rather than
  * left out: `setParams` merges into the url, so a parameter no longer set has
- * to be unset. The outcomes stay in the url in the `merged` view, which does
- * not use them: they are there again on coming back to the `opened` one.
+ * to be unset. The outcomes stay in the url in the other views, which do not
+ * use them: they are there again on coming back to the `opened` one.
  */
 export const toPrStatsDisplayParams = ({
   view,
@@ -70,7 +84,7 @@ export const toPrStatsDisplayParams = ({
   keyof PrStatsDisplayParams,
   string[] | string | undefined
 > => ({
-  view: view === "opened" ? view : undefined,
+  view: view === defaultPrStatsDisplay.view ? undefined : view,
   outcome: toOutcomeParam(outcomes),
 });
 
@@ -80,7 +94,7 @@ const mergedOnly: readonly PrOutcome[] = ["merged"];
 export const getPrStatsShownOutcomes = ({
   view,
   outcomes,
-}: PrStatsDisplay): readonly PrOutcome[] =>
+}: PrStatsCountDisplay): readonly PrOutcome[] =>
   view === "merged" ? mergedOnly : outcomes;
 
 const outcomePhrases: Record<PrOutcome, string> = {
@@ -90,7 +104,9 @@ const outcomePhrases: Record<PrOutcome, string> = {
 };
 
 /** what the total of the display counts, after it: "pull requests opened, merged or still open" */
-export const formatPrStatsTotalLabel = (display: PrStatsDisplay): string => {
+export const formatPrStatsTotalLabel = (
+  display: PrStatsCountDisplay,
+): string => {
   if (display.view === "merged") return "pull requests merged";
 
   const outcomes = getPrStatsShownOutcomes(display);

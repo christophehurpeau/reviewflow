@@ -3,6 +3,7 @@ import type { EventsWithRepository } from "../../../context/repoContext";
 import type { PullRequestWithDecentData } from "../../../events/pr-handlers/utils/PullRequestData";
 import type { ProbotEvent } from "../../../events/probot-types";
 import { ExcludesFalsy } from "../../Excludes.ts";
+import type { SubmittedReview } from "./reviewDates.ts";
 
 type ReviewState =
   | "APPROVED"
@@ -28,6 +29,8 @@ export interface ReviewsState {
   reviewersWithState: ReviewerWithState[];
   requestedReviewers: AccountInfo[];
   requestedTeam: TeamInfo[];
+  /** every review, the author's own included, oldest first */
+  submittedReviews: SubmittedReview[];
 }
 
 export const getReviewsState = async <EventName extends EventsWithRepository>(
@@ -36,6 +39,7 @@ export const getReviewsState = async <EventName extends EventsWithRepository>(
 ): Promise<ReviewsState> => {
   /** keyed on everyone who reviewed or was asked to, in that order */
   const reviewersById = new Map<number, ReviewerWithState>();
+  const submittedReviews: SubmittedReview[] = [];
 
   // in chronological order
   await context.octokit.paginate(
@@ -63,7 +67,17 @@ export const getReviewsState = async <EventName extends EventsWithRepository>(
         reviewer.review ??= { endedAt: undefined };
         const state = review.state.toUpperCase();
         if (review.submitted_at) {
-          reviewer.review.submittedAt = new Date(review.submitted_at);
+          const submittedAt = new Date(review.submitted_at);
+          reviewer.review.submittedAt = submittedAt;
+          submittedReviews.push({
+            reviewer: {
+              id: userId,
+              login: reviewer.login,
+              type: reviewer.type,
+            },
+            state,
+            submittedAt,
+          });
         }
         if (state !== "COMMENTED") {
           reviewer.state = state as ReviewState;
@@ -106,5 +120,6 @@ export const getReviewsState = async <EventName extends EventsWithRepository>(
       id: team.id,
       name: team.name,
     })),
+    submittedReviews,
   };
 };

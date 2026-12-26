@@ -80,7 +80,7 @@ interface ReadCountedApproverIdsOptions<
 > {
   context: ProbotEvent<EventName>;
   repoContext: RepoContext;
-  reviewsState: ReviewsState;
+  reviewsState: Omit<ReviewsState, "submittedReviews">;
 }
 
 export const readCountedApproverIds = async <

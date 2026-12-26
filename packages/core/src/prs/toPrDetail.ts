@@ -165,6 +165,7 @@ export const createToPrDetail = (
         openedAt: toIso(pr.flowDates?.openedAt),
         readyAt: toIso(pr.flowDates?.readyAt),
         reviewStartedAt: toIso(pr.flowDates?.reviewStartedAt),
+        firstReviewedAt: toIso(pr.flowDates?.firstReviewedAt),
         approvedAt: toIso(pr.flowDates?.approvedAt),
         closedAt: toIso(pr.flowDates?.closedAt),
         lastPushedAt: toIso(pr.flowDates?.lastPushedAt),

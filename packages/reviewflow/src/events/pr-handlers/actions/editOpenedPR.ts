@@ -331,7 +331,11 @@ export const editOpenedPR = async <EventName extends EventsWithRepository>({
         toClosedAtSet(new Date(pullRequest.closed_at)),
       );
     }
-    if (pullRequest.draft === false && !flowDates.readyAt) {
+    if (
+      pullRequest.draft === false &&
+      !pullRequest.closed_at &&
+      !flowDates.readyAt
+    ) {
       partialUpdateReviewflowPr["flowDates.readyAt"] = new Date();
     }
     if (

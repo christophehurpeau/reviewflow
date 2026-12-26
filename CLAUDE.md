@@ -114,6 +114,9 @@ editing the pull request is the way to trigger that by hand. For example:
   Who pushed it is then unknown, so on a fork the automerge request ends as
   after a push without write access. A pull request with no `headSha` yet
   (met first by `edited`) has its head recorded there, without that ending.
+- review dates: `flowDates.firstReviewedAt` and `approvedAt` are computed whole
+  from GitHub's list of reviews (`toReviewDates`) at each review event, never
+  from the one received.
 - repositories given to an installation (`installation.created`,
   `installation_repositories.added`, `repository.created`) are imported with
   their open pull requests by `repository-import`: jobs stored in

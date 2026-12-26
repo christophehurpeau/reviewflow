@@ -19,7 +19,11 @@ import type { RepositorySettings } from "./models/RepositorySettings.ts";
 import type { ReviewersGroupedByState } from "./models/ReviewersGroupedByState.ts";
 import type { ReviewflowStatus } from "./models/ReviewflowStatus.ts";
 import type { SlackMessage } from "./models/SlackMessage.ts";
-import { prStatsIndexes } from "./prs/prStatsIndexes.ts";
+import {
+  mergedPrsFilter,
+  prCycleTimesIndex,
+  prStatsIndexes,
+} from "./prs/prStatsIndexes.ts";
 
 // export interface PrEventsModel extends MongoModel {
 //   owner: string;
@@ -306,8 +310,13 @@ export interface ReviewflowPr extends MongoBaseModel {
   flowDates?: {
     createdAt: Date;
     openedAt: Date;
+    /** last time it left draft, or was reopened */
     readyAt?: Date;
+    /** first review request reviewflow saw, not the first review */
     reviewStartedAt?: Date;
+    /** submission of the first review by a person other than the author */
+    firstReviewedAt?: Date;
+    /** since when its reviews approve it; absent while they do not */
     approvedAt?: Date;
     closedAt?: Date;
     /** time reviewflow received the event; absent = unknown */
@@ -638,6 +647,9 @@ export default function init(): InitializedMongoStores {
     });
     await coll.createIndex(prStatsIndexes.ended);
     await coll.createIndex(prStatsIndexes.opened);
+    await coll.createIndex(prCycleTimesIndex, {
+      partialFilterExpression: mergedPrsFilter,
+    });
     // remove with no activity
     await coll.deleteMany({
       updated: { $lt: new Date(Date.now() - prsRetentionDays * dayMs) },

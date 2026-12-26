@@ -60,6 +60,7 @@ describe("flow dates and stats weeks written by the handlers", (): void => {
   let probot: Probot;
   /** what github answers for the pull request, whatever webhook was missed */
   let pullRequestOnGithub: object;
+  let reviewsOnGithub: object[];
 
   const receive = (name: string, payload: unknown): Promise<void> =>
     probot.receive({ id: "1", name, payload } as any);
@@ -117,6 +118,7 @@ describe("flow dates and stats weeks written by the handlers", (): void => {
   beforeEach(async () => {
     nock.cleanAll();
     pullRequestOnGithub = closedPullRequest(true);
+    reviewsOnGithub = [];
     await stores.prs.deleteMany({});
     probot = await initializeProbotApp({
       prs: Object.fromEntries(
@@ -143,8 +145,12 @@ describe("flow dates and stats weeks written by the handlers", (): void => {
       .reply(200, () => pullRequestOnGithub)
       .get(/\/pulls\/30\/commits/)
       .reply(200, [])
-      .get(/\/(reviews|requested_reviewers)/)
-      .reply(200, []);
+      .get(/\/requested_reviewers/)
+      .reply(200, [])
+      .get(/\/reviews/)
+      .reply(200, () => reviewsOnGithub)
+      .get(/\/collaborators\/[^/]+\/permission$/)
+      .reply(200, { permission: "write" });
     nock("https://api.github.com")
       .persist()
       .patch(/.*/)
@@ -292,6 +298,159 @@ describe("flow dates and stats weeks written by the handlers", (): void => {
       expect(pr.flowDates).not.toHaveProperty("closedAt");
       expect(pr).not.toHaveProperty("statsEndedWeek");
       expectWeeksToAgreeWithDates(pr);
+    });
+  });
+
+  describe("reviewed", () => {
+    const reviewer = { id: 42, login: "reviewer", type: "User" };
+    const commentedAt = "2019-10-07T09:00:00Z";
+    const approvedAt = "2019-10-08T09:00:00Z";
+    const changesRequestedAt = "2019-10-09T09:00:00Z";
+
+    const reviewOf = (state: string, submittedAt: string): object => ({
+      id: 5,
+      user: reviewer,
+      state,
+      body: null,
+      author_association: "MEMBER",
+      commit_id: pullRequestOpened.payload.pull_request.head.sha,
+      submitted_at: submittedAt,
+      html_url: "https://github.com/reviewflow/reviewflow-test/pull/30",
+    });
+
+    /** github answers with every review so far, this one included */
+    const receiveReview = async (
+      state: string,
+      submittedAt: string,
+    ): Promise<void> => {
+      const review = reviewOf(state, submittedAt);
+      reviewsOnGithub = [...reviewsOnGithub, review];
+      await receive("pull_request_review", {
+        ...pullRequestOpened.payload,
+        action: "submitted",
+        sender: reviewer,
+        review: { ...review, state: state.toLowerCase() },
+      });
+    };
+
+    beforeEach(() => {
+      pullRequestOnGithub = pullRequestOpened.payload.pull_request;
+    });
+
+    test("the first review stays, the approval is dated apart", async () => {
+      await receiveOpened();
+
+      await receiveReview("COMMENTED", commentedAt);
+      const commented = await readPr();
+      await receiveReview("APPROVED", approvedAt);
+      const approved = await readPr();
+
+      expect(commented.flowDates).toMatchObject({
+        createdAt,
+        firstReviewedAt: new Date(commentedAt),
+      });
+      expect(commented.flowDates?.approvedAt).toBeFalsy();
+      expect(approved.flowDates).toMatchObject({
+        createdAt,
+        firstReviewedAt: new Date(commentedAt),
+        approvedAt: new Date(approvedAt),
+      });
+    });
+
+    test("changes requested end the approval", async () => {
+      await receiveOpened();
+      await receiveReview("APPROVED", approvedAt);
+
+      await receiveReview("CHANGES_REQUESTED", changesRequestedAt);
+
+      const pr = await readPr();
+      expect(pr.flowDates).toMatchObject({
+        firstReviewedAt: new Date(approvedAt),
+      });
+      expect(pr.flowDates).not.toHaveProperty("approvedAt");
+    });
+
+    test("a review whose webhook was missed is dated with the next one", async () => {
+      await receiveOpened();
+      reviewsOnGithub = [reviewOf("COMMENTED", commentedAt)];
+
+      await receiveReview("APPROVED", approvedAt);
+
+      const pr = await readPr();
+      expect(pr.flowDates).toMatchObject({
+        firstReviewedAt: new Date(commentedAt),
+        approvedAt: new Date(approvedAt),
+      });
+    });
+
+    test("a pull request first seen once reviewed has its review dates", async () => {
+      reviewsOnGithub = [
+        reviewOf("COMMENTED", commentedAt),
+        reviewOf("APPROVED", approvedAt),
+      ];
+
+      await receive("pull_request", {
+        ...pullRequestOpened.payload,
+        action: "edited",
+        changes: {},
+      });
+
+      const pr = await readPr();
+      expect(pr.flowDates).toMatchObject({
+        createdAt,
+        firstReviewedAt: new Date(commentedAt),
+        approvedAt: new Date(approvedAt),
+      });
+      expectWeeksToAgreeWithDates(pr);
+    });
+
+    test("a document without flow dates is not given a partial one", async () => {
+      await insertPrWithoutFlowDates();
+
+      await receiveReview("APPROVED", approvedAt);
+
+      const pr = await readPr();
+      expect(pr).not.toHaveProperty("flowDates");
+      expect(pr.reviews.approved).toMatchObject([{ id: reviewer.id }]);
+    });
+  });
+
+  describe("the ready date", () => {
+    test("reopened as a draft: not ready yet", async () => {
+      await receive("pull_request", {
+        ...pullRequestOpened.payload,
+        pull_request: {
+          ...pullRequestOpened.payload.pull_request,
+          draft: true,
+        },
+      });
+
+      await receive("pull_request", {
+        ...pullRequestReopened.payload,
+        pull_request: {
+          ...pullRequestReopened.payload.pull_request,
+          draft: true,
+        },
+      });
+
+      const pr = await readPr();
+      expect(pr.flowDates?.readyAt).toBeFalsy();
+    });
+
+    test("edited once merged: left unknown rather than set after the merge", async () => {
+      await insertPrWithoutFlowDates();
+      await receiveClosed(true);
+
+      await receive("pull_request", {
+        ...pullRequestClosed.payload,
+        action: "edited",
+        changes: {},
+        pull_request: closedPullRequest(true),
+      });
+
+      const pr = await readPr();
+      expect(pr.flowDates).toMatchObject({ closedAt });
+      expect(pr.flowDates?.readyAt).toBeFalsy();
     });
   });
 

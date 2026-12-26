@@ -5,7 +5,11 @@ import type {
   OrgTeam,
   ReviewflowPr,
 } from "@reviewflow/core";
-import type { PrStatsPoint, QueryPrStatsParams } from "@reviewflow/modules";
+import type {
+  PrCycleTimes,
+  PrStatsPoint,
+  QueryPrStatsParams,
+} from "@reviewflow/modules";
 import type { QuerySubscription, SubscribeCallback } from "liwi-store";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import { withLiveUpdatesGate } from "./liveUpdatesGate.ts";
@@ -21,6 +25,7 @@ import {
 type OrgMembersListener = Parameters<MongoStores["orgMembers"]["subscribe"]>[0];
 type PrsListener = Parameters<MongoStores["prs"]["subscribe"]>[0];
 type ReadStats = NonNullable<StatsServiceDependencies["readStats"]>;
+type ReadCycleTimes = NonNullable<StatsServiceDependencies["readCycleTimes"]>;
 
 const org = 1;
 const otherOrg = 2;
@@ -69,6 +74,12 @@ const point = (start: string, merged: number): PrStatsPoint => ({
   opened: { merged: 0, closed: 0, open: 0 },
 });
 
+const mergedIn = (medianMs: number): PrCycleTimes => ({
+  step: "merge",
+  overall: { medianMs, count: 1 },
+  points: [{ start: "2026-12-07", medianMs, count: 1 }],
+});
+
 const mine: QueryPrStatsParams = {
   accountId: org,
   scope: "me",
@@ -90,6 +101,8 @@ interface HarnessData {
   paidAccountIds: Set<number>;
   /** what the pipelines would count */
   points: PrStatsPoint[];
+  /** what the cycle times pipeline would measure */
+  cycleTimes: PrCycleTimes[];
 }
 
 interface Harness {
@@ -100,6 +113,7 @@ interface Harness {
   user: AuthenticatedWsUser;
   service: ReturnType<typeof createStatsService>;
   readStats: ReturnType<typeof vi.fn<ReadStats>>;
+  readCycleTimes: ReturnType<typeof vi.fn<ReadCycleTimes>>;
   /** the scope and params of the last read */
   lastRead: () => Parameters<ReadStats>[0];
   emitPrs: PrsListener;
@@ -156,6 +170,7 @@ const createHarness = (): Harness => {
     teams: [orgTeam(backend, org), orgTeam(strangersTeam, strangersOrg)],
     paidAccountIds: new Set([me, org, otherOrg]),
     points: [point("2026-12-07", 1)],
+    cycleTimes: [mergedIn(3000)],
   };
   const paidWatchers = new Set<{
     getAccountIds: () => readonly number[];
@@ -172,6 +187,9 @@ const createHarness = (): Harness => {
   };
   const readStats = vi.fn<ReadStats>(() =>
     Promise.resolve(structuredClone(data.points)),
+  );
+  const readCycleTimes = vi.fn<ReadCycleTimes>(() =>
+    Promise.resolve(structuredClone(data.cycleTimes)),
   );
 
   const mongoStores: any = {
@@ -214,6 +232,7 @@ const createHarness = (): Harness => {
       scopes: createMembershipScopes(mongoStores.orgMembers),
       paid,
       readStats,
+      readCycleTimes,
       now: () => now,
       settleMs,
       minIntervalMs,
@@ -235,6 +254,7 @@ const createHarness = (): Harness => {
     user,
     service,
     readStats,
+    readCycleTimes,
     lastRead: () => readStats.mock.lastCall![0],
     emitPrs: (action) => {
       prsListeners.forEach((listener) => listener(action));
@@ -864,5 +884,98 @@ describe("queryPrStats", () => {
       expect(harness.prsListenerCount()).toBe(0);
       expect(harness.readStats).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe("queryPrCycleTimes", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("times the scope the user was proved to read, and counts nothing", async () => {
+    const harness = createHarness();
+
+    const query = await harness.service.queries.queryPrCycleTimes(
+      ofBackend,
+      harness.user,
+    );
+
+    expect(await query.fetch(({ result }) => result)).toEqual([mergedIn(3000)]);
+    expect(harness.readCycleTimes.mock.lastCall![0]).toMatchObject({
+      scope: { accountIds: [org], creatorIds: [me, teammate] },
+      params: {
+        granularity: "week",
+        from: new Date("2026-10-01T00:00:00Z"),
+        includeBots: false,
+      },
+    });
+    expect(harness.readStats).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "an org the user does not belong to",
+      { ...everyone, accountId: strangersOrg },
+      "FORBIDDEN",
+    ],
+    [
+      "a team of another org",
+      { ...ofBackend, teamId: strangersTeam },
+      "NOT_FOUND",
+    ],
+    [
+      "params it does not understand",
+      { ...everyone, from: "last year" },
+      "BAD_REQUEST",
+    ],
+  ])("refuses %s", async (name, params, code) => {
+    const harness = createHarness();
+
+    await expect(
+      harness.service.queries.queryPrCycleTimes(params, harness.user),
+    ).rejects.toMatchObject({ code });
+    expect(harness.readCycleTimes).not.toHaveBeenCalled();
+  });
+
+  it("refuses an account without the paid features", async () => {
+    const harness = createHarness();
+    harness.setPaidEnabled(org, false);
+
+    await expect(
+      harness.service.queries.queryPrCycleTimes(everyone, harness.user),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("sends the steps again when a pull request of the account changes them", async () => {
+    const harness = createHarness();
+    const received: Parameters<SubscribeCallback<any, PrCycleTimes[]>>[] = [];
+    const query = await harness.service.queries.queryPrCycleTimes(
+      everyone,
+      harness.user,
+    );
+    await query.fetchAndSubscribe((...args) => received.push(args));
+    harness.data.cycleTimes = [mergedIn(5000)];
+
+    harness.emitPrs({ type: "changed", keys: ["a"], next: [prOf(org, "a")] });
+    await vi.advanceTimersByTimeAsync(settleMs);
+
+    expect(received.map(([, [change]]) => change)).toEqual([
+      {
+        type: "initial",
+        initial: [mergedIn(3000)],
+        meta: { total: 1 },
+        queryInfo: { keyPath: "step" },
+      },
+      {
+        type: "initial",
+        initial: [mergedIn(5000)],
+        meta: { total: 1 },
+        queryInfo: { keyPath: "step" },
+      },
+    ]);
   });
 });

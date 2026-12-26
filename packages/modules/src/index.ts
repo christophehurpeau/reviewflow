@@ -30,6 +30,8 @@ export * from "./prs/selectPrOwners.ts";
 export type * from "./repositories/RepositoriesService.ts";
 export * from "./repositories/RepositoryLabels.ts";
 export type * from "./stats/StatsService.ts";
+export * from "./stats/formatPrDelay.ts";
+export * from "./stats/prCycleTimes.ts";
 export * from "./stats/prStatsChart.ts";
 export * from "./stats/prStatsDisplay.ts";
 export * from "./stats/prStatsFilters.ts";

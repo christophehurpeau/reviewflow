@@ -21,12 +21,16 @@ import { argv, env } from "node:process";
 // eslint-disable-next-line import-x/no-extraneous-dependencies -- the root devDependency the tests start their mongod with
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoInit from "../src/mongo.ts";
+import {
+  buildPrCycleTimesPipeline,
+  readPrCycleTimes,
+} from "../src/prs/prCycleTimes.ts";
+import { buildPrStatsPipelines, readPrStats } from "../src/prs/prStats.ts";
 import type {
   PrStatsPipeline,
   PrStatsReadParams,
   ResolvedPrStatsScope,
-} from "../src/prs/prStats.ts";
-import { buildPrStatsPipelines, readPrStats } from "../src/prs/prStats.ts";
+} from "../src/prs/prStatsPipeline.ts";
 import { getRawPrsCollection } from "../src/prs/prsCollection.ts";
 import { toFlowDatesSet } from "../src/prs/statsWeeks.ts";
 
@@ -73,6 +77,9 @@ const createPr = (
   const closedAt = isClosed
     ? new Date(Math.min(now, createdAt.getTime() + random() * 5 * dayMs))
     : undefined;
+  const elapsedMs = (closedAt?.getTime() ?? now) - createdAt.getTime();
+  const reviewedAt = new Date(createdAt.getTime() + elapsedMs * 0.3);
+  const approvedAt = new Date(createdAt.getTime() + elapsedMs * 0.8);
   const userIndex = pick(account.users);
   const repoId = toRepoId(account, pick(account.repos));
 
@@ -98,6 +105,9 @@ const createPr = (
     ...toFlowDatesSet({
       createdAt,
       openedAt: createdAt,
+      readyAt: createdAt,
+      firstReviewedAt: reviewedAt,
+      approvedAt,
       ...(closedAt ? { closedAt } : {}),
     }),
     // stands for reviews, statuses, labels, threads: random so it does not compress away
@@ -224,9 +234,11 @@ const aggregate = ({ stages, hint }: PrStatsPipeline) =>
 const results = [];
 for (const { name, params, scope } of cases) {
   const pipelines = buildPrStatsPipelines(params, scope);
-  const [ended, opened] = await Promise.all(
-    [pipelines.ended, pipelines.opened].map(async (pipeline) =>
-      findExecutionStats(await aggregate(pipeline).explain("executionStats")),
+  const cycleTimesPipeline = buildPrCycleTimesPipeline(params, scope);
+  const [ended, opened, cycle] = await Promise.all(
+    [pipelines.ended, pipelines.opened, cycleTimesPipeline].map(
+      async (pipeline) =>
+        findExecutionStats(await aggregate(pipeline).explain("executionStats")),
     ),
   );
 
@@ -237,10 +249,14 @@ for (const { name, params, scope } of cases) {
     "both ms": await timeMs(() =>
       readPrStats({ mongoStores: stores, params, scope }),
     ),
+    "cycle ms": await timeMs(() =>
+      readPrCycleTimes({ mongoStores: stores, params, scope }),
+    ),
     "ended keys": ended.totalKeysExamined,
     "ended docs": ended.totalDocsExamined,
     "opened keys": opened.totalKeysExamined,
     "opened docs": opened.totalDocsExamined,
+    "cycle docs": cycle.totalDocsExamined,
   });
 }
 console.table(results);

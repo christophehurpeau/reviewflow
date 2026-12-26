@@ -73,7 +73,7 @@ const createReviewerRequest = (
  * is about.
  */
 export function groupReviewsState(
-  reviewsState: ReviewsState,
+  reviewsState: Omit<ReviewsState, "submittedReviews">,
   previous: ReviewersGroupedByState | undefined,
   countedApproverIds: ReadonlySet<number>,
   requestedNow?: ReceivedReviewRequest,

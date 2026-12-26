@@ -9,6 +9,7 @@ import type { EventsWithPullRequest } from "../utils/createPullRequestHandler.ts
 import { fetchPr } from "../utils/fetchPr.ts";
 import type { ReceivedReviewRequest } from "../utils/groupReviewsWithState.ts";
 import { groupReviewsState } from "../utils/groupReviewsWithState.ts";
+import { storeReviewDates } from "./storeReviewDates.ts";
 import { syncAutoApprovalReviewRequests } from "./syncAutoApprovalReviewRequests.ts";
 import { tryToAutomerge } from "./tryToAutomerge.ts";
 import { updateCommentBodyProgressFromStepsState } from "./updateCommentBodyProgressFromStepsState.ts";
@@ -34,11 +35,16 @@ export async function updateAfterReviewChange<
   reviewsState: ReviewsState,
   requestedNow?: ReceivedReviewRequest,
 ): Promise<UpdateAfterReviewChangeResult> {
+  const countedApproverIds = await readCountedApproverIds({
+    context,
+    repoContext,
+    reviewsState,
+  });
   // calcStepsState reads the reviews from the context
   reviewflowPrContext.reviewflowPr.reviews = groupReviewsState(
     reviewsState,
     reviewflowPrContext.reviewflowPr.reviews,
-    await readCountedApproverIds({ context, repoContext, reviewsState }),
+    countedApproverIds,
     requestedNow,
   );
 
@@ -60,6 +66,14 @@ export async function updateAfterReviewChange<
 
   await Promise.all([
     updateReviewflowPrPromise,
+    storeReviewDates({
+      appContext,
+      repoContext,
+      pullRequest,
+      reviewflowPr: reviewflowPrContext.reviewflowPr,
+      reviewsState,
+      countedApproverIds,
+    }),
     // on a bot pull request, the approvers are credited in the commit
     syncAutoMergeCommitMessage({
       appContext,

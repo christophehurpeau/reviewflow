@@ -175,6 +175,32 @@ describe("getReviewsState reviewed", () => {
   });
 });
 
+describe("getReviewsState submittedReviews", () => {
+  it("keeps every review of a reviewer, oldest first, asked again or not", async () => {
+    const state = await getReviewsState(
+      buildContext([
+        review(42, "chris", "commented", "2026-03-01T09:00:00Z"),
+        review(42, "chris", "APPROVED", "2026-03-01T11:00:00Z"),
+      ]),
+      pullRequest([{ id: 42, login: "chris" }]),
+    );
+
+    const reviewer = { id: 42, login: "chris", type: undefined };
+    expect(state.submittedReviews).toEqual([
+      {
+        reviewer,
+        state: "COMMENTED",
+        submittedAt: new Date("2026-03-01T09:00:00Z"),
+      },
+      {
+        reviewer,
+        state: "APPROVED",
+        submittedAt: new Date("2026-03-01T11:00:00Z"),
+      },
+    ]);
+  });
+});
+
 describe("getReviewsState avatars", () => {
   it("keeps GitHub's avatar of a reviewer and of a requested reviewer", async () => {
     const state = await getReviewsState(

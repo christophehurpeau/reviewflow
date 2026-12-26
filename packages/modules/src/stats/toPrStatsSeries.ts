@@ -1,18 +1,11 @@
-import type {
-  PrOutcome,
-  PrStatsGranularity,
-  PrStatsPoint,
-} from "./StatsService.ts";
-import {
-  toNextPrStatsPeriodStart,
-  toPrStatsPeriodStart,
-  toUtcDayString,
-} from "./utcPeriods.ts";
+import type { PrOutcome, PrStatsPoint } from "./StatsService.ts";
+import type { PrStatsPeriodsRange } from "./utcPeriods.ts";
+import { listPrStatsPeriodStarts } from "./utcPeriods.ts";
 
 export const prOutcomes: readonly PrOutcome[] = ["merged", "closed", "open"];
 
 /** `merged`: by merge date. `opened`: by opening date, split by outcome. */
-export type PrStatsView = "merged" | "opened";
+export type PrStatsCountView = "merged" | "opened";
 
 export interface PrStatsSeriesPoint {
   /** `YYYY-MM-DD`, UTC: the Monday of the week, or the day */
@@ -22,20 +15,15 @@ export interface PrStatsSeriesPoint {
   outcomes: Record<PrOutcome, number>;
 }
 
-export interface ToPrStatsSeriesOptions {
-  view: PrStatsView;
+export interface ToPrStatsSeriesOptions extends PrStatsPeriodsRange {
+  view: PrStatsCountView;
   /** shown in the `opened` view; the `merged` view only ever has `merged` */
   outcomes: readonly PrOutcome[];
-  granularity: PrStatsGranularity;
-  /** the period holding `from` is the first of the series */
-  from: Date;
-  /** the period holding `to` is the last */
-  to: Date;
 }
 
 const selectOutcomes = (
   point: PrStatsPoint | undefined,
-  view: PrStatsView,
+  view: PrStatsCountView,
   shownOutcomes: readonly PrOutcome[],
 ): Record<PrOutcome, number> => {
   if (view === "merged") {
@@ -57,25 +45,16 @@ const selectOutcomes = (
  */
 export const toPrStatsSeries = (
   points: readonly PrStatsPoint[],
-  { view, outcomes, granularity, from, to }: ToPrStatsSeriesOptions,
+  { view, outcomes, ...range }: ToPrStatsSeriesOptions,
 ): PrStatsSeriesPoint[] => {
   const pointsByStart = new Map(points.map((point) => [point.start, point]));
-  const lastStart = toPrStatsPeriodStart(to, granularity);
-  const series: PrStatsSeriesPoint[] = [];
 
-  for (
-    let periodStart = toPrStatsPeriodStart(from, granularity);
-    periodStart <= lastStart;
-    periodStart = toNextPrStatsPeriodStart(periodStart, granularity)
-  ) {
-    const start = toUtcDayString(periodStart);
+  return listPrStatsPeriodStarts(range).map((start) => {
     const shown = selectOutcomes(pointsByStart.get(start), view, outcomes);
-    series.push({
+    return {
       start,
       total: shown.merged + shown.closed + shown.open,
       outcomes: shown,
-    });
-  }
-
-  return series;
+    };
+  });
 };

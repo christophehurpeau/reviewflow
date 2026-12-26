@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatPrStatsDay,
   formatPrStatsPeriod,
+  getPrDelayAxisTicks,
   getPrStatsAxisLabels,
   getPrStatsAxisTicks,
 } from "./prStatsChart.ts";
@@ -29,6 +30,39 @@ describe("getPrStatsAxisTicks", () => {
   it("still has an axis when nothing is counted", () => {
     expect(getPrStatsAxisTicks(0)).toEqual([0, 1]);
     expect(getPrStatsAxisTicks(Number.NaN)).toEqual([0, 1]);
+  });
+});
+
+describe("getPrDelayAxisTicks", () => {
+  const minuteMs = 60 * 1000;
+  const hourMs = 60 * minuteMs;
+  const dayMs = 24 * hourMs;
+  const labelsOf = (maxMs: number): string[] =>
+    getPrDelayAxisTicks(maxMs).map(({ label }) => label);
+
+  it.each([
+    [40 * 1000, ["0", "1m"]],
+    [35 * minuteMs, ["0", "10m", "20m", "30m", "40m"]],
+    [2 * hourMs, ["0", "30m", "60m", "90m", "120m"]],
+    [7 * hourMs, ["0", "2h", "4h", "6h", "8h"]],
+    [47 * hourMs, ["0", "12h", "24h", "36h", "48h"]],
+    [3 * dayMs, ["0", "1d", "2d", "3d"]],
+    [31 * dayMs, ["0", "10d", "20d", "30d", "40d"]],
+  ])("names the ticks up to %d ms in one unit", (maxMs, labels) => {
+    expect(labelsOf(maxMs)).toEqual(labels);
+  });
+
+  it("gives each tick its duration, the last one reaching the longest", () => {
+    expect(getPrDelayAxisTicks(5 * hourMs)).toEqual([
+      { valueMs: 0, label: "0" },
+      { valueMs: 2 * hourMs, label: "2h" },
+      { valueMs: 4 * hourMs, label: "4h" },
+      { valueMs: 6 * hourMs, label: "6h" },
+    ]);
+  });
+
+  it("still has an axis when every delay is 0", () => {
+    expect(labelsOf(0)).toEqual(["0", "1m"]);
   });
 });
 

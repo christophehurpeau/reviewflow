@@ -12,6 +12,12 @@ import { createPullRequestHandler } from "./utils/createPullRequestHandler.ts";
 import { getReviewersAndReviewStates } from "./utils/getReviewersAndReviewStates.ts";
 import { getRolesFromPullRequestAndReviewers } from "./utils/getRolesFromPullRequestAndReviewers.ts";
 
+/** a draft is not ready yet: it will be when it leaves draft */
+const toReopenedReadyAtSet = (
+  isDraft: boolean,
+): { "flowDates.readyAt"?: Date } =>
+  isDraft ? {} : { "flowDates.readyAt": new Date() };
+
 export default function reopened(app: Probot, appContext: AppContext): void {
   createPullRequestHandler(
     app,
@@ -42,9 +48,7 @@ export default function reopened(app: Probot, appContext: AppContext): void {
                 isDraft: pullRequest.draft === true,
                 isMerged: false,
                 ...(reviewflowPrContext.reviewflowPr.flowDates
-                  ? {
-                      "flowDates.readyAt": new Date(),
-                    }
+                  ? toReopenedReadyAtSet(pullRequest.draft === true)
                   : toFlowDatesSet({
                       createdAt: new Date(pullRequest.created_at),
                       openedAt: new Date(),

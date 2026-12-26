@@ -1,7 +1,8 @@
-import { readPrStats } from "@reviewflow/core";
+import { readPrCycleTimes, readPrStats } from "@reviewflow/core";
 import type {
   MongoStores,
   PrStatsReadParams,
+  ReadPrStatsOptions,
   ResolvedPrStatsScope,
 } from "@reviewflow/core";
 import {
@@ -16,6 +17,7 @@ import type {
 } from "@reviewflow/modules";
 import { ResourcesServerError } from "liwi-resources-server";
 import type { ServiceResource } from "liwi-resources-server";
+import type { Query } from "liwi-store";
 import type { ResourcesContext } from "../ResourcesContext.ts";
 import { createComputedQuery } from "./computedQuery.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
@@ -240,10 +242,16 @@ const getConcernedAccountIds = (
   }
 };
 
+interface StatsReader<Item> {
+  read: (options: ReadPrStatsOptions) => Promise<Item[]>;
+  keyPath: string & keyof Item;
+}
+
 export interface StatsServiceDependencies {
   scopes: MembershipScopes;
   paid: PaidAccounts;
   readStats?: typeof readPrStats;
+  readCycleTimes?: typeof readPrCycleTimes;
   now?: () => Date;
   settleMs?: number;
   minIntervalMs?: number;
@@ -255,76 +263,95 @@ export const createStatsService = (
     scopes,
     paid,
     readStats = readPrStats,
+    readCycleTimes = readPrCycleTimes,
     now = () => new Date(),
     settleMs = defaultSettleMs,
     minIntervalMs = defaultMinIntervalMs,
   }: StatsServiceDependencies,
-): ServiceResource<StatsService, AuthenticatedWsUser> => ({
-  queries: {
-    queryPrStats: async (params, loggedInUser) => {
-      const user = requireAuthenticatedUser(loggedInUser);
-      const { creators, granularity, from, repoIds, includeBots } =
-        parsePrStatsParams(params);
-      const resolve = (): Promise<AuthorizedScope> =>
-        resolveScope({ mongoStores, paid }, creators, user);
+): ServiceResource<StatsService, AuthenticatedWsUser> => {
+  /** a live query of what `read` makes of the pull requests `params` ask for */
+  const createStatsQuery = async <Item>(
+    params: QueryPrStatsParams,
+    loggedInUser: AuthenticatedWsUser | undefined,
+    { read, keyPath }: StatsReader<Item>,
+  ): Promise<Query<Item[], any>> => {
+    const user = requireAuthenticatedUser(loggedInUser);
+    const { creators, granularity, from, repoIds, includeBots } =
+      parsePrStatsParams(params);
+    const resolve = (): Promise<AuthorizedScope> =>
+      resolveScope({ mongoStores, paid }, creators, user);
 
-      // authorization first: what the user may not read is refused here, and
-      // the scope it proved serves the first read
-      let authorized: AuthorizedScope | undefined = await resolve();
-      let watchedAccountIds: ReadonlySet<number> = new Set(
-        authorized.scope.accountIds,
-      );
-      // kept when the scope is lost: the flag coming back has to wake the query
-      let flagAccountIds = authorized.memberAccountIds;
+    // authorization first: what the user may not read is refused here, and
+    // the scope it proved serves the first read
+    let authorized: AuthorizedScope | undefined = await resolve();
+    let watchedAccountIds: ReadonlySet<number> = new Set(
+      authorized.scope.accountIds,
+    );
+    // kept when the scope is lost: the flag coming back has to wake the query
+    let flagAccountIds = authorized.memberAccountIds;
 
-      const takeScope = async (): Promise<ResolvedPrStatsScope | undefined> => {
-        const resolved = authorized ?? (await toScopeUnlessLost(resolve));
-        authorized = undefined;
-        watchedAccountIds = new Set(resolved?.scope.accountIds);
-        if (resolved) flagAccountIds = resolved.memberAccountIds;
-        return resolved?.scope;
-      };
+    const takeScope = async (): Promise<ResolvedPrStatsScope | undefined> => {
+      const resolved = authorized ?? (await toScopeUnlessLost(resolve));
+      authorized = undefined;
+      watchedAccountIds = new Set(resolved?.scope.accountIds);
+      if (resolved) flagAccountIds = resolved.memberAccountIds;
+      return resolved?.scope;
+    };
 
-      const toReadParams = (): PrStatsReadParams => ({
-        granularity,
-        // at each read: the range of a subscription left open follows the days
-        from: clampPrStatsFrom({ from, granularity, now: now() }),
-        ...(repoIds ? { repoIds } : {}),
-        includeBots,
-      });
+    const toReadParams = (): PrStatsReadParams => ({
+      granularity,
+      // at each read: the range of a subscription left open follows the days
+      from: clampPrStatsFrom({ from, granularity, now: now() }),
+      ...(repoIds ? { repoIds } : {}),
+      includeBots,
+    });
 
-      return createComputedQuery({
-        keyPath: "start",
-        read: async () => {
-          const scope = await takeScope();
-          if (!scope || scope.accountIds.length === 0) return [];
-          return readStats({ mongoStores, scope, params: toReadParams() });
+    return createComputedQuery({
+      keyPath,
+      read: async () => {
+        const scope = await takeScope();
+        if (!scope || scope.accountIds.length === 0) return [];
+        return read({ mongoStores, scope, params: toReadParams() });
+      },
+      live: {
+        settleMs,
+        minIntervalMs,
+        watch: (rerun) => {
+          const unsubscribePrs = mongoStores.prs.subscribe((action) => {
+            const concerned = getConcernedAccountIds(action);
+            const isConcerned =
+              concerned === "all" ||
+              [...concerned].some((id) => watchedAccountIds.has(id));
+            if (isConcerned) rerun.soon();
+          });
+          // a team's members are read again at each read; the user's own
+          // memberships and the paid flags decide what may be read at all,
+          // so they rerun at once
+          const unwatchScopes = scopes.watch(user, rerun.now);
+          const unwatchPaid = paid.watch(() => flagAccountIds, rerun.now);
+          return () => {
+            unsubscribePrs();
+            unwatchScopes();
+            unwatchPaid();
+          };
         },
-        live: {
-          settleMs,
-          minIntervalMs,
-          watch: (rerun) => {
-            const unsubscribePrs = mongoStores.prs.subscribe((action) => {
-              const concerned = getConcernedAccountIds(action);
-              const isConcerned =
-                concerned === "all" ||
-                [...concerned].some((id) => watchedAccountIds.has(id));
-              if (isConcerned) rerun.soon();
-            });
-            // a team's members are read again at each read; the user's own
-            // memberships and the paid flags decide what may be read at all,
-            // so they rerun at once
-            const unwatchScopes = scopes.watch(user, rerun.now);
-            const unwatchPaid = paid.watch(() => flagAccountIds, rerun.now);
-            return () => {
-              unsubscribePrs();
-              unwatchScopes();
-              unwatchPaid();
-            };
-          },
-        },
-      });
+      },
+    });
+  };
+
+  return {
+    queries: {
+      queryPrStats: (params, loggedInUser) =>
+        createStatsQuery(params, loggedInUser, {
+          read: readStats,
+          keyPath: "start",
+        }),
+      queryPrCycleTimes: (params, loggedInUser) =>
+        createStatsQuery(params, loggedInUser, {
+          read: readCycleTimes,
+          keyPath: "step",
+        }),
     },
-  },
-  operations: {},
-});
+    operations: {},
+  };
+};

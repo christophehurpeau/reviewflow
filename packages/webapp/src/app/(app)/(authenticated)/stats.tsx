@@ -2,7 +2,6 @@ import type {
   OrgSummary,
   PrStatsDisplay,
   PrStatsFilters,
-  PrStatsPoint,
   PrStatsReach,
   QueryPrStatsParams,
   UserSummary,
@@ -18,19 +17,22 @@ import {
   toPrStatsFilterParams,
 } from "@reviewflow/modules";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import type { QueryParams } from "liwi-resources-client";
+import type { Query, QueryParams } from "liwi-resources-client";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import type { ResourceResult } from "react-liwi";
 import { useResource } from "react-liwi";
-import type { PrStatsPeriods } from "#/sections/stats/StatsScreen.tsx";
+import type {
+  PrStatsPeriods,
+  StatsRead,
+} from "#/sections/stats/StatsScreen.tsx";
 import { StatsScreen } from "#/sections/stats/StatsScreen.tsx";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
 
 /** what the queries of an account are created with while skipped for want of one: never sent */
 const noAccountId = 0;
 
-/** what the stats query is created with while skipped: never sent, and refused if it were */
+/** what a stats query is created with while skipped: never sent, and refused if it were */
 const unresolvedStatsParams: QueryPrStatsParams = {
   accountId: null,
   scope: "me",
@@ -49,27 +51,56 @@ const listOf = <Item, Params extends QueryParams<Params>>(
 
 type AskedPeriods = Pick<PrStatsPeriods, "from" | "granularity">;
 
-interface AnsweredPoints {
-  points: PrStatsPoint[];
+interface AnsweredItems<Item> {
+  items: Item[];
   periods: AskedPeriods;
 }
 
 /**
- * react-liwi keeps the points of the previous params while the next read is
- * on its way: they have to stay drawn on the periods they were read for, not
- * on those asked next. New points are the answer to what is asked by then.
+ * react-liwi keeps the items of the previous params while the next read is on
+ * its way: they have to stay drawn on the periods they were read for, not on
+ * those asked next. New items are the answer to what is asked by then.
  */
-const useAnsweredPeriods = (
-  points: PrStatsPoint[] | undefined,
+const useAnsweredPeriods = <Item,>(
+  items: Item[] | undefined,
   asked: AskedPeriods,
 ): AskedPeriods | undefined => {
-  const [answered, setAnswered] = useState<AnsweredPoints>();
+  const [answered, setAnswered] = useState<AnsweredItems<Item>>();
 
-  if (points && answered?.points !== points) {
-    setAnswered({ points, periods: asked });
+  if (items && answered?.items !== items) {
+    setAnswered({ items, periods: asked });
     return asked;
   }
-  return points ? answered?.periods : undefined;
+  return items ? answered?.periods : undefined;
+};
+
+interface UseStatsReadOptions {
+  /** `undefined`: nothing to read, no subscription is held */
+  params: QueryPrStatsParams | undefined;
+  asked: AskedPeriods;
+  now: Date;
+}
+
+const useStatsRead = <Item,>(
+  createQuery: (
+    params: QueryPrStatsParams,
+  ) => Query<Item[], QueryPrStatsParams>,
+  { params, asked, now }: UseStatsReadOptions,
+): StatsRead<ResourceResult<Item[], QueryPrStatsParams>> => {
+  const resource = useResource(
+    createQuery,
+    {
+      params: params ?? unresolvedStatsParams,
+      subscribe: true,
+      skip: !params,
+    },
+    [JSON.stringify(params)],
+  );
+  const answered = useAnsweredPeriods(resource.data, asked);
+  return {
+    resource,
+    periods: params && answered ? { ...answered, to: now } : undefined,
+  };
 };
 
 interface StatsAccountPageProps {
@@ -129,18 +160,20 @@ function StatsAccountPage({
   });
   const params = reach?.enabled ? resolved.params : undefined;
 
-  const stats = useResource(
-    statsService.queries.queryPrStats,
-    {
-      params: params ?? unresolvedStatsParams,
-      subscribe: true,
-      skip: !params,
-    },
-    [JSON.stringify(params)],
-  );
-  const answered = useAnsweredPeriods(stats.data, {
+  const asked = {
     granularity: resolved.filters.granularity,
     from: resolved.from,
+  };
+  const isCycleView = display.view === "cycle";
+  const stats = useStatsRead(statsService.queries.queryPrStats, {
+    params: isCycleView ? undefined : params,
+    asked,
+    now,
+  });
+  const cycleTimes = useStatsRead(statsService.queries.queryPrCycleTimes, {
+    params: isCycleView ? params : undefined,
+    asked,
+    now,
   });
 
   return (
@@ -153,7 +186,7 @@ function StatsAccountPage({
       teams={teams}
       repositories={repositories}
       stats={stats}
-      periods={params && answered ? { ...answered, to: now } : undefined}
+      cycleTimes={cycleTimes}
       onSelectAccountLogin={onSelectAccountLogin}
       onFiltersChange={onFiltersChange}
       onDisplayChange={onDisplayChange}

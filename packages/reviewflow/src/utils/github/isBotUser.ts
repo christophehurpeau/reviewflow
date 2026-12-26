@@ -1,3 +1,4 @@
+import type { AccountOptions } from "@reviewflow/modules";
 import type { RepoContext } from "../../context/repoContext";
 import type { RestEndpointMethodTypes } from "../../octokit.ts";
 
@@ -8,15 +9,20 @@ interface PossibleBotUser {
   type?: string | null;
 }
 
+/** what a `RepoContext` says of the accounts treated as bots */
+export interface BotUsersContext {
+  options: Pick<AccountOptions, "botUsers">;
+}
+
 /** by id: a renamed login can be registered by another account */
 const isBotUserOption = (
-  repoContext: RepoContext,
+  repoContext: BotUsersContext,
   user: Pick<PossibleBotUser, "id">,
 ): boolean =>
   repoContext.options.botUsers.some(({ id }) => id === Number(user.id));
 
 export const checkIfUserIsBot = (
-  repoContext: RepoContext,
+  repoContext: BotUsersContext,
   user: PossibleBotUser,
 ): boolean => {
   if (user.type === "Bot") return true;
