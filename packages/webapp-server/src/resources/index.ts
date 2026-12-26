@@ -14,6 +14,7 @@ import type { PaidAccounts } from "./paidAccounts.ts";
 import { createPaidAccounts } from "./paidAccounts.ts";
 import { createPersonalTokensService } from "./personalTokensService.ts";
 import { createPrsService } from "./prsService.ts";
+import { createPullRequestsService } from "./pullRequestsService.ts";
 import { withoutQueryOperators } from "./queryOperatorsGuard.ts";
 import { createRepositoriesService } from "./repositoriesService.ts";
 import { requireAccount, requireAccounts } from "./requireAuth.ts";
@@ -70,6 +71,7 @@ export const createResourcesServerService = (
       createPrsService(appContext, scopes),
       { queryMyPrs: selectedAccounts },
     ],
+    ["pullRequests", createPullRequestsService(appContext)],
     [
       "stats",
       createStatsService(appContext, { scopes, paid }),

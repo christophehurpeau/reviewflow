@@ -1,14 +1,8 @@
-import {
-  createHealthChecker,
-  createToPrDetail,
-  healthHttpStatus,
-  prAccountOptionsOf,
-  readPrAccountsOptions,
-  resolveMergeBy,
-} from "@reviewflow/core";
+import { createHealthChecker, healthHttpStatus } from "@reviewflow/core";
 import type { Request, RequestHandler, Response } from "express";
 import express, { Router } from "express";
 import type { ResourcesContext } from "../ResourcesContext.ts";
+import { readStoredPullRequest } from "../readStoredPullRequest.ts";
 import type { SubscriptionSlots } from "../resources/subscriptionLimits.ts";
 import {
   createSubscriptionSlots,
@@ -30,7 +24,6 @@ import {
   readClosedPrs,
   resolveBoardAccounts,
 } from "./board.ts";
-import { conversationResolutionRequired } from "./conversationResolution.ts";
 import type { GetRelayState } from "./health.ts";
 import { toHealthV1 } from "./health.ts";
 import { lookupPrs, parseLookupTargets } from "./prsLookup.ts";
@@ -201,44 +194,14 @@ export default function apiRouter(
 
     const notFound = new ApiError("notFound", "Pull request not found");
     if (resolved.status !== "ok" || prNumber === null) throw notFound;
-    const [pr, mergeBy, accountsOptions] = await Promise.all([
-      mongoStores.prs.findOne({
-        "account.id": resolved.account.id,
-        "repo.id": resolved.repository._id,
-        "pr.number": prNumber,
-      }),
-      resolveMergeBy(mongoStores, {
-        account: resolved.account,
-        userId: auth.user.id,
-      }),
-      readPrAccountsOptions(mongoStores, [resolved.account.id]),
-    ]);
-    if (!pr) throw notFound;
-
-    const detail = createToPrDetail(
-      {
-        userId: auth.user.id,
-        accounts: [
-          { accountId: resolved.account.id, teams: resolved.account.teams },
-        ],
-      },
-      accountsOptions,
-    )(pr);
-    const { automergeLabel, skipCiLabel } = prAccountOptionsOf(
-      accountsOptions,
-      resolved.account.id,
-    );
-    res.json({
-      ...detail,
-      conversationResolutionRequired: conversationResolutionRequired(
-        resolved.repository.settings,
-        detail.baseRef,
-      ),
-      automergeLabel,
-      skipCiLabel,
-      autoMergeCommitMessage: pr.autoMergeCommitMessage ?? null,
-      mergeBy: mergeBy ?? null,
+    const pr = await readStoredPullRequest(mongoStores, {
+      userId: auth.user.id,
+      account: resolved.account,
+      repository: resolved.repository,
+      number: prNumber,
     });
+    if (!pr) throw notFound;
+    res.json(pr);
   });
 
   router.get("/board/v1", async (req, res) => {

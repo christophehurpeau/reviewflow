@@ -22,6 +22,12 @@
     "incremental": true,
     "composite": true,
 
-    "resolveJsonModule": true
-  }
+    "resolveJsonModule": true,
+
+    "paths": {
+      "@reviewflow/sdk": ["../../packages/sdk/src"],
+      "@reviewflow/sdk/*": ["../../packages/sdk/src/*"]
+    }
+  },
+  "references": [{ "path": "../../packages/sdk/tsconfig.json" }]
 }

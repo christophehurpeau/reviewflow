@@ -42,6 +42,7 @@
     "tsc": "tsrs"
   },
   "dependencies": {
+    "@reviewflow/sdk": "workspace:*",
     "liwi-mongo": "15.4.0",
     "liwi-resources-client": "15.2.0"
   },

@@ -266,6 +266,9 @@ importers:
 
   packages/modules:
     dependencies:
+      '@reviewflow/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       liwi-mongo:
         specifier: 15.4.0
         version: 15.4.0
@@ -646,6 +649,9 @@ importers:
       '@reviewflow/modules':
         specifier: workspace:*
         version: link:../modules
+      '@reviewflow/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       '@slack/web-api':
         specifier: 8.10.0
         version: 8.10.0

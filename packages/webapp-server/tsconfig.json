@@ -23,11 +23,14 @@
       "@reviewflow/modules": ["../../packages/modules/src"],
       "@reviewflow/modules/*": ["../../packages/modules/src/*"],
       "@reviewflow/core": ["../../packages/core/src"],
-      "@reviewflow/core/*": ["../../packages/core/src/*"]
+      "@reviewflow/core/*": ["../../packages/core/src/*"],
+      "@reviewflow/sdk": ["../../packages/sdk/src"],
+      "@reviewflow/sdk/*": ["../../packages/sdk/src/*"]
     }
   },
   "references": [
     { "path": "../../packages/modules/tsconfig.json" },
-    { "path": "../../packages/core/tsconfig.json" }
+    { "path": "../../packages/core/tsconfig.json" },
+    { "path": "../../packages/sdk/tsconfig.json" }
   ]
 }

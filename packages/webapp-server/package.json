@@ -38,6 +38,7 @@
     "@octokit/rest": "22.0.1",
     "@reviewflow/core": "workspace:*",
     "@reviewflow/modules": "workspace:*",
+    "@reviewflow/sdk": "workspace:*",
     "@slack/web-api": "8.10.0",
     "cookie": "0.7.2",
     "cookie-parser": "1.4.7",
