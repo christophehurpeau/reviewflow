@@ -17,6 +17,12 @@ export interface CodeReviewStepState extends BaseStepState {
   isMissingApprobation: boolean;
   isMissingRestrictedApprobation: boolean;
   isApproved: boolean;
+  /** the logins of the last reviews requesting changes */
+  changesRequestedByLogins: string[];
+  /** the users and teams whose review is requested */
+  requestedReviewerNames: string[];
+  /** the accounts an approval must come from, see `restrictAutoMergeTo` */
+  restrictedApproverNames: string[];
 }
 
 export function calcCodeReviewStep({
@@ -99,5 +105,17 @@ export function calcCodeReviewStep({
     isMissingApprobation,
     isMissingRestrictedApprobation,
     isApproved,
+    changesRequestedByLogins: (
+      reviewflowPrContext.reviewflowPr.reviews?.changesRequested ?? []
+    ).map(({ login }) => login),
+    requestedReviewerNames: [
+      ...(pullRequest.requested_reviewers ?? []),
+      ...(pullRequest.requested_teams ?? []),
+    ].flatMap((reviewer) => {
+      if (!reviewer) return [];
+      return "login" in reviewer ? reviewer.login : reviewer.name;
+    }),
+    restrictedApproverNames:
+      repoContext.options.restrictAutoMergeTo?.map(({ login }) => login) ?? [],
   };
 }

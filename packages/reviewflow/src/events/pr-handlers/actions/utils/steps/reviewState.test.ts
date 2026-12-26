@@ -12,6 +12,9 @@ const base: CodeReviewStepState = {
   isMissingApprobation: false,
   isMissingRestrictedApprobation: false,
   isApproved: false,
+  changesRequestedByLogins: [],
+  requestedReviewerNames: [],
+  restrictedApproverNames: [],
 };
 
 describe("toReviewState", () => {

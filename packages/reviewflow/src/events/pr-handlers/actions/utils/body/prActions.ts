@@ -23,12 +23,12 @@ export const actionDescriptions: ActionDisplay[] = [
     key: "updateChecks",
     icon: ":bug:",
     description:
-      "Force updating reviewflow checks for this PR. Use this to try to fix reviewflow checks that are still missing/pending, which might happen if webhook failed or something bad happened when reviewflow tried to send the status check to github.",
+      "Refresh the reviewflow checks of this PR, when they are missing or stuck.",
   },
   {
     key: "updateBranch",
     labelKey: "merge/update-branch",
     description:
-      "Merge base branch in this PR's branch. Only works if merging is possible without conflicts.",
+      "Merge the base branch into this PR's branch. Only works without conflicts.",
   },
 ];

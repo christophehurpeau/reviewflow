@@ -31,6 +31,7 @@ describe("edited", (): void => {
   });
 
   test("edits the pull request when pull request is edited", async (): Promise<void> => {
+    let editedComment: { body: string } | undefined;
     const scope = nock("https://api.github.com")
       .get("/repos/reviewflow/reviewflow-test/pulls/30")
       .times(1)
@@ -43,6 +44,12 @@ describe("edited", (): void => {
       .reply(200, {
         id: 1,
         body: '### Progress\n\n☑️ Step 1: ✏️ Write code\n☑️ Step 2: 💚 Checks\n⬜ Step 3: 👌 Code Review\n⬜ Step 4: 🚦 Merge Pull Request\n\n### Options:\n- [ ] <!-- reviewflow-autoMergeWithSkipCi -->Add `[skip ci]` on merge commit\n- [ ] <!-- reviewflow-autoMerge -->Auto merge when this PR is ready and has no failed statuses. (Also has a queue per repo to prevent multiple useless "Update branch" triggers)\n- [x] <!-- reviewflow-deleteAfterMerge -->Automatic branch delete after this PR is merged',
+      })
+
+      .patch("/repos/reviewflow/reviewflow-test/issues/comments/1")
+      .reply(200, async (request: Request) => {
+        editedComment = (await request.json()) as { body: string };
+        return editedComment;
       })
 
       .get("/repos/reviewflow/reviewflow-test/pulls/30/commits?per_page=100")
@@ -84,6 +91,10 @@ describe("edited", (): void => {
         headRepoFullName: "reviewflow/reviewflow-test",
       }),
     });
+    expect(editedComment?.body).toContain("### Waiting for a review\n");
+    expect(editedComment?.body).toContain(
+      "- [x] <!-- reviewflow-deleteAfterMerge -->",
+    );
     expect(scope.pendingMocks()).toEqual([]);
     expect(scope.activeMocks()).toEqual([]);
   });

@@ -31,6 +31,7 @@ describe("edited", (): void => {
   });
 
   test("add code review label when pr is ready to be review", async (): Promise<void> => {
+    let editedComment: { body: string } | undefined;
     const scope = nock("https://api.github.com")
       .get(
         "/repos/reviewflow/reviewflow-test/issues/comments/1?issue_number=54",
@@ -50,6 +51,12 @@ describe("edited", (): void => {
       )
       .times(2)
       .reply(200, { check_runs: [] })
+
+      .patch("/repos/reviewflow/reviewflow-test/issues/comments/1")
+      .reply(200, async (request: Request) => {
+        editedComment = (await request.json()) as { body: string };
+        return editedComment;
+      })
 
       .get("/repos/reviewflow/reviewflow-test/pulls/54/commits?per_page=100")
       .reply(200, pullRequestCommits)
@@ -181,6 +188,10 @@ describe("edited", (): void => {
     });
 
     expect(partialUpdateOnePr).toHaveBeenCalledTimes(6);
+    expect(editedComment?.body).toContain("### Waiting for a review\n");
+    expect(editedComment?.body).toContain(
+      "- [x] <!-- reviewflow-deleteAfterMerge -->",
+    );
     expect(scope.pendingMocks()).toEqual([]);
     expect(scope.activeMocks()).toEqual([]);
   });

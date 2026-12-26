@@ -4,13 +4,21 @@ import type { BaseStepState, CalcStepOptions } from "./BaseStepState.ts";
 export interface ChecksStepState extends BaseStepState {
   isInProgress: boolean;
   isFailed: boolean;
+  failedNames: string[];
+  pendingNames: string[];
 }
 
 export function calcChecksStep({
   repoContext,
   reviewflowPrContext,
 }: CalcStepOptions): ChecksStepState {
-  const { state } = getFailedOrWaitingChecksAndStatuses(
+  const {
+    state,
+    failedChecks,
+    failedStatuses,
+    pendingChecks,
+    pendingStatuses,
+  } = getFailedOrWaitingChecksAndStatuses(
     {
       checksConclusionRecord:
         reviewflowPrContext.reviewflowPr.checksConclusion || {},
@@ -24,5 +32,7 @@ export function calcChecksStep({
     state: state === "pending" ? "in-progress" : state,
     isInProgress: state === "pending",
     isFailed: state === "failed",
+    failedNames: [...failedChecks, ...failedStatuses],
+    pendingNames: [...pendingChecks, ...pendingStatuses],
   };
 }

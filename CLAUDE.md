@@ -181,7 +181,10 @@ in [packages/webapp/build-theme.ts](packages/webapp/build-theme.ts). It generate
 `src/chart-palette.css` (the fills of the stats chart) — all four generated,
 committed and never edited by hand. Change a hue in the script
 then `pnpm --filter @reviewflow/webapp run build:theme`, which also regenerates the bot logos
-and the webapp favicon from the new brand green (`build:logos`).
+and the webapp favicon from the new brand green (`build:logos`). It ends with
+`build:comment-animations`, which generates
+`packages/webapp/public/pr-comment/`, the animations heading the bot's pull
+request comment, one per status, loaded by GitHub from the webapp.
 
 The app (`app-expo`) has its own palette, whose spec lives in
 [packages/ui/src/palette.ts](packages/ui/src/palette.ts). `pnpm --filter

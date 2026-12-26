@@ -27,22 +27,22 @@ export interface StepsState {
 // try to look next to updateStatusCheckFromStepsState and when editOpenedPR is not called
 export const steps = [
   {
-    name: "Step 1: ✏️ Write code",
+    name: "Code",
     key: "write",
     fn: calcWriteStep,
   },
   {
-    name: "Step 2: 💚 Checks",
+    name: "Checks",
     key: "checks",
     fn: calcChecksStep,
   },
   {
-    name: "Step 3: 👌 Code Review",
+    name: "Review",
     key: "codeReview",
     fn: calcCodeReviewStep,
   },
   {
-    name: "Step 4: 🚦 Merge Pull Request",
+    name: "Merge",
     key: "merge",
     fn: calcMergeStep,
   },

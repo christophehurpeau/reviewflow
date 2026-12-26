@@ -7,6 +7,7 @@ import {
   mockAccessToken,
   mockLabels,
   nock,
+  storedPrIdentity,
 } from "../../tests/setup.ts";
 import { createEmptyReviews } from "./utils/groupReviewsWithState.ts";
 
@@ -31,6 +32,7 @@ describe("review threads and conversation resolution", (): void => {
   const partialUpdateOnePr = vi.fn();
   const findOnePr = vi.fn();
   const statuses: { state: string; description: string }[] = [];
+  const comments: string[] = [];
   const pullRequestFetched = vi.fn();
 
   const receiveThread = (
@@ -53,6 +55,7 @@ describe("review threads and conversation resolution", (): void => {
     });
 
   const storedPr = (unresolvedThreads: ReturnType<typeof thread>[]) => ({
+    ...storedPrIdentity,
     commentId: 1,
     reviews: {
       ...createEmptyReviews(),
@@ -65,6 +68,7 @@ describe("review threads and conversation resolution", (): void => {
   beforeEach(async () => {
     vi.clearAllMocks();
     statuses.length = 0;
+    comments.length = 0;
     nock.cleanAll();
     probot = await initializeProbotApp({
       prs: { findOne: findOnePr, partialUpdateOne: partialUpdateOnePr },
@@ -127,6 +131,12 @@ describe("review threads and conversation resolution", (): void => {
       .reply(200, []);
     nock("https://api.github.com")
       .persist()
+      .patch(/\/issues\/comments\/1$/)
+      .reply(200, async (request: Request) => {
+        const comment = (await request.json()) as { body: string };
+        comments.push(comment.body);
+        return comment;
+      })
       .patch(/.*/)
       .reply(200, {})
       .post(/\/labels$/)
@@ -146,6 +156,11 @@ describe("review threads and conversation resolution", (): void => {
         state: "success",
         description: "✓ Ready to merge once 2 conversations are resolved",
       }),
+    ]);
+    expect(comments).toEqual([
+      expect.stringContaining(
+        "### Waiting for 2 conversations to be resolved\n",
+      ),
     ]);
   });
 

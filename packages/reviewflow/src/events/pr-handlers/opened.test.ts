@@ -11,7 +11,7 @@ import {
   storedPrIdentity,
 } from "../../tests/setup.ts";
 import type { ProbotEvent } from "../probot-types.ts";
-import commentBodyV2InitialAfterEditSimple from "./actions/utils/body/mocks/commentBody-v2-initialAfterEdit-simpleWithProgress.ts";
+import commentBodyV3InitialAfterEditSimple from "./actions/utils/body/mocks/commentBody-v3-initialAfterEdit-simpleWithProgress.ts";
 
 vi.mock("../../context/slack/initTeamSlack", () => ({
   initTeamSlack: () => Promise.resolve(voidTeamSlack()),
@@ -118,7 +118,7 @@ describe("opened", (): void => {
     });
 
     expect(editedComment).toEqual({
-      body: commentBodyV2InitialAfterEditSimple.replace(
+      body: commentBodyV3InitialAfterEditSimple.replace(
         /christophehurpeau\/reviewflow/g,
         "reviewflow/reviewflow-test",
       ),

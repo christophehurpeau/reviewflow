@@ -39,6 +39,7 @@ import { updatePrIfNeeded } from "./updatePr.ts";
 import { updatePrCommentBodyIfNeeded } from "./updatePrCommentBody.ts";
 import { calcDefaultOptions } from "./utils/body/prOptions.ts";
 import { readCommentOptionsContext } from "./utils/body/readCommentOptionsContext.ts";
+import type { CommentInfo } from "./utils/body/updateBody.ts";
 import {
   createCommentBody,
   defaultCommentBody,
@@ -440,7 +441,7 @@ export const editOpenedPR = async <EventName extends EventsWithRepository>({
       }),
   ];
 
-  const commentBodyInfos: StatusInfo[] = statuses
+  const commentBodyInfos: CommentInfo[] = statuses
     .filter((status) => status.status.inBody)
     .map((status) => status.status);
 
@@ -455,10 +456,8 @@ export const editOpenedPR = async <EventName extends EventsWithRepository>({
     repoContext.slack.shouldShowLoginMessage(pullRequest.user!.login)
   ) {
     commentBodyInfos.push({
-      type: "failure",
-      title: `@${pullRequest.user!.login} Connect your account to Slack to get notifications for your PRs !`,
-      url: orgSettingsUrl(context.payload.repository.owner!.login),
-      summary: "",
+      type: "tip",
+      text: `@${pullRequest.user!.login}, [connect your Slack account](${orgSettingsUrl(context.payload.repository.owner!.login)}) to be notified about your PRs.`,
     });
   }
 

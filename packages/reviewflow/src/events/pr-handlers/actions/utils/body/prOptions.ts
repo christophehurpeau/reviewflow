@@ -52,7 +52,7 @@ export const optionsDescriptions: OptionDisplay[] = [
     key: "autoMerge",
     labelKey: "merge/automerge",
     description:
-      "Automatically merge when this PR is ready and has no failed statuses. When the repository requires _branches to be up to date before merging_, it merges default branch, with a queue per repo to prevent multiple merges when several PRs are ready. A fail job prevents the merge.",
+      "Merge this PR automatically once its checks and reviews have passed. When the branch has to be up to date, the base branch is merged into it first, one PR at a time in the repository.",
     isTurnedOff: ({ disableAutoMerge }) => disableAutoMerge,
     getUnavailableReason: (
       { defaultBranchProtectionRules, allowAutoMerge },
@@ -75,7 +75,7 @@ export const optionsDescriptions: OptionDisplay[] = [
     key: "autoMergeWithSkipCi",
     labelKey: "merge/skip-ci",
     description:
-      "Add `[skip ci]` on merge commit when merge is done with autoMerge.",
+      "Add `[skip ci]` to the commit when this PR is merged by automerge.",
   },
   {
     key: "deleteAfterMerge",

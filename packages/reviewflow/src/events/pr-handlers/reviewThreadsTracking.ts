@@ -5,6 +5,7 @@ import type { RepoContext } from "../../context/repoContext.ts";
 import { fetchUnresolvedReviewThreads } from "../../utils/github/pullRequest/fetchUnresolvedReviewThreads.ts";
 import type { ProbotEvent } from "../probot-types.ts";
 import { tryToAutomerge } from "./actions/tryToAutomerge.ts";
+import { updateCommentBodyProgressFromStepsState } from "./actions/updateCommentBodyProgressFromStepsState.ts";
 import { updateStatusCheckFromStepsState } from "./actions/updateStatusCheckFromStepsState.ts";
 import hasLabelInPR from "./actions/utils/labels/hasLabelInPR.ts";
 import {
@@ -245,14 +246,22 @@ export default function reviewThreadsTracking(
         repoContext,
         reviewflowPrContext,
       });
-      await updateStatusCheckFromStepsState(
-        stepsState,
-        pullRequest,
-        context,
-        repoContext,
-        appContext,
-        reviewflowPrContext,
-      );
+      await Promise.all([
+        updateStatusCheckFromStepsState(
+          stepsState,
+          pullRequest,
+          context,
+          repoContext,
+          appContext,
+          reviewflowPrContext,
+        ),
+        updateCommentBodyProgressFromStepsState({
+          appContext,
+          stepsState,
+          context,
+          reviewflowPrContext,
+        }),
+      ]);
 
       const hasResolvedLastThread =
         context.payload.action === "resolved" && nextThreads.length === 0;

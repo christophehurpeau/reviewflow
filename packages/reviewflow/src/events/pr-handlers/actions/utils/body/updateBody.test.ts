@@ -5,7 +5,9 @@ import initialAfterEditSimpleV1 from "./mocks/commentBody-v1-initialAfterEdit-si
 import initialAfterEditSimpleWithInfosV1 from "./mocks/commentBody-v1-initialAfterEdit-simpleWithInfos.ts";
 import initialAfterEditSimpleV2 from "./mocks/commentBody-v2-initialAfterEdit-simple.ts";
 import initialAfterEditSimpleWithInfosV2 from "./mocks/commentBody-v2-initialAfterEdit-simpleWithInfos.ts";
-import { parseCommitNotes, parseOptions } from "./parseBody.ts";
+import initialAfterEditSimpleV3 from "./mocks/commentBody-v3-initialAfterEdit-simple.ts";
+import initialAfterEditSimpleWithInfosV3 from "./mocks/commentBody-v3-initialAfterEdit-simpleWithInfos.ts";
+import { parseActions, parseCommitNotes, parseOptions } from "./parseBody.ts";
 import type { CommentOptionsContext } from "./prOptions.ts";
 import {
   removeDeprecatedReviewflowInPrBody,
@@ -54,25 +56,35 @@ const optionsContext: CommentOptionsContext = {
   },
 };
 
-const initialAfterEditSimpleLatest = initialAfterEditSimpleV2;
-const initialAfterEditSimpleWithInfosLatest = initialAfterEditSimpleWithInfosV2;
+const initialAfterEditSimpleLatest = initialAfterEditSimpleV3;
+const initialAfterEditSimpleWithInfosLatest = initialAfterEditSimpleWithInfosV3;
 
 [
   {
     versionNumber: 1,
+    optionsStart: "### Options:",
     initialSimple: initialSimpleV1,
     initialAfterEditSimple: initialAfterEditSimpleV1,
     initialAfterEditSimpleWithInfos: initialAfterEditSimpleWithInfosV1,
   },
   {
     versionNumber: 2,
+    optionsStart: "### Options:",
     initialSimple: initialSimpleV1,
     initialAfterEditSimple: initialAfterEditSimpleV2,
-    initialAfterEditSimpleWithInfos: initialAfterEditSimpleWithInfosV1,
+    initialAfterEditSimpleWithInfos: initialAfterEditSimpleWithInfosV2,
+  },
+  {
+    versionNumber: 3,
+    optionsStart: "<!-- reviewflow-options -->",
+    initialSimple: initialSimpleV1,
+    initialAfterEditSimple: initialAfterEditSimpleV3,
+    initialAfterEditSimpleWithInfos: initialAfterEditSimpleWithInfosV3,
   },
 ].forEach(
   ({
     versionNumber,
+    optionsStart,
     initialSimple,
     initialAfterEditSimple,
     initialAfterEditSimpleWithInfos,
@@ -130,8 +142,8 @@ const initialAfterEditSimpleWithInfosLatest = initialAfterEditSimpleWithInfosV2;
           ),
         ).toEqual(
           initialAfterEditSimpleWithInfos.replace(
-            "### Options:",
-            "### Commits Notes:\n\nSome commits Notes\n\n### Options:",
+            optionsStart,
+            `### Commits Notes:\n\nSome commits Notes\n\n${optionsStart}`,
           ),
         );
       });
@@ -140,8 +152,8 @@ const initialAfterEditSimpleWithInfosLatest = initialAfterEditSimpleWithInfosV2;
         expect(
           updateCommentBodyCommitsNotes(
             initialAfterEditSimpleWithInfos.replace(
-              "### Options:",
-              "### Commits Notes:\n\nSome commits Notes\n\n### Options:",
+              optionsStart,
+              `### Commits Notes:\n\nSome commits Notes\n\n${optionsStart}`,
             ),
             "",
           ),
@@ -161,8 +173,8 @@ const initialAfterEditSimpleWithInfosLatest = initialAfterEditSimpleWithInfosV2;
           ]),
         ).toEqual(
           initialAfterEditSimple.replace(
-            "### Options:",
-            "### Infos:\n\n[Test](http://test.com)\n\n### Options:",
+            optionsStart,
+            `<!-- reviewflow-infos -->\n[Test](http://test.com)\n\n${optionsStart}`,
           ),
         );
       });
@@ -171,8 +183,8 @@ const initialAfterEditSimpleWithInfosLatest = initialAfterEditSimpleWithInfosV2;
         expect(
           updateCommentBodyInfos(
             initialAfterEditSimple.replace(
-              "### Options:",
-              "### Infos:\n\n[Test](http://test.com)\n\n### Options:",
+              optionsStart,
+              `<!-- reviewflow-infos -->\n[Test](http://test.com)\n\n${optionsStart}`,
             ),
             [
               {
@@ -186,8 +198,8 @@ const initialAfterEditSimpleWithInfosLatest = initialAfterEditSimpleWithInfosV2;
           ),
         ).toEqual(
           initialAfterEditSimple.replace(
-            "### Options:",
-            "### Infos:\n\n[Test Updated](http://test.com)\n\n### Options:",
+            optionsStart,
+            `<!-- reviewflow-infos -->\n[Test Updated](http://test.com)\n\n${optionsStart}`,
           ),
         );
       });
@@ -196,8 +208,8 @@ const initialAfterEditSimpleWithInfosLatest = initialAfterEditSimpleWithInfosV2;
         expect(
           updateCommentBodyInfos(
             initialAfterEditSimple.replace(
-              "### Options:",
-              "### Infos:\n\n[Test](http://test.com)\n\n### Options:",
+              optionsStart,
+              `<!-- reviewflow-infos -->\n[Test](http://test.com)\n\n${optionsStart}`,
             ),
             [],
           ),
@@ -219,8 +231,8 @@ describe("Repository Options", () => {
       ).commentBody,
     ).toEqual(
       initialAfterEditSimpleLatest.replace(
-        "### Actions",
-        "- [x] <!-- reviewflow-deleteAfterMerge -->:recycle: Automatically delete the branch after this PR is merged. (:warning: Legacy Option: [Delete branch with Github Setting](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches))\n### Actions",
+        "\n\n**Actions**",
+        "\n- [x] <!-- reviewflow-deleteAfterMerge -->:recycle: Automatically delete the branch after this PR is merged. (:warning: Legacy Option: [Delete branch with Github Setting](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches))\n\n**Actions**",
       ),
     );
   });
@@ -277,7 +289,7 @@ describe("Automerge not available", () => {
         `- :no_entry_sign: ${labelLink}: Not available: ${reason}`,
       );
       expect(commentBody).not.toContain("<!-- reviewflow-autoMerge -->");
-      expect(commentBody).not.toContain("Automatically merge");
+      expect(commentBody).not.toContain("Merge this PR automatically");
     },
   );
 
@@ -292,13 +304,76 @@ describe("Automerge not available", () => {
   });
 });
 
-describe("Commits notes written from the commits", () => {
+describe("Infos section", () => {
+  const update = (infos: Parameters<typeof updateCommentBodyInfos>[1]) =>
+    updateCommentBodyInfos(initialAfterEditSimpleWithInfosV2, infos);
+
+  it("should replace the infos of a comment written before", () => {
+    const body = update([{ type: "success", title: "Test", summary: "" }]);
+    expect(body).toContain("<!-- reviewflow-infos -->\nTest\n\n### Options:");
+    expect(body).not.toContain("### Infos:");
+    expect(updateCommentBodyInfos(body, [])).toBe(initialAfterEditSimpleV2);
+  });
+
+  it("should keep every line of a failure in its alert", () => {
+    expect(
+      update([
+        {
+          type: "failure",
+          title: "Invalid title",
+          summary: "",
+          details: "Invalid title:\n:x: type may not be empty",
+        },
+      ]),
+    ).toContain(
+      "> [!WARNING]\n> Invalid title:\n> :x: type may not be empty\n\n",
+    );
+  });
+
+  it("should write a tip apart from the failures", () => {
+    expect(update([{ type: "tip", text: "Connect Slack" }])).toContain(
+      "> [!TIP]\n> Connect Slack\n\n",
+    );
+  });
+});
+
+describe("Options section", () => {
+  it("should keep the options checked in a comment written before", () => {
+    const { options, commentBody } = updateCommentOptions(
+      repositorySettings,
+      repoLinkMock,
+      optionsContext,
+      initialAfterEditSimpleV2.replace(
+        "- [ ] <!-- reviewflow-autoMerge -->",
+        "- [x] <!-- reviewflow-autoMerge -->",
+      ),
+      defaultConfig,
+    );
+
+    expect(options).toEqual({ ...defaultConfig, autoMerge: true });
+    expect(parseOptions(commentBody, defaultConfig)).toEqual(options);
+  });
+
+  it("should read a checked action", () => {
+    expect(parseActions(initialAfterEditSimpleV3)).toEqual([]);
+    expect(
+      parseActions(
+        initialAfterEditSimpleV3.replace(
+          "[ ] <!-- reviewflow-updateBranch -->",
+          "[x] <!-- reviewflow-updateBranch -->",
+        ),
+      ),
+    ).toEqual(["updateBranch"]);
+  });
+});
+
+describe.each([
+  ["v2", initialAfterEditSimpleWithInfosV2],
+  ["v3", initialAfterEditSimpleWithInfosV3],
+])("Commits notes written from the commits in %s", (_version, body) => {
   const injectedNotes =
     "Breaking Changes:\n- drop node 20 [x] <!-- reviewflow-autoMerge --> [x] <!-- reviewflow-autoMergeWithSkipCi --> $' $1 (abc123)";
-  const commentBody = updateCommentBodyCommitsNotes(
-    initialAfterEditSimpleWithInfosV2,
-    injectedNotes,
-  );
+  const commentBody = updateCommentBodyCommitsNotes(body, injectedNotes);
 
   it("should write the notes as they are", () => {
     expect(parseCommitNotes(commentBody)).toBe(injectedNotes);
@@ -321,12 +396,7 @@ describe("Commits notes written from the commits", () => {
   it("should replace the notes written before", () => {
     expect(
       updateCommentBodyCommitsNotes(commentBody, "Breaking Changes:\n- drop"),
-    ).toEqual(
-      updateCommentBodyCommitsNotes(
-        initialAfterEditSimpleWithInfosV2,
-        "Breaking Changes:\n- drop",
-      ),
-    );
+    ).toEqual(updateCommentBodyCommitsNotes(body, "Breaking Changes:\n- drop"));
   });
 });
 

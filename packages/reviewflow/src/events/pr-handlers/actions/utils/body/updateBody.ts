@@ -1,14 +1,20 @@
 import type { RepositorySettings, StatusInfo } from "@reviewflow/core";
 import type { AccountLabels } from "@reviewflow/modules";
-import type { StepState } from "../steps/BaseStepState.ts";
-import { steps } from "../steps/calcStepsState.ts";
 import type { StepsState } from "../steps/calcStepsState.ts";
+import {
+  INFOS_MARKER,
+  OPTIONS_MARKER,
+  createCommentFromSections,
+  replaceCommentSections,
+  splitCommentSections,
+} from "./commentSections.ts";
 import type { Options } from "./parseBody.ts";
 import { parseActions, parseOptions } from "./parseBody.ts";
 import type { ActionKeys } from "./prActions.ts";
 import { actionDescriptions } from "./prActions.ts";
 import type { CommentOptionsContext } from "./prOptions.ts";
 import { optionsDescriptions } from "./prOptions.ts";
+import { createProgressSection } from "./progressSection.ts";
 
 export const defaultCommentBody = "This will be auto filled by reviewflow.";
 
@@ -104,16 +110,22 @@ const toMarkdownActions = (
     .join("\n");
 };
 
-const toMarkdownInfos = (infos: StatusInfo[]): string => {
-  return infos
-    .map((info) => {
-      if (info.details) {
-        return info.details;
-      }
-      if (info.url) return `[${info.title}](${info.url})`;
-      return info.title;
-    })
-    .join("\n\n");
+/** An advice for the author, which nothing waits for. */
+export interface CommentTip {
+  type: "tip";
+  text: string;
+}
+
+export type CommentInfo = CommentTip | StatusInfo;
+
+const toMarkdownAlert = (kind: "TIP" | "WARNING", text: string): string =>
+  [`[!${kind}]`, ...text.split("\n")].map((line) => `> ${line}`).join("\n");
+
+const toMarkdownInfo = (info: CommentInfo): string => {
+  if (info.type === "tip") return toMarkdownAlert("TIP", info.text);
+  const text =
+    info.details ?? (info.url ? `[${info.title}](${info.url})` : info.title);
+  return info.type === "failure" ? toMarkdownAlert("WARNING", text) : text;
 };
 
 interface UpdatedBodyWithOptions {
@@ -122,70 +134,40 @@ interface UpdatedBodyWithOptions {
   actions: ActionKeys[];
 }
 
-const getEmojiFromStepsState = (stepState: StepState): string => {
-  switch (stepState) {
-    case "not-started":
-      return "⬜";
-    case "in-progress":
-      return "🟡";
-    case "failed":
-      return "🔴";
-    case "passed":
-      return "☑️";
-    default:
-      // fallback
-      return "";
-  }
-};
+const createInfosSection = (infos: CommentInfo[]): string =>
+  infos.length > 0
+    ? `${INFOS_MARKER}\n${infos.map(toMarkdownInfo).join("\n\n")}\n\n`
+    : "";
 
-const getProgressReplacement = (stepsState: StepsState): string => {
-  return `### Progress\n\n${steps
-    .map(
-      ({ name, key }) =>
-        `${getEmojiFromStepsState(stepsState[key].state)} ${name}`,
-    )
-    .join("\n")}\n\n`;
-};
+interface CreateOptionsSectionParams {
+  repositorySettings: RepositorySettings;
+  repoLink: string;
+  optionsContext: CommentOptionsContext;
+  options: Options;
+  defaultOptions: Options;
+}
 
-const getInfosReplacement = (
-  infoReplacement: string,
-  infos?: StatusInfo[],
-): string => {
-  if (!infos) return infoReplacement;
-  return infos.length > 0 ? `### Infos:\n\n${toMarkdownInfos(infos)}\n\n` : "";
-};
-
-const updateOptions = (
-  options: Options,
-  optionsToUpdate?: Partial<Options>,
-): Options => {
-  if (!optionsToUpdate) return options;
-  return { ...options, ...optionsToUpdate };
-};
-
-const internalUpdateBodyOptionsAndInfos = (
-  repositorySettings: RepositorySettings,
-  repoLink: string,
-  optionsContext: CommentOptionsContext,
-  body: string,
-  options: Options,
-  defaultOptions: Options,
-  infos?: StatusInfo[],
-): string => {
-  const infosAndCommitNotesParagraph = body.replace(
-    // oxlint-disable-next-line regexp/no-super-linear-backtracking, regexp/optimal-quantifier-concatenation
-    /^\s*(?:(####? Progress.*)?(####? Infos.*)?(####? Commits Notes.*)?####? Options:?)?.*$/s,
-    `$1${getInfosReplacement("$2", infos)}$3`,
-  );
-
-  return `${infosAndCommitNotesParagraph}### Options:\n${toMarkdownOptions(
-    repositorySettings,
-    repoLink,
-    optionsContext,
-    options,
-    defaultOptions,
-  )}\n### Actions:\n${toMarkdownActions(repoLink, optionsContext.labels.roles)}`;
-};
+const createOptionsSection = ({
+  repositorySettings,
+  repoLink,
+  optionsContext,
+  options,
+  defaultOptions,
+}: CreateOptionsSectionParams): string =>
+  [
+    OPTIONS_MARKER,
+    toMarkdownOptions(
+      repositorySettings,
+      repoLink,
+      optionsContext,
+      options,
+      defaultOptions,
+    ),
+    "",
+    "**Actions**",
+    "",
+    toMarkdownActions(repoLink, optionsContext.labels.roles),
+  ].join("\n");
 
 export const createCommentBody = (
   repositorySettings: RepositorySettings,
@@ -193,18 +175,19 @@ export const createCommentBody = (
   optionsContext: CommentOptionsContext,
   defaultOptions: Options,
   stepsState?: StepsState,
-  infos?: StatusInfo[],
-): string => {
-  return internalUpdateBodyOptionsAndInfos(
-    repositorySettings,
-    repoLink,
-    optionsContext,
-    stepsState ? getProgressReplacement(stepsState) : "",
-    defaultOptions,
-    defaultOptions,
-    infos,
-  );
-};
+  infos: CommentInfo[] = [],
+): string =>
+  createCommentFromSections({
+    progress: stepsState ? createProgressSection(stepsState) : "",
+    infos: createInfosSection(infos),
+    options: createOptionsSection({
+      repositorySettings,
+      repoLink,
+      optionsContext,
+      options: defaultOptions,
+      defaultOptions,
+    }),
+  });
 
 export const updateCommentOptions = (
   repositorySettings: RepositorySettings,
@@ -214,62 +197,48 @@ export const updateCommentOptions = (
   defaultOptions: Options,
   optionsToUpdate?: Partial<Options>,
 ): UpdatedBodyWithOptions => {
-  const options = parseOptions(commentBody, defaultOptions);
-  const updatedOptions = updateOptions(options, optionsToUpdate);
+  const options = {
+    ...parseOptions(commentBody, defaultOptions),
+    ...optionsToUpdate,
+  };
 
   return {
-    options: updatedOptions,
+    options,
     actions: parseActions(commentBody),
-    commentBody: internalUpdateBodyOptionsAndInfos(
-      repositorySettings,
-      repoLink,
-      optionsContext,
-      commentBody,
-      updatedOptions,
-      defaultOptions,
-    ),
+    commentBody: createCommentFromSections({
+      ...splitCommentSections(commentBody),
+      options: createOptionsSection({
+        repositorySettings,
+        repoLink,
+        optionsContext,
+        options,
+        defaultOptions,
+      }),
+    }),
   };
 };
 
 export const updateCommentBodyInfos = (
   commentBody: string,
-  infos?: StatusInfo[],
-): string => {
-  return commentBody.replace(
-    // *  - zero or more
-    // *? - zero or more (non-greedy)
-    // oxlint-disable-next-line regexp/no-useless-quantifier
-    /^\s*(####? Progress:?.*?)?(?:(####? Infos:?.*?)?(####? Commits Notes:?.*?)?(####? Options.*)?)?$/s,
-    `$1${getInfosReplacement("$2", infos)}$3$4`,
-  );
-};
+  infos: CommentInfo[],
+): string =>
+  replaceCommentSections(commentBody, { infos: createInfosSection(infos) });
 
 export const updateCommentBodyProgress = (
   commentBody: string,
   stepsState: StepsState,
-): string => {
-  return commentBody.replace(
-    // *  - zero or more
-    // *? - zero or more (non-greedy)
-    // oxlint-disable-next-line regexp/no-useless-quantifier
-    /^\s*(####? Progress:?.*?)?(?:(####? Infos:?.*?)?(####? Commits Notes:?.*?)?(####? Options.*)?)?$/s,
-    `${getProgressReplacement(stepsState)}$2$3$4`,
-  );
-};
+): string =>
+  replaceCommentSections(commentBody, {
+    progress: createProgressSection(stepsState),
+  });
 
 export const updateCommentBodyCommitsNotes = (
   commentBody: string,
   commitNotes?: string,
-): string => {
-  // a function, so that a "$" in the notes is not read as a replacement pattern
-  return commentBody.replace(
-    /(?:^####? Commits Notes:.*?)?(^####? Options:)/ms,
-    (_match, optionsHeading: string) =>
-      !commitNotes
-        ? optionsHeading
-        : `### Commits Notes:\n\n${commitNotes}\n\n${optionsHeading}`,
-  );
-};
+): string =>
+  replaceCommentSections(commentBody, {
+    commitNotes: commitNotes ? `### Commits Notes:\n\n${commitNotes}\n\n` : "",
+  });
 
 const DEPRECATED_START_MARKER = /<!---? do not edit after this -?-->/gi;
 const DEPRECATED_END_MARKER =
