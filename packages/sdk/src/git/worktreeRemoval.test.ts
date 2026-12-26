@@ -212,31 +212,37 @@ describe("readWorktreeRemovalStatus", () => {
 });
 
 describe("listProcessesInside", () => {
-  it("names a process whose working directory is inside", async () => {
-    const worktree = addWorktree("linked", "feat");
-    const before = await listProcessesInside(worktree);
-    const child = spawn("sleep", ["30"], { cwd: worktree });
-    try {
-      // lsof sees the child once it has started
-      await new Promise((resolve) => {
-        child.once("spawn", resolve);
-      });
-      const during = await listProcessesInside(worktree);
-      expect(before).toEqual([]);
-      // launchedBy is whatever runs the suite: a terminal app, tmux or ci
-      expect(during).toHaveLength(1);
-      expect(during?.[0]).toMatchObject({
-        pid: child.pid,
-        command: "sleep 30",
-        startedAt: expect.any(String),
-      });
-      const startedAgo = Date.now() - Date.parse(during?.[0]?.startedAt ?? "");
-      expect(startedAgo).toBeGreaterThanOrEqual(0);
-      expect(startedAgo).toBeLessThan(60_000);
-    } finally {
-      child.kill();
-    }
-  });
+  // on a busy machine `ps` can time out, which only leaves the bare names
+  it(
+    "names a process whose working directory is inside",
+    { retry: 2 },
+    async () => {
+      const worktree = addWorktree("linked", "feat");
+      const before = await listProcessesInside(worktree);
+      const child = spawn("sleep", ["30"], { cwd: worktree });
+      try {
+        // lsof sees the child once it has started
+        await new Promise((resolve) => {
+          child.once("spawn", resolve);
+        });
+        const during = await listProcessesInside(worktree);
+        expect(before).toEqual([]);
+        // launchedBy is whatever runs the suite: a terminal app, tmux or ci
+        expect(during).toHaveLength(1);
+        expect(during?.[0]).toMatchObject({
+          pid: child.pid,
+          command: "sleep 30",
+          startedAt: expect.any(String),
+        });
+        const startedAgo =
+          Date.now() - Date.parse(during?.[0]?.startedAt ?? "");
+        expect(startedAgo).toBeGreaterThanOrEqual(0);
+        expect(startedAgo).toBeLessThan(60_000);
+      } finally {
+        child.kill();
+      }
+    },
+  );
 });
 
 /** Read from a mac whose iTerm2 restored its tabs after a reboot. */

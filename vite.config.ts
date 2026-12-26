@@ -15,6 +15,9 @@ for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], {
 
 // projects do not inherit the root test options, each one repeats what it needs
 const testTimeout = 30_000;
+// the hooks creating the mongo stores and their indexes outlast the default 10s
+// on a busy machine
+const hookTimeout = 30_000;
 // globalSetup paths resolve from each project root
 const mongoGlobalSetup = fileURLToPath(
   new URL("./scripts/vitestMongoGlobalSetup.ts", import.meta.url),
@@ -47,6 +50,7 @@ const resolve = {
 export default defineConfig({
   test: {
     testTimeout,
+    hookTimeout,
     coverage: {
       include: ["src/**/*.ts?(x)"],
       reportsDirectory: "docs/coverage",
@@ -63,6 +67,7 @@ export default defineConfig({
           name: "core",
           root: "packages/core",
           testTimeout,
+          hookTimeout,
           // real mongod, see src/tests/testMongoStores.ts
           globalSetup: [mongoGlobalSetup],
           include: ["src/**/*.test.ts?(x)"],
@@ -75,6 +80,7 @@ export default defineConfig({
           name: "core-load",
           root: "packages/core",
           testTimeout,
+          hookTimeout,
           globalSetup: [mongoGlobalSetup],
           include: ["src/**/*.load.test.ts"],
           // they measure event loop delays: run once every other project is
@@ -88,6 +94,7 @@ export default defineConfig({
           name: "modules",
           root: "packages/modules",
           testTimeout,
+          hookTimeout,
           // the row formatters date with toLocaleDateString
           env: { TZ: "UTC" },
           include: ["src/**/*.test.ts?(x)"],
@@ -99,6 +106,7 @@ export default defineConfig({
           name: "sdk",
           root: "packages/sdk",
           testTimeout,
+          hookTimeout,
           include: ["src/**/*.test.ts?(x)"],
         },
       },
@@ -108,6 +116,7 @@ export default defineConfig({
           name: "ui",
           root: "packages/ui",
           testTimeout,
+          hookTimeout,
           include: ["src/**/*.test.ts?(x)"],
         },
       },
@@ -117,6 +126,7 @@ export default defineConfig({
           name: "app",
           root: "packages/app",
           testTimeout,
+          hookTimeout,
           include: ["src/**/*.test.ts?(x)"],
         },
       },
@@ -126,6 +136,7 @@ export default defineConfig({
           name: "app-expo",
           root: "packages/app-expo",
           testTimeout,
+          hookTimeout,
           include: ["src/**/*.test.ts?(x)"],
         },
       },
@@ -135,6 +146,7 @@ export default defineConfig({
           name: "reviewflow",
           root: "packages/reviewflow",
           testTimeout,
+          hookTimeout,
           // slack blocks format dates with toLocaleDateString
           env: { TZ: "UTC" },
           // real mongod, see packages/core/src/tests/testMongoStores.ts
@@ -150,6 +162,7 @@ export default defineConfig({
           name: "webapp-server",
           root: "packages/webapp-server",
           testTimeout,
+          hookTimeout,
           setupFiles: ["src/tests/setup.ts"],
           include: ["src/**/*.test.ts?(x)"],
         },
