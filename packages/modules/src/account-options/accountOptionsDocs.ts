@@ -346,8 +346,7 @@ export const createAccountOptionsDocs = (
     "commit-comment-follow-bots":
       "A bot commented on a commit you also commented",
     "commit-comment-mention": "Someone mentioned you in a commit comment",
-    "issue-comment-mention":
-      "Someone mentioned you in an issue (not implemented)",
+    "issue-comment-mention": "Someone mentioned you in an issue comment",
   },
   titleTicket: {
     toolName: {

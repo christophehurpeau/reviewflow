@@ -234,7 +234,7 @@ The Slack direct messages a member gets until they choose in their preferences. 
 | `commit-comment-follow`      | boolean | Someone commented on a commit you also commented (default `true`)       |
 | `commit-comment-follow-bots` | boolean | A bot commented on a commit you also commented (default `false`)        |
 | `commit-comment-mention`     | boolean | Someone mentioned you in a commit comment (default `true`)              |
-| `issue-comment-mention`      | boolean | Someone mentioned you in an issue (not implemented) (default `true`)    |
+| `issue-comment-mention`      | boolean | Someone mentioned you in an issue comment (default `true`)              |
 
 ### `titleTicket`
 

@@ -8,6 +8,7 @@ import commitCommentCreated from "./events/commit-handlers/commitCommentCreated.
 import installation from "./events/installation-handlers/installation.ts";
 import installationRepositoriesAdded from "./events/installation-handlers/installationRepositoriesAdded.ts";
 import installationRepositoriesRemoved from "./events/installation-handlers/installationRepositoriesRemoved.ts";
+import issueComment from "./events/issue-handlers/issueComment.ts";
 import labelChanged from "./events/label-handlers/labelChanged.ts";
 import activityFlowDates from "./events/pr-handlers/activityFlowDates.ts";
 import assignedOrUnassignedHandler from "./events/pr-handlers/assignedOrUnassigned.ts";
@@ -86,6 +87,10 @@ export default function initApp(app: Probot, appContext: AppContext): void {
   // Commit
   /* https://docs.github.com/en/developers/webhooks-and-events/webhooks/webhook-events-and-payloads#commit_comment */
   commitCommentCreated(app, appContext);
+
+  // Issue
+  /* https://docs.github.com/en/webhooks/webhook-events-and-payloads#issue_comment */
+  issueComment(app, appContext);
 
   // PR
   /* https://developer.github.com/webhooks/event-payloads/#pull_request */

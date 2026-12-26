@@ -665,8 +665,8 @@
           "default": true
         },
         "issue-comment-mention": {
-          "description": "Someone mentioned you in an issue (not implemented)",
-          "markdownDescription": "Someone mentioned you in an issue (not implemented)",
+          "description": "Someone mentioned you in an issue comment",
+          "markdownDescription": "Someone mentioned you in an issue comment",
           "type": "boolean",
           "default": true
         }
