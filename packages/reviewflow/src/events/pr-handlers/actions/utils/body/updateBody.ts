@@ -1,4 +1,8 @@
-import type { RepositorySettings, StatusInfo } from "@reviewflow/core";
+import type {
+  OptionsKeys,
+  RepositorySettings,
+  StatusInfo,
+} from "@reviewflow/core";
 import type { AccountLabels } from "@reviewflow/modules";
 import type { StepsState } from "../steps/calcStepsState.ts";
 import {
@@ -13,72 +17,115 @@ import { parseActions, parseOptions } from "./parseBody.ts";
 import type { ActionKeys } from "./prActions.ts";
 import { actionDescriptions } from "./prActions.ts";
 import type { CommentOptionsContext } from "./prOptions.ts";
-import { optionsDescriptions } from "./prOptions.ts";
+import { createOptionStateMarker, optionsDescriptions } from "./prOptions.ts";
 import { createProgressSection } from "./progressSection.ts";
 
 export const defaultCommentBody = "This will be auto filled by reviewflow.";
 
-const toMarkdownOptions = (
-  repositorySettings: RepositorySettings,
-  repoLink: string,
-  optionsContext: CommentOptionsContext,
-  options: Options,
-  defaultOptions: Options,
-): string => {
-  return optionsDescriptions
-    .map(
-      ({
+interface GetDisplayedOptionsParams {
+  repositorySettings: RepositorySettings;
+  repoLink: string;
+  optionsContext: CommentOptionsContext;
+  defaultOptions: Options;
+  options: Options;
+}
+
+interface DisplayedOption {
+  key: OptionsKeys;
+  labelLink?: string;
+  icon?: string;
+  description: string;
+  legacyMessage?: string;
+  unavailableReason?: string | null;
+}
+
+const getDisplayedOptions = ({
+  repositorySettings,
+  repoLink,
+  optionsContext,
+  defaultOptions,
+  options,
+}: GetDisplayedOptionsParams): DisplayedOption[] =>
+  optionsDescriptions.flatMap((option): DisplayedOption[] => {
+    const { key, labelKey, description, icon, legacy } = option;
+    if (
+      legacy &&
+      (repositorySettings[legacy.repositorySettingKey] ||
+        (!defaultOptions[key] && !options[key]))
+    ) {
+      return [];
+    }
+    if (option.isTurnedOff?.(optionsContext)) return [];
+
+    const label = labelKey && optionsContext.labels.roles[labelKey];
+    if (labelKey && !label) return [];
+
+    return [
+      {
         key,
-        labelKey,
+        labelLink:
+          label &&
+          `[${label.name}](${repoLink}/labels/${encodeURIComponent(label.name)})`,
+        icon,
         description,
-        icon: iconValue,
-        legacy,
-        isTurnedOff,
-        getUnavailableReason,
-      }) => {
-        if (
-          legacy &&
-          (repositorySettings[legacy.repositorySettingKey] ||
-            !defaultOptions[key])
-        ) {
-          return null;
-        }
-        if (isTurnedOff?.(optionsContext)) return null;
-
-        const labelDescription =
-          labelKey && optionsContext.labels.roles[labelKey];
-
-        if (labelKey && !labelDescription) {
-          // this option is not enabled
-          return null;
-        }
-
-        const labelLink = labelDescription
-          ? `[${labelDescription.name}](${repoLink}/labels/${encodeURIComponent(
-              labelDescription.name,
-            )}): `
-          : "";
-        const icon = labelLink || !iconValue ? "" : `${iconValue} `;
-
-        const unavailableReason = getUnavailableReason?.(
+        legacyMessage: legacy?.legacyMessage,
+        unavailableReason: option.getUnavailableReason?.(
           repositorySettings,
           optionsContext,
-        );
-        if (unavailableReason) {
-          return `- :no_entry_sign: ${icon}${labelLink}Not available: ${unavailableReason}`;
-        }
-
-        const checkboxWithId = `[${
-          options[key] ? "x" : " "
-        }] <!-- reviewflow-${key} -->`;
-
-        return `- ${checkboxWithId}${icon}${labelLink}${description}${
-          legacy ? ` (:warning: Legacy Option: ${legacy.legacyMessage})` : ""
-        }`;
+        ),
       },
-    )
-    .filter(Boolean)
-    .join("\n");
+    ];
+  });
+
+const toEditableOption = (
+  {
+    key,
+    labelLink,
+    icon,
+    description,
+    legacyMessage,
+    unavailableReason,
+  }: DisplayedOption,
+  isOn: boolean,
+): string => {
+  const title = labelLink ? `${labelLink}:` : icon;
+  if (unavailableReason) {
+    return `- :no_entry_sign: ${title} Not available: ${unavailableReason}`;
+  }
+  return `- [${isOn ? "x" : " "}] <!-- reviewflow-${key} -->${title} ${description}${
+    legacyMessage ? ` (:warning: Legacy Option: ${legacyMessage})` : ""
+  }`;
+};
+
+/** A list item starting with the marker would be html, its link left as text. */
+const toReadonlyOption = ({
+  key,
+  labelLink,
+  icon,
+  description,
+}: DisplayedOption): string => {
+  const text = labelLink ? `${labelLink}: enabled` : `${icon} ${description}`;
+  return `- ${text} ${createOptionStateMarker(key, true)}`;
+};
+
+/**
+ * Only the options that are on are shown. The others keep their state in a
+ * hidden marker, to be found again if the pull request is reopened.
+ */
+const toReadonlyOptions = (
+  displayedOptions: DisplayedOption[],
+  options: Options,
+): string => {
+  const availableOptions = displayedOptions.filter(
+    ({ unavailableReason }) => !unavailableReason,
+  );
+  const hiddenMarkers = availableOptions
+    .filter(({ key }) => !options[key])
+    .map(({ key }) => createOptionStateMarker(key, false));
+  const shownOptions = availableOptions
+    .filter(({ key }) => options[key])
+    .map(toReadonlyOption);
+  return [...hiddenMarkers, ...shownOptions].join("\n");
 };
 
 const toMarkdownActions = (
@@ -134,40 +181,35 @@ interface UpdatedBodyWithOptions {
   actions: ActionKeys[];
 }
 
+/** What the author had to do no longer matters once the pull request is closed. */
+export const filterClosedPullRequestInfos = (
+  infos: CommentInfo[],
+): CommentInfo[] => infos.filter(({ type }) => type === "success");
+
 const createInfosSection = (infos: CommentInfo[]): string =>
   infos.length > 0
     ? `${INFOS_MARKER}\n${infos.map(toMarkdownInfo).join("\n\n")}\n\n`
     : "";
 
-interface CreateOptionsSectionParams {
-  repositorySettings: RepositorySettings;
-  repoLink: string;
-  optionsContext: CommentOptionsContext;
-  options: Options;
-  defaultOptions: Options;
-}
+const createOptionsSection = (params: GetDisplayedOptionsParams): string => {
+  const { repoLink, optionsContext, options } = params;
+  const displayedOptions = getDisplayedOptions(params);
 
-const createOptionsSection = ({
-  repositorySettings,
-  repoLink,
-  optionsContext,
-  options,
-  defaultOptions,
-}: CreateOptionsSectionParams): string =>
-  [
+  if (optionsContext.isPullRequestClosed) {
+    return `${OPTIONS_MARKER}\n${toReadonlyOptions(displayedOptions, options)}`;
+  }
+
+  return [
     OPTIONS_MARKER,
-    toMarkdownOptions(
-      repositorySettings,
-      repoLink,
-      optionsContext,
-      options,
-      defaultOptions,
+    ...displayedOptions.map((option) =>
+      toEditableOption(option, options[option.key]),
     ),
     "",
     "**Actions**",
     "",
     toMarkdownActions(repoLink, optionsContext.labels.roles),
   ].join("\n");
+};
 
 export const createCommentBody = (
   repositorySettings: RepositorySettings,

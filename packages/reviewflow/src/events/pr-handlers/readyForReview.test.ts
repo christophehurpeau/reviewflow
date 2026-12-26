@@ -190,7 +190,7 @@ describe("edited", (): void => {
     expect(partialUpdateOnePr).toHaveBeenCalledTimes(6);
     expect(editedComment?.body).toContain("### Waiting for a review\n");
     expect(editedComment?.body).toContain(
-      "- [x] <!-- reviewflow-deleteAfterMerge -->",
+      "- [ ] <!-- reviewflow-autoMerge -->",
     );
     expect(scope.pendingMocks()).toEqual([]);
     expect(scope.activeMocks()).toEqual([]);

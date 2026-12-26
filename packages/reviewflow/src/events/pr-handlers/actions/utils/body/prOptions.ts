@@ -14,7 +14,9 @@ export const optionsRegexps: {
   regexp: RegExp;
 }[] = options.map((option) => ({
   key: option,
-  regexp: new RegExp(`\\[([ xX]?)]\\s*<!-- reviewflow-${option} -->`),
+  regexp: new RegExp(
+    `\\[([ xX]?)]\\s*<!-- reviewflow-${option} -->|<!-- reviewflow-${option}:(on|off) -->`,
+  ),
 }));
 
 /** what the comment's options are written from, besides the repository's settings */
@@ -24,7 +26,15 @@ export interface CommentOptionsContext extends Pick<
 > {
   /** the merge setting that applies to the author has them merge themselves */
   isMergedByAuthor: boolean;
+  /** merged or not: nothing can be changed until it is reopened */
+  isPullRequestClosed: boolean;
 }
+
+/** Keeps the state of an option written without a checkbox. */
+export const createOptionStateMarker = (
+  key: OptionsKeys,
+  isOn: boolean,
+): string => `<!-- reviewflow-${key}:${isOn ? "on" : "off"} -->`;
 
 interface OptionDisplay {
   key: OptionsKeys;

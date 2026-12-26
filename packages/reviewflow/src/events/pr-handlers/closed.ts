@@ -4,7 +4,7 @@ import type { AppContext } from "../../context/AppContext.ts";
 import * as slackUtils from "../../slack/utils.ts";
 import type { CreateOwnerPartOptions } from "../../slack/utils.ts";
 import { markMergeConflictAsDone } from "./actions/mergeConflictSlackMessage.ts";
-import { updateCommentBodyProgressFromStepsState } from "./actions/updateCommentBodyProgressFromStepsState.ts";
+import { updateCommentBodyOnClose } from "./actions/updateCommentBodyOnClose.ts";
 import { updateReviewStatus } from "./actions/updateReviewStatus.ts";
 import { updateStatusCheckFromStepsState } from "./actions/updateStatusCheckFromStepsState.ts";
 import { getSlackChannelsOnMerge } from "./actions/utils/autoApproveLabel.ts";
@@ -71,8 +71,10 @@ export default function closed(app: Probot, appContext: AppContext): void {
                   )
                   .catch(() => {})
               : undefined,
-            updateCommentBodyProgressFromStepsState({
+            updateCommentBodyOnClose({
               appContext,
+              repoContext,
+              pullRequest,
               stepsState,
               context,
               reviewflowPrContext,
@@ -107,8 +109,10 @@ export default function closed(app: Probot, appContext: AppContext): void {
               appContext,
               reviewflowPrContext,
             ),
-            updateCommentBodyProgressFromStepsState({
+            updateCommentBodyOnClose({
               appContext,
+              repoContext,
+              pullRequest,
               stepsState,
               context,
               reviewflowPrContext,

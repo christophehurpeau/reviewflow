@@ -20,7 +20,7 @@ export const parseOptions = (
     const match = regexp.exec(optionsSection);
     options[key] = !match
       ? defaultOptions[key] || false
-      : match[1] === "x" || match[1] === "X";
+      : match[1]?.toLowerCase() === "x" || match[2] === "on";
   });
 
   return options as Options;

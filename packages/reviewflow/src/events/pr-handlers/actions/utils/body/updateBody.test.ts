@@ -10,6 +10,7 @@ import initialAfterEditSimpleWithInfosV3 from "./mocks/commentBody-v3-initialAft
 import { parseActions, parseCommitNotes, parseOptions } from "./parseBody.ts";
 import type { CommentOptionsContext } from "./prOptions.ts";
 import {
+  filterClosedPullRequestInfos,
   removeDeprecatedReviewflowInPrBody,
   updateCommentBodyCommitsNotes,
   updateCommentBodyInfos,
@@ -35,6 +36,7 @@ const repoLinkMock = "https://github.com/christophehurpeau/reviewflow";
 const optionsContext: CommentOptionsContext = {
   disableAutoMerge: false,
   isMergedByAuthor: false,
+  isPullRequestClosed: false,
   labels: {
     roles: {
       /* auto merge */
@@ -238,6 +240,28 @@ describe("Repository Options", () => {
   });
 });
 
+describe("Legacy option", () => {
+  const update = (body: string): string =>
+    updateCommentOptions(
+      repositorySettings,
+      repoLinkMock,
+      optionsContext,
+      body,
+      defaultConfig,
+    ).commentBody;
+
+  it("should not be offered when the account does not use it", () => {
+    expect(update(initialAfterEditSimpleV3)).not.toContain("deleteAfterMerge");
+  });
+
+  it("should be kept on the pull request it is checked on", () => {
+    const body = `${initialAfterEditSimpleV2}\n- [x] <!-- reviewflow-deleteAfterMerge -->delete`;
+    expect(parseOptions(update(body), defaultConfig).deleteAfterMerge).toBe(
+      true,
+    );
+  });
+});
+
 describe("Automerge not available", () => {
   const labelLink =
     "[:vertical_traffic_light: automerge](https://github.com/christophehurpeau/reviewflow/labels/%3Avertical_traffic_light%3A%20automerge)";
@@ -334,6 +358,77 @@ describe("Infos section", () => {
     expect(update([{ type: "tip", text: "Connect Slack" }])).toContain(
       "> [!TIP]\n> Connect Slack\n\n",
     );
+  });
+});
+
+describe("Closed pull request", () => {
+  const closedContext = { ...optionsContext, isPullRequestClosed: true };
+  const bothOptions = { ...defaultConfig, deleteAfterMerge: true };
+  const update = (
+    body: string,
+    context: CommentOptionsContext,
+    options: Partial<Options> = {},
+  ): string =>
+    updateCommentOptions(
+      repositorySettings,
+      repoLinkMock,
+      context,
+      body,
+      bothOptions,
+      options,
+    ).commentBody;
+
+  it("should only show the options that are on, without checkbox nor action", () => {
+    expect(update(initialAfterEditSimpleV3, closedContext, { autoMerge: true }))
+      .toBe(`<!-- reviewflow-options -->
+<!-- reviewflow-autoMergeWithSkipCi:off -->
+- [:vertical_traffic_light: automerge](https://github.com/christophehurpeau/reviewflow/labels/%3Avertical_traffic_light%3A%20automerge): enabled <!-- reviewflow-autoMerge:on -->
+- :recycle: Automatically delete the branch after this PR is merged. <!-- reviewflow-deleteAfterMerge:on -->`);
+  });
+
+  it.each<[string, Options]>([
+    [
+      "on",
+      { autoMerge: true, autoMergeWithSkipCi: true, deleteAfterMerge: true },
+    ],
+    [
+      "off",
+      { autoMerge: false, autoMergeWithSkipCi: false, deleteAfterMerge: false },
+    ],
+  ])("should find the options that were %s once reopened", (_name, options) => {
+    const openBody = update(initialAfterEditSimpleV3, optionsContext, options);
+    const closedBody = update(openBody, closedContext);
+
+    expect(closedBody).not.toMatch(/\[[ x]\]/);
+    expect(parseOptions(closedBody, bothOptions)).toEqual(options);
+    expect(update(closedBody, closedContext)).toBe(closedBody);
+    expect(update(closedBody, optionsContext)).toBe(openBody);
+  });
+
+  it("should not show an option that is not available", () => {
+    const { commentBody } = updateCommentOptions(
+      { ...repositorySettings, allowAutoMerge: false },
+      repoLinkMock,
+      closedContext,
+      initialAfterEditSimpleV3,
+      defaultConfig,
+    );
+    expect(commentBody).not.toContain("Not available");
+  });
+
+  it("should only keep the infos that still matter", () => {
+    const ticket = {
+      type: "success",
+      title: "Ticket",
+      summary: "",
+    } as const;
+    expect(
+      filterClosedPullRequestInfos([
+        { type: "failure", title: "Invalid title", summary: "" },
+        ticket,
+        { type: "tip", text: "Connect Slack" },
+      ]),
+    ).toEqual([ticket]);
   });
 });
 

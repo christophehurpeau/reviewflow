@@ -43,9 +43,11 @@ import type { CommentInfo } from "./utils/body/updateBody.ts";
 import {
   createCommentBody,
   defaultCommentBody,
+  filterClosedPullRequestInfos,
   removeDeprecatedReviewflowInPrBody,
   updateCommentBodyInfos,
   updateCommentBodyProgress,
+  updateCommentOptions,
 } from "./utils/body/updateBody.ts";
 import { getSquashCoAuthors } from "./utils/commitCoAuthors.ts";
 import { lintCommitMessage } from "./utils/commitMessages.ts";
@@ -464,16 +466,35 @@ export const editOpenedPR = async <EventName extends EventsWithRepository>({
   const shouldCreateCommentBody =
     reviewflowPrContext.commentBody === defaultCommentBody;
 
+  const repoLink = context.payload.repository.html_url;
+  const optionsContext = await readCommentOptionsContext(
+    repoContext,
+    pullRequest,
+  );
+  const defaultOptions = calcDefaultOptions(repoContext, pullRequestLabels);
+  const displayedInfos = pullRequest.closed_at
+    ? filterClosedPullRequestInfos(commentBodyInfos)
+    : commentBodyInfos;
+
   let newCommentBody = shouldCreateCommentBody
     ? createCommentBody(
         repoContext.settings,
-        context.payload.repository.html_url,
-        await readCommentOptionsContext(repoContext, pullRequest),
-        calcDefaultOptions(repoContext, pullRequestLabels),
+        repoLink,
+        optionsContext,
+        defaultOptions,
         stepsState,
-        commentBodyInfos,
+        displayedInfos,
       )
-    : updateCommentBodyInfos(reviewflowPrContext.commentBody, commentBodyInfos);
+    : updateCommentBodyInfos(
+        updateCommentOptions(
+          repoContext.settings,
+          repoLink,
+          optionsContext,
+          reviewflowPrContext.commentBody,
+          defaultOptions,
+        ).commentBody,
+        displayedInfos,
+      );
 
   if (shouldUpdateCommentBodyProgress) {
     newCommentBody = updateCommentBodyProgress(newCommentBody, stepsState);

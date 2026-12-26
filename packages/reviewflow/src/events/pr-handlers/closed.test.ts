@@ -16,6 +16,7 @@ nock.disableNetConnect();
 describe("closed and reopened", (): void => {
   let probot: Probot;
   const partialUpdateOnePr = vi.fn();
+  const comments: string[] = [];
   const slackPostedMessages: Record<string, string>[] = [];
   const hotfixLabel = ":rotating_light: hotfix";
   const optionsWithHotfixRule = {
@@ -32,6 +33,7 @@ describe("closed and reopened", (): void => {
   beforeEach(async () => {
     partialUpdateOnePr.mockClear();
     slackPostedMessages.length = 0;
+    comments.length = 0;
     nock("https://slack.com")
       .persist()
       .post("/api/chat.postMessage", (body: Record<string, string>) => {
@@ -76,6 +78,12 @@ describe("closed and reopened", (): void => {
       .reply(200, []);
     nock("https://api.github.com")
       .persist()
+      .patch(/\/issues\/comments\/1$/)
+      .reply(200, async (request: Request) => {
+        const comment = (await request.json()) as { body: string };
+        comments.push(comment.body);
+        return comment;
+      })
       .patch(/.*/)
       .reply(200, {})
       .post(/\/labels$/)
@@ -157,6 +165,28 @@ describe("closed and reopened", (): void => {
     await receiveClosed(true, ["bug"]);
 
     expect(slackPostedMessages).toEqual([]);
+  });
+
+  test.each([true, false])(
+    "leaves nothing to tick in the comment when closed with merged=%s",
+    async (merged) => {
+      await receiveClosed(merged, []);
+
+      expect(comments).toHaveLength(1);
+      expect(comments[0]).toContain("<!-- reviewflow-autoMerge:off -->");
+      expect(comments[0]).not.toMatch(/\[[ x]\]|\*\*Actions\*\*/);
+    },
+  );
+
+  test("gives the options and actions back on reopen", async () => {
+    await probot.receive({
+      id: "1",
+      name: "pull_request",
+      payload: pullRequestReopened.payload as any,
+    });
+
+    expect(comments.at(-1)).toContain("- [ ] <!-- reviewflow-autoMerge -->");
+    expect(comments.at(-1)).toContain("**Actions**");
   });
 
   test("resets merged on reopen", async () => {
