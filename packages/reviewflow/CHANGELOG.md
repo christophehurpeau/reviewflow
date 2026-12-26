@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.2.0](https://github.com/christophehurpeau/reviewflow/compare/v8.1.0...v8.2.0) (2026-12-26)
+
+### Features
+
+* list the review requests in a notifications page of the webapp
+* show the review load, results and waiting pull requests in the stats
+
+Version bump for dependency: @reviewflow/core
+Version bump for dependency: @reviewflow/modules
+
+
 ## [8.1.0](https://github.com/christophehurpeau/reviewflow/compare/v8.0.0...v8.1.0) (2026-12-26)
 
 ### Features
