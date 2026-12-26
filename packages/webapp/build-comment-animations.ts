@@ -55,6 +55,21 @@ interface Scene {
   outgoing?: Stream;
 }
 
+/**
+ * A branch joining the main line, drawn here for this grid:
+ * phosphor's `GitMerge` is too detailed for a square of so few characters.
+ */
+const mergedGlyphName = "MergedBranch";
+const mergedGlyphMarkup = [
+  '<g fill="none" stroke="#000" stroke-width="11">',
+  '<path d="M0 22.5H168"/>',
+  '<path d="M0 76.5H52C104 76.5 82 22.5 136 22.5"/>',
+  "</g>",
+  '<circle cx="24.5" cy="22.5" r="15"/>',
+  '<circle cx="24.5" cy="76.5" r="15"/>',
+  '<circle cx="136.5" cy="22.5" r="17"/>',
+].join("");
+
 const diffCharacters = "+-+-{}/<>=;";
 const passedCharacters = "+·+·:";
 
@@ -129,7 +144,7 @@ const scenes: Record<string, Scene> = {
     },
   },
   merged: {
-    glyphName: "GitMerge",
+    glyphName: mergedGlyphName,
     glyphTone: "success",
     glyphMotion: "appear",
     incoming: {
@@ -231,58 +246,87 @@ const renderStream = ({
 /** How much of each cell a glyph covers, from 0 to 1, by row then column. */
 type Coverage = number[][];
 
-/** The brand's double check is wide, the other glyphs are square. */
-const getGlyphColumns = (glyphName: string): number =>
-  glyphName === brandGlyphName ? 34 : 16;
+const getGlyphColumns = (glyphName: string): number => {
+  if (glyphName === brandGlyphName) return 34;
+  return glyphName === mergedGlyphName ? 24 : 16;
+};
+
+/** The blank columns between a glyph and its streams. */
+const getGlyphMargin = (glyphName: string): number => {
+  if (glyphName === brandGlyphName) return 0;
+  return glyphName === mergedGlyphName ? 4 : 2;
+};
+
+const getGlyphMarkup = (glyphName: string): string =>
+  glyphName === mergedGlyphName
+    ? mergedGlyphMarkup
+    : readIconSource(glyphName)
+        .paths.map((pathData) => `<path d="${pathData}"/>`)
+        .join("");
+
+type GlyphFit = "canvas" | "contain" | "stretch";
+
+const getGlyphFit = (glyphName: string): GlyphFit => {
+  if (glyphName === mergedGlyphName) return "canvas";
+  return glyphName === brandGlyphName ? "stretch" : "contain";
+};
 
 const readGlyphCoverage = async (
   page: Page,
   glyphName: string,
 ): Promise<Coverage> => {
-  const { viewBox, paths } = readIconSource(glyphName);
+  const columns = getGlyphColumns(glyphName);
   await page.setContent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"><g>${paths
-      .map((pathData) => `<path d="${pathData}"/>`)
-      .join("")}</g></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg"><g id="glyph">${getGlyphMarkup(glyphName)}</g></svg>`,
   );
   return page.evaluate(
-    ({ columns, rows, samples, isSquare }) => {
-      const group = document.querySelector("g")!;
-      const { x, y, width: boxWidth, height: boxHeight } = group.getBBox();
-      const size = Math.max(boxWidth, boxHeight);
-      const box = isSquare
-        ? {
-            x: x - (size - boxWidth) / 2,
-            y: y - (size - boxHeight) / 2,
-            width: size,
-            height: size,
-          }
-        : { x, y, width: boxWidth, height: boxHeight };
-      const shapes = [...group.querySelectorAll("path")];
-      const isInGlyph = (pointX: number, pointY: number): boolean =>
-        shapes.some((shape) => {
-          const point = new DOMPoint(pointX, pointY);
-          return shape.isPointInFill(point);
-        });
+    ({ canvas, columnsCount: glyphColumns, rows, samples, fit }) => {
+      const glyph = document.querySelector<SVGGElement>("#glyph")!;
+      const getBox = () => {
+        if (fit === "canvas") return { x: 0, y: 0, ...canvas };
+        const box = glyph.getBBox();
+        if (fit === "stretch") return box;
+        const size = Math.max(box.width, box.height);
+        return {
+          x: box.x - (size - box.width) / 2,
+          y: box.y - (size - box.height) / 2,
+          width: size,
+          height: size,
+        };
+      };
+      const box = getBox();
+      const shapes = [
+        ...glyph.querySelectorAll<SVGGeometryElement>("path, circle"),
+      ].map((shape) => ({
+        shape,
+        isStroked: getComputedStyle(shape).stroke !== "none",
+      }));
+      const isInGlyph = (x: number, y: number): boolean => {
+        const point = new DOMPoint(x, y);
+        return shapes.some(({ shape, isStroked }) =>
+          isStroked ? shape.isPointInStroke(point) : shape.isPointInFill(point),
+        );
+      };
       return Array.from({ length: rows }, (_, row) =>
-        Array.from({ length: columns }, (__, column) => {
+        Array.from({ length: glyphColumns }, (__, column) => {
           let covered = 0;
           for (let i = 0; i < samples * samples; i++) {
             const cellX = ((i % samples) + 0.5) / samples;
             const cellY = (Math.floor(i / samples) + 0.5) / samples;
-            const pointX = box.x + ((column + cellX) / columns) * box.width;
-            const pointY = box.y + ((row + cellY) / rows) * box.height;
-            if (isInGlyph(pointX, pointY)) covered++;
+            const x = box.x + ((column + cellX) / glyphColumns) * box.width;
+            const y = box.y + ((row + cellY) / rows) * box.height;
+            if (isInGlyph(x, y)) covered++;
           }
           return covered / (samples * samples);
         }),
       );
     },
     {
-      columns: getGlyphColumns(glyphName),
+      canvas: { width: columns * cellWidth, height },
+      columnsCount: columns,
       rows: rowsCount,
       samples: 6,
-      isSquare: glyphName !== brandGlyphName,
+      fit: getGlyphFit(glyphName),
     },
   );
 };
@@ -407,9 +451,7 @@ const buildAnimation = ({
   const random = createRandom(7);
   const glyphColumns = getGlyphColumns(glyphName);
   const glyphColumn = (columnsCount - glyphColumns) / 2;
-  // a square glyph fills its box: blank columns keep it readable
-  const glyphMargin = glyphName === brandGlyphName ? 0 : 2;
-  const streamColumns = glyphColumn - glyphMargin;
+  const streamColumns = glyphColumn - getGlyphMargin(glyphName);
   const streams = [
     { stream: incoming, side: "incoming" as const },
     { stream: outgoing, side: "outgoing" as const },
