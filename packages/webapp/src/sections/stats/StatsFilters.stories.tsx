@@ -55,7 +55,7 @@ export const PreviewStory: StoryObj<typeof StatsFilters> = {
 
     await step("repositories are applied together", async () => {
       await userEvent.click(
-        canvas.getByRole("button", { name: "Repositories" }),
+        canvas.getByRole("button", { name: "Repositories: All" }),
       );
       const dialog = within(
         await page.findByRole("dialog", { name: "Repositories" }),
@@ -68,7 +68,7 @@ export const PreviewStory: StoryObj<typeof StatsFilters> = {
       await userEvent.click(dialog.getByRole("option", { name: "web" }));
       await expect(args.onFiltersChange).not.toHaveBeenCalled();
       await userEvent.click(
-        canvas.getByRole("button", { name: "Repositories" }),
+        canvas.getByRole("button", { name: "Repositories: All" }),
       );
       await expect(args.onFiltersChange).toHaveBeenCalledWith({
         ...defaultPrStatsFilters,
@@ -105,6 +105,19 @@ export const VariantsStory: StoryObj<typeof StatsFilters> = {
     await userEvent.click(clearRepositories!);
     await expect(args.onFiltersChange).toHaveBeenCalledWith(
       expect.objectContaining({ scope: "team", repos: [] }),
+    );
+
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Bots: Included" }),
+    );
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole(
+        "menuitemradio",
+        { name: "Excluded" },
+      ),
+    );
+    await expect(args.onFiltersChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ scope: "team", includeBots: false }),
     );
 
     const [everyOutcome] = canvas.getAllByRole("checkbox", {

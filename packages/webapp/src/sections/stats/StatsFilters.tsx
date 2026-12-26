@@ -13,25 +13,23 @@ import {
   selectPrOutcomes,
 } from "@reviewflow/modules";
 import {
-  Button,
   Checkbox,
   CheckboxGroup,
   Menu,
   MenuItem,
   Separator,
-  Switch,
   Tab,
   Tabs,
   Text,
   View,
 } from "alouette";
 import { CalendarBlankRegularIcon } from "alouette-icons/phosphor-icons/CalendarBlank";
+import { RobotRegularIcon } from "alouette-icons/phosphor-icons/Robot";
 import { UsersRegularIcon } from "alouette-icons/phosphor-icons/Users";
 import type { ReactNode } from "react";
+import { CompactFilterChip } from "#/components/compact-filter-chip.tsx";
 import { PrsAccountFilter } from "#/sections/prs/PrsAccountFilter.tsx";
 import { StatsRepositoriesFilter } from "./StatsRepositoriesFilter.tsx";
-
-const includeBotsLabelId = "stats-include-bots-label";
 
 const rangeLabels: Record<PrStatsRange, string> = {
   "30d": "Last 30 days",
@@ -76,13 +74,12 @@ function StatsRangeFilter({
       label="Range"
       align="start"
       render={(triggerProps) => (
-        <Button
-          text={rangeLabels[range]}
-          icon={<CalendarBlankRegularIcon />}
-          size="sm"
-          variant={range === defaultPrStatsRange ? "outlined" : "tonal"}
-          accent={range === defaultPrStatsRange ? "neutral" : "brand"}
+        <CompactFilterChip
           {...triggerProps}
+          label="Range"
+          value={range === defaultPrStatsRange ? undefined : rangeLabels[range]}
+          placeholder={rangeLabels[defaultPrStatsRange]}
+          icon={<CalendarBlankRegularIcon />}
         />
       )}
     >
@@ -124,8 +121,8 @@ function StatsScopeFilter({
   teams,
   onFiltersChange,
 }: StatsScopeFilterProps): ReactNode {
-  const pillText = ((): string => {
-    if (filters.scope === "me") return myPrsLabel;
+  const selectedLabel = ((): string | undefined => {
+    if (filters.scope === "me") return undefined;
     if (filters.scope === "account") return everyoneLabel;
     return teams.find(({ slug }) => slug === filters.team)?.name ?? "Team";
   })();
@@ -135,13 +132,12 @@ function StatsScopeFilter({
       label="Authors"
       align="start"
       render={(triggerProps) => (
-        <Button
-          text={pillText}
-          icon={<UsersRegularIcon />}
-          size="sm"
-          variant={filters.scope === "me" ? "outlined" : "tonal"}
-          accent={filters.scope === "me" ? "neutral" : "brand"}
+        <CompactFilterChip
           {...triggerProps}
+          label="Authors"
+          value={selectedLabel}
+          placeholder={myPrsLabel}
+          icon={<UsersRegularIcon />}
         />
       )}
     >
@@ -170,6 +166,50 @@ function StatsScopeFilter({
           }}
         />
       ))}
+    </Menu>
+  );
+}
+
+const botsExcludedLabel = "Excluded";
+const botsIncludedLabel = "Included";
+
+interface StatsBotsFilterProps {
+  includeBots: boolean;
+  onIncludeBotsChange: (includeBots: boolean) => void;
+}
+
+function StatsBotsFilter({
+  includeBots,
+  onIncludeBotsChange,
+}: StatsBotsFilterProps): ReactNode {
+  return (
+    <Menu
+      label="Bots"
+      align="start"
+      render={(triggerProps) => (
+        <CompactFilterChip
+          {...triggerProps}
+          label="Bots"
+          value={includeBots ? botsIncludedLabel : undefined}
+          placeholder={botsExcludedLabel}
+          icon={<RobotRegularIcon />}
+        />
+      )}
+    >
+      <MenuItem
+        label={botsExcludedLabel}
+        checked={!includeBots}
+        onPress={() => {
+          onIncludeBotsChange(false);
+        }}
+      />
+      <MenuItem
+        label={botsIncludedLabel}
+        checked={includeBots}
+        onPress={() => {
+          onIncludeBotsChange(true);
+        }}
+      />
     </Menu>
   );
 }
@@ -277,18 +317,12 @@ export function StatsFilters({
           </>
         ) : null}
         {filters.scope === "me" ? null : (
-          <View className="flex-row items-center gap-xs pl-xs">
-            <Switch
-              checked={filters.includeBots}
-              aria-labelledby={includeBotsLabelId}
-              onValueChange={(includeBots) => {
-                onFiltersChange({ ...filters, includeBots });
-              }}
-            />
-            <Text nativeID={includeBotsLabelId} className="text-sm">
-              Include bots
-            </Text>
-          </View>
+          <StatsBotsFilter
+            includeBots={filters.includeBots}
+            onIncludeBotsChange={(includeBots) => {
+              onFiltersChange({ ...filters, includeBots });
+            }}
+          />
         )}
       </View>
       {display.view === "opened" ? (

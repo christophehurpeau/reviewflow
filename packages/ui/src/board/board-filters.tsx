@@ -13,6 +13,8 @@ import {
 import type { SVGIconElement, SelectOption } from "alouette";
 import {
   Button,
+  DensityScope,
+  FilterMenuChip,
   Icon,
   InputText,
   Menu,
@@ -90,42 +92,41 @@ export interface FilterMenuProps {
   icon: SVGIconElement;
   options: SelectOption[];
   value: string | null;
-  /** the value says what it filters on: the pill drops the filter's name */
-  valueOnly?: boolean;
   onChange: (value: string | null) => void;
 }
 
-/** A pill naming the filter, or its value once set, opening the choices. */
+/** A chip naming the filter over its value, opening the choices. */
 export function FilterMenu({
   label,
   allLabel,
   icon,
   options,
   value,
-  valueOnly = false,
   onChange,
 }: FilterMenuProps): ReactNode {
   if (options.length === 0) return null;
 
-  const selectedLabel = options.find((option) => option.value === value)?.label;
-  const pillText = ((): string | undefined => {
-    if (value === null) return label;
-    return valueOnly ? selectedLabel : `${label}: ${String(selectedLabel)}`;
-  })();
+  const selectedLabel =
+    options.find((option) => option.value === value)?.label ??
+    value ??
+    undefined;
 
   return (
     <Menu
       label={label}
       align="start"
       render={(triggerProps) => (
-        <Button
-          text={pillText}
-          icon={icon}
-          size="sm"
-          variant={value === null ? "outlined" : "tonal"}
-          accent={value === null ? "neutral" : "brand"}
-          {...triggerProps}
-        />
+        // the chip has no size of its own: compact is the height of a `sm` button
+        <DensityScope density="compact">
+          <FilterMenuChip
+            {...triggerProps}
+            label={label}
+            value={selectedLabel}
+            placeholder="Any"
+            icon={icon}
+            className="gap-xxs pl-sm pr-xs"
+          />
+        </DensityScope>
       )}
     >
       <MenuItem
@@ -242,7 +243,6 @@ export function BoardFiltersBar({
       <View className="flex-row flex-wrap items-center gap-xs">
         {accounts.length > 1 ? (
           <FilterMenu
-            valueOnly
             label="Account"
             allLabel="All accounts"
             icon={<BuildingsRegularIcon />}

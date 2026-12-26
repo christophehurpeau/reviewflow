@@ -1,11 +1,13 @@
-import { Button, FilterableSelect, IconButton, View } from "alouette";
+import type { MenuTriggerParams } from "alouette";
+import { FilterableSelect, IconButton, View } from "alouette";
 import { BookBookmarkRegularIcon } from "alouette-icons/phosphor-icons/BookBookmark";
 import { XRegularIcon } from "alouette-icons/phosphor-icons/X";
 import type { ReactNode } from "react";
+import { CompactFilterChip } from "#/components/compact-filter-chip.tsx";
 
-const formatSelection = (selected: readonly string[]): string => {
+const formatSelection = (selected: readonly string[]): string | undefined => {
   const [first, ...others] = selected;
-  if (first === undefined) return "Repositories";
+  if (first === undefined) return undefined;
   return others.length === 0 ? first : `${selected.length} repositories`;
 };
 
@@ -39,13 +41,14 @@ export function StatsRepositoriesFilter({
         options={repositories.map((name) => ({ label: name, value: name }))}
         values={selected}
         render={(triggerProps) => (
-          <Button
-            text={formatSelection(selected)}
+          <CompactFilterChip
+            // alouette types the chip for a Menu's trigger only, though it spreads
+            // the "dialog" aria-haspopup of a FilterableSelect as is
+            {...(triggerProps as unknown as MenuTriggerParams)}
+            label="Repositories"
+            value={formatSelection(selected)}
+            placeholder="All"
             icon={<BookBookmarkRegularIcon />}
-            size="sm"
-            variant={selected.length === 0 ? "outlined" : "tonal"}
-            accent={selected.length === 0 ? "neutral" : "brand"}
-            {...triggerProps}
           />
         )}
         onValuesChange={onSelectedChange}
