@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.0.0](https://github.com/christophehurpeau/reviewflow/compare/v7.21.0...v8.0.0) (2026-12-26)
+
+### ⚠ BREAKING CHANGES
+
+* **ui:** use the editors of alouette-editor ([#1380](https://github.com/christophehurpeau/reviewflow/issues/1380))
+
+### Features
+
+* say what blocks the pull request in its comment, with an animation
+* **ui:** use the editors of alouette-editor ([#1380](https://github.com/christophehurpeau/reviewflow/issues/1380))
+* **webapp:** filter the stats repositories by typing
+* **webapp:** redraw the merged animation of the comment
+
 ## [7.20.0](https://github.com/christophehurpeau/reviewflow/compare/v7.19.0...v7.20.0) (2026-12-25)
 
 ### Features
