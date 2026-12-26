@@ -13,6 +13,9 @@ export type NotificationDoneReason =
 /** what the feed lists: what is left to do, or everything */
 export type NotificationsFilter = "all" | "todo";
 
+/** what was asked, as the user reads it: a review by name, or through a team */
+export type NotificationType = "review" | "team-review";
+
 export interface NotificationSummary {
   _id: string;
   status: NotificationStatus;
@@ -32,6 +35,10 @@ export interface NotificationSummary {
 
 export interface QueryMyNotificationsParams {
   filter: NotificationsFilter;
+  /** left out: every account of the user */
+  accountId?: number;
+  /** left out: every type */
+  type?: NotificationType;
 }
 
 export interface NotificationsService {

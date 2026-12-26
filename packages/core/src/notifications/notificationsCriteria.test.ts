@@ -92,6 +92,19 @@ describe("buildNotificationsCriteria", () => {
     ]);
   });
 
+  it("lists one type of request", async () => {
+    await insert("audible-team", { teamIds: [audibleTeamId] });
+    await insert("by-name");
+    await insert("silent-team", { teamIds: [silentTeamId] });
+
+    expect(await listIds(userId, "todo", [feed], "review")).toEqual([
+      "by-name",
+    ]);
+    expect(await listIds(userId, "todo", [feed], "team-review")).toEqual([
+      "audible-team",
+    ]);
+  });
+
   it("matches the same documents in a live subscription", async () => {
     const received: string[] = [];
     const subscription = stores.notifications

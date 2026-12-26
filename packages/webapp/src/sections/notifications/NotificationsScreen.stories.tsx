@@ -33,12 +33,23 @@ const done = [
 const meta = {
   component: NotificationsScreen,
   parameters: { componentSubtitle: "What was asked from the user" },
-  args: { filter: "todo" },
-  render: ({ filter }) => (
+  args: {
+    pending: false,
+    filter: "todo",
+    accounts: [
+      { id: 1, login: "elax" },
+      { id: 2, login: "acme" },
+    ],
+    selectedAccountLogin: undefined,
+    type: undefined,
+  },
+  render: (args) => (
     <NotificationsScreen
+      {...args}
       notifications={loaded(todo)}
-      filter={filter}
       onFilterChange={fn()}
+      onSelectAccountLogin={fn()}
+      onTypeChange={fn()}
       onOpen={fn()}
       onStartReview={fn(() => Promise.resolve())}
     />
@@ -62,11 +73,13 @@ export const TodoStory: StoryObj<typeof NotificationsScreen> = {
 export const AllStory: StoryObj<typeof NotificationsScreen> = {
   name: "NotificationsScreen All",
   args: { filter: "all" },
-  render: ({ filter }) => (
+  render: (args) => (
     <NotificationsScreen
+      {...args}
       notifications={loaded([...todo, ...done], 137)}
-      filter={filter}
       onFilterChange={fn()}
+      onSelectAccountLogin={fn()}
+      onTypeChange={fn()}
       onOpen={fn()}
       onStartReview={fn(() => Promise.resolve())}
     />
@@ -80,24 +93,50 @@ export const AllStory: StoryObj<typeof NotificationsScreen> = {
 
 export const EmptyStory: StoryObj<typeof NotificationsScreen> = {
   name: "NotificationsScreen Nothing left",
-  render: ({ filter }) => (
+  render: (args) => (
     <NotificationsScreen
+      {...args}
       notifications={loaded([])}
-      filter={filter}
       onFilterChange={fn()}
+      onSelectAccountLogin={fn()}
+      onTypeChange={fn()}
       onOpen={fn()}
       onStartReview={fn(() => Promise.resolve())}
     />
   ),
 };
 
+export const NoMatchStory: StoryObj<typeof NotificationsScreen> = {
+  name: "NotificationsScreen No match",
+  args: { selectedAccountLogin: "acme", type: "team-review" },
+  render: (args) => (
+    <NotificationsScreen
+      {...args}
+      notifications={loaded([])}
+      onFilterChange={fn()}
+      onSelectAccountLogin={fn()}
+      onTypeChange={fn()}
+      onOpen={fn()}
+      onStartReview={fn(() => Promise.resolve())}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("No match")).toBeVisible();
+    await expect(canvas.getByText("acme")).toBeVisible();
+    await expect(canvas.getByText("Your team's review")).toBeVisible();
+  },
+};
+
 export const LoadingStory: StoryObj<typeof NotificationsScreen> = {
   name: "NotificationsScreen Loading",
-  render: ({ filter }) => (
+  render: (args) => (
     <NotificationsScreen
+      {...args}
       notifications={loading}
-      filter={filter}
       onFilterChange={fn()}
+      onSelectAccountLogin={fn()}
+      onTypeChange={fn()}
       onOpen={fn()}
       onStartReview={fn(() => Promise.resolve())}
     />
@@ -106,11 +145,13 @@ export const LoadingStory: StoryObj<typeof NotificationsScreen> = {
 
 export const FailedStory: StoryObj<typeof NotificationsScreen> = {
   name: "NotificationsScreen Failed",
-  render: ({ filter }) => (
+  render: (args) => (
     <NotificationsScreen
+      {...args}
       notifications={failed}
-      filter={filter}
       onFilterChange={fn()}
+      onSelectAccountLogin={fn()}
+      onTypeChange={fn()}
       onOpen={fn()}
       onStartReview={fn(() => Promise.resolve())}
     />

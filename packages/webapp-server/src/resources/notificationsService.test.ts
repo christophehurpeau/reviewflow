@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MongoStores, Notification } from "@reviewflow/core";
+import type { QueryMyNotificationsParams } from "@reviewflow/modules";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import { createNotificationsService } from "./notificationsService.ts";
 
@@ -18,12 +19,21 @@ const createStores = (feedSettings?: Record<string, boolean>) => {
   }));
   const mongoStores = {
     orgMembers: {
+      findOne: (criteria: Record<string, number>) =>
+        Promise.resolve(
+          criteria["org.id"] === 1
+            ? { org: { id: 1, login: "acme" }, user: { id: 42 }, teams: [] }
+            : undefined,
+        ),
       findAll: () =>
         Promise.resolve([
           { org: { id: 1, login: "acme" }, user: { id: 42 }, teams: [] },
         ]),
     },
-    orgs: { findAll: () => Promise.resolve([{ _id: 1, status: "active" }]) },
+    orgs: {
+      findAll: () => Promise.resolve([{ _id: 1, status: "active" }]),
+      findByKey: () => Promise.resolve({ _id: 1, status: "active" }),
+    },
     accountOptions: {
       findAll: () =>
         Promise.resolve([
@@ -53,12 +63,12 @@ interface QueryOptions {
 
 const readQueryOptions = async (
   { mongoStores, createQueryCollection }: ReturnType<typeof createStores>,
-  filter: "all" | "todo" = "todo",
+  params: QueryMyNotificationsParams = { filter: "todo" },
 ): Promise<QueryOptions> => {
   const query = await createNotificationsService(
     { mongoStores },
     { watch: () => () => {} },
-  ).queries.queryMyNotifications({ filter }, createUser());
+  ).queries.queryMyNotifications(params, createUser());
   await query.fetch((result: unknown) => result);
   return (
     createQueryCollection.mock.calls as unknown as [[QueryOptions]]
@@ -101,8 +111,40 @@ describe("queryMyNotifications", () => {
     });
   });
 
+  it("spans every account of the user until one is selected", async () => {
+    const every = await readQueryOptions(createStores());
+    const selected = await readQueryOptions(createStores(), {
+      filter: "todo",
+      accountId: 1,
+    });
+
+    const accountIds = ({ criteria }: QueryOptions) =>
+      criteria.$or.map(
+        (clause: Record<string, unknown>) => clause["account.id"],
+      );
+    expect(accountIds(every)).toEqual([42, 1]);
+    expect(accountIds(selected)).toEqual([1]);
+  });
+
+  it("refuses an account the user is not a member of", async () => {
+    await expect(
+      readQueryOptions(createStores(), { filter: "todo", accountId: 9 }),
+    ).rejects.toThrow("You are not a member of this organization");
+  });
+
+  it("narrows to a type", async () => {
+    const options = await readQueryOptions(createStores(), {
+      filter: "todo",
+      type: "review",
+    });
+
+    expect(orgCriteria(options).$or).toEqual([{ teamIds: { $size: 0 } }]);
+  });
+
   it("sends neither the slack message nor the ids to the webapp", async () => {
-    const { transformer } = await readQueryOptions(createStores(), "all");
+    const { transformer } = await readQueryOptions(createStores(), {
+      filter: "all",
+    });
 
     expect(
       transformer({

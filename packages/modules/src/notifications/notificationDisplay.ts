@@ -1,12 +1,19 @@
 import type {
   NotificationDoneReason,
   NotificationSummary,
+  NotificationType,
   NotificationsFilter,
 } from "./NotificationsService.ts";
 
 /** anything else than `all`, a stale link included, is what is left to do */
 export const parseNotificationsFilter = (value: unknown): NotificationsFilter =>
   value === "all" ? "all" : "todo";
+
+/** `undefined`, for an unknown value too, is every type */
+export const parseNotificationType = (
+  value: unknown,
+): NotificationType | undefined =>
+  value === "review" || value === "team-review" ? value : undefined;
 
 const doneReasonTexts: Record<NotificationDoneReason, string> = {
   closed: "Closed",

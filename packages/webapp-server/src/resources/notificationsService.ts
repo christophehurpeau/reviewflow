@@ -8,6 +8,7 @@ import type {
 import {
   defaultDmSettings,
   messageCategories,
+  parseNotificationType,
   parseNotificationsFilter,
 } from "@reviewflow/modules";
 import type {
@@ -26,8 +27,13 @@ const notificationsLimit = 100;
 const resolveAccountFeeds = async (
   mongoStores: MongoStores,
   user: AuthenticatedWsUser,
+  selectedAccountId: number | null,
 ): Promise<AccountFeed[]> => {
-  const { accounts } = await requireAccounts(mongoStores, null, user);
+  const { accounts } = await requireAccounts(
+    mongoStores,
+    selectedAccountId,
+    user,
+  );
   const accountIds = accounts.map(({ accountId }) => accountId);
   const [accountsOptions, usersSettings] = await Promise.all([
     mongoStores.accountOptions.findAll({ _id: { $in: accountIds } }),
@@ -95,20 +101,30 @@ export const createNotificationsService = (
 
   return {
     queries: {
-      queryMyNotifications: async ({ filter }, loggedInUser) => {
-        const { user } = await requireAccounts(mongoStores, null, loggedInUser);
+      queryMyNotifications: async (
+        { filter, accountId = null, type },
+        loggedInUser,
+      ) => {
+        const { user } = await requireAccounts(
+          mongoStores,
+          accountId,
+          loggedInUser,
+        );
 
         return createScopedQuery({
           user,
           scopes: feedScopes,
           resolveScope: () =>
-            toScopeOrUndefined(() => resolveAccountFeeds(mongoStores, user)),
+            toScopeOrUndefined(() =>
+              resolveAccountFeeds(mongoStores, user, accountId),
+            ),
           createQuery: (feeds) =>
             mongoStores.notifications.createQueryCollection({
               criteria: buildNotificationsCriteria(
                 user.id,
                 parseNotificationsFilter(filter),
                 feeds ?? [],
+                parseNotificationType(type),
               ),
               sort: { notifiedAt: -1 },
               limit: notificationsLimit,

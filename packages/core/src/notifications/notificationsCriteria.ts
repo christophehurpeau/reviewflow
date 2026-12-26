@@ -1,4 +1,8 @@
-import type { MessageCategory, NotificationsFilter } from "@reviewflow/modules";
+import type {
+  MessageCategory,
+  NotificationType,
+  NotificationsFilter,
+} from "@reviewflow/modules";
 import type { Criteria } from "liwi-store";
 import type { Notification } from "../mongo.ts";
 
@@ -9,10 +13,22 @@ export interface AccountFeed {
   silentTeamIds: number[];
 }
 
+/** asked by name, or through a team left audible */
+const buildRequestCriteria = (
+  type: NotificationType | undefined,
+  silentTeamIds: number[],
+): Criteria<Notification>[] => [
+  ...(type === "team-review" ? [] : [{ teamIds: { $size: 0 } }]),
+  ...(type === "review"
+    ? []
+    : [{ teamIds: { $elemMatch: { $nin: silentTeamIds } } }]),
+];
+
 export const buildNotificationsCriteria = (
   userId: number,
   filter: NotificationsFilter,
   feeds: readonly AccountFeed[],
+  type?: NotificationType,
 ): Criteria<Notification> => {
   if (feeds.length === 0) return { _id: { $in: [] } };
 
@@ -22,11 +38,7 @@ export const buildNotificationsCriteria = (
     $or: feeds.map(({ accountId, hiddenCategories, silentTeamIds }) => ({
       "account.id": accountId,
       category: { $nin: hiddenCategories },
-      // asked by name, or through a team left audible
-      $or: [
-        { teamIds: { $size: 0 } },
-        { teamIds: { $elemMatch: { $nin: silentTeamIds } } },
-      ],
+      $or: buildRequestCriteria(type, silentTeamIds),
     })),
   };
 };
