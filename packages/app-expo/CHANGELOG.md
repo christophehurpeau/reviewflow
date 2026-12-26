@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.1.0](https://github.com/christophehurpeau/reviewflow/compare/v8.0.0...v8.1.0) (2026-12-26)
+
+### Features
+
+* show the filters as chips naming the filter over its value
+
+### Bug Fixes
+
+* **deps:** update dependency @tanstack/react-query to v5.108.9 ([#1363](https://github.com/christophehurpeau/reviewflow/issues/1363))
+
+Version bump for dependency: @reviewflow/ui
+
+
 ## [8.0.0](https://github.com/christophehurpeau/reviewflow/compare/v7.21.0...v8.0.0) (2026-12-26)
 
 ### ⚠ BREAKING CHANGES

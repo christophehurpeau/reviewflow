@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.1.0](https://github.com/christophehurpeau/reviewflow/compare/v8.0.0...v8.1.0) (2026-12-26)
+
+### Features
+
+* **reviewflow:** add script filling the review dates of stored pull requests
+* send a direct message for a mention in an issue comment
+* show the cycle time of pull requests in the stats
+* show the filters as chips naming the filter over its value
+* use the async actions and decision bar of alouette 27
+
+### Bug Fixes
+
+* **deps:** update dependency @tanstack/react-query to v5.108.9 ([#1363](https://github.com/christophehurpeau/reviewflow/issues/1363))
+
 ## [8.0.0](https://github.com/christophehurpeau/reviewflow/compare/v7.21.0...v8.0.0) (2026-12-26)
 
 ### ⚠ BREAKING CHANGES
