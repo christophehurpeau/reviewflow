@@ -33,6 +33,7 @@ export const deleteRepositoryData = async ({
   await Promise.all([
     mongoStores.prs.deleteMany({ "repo.id": repositoryId }),
     mongoStores.labels.deleteMany({ "repo.id": repositoryId }),
+    mongoStores.notifications.deleteMany({ "repo.id": repositoryId }),
   ]);
   // deleteMany, not deleteByKey: the subscribe store's deleteByKey reads the
   // document before deleting it and throws when it is already missing, which

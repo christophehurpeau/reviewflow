@@ -22,12 +22,14 @@ const createMongoStores = (prsToUpdate: ReviewflowPr[]) => {
   const partialUpdateOnePr = vi.fn(() => Promise.resolve());
   const deleteOnePr = vi.fn(() => Promise.resolve());
   const partialUpdateManyLabels = vi.fn(() => Promise.resolve());
+  const partialUpdateManyNotifications = vi.fn(() => Promise.resolve());
 
   return {
     partialUpdateByKeyRepository,
     partialUpdateOnePr,
     deleteOnePr,
     partialUpdateManyLabels,
+    partialUpdateManyNotifications,
     mongoStores: {
       repositories: { partialUpdateByKey: partialUpdateByKeyRepository },
       prs: {
@@ -36,6 +38,7 @@ const createMongoStores = (prsToUpdate: ReviewflowPr[]) => {
         deleteOne: deleteOnePr,
       },
       labels: { partialUpdateMany: partialUpdateManyLabels },
+      notifications: { partialUpdateMany: partialUpdateManyNotifications },
     } as unknown as MongoStores,
   };
 };
@@ -43,6 +46,24 @@ const createMongoStores = (prsToUpdate: ReviewflowPr[]) => {
 const options = { repositoryId: 42, repoName: "new-name", account };
 
 describe("updateRepositoryAccount", () => {
+  test("moves the notifications with the repository", async () => {
+    const { mongoStores, partialUpdateManyNotifications } = createMongoStores(
+      [],
+    );
+
+    await updateRepositoryAccount({
+      mongoStores,
+      ...options,
+      fullName: "new-owner/new-name",
+    });
+
+    expect(partialUpdateManyNotifications).toHaveBeenCalledWith(
+      { "repo.id": 42 },
+      { $set: { account, "repo.name": "new-name" } },
+      { touchUpdated: false },
+    );
+  });
+
   test("updates the repository account and full name", async () => {
     const { mongoStores, partialUpdateByKeyRepository } = createMongoStores([]);
 

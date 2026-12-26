@@ -300,7 +300,7 @@ const strikeBlocks = <T extends Block | KnownBlock>(blocks: T[]): T[] =>
   );
 
 // slack renders blocks instead of text when a message has both
-const strikeSlackMessage = (message: SlackMessage): SlackMessage => ({
+export const strikeSlackMessage = (message: SlackMessage): SlackMessage => ({
   ...message,
   text: strike(message.text),
   ...(message.blocks && { blocks: strikeBlocks(message.blocks) }),

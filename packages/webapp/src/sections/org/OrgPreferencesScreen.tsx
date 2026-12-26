@@ -20,6 +20,7 @@ import { SettingsSection } from "#/components/settings-section.tsx";
 import { SkeletonBlock, SkeletonSections } from "#/components/skeleton.tsx";
 import { SlackConnectionCard } from "#/components/slack-connection-card.tsx";
 import { TeamSilenceList } from "#/components/team-silence-list.tsx";
+import { dmMessageLabels, feedMessageLabels } from "#/dm/dmMessageLabels.ts";
 import { MyOrgMergeBySection } from "./MyOrgMergeBySection.tsx";
 
 type DmSettingsResource = ResourceResult<
@@ -70,6 +71,8 @@ function DirectMessagesSections({
           <SettingsSection title="Direct messages">
             <DmSettingsList
               orgId={orgSettings.orgId}
+              target="slack"
+              messageLabels={dmMessageLabels}
               defaultDmSettings={orgSettings.defaultDmSettings}
               settings={userDmSettings?.settings ?? {}}
             />
@@ -79,8 +82,46 @@ function DirectMessagesSections({
             <SettingsSection title="Direct messages for your GitHub teams">
               <TeamSilenceList
                 orgId={orgSettings.orgId}
+                target="slack"
                 teams={orgSettings.githubTeams}
                 silentTeamIds={userDmSettings?.silentTeamIds ?? []}
+              />
+            </SettingsSection>
+          ) : null}
+        </View>
+      )}
+    </ResourceView>
+  );
+}
+
+function FeedSections({
+  orgSettings,
+  dmSettings,
+}: DirectMessagesSectionsProps): ReactNode {
+  return (
+    <ResourceView
+      resource={dmSettings}
+      loading={<SkeletonSections sections={1} />}
+    >
+      {(userDmSettings) => (
+        <View className="gap-l">
+          <SettingsSection title="Notifications">
+            <DmSettingsList
+              orgId={orgSettings.orgId}
+              target="feed"
+              messageLabels={feedMessageLabels}
+              defaultDmSettings={orgSettings.defaultDmSettings}
+              settings={userDmSettings?.feedSettings ?? {}}
+            />
+          </SettingsSection>
+
+          {orgSettings.githubTeams.length > 0 ? (
+            <SettingsSection title="Notifications for your GitHub teams">
+              <TeamSilenceList
+                orgId={orgSettings.orgId}
+                target="feed"
+                teams={orgSettings.githubTeams}
+                silentTeamIds={userDmSettings?.feedSilentTeamIds ?? []}
               />
             </SettingsSection>
           ) : null}
@@ -158,6 +199,7 @@ export function OrgPreferencesScreen({
                   slack={orgSettings.slack}
                 />
               </SettingsSection>
+              <FeedSections orgSettings={orgSettings} dmSettings={dmSettings} />
               <DirectMessagesSections
                 orgSettings={orgSettings}
                 dmSettings={dmSettings}

@@ -3,7 +3,7 @@ import type {
   OrgTeamEmbed,
   UserDmSettings,
 } from "@reviewflow/core";
-import type { MessageCategory } from "@reviewflow/modules";
+import type { MessageCategory, NotificationTarget } from "@reviewflow/modules";
 
 interface UserDmSettingsRef {
   orgId: number;
@@ -27,29 +27,50 @@ const findOrCreate = async (
   });
 };
 
+interface SetDmSettingOptions extends UserDmSettingsRef {
+  target: NotificationTarget;
+  key: MessageCategory;
+  value: boolean;
+}
+
 export const setDmSetting = async (
   mongoStores: MongoStores,
-  ref: UserDmSettingsRef,
-  key: MessageCategory,
-  value: boolean,
+  { target, key, value, ...ref }: SetDmSettingOptions,
 ): Promise<void> => {
   const userDmSettings = await findOrCreate(mongoStores, ref);
   await mongoStores.userDmSettings.partialUpdateOne(userDmSettings, {
-    $set: { settings: { ...userDmSettings.settings, [key]: value } },
+    $set:
+      target === "feed"
+        ? { feedSettings: { ...userDmSettings.feedSettings, [key]: value } }
+        : { settings: { ...userDmSettings.settings, [key]: value } },
   });
 };
 
+const createSilencedUpdate = (team: OrgTeamEmbed, silenced: boolean) =>
+  silenced
+    ? { $push: { silentTeams: team } }
+    : { $pull: { silentTeams: { id: team.id } } };
+
+const createFeedSilencedUpdate = (team: OrgTeamEmbed, silenced: boolean) =>
+  silenced
+    ? { $addToSet: { feedSilentTeamIds: team.id } }
+    : { $pull: { feedSilentTeamIds: team.id } };
+
+interface SetTeamSilencedOptions extends UserDmSettingsRef {
+  target: NotificationTarget;
+  team: OrgTeamEmbed;
+  silenced: boolean;
+}
+
 export const setTeamSilenced = async (
   mongoStores: MongoStores,
-  ref: UserDmSettingsRef,
-  team: OrgTeamEmbed,
-  silenced: boolean,
+  { target, team, silenced, ...ref }: SetTeamSilencedOptions,
 ): Promise<void> => {
   const userDmSettings = await findOrCreate(mongoStores, ref);
   await mongoStores.userDmSettings.partialUpdateOne(
     userDmSettings,
-    silenced
-      ? { $push: { silentTeams: team } }
-      : { $pull: { silentTeams: { id: team.id } } },
+    target === "feed"
+      ? createFeedSilencedUpdate(team, silenced)
+      : createSilencedUpdate(team, silenced),
   );
 };

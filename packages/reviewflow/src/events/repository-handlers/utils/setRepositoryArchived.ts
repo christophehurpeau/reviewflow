@@ -35,9 +35,9 @@ export const setRepositoryArchived = async ({
   }
 
   if (archived) {
-    await mongoStores.prs.deleteMany({
-      "repo.id": repositoryId,
-      isClosed: false,
-    });
+    await Promise.all([
+      mongoStores.prs.deleteMany({ "repo.id": repositoryId, isClosed: false }),
+      mongoStores.notifications.deleteMany({ "repo.id": repositoryId }),
+    ]);
   }
 };

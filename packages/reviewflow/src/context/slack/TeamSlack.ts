@@ -20,7 +20,8 @@ export interface TeamSlack {
     category: MessageCategory,
     toUser: AccountInfo,
     message: SlackMessage,
-    forTeamId?: number,
+    /** the teams it is for: not sent when the user silenced every one of them */
+    forTeamIds?: readonly number[],
   ) => Promise<PostSlackMessageResult>;
   /** Posts in a channel the bot is a member of: null when it could not. */
   postChannelMessage: (

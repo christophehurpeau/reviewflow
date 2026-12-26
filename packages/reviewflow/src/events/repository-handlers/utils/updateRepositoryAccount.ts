@@ -46,6 +46,12 @@ export const updateRepositoryAccount = async ({
     { touchUpdated: false },
   );
 
+  await mongoStores.notifications.partialUpdateMany(
+    { "repo.id": repositoryId },
+    { $set: { account, "repo.name": repoName } },
+    { touchUpdated: false },
+  );
+
   const prsToUpdate = await mongoStores.prs.findAll({
     "repo.id": repositoryId,
     "account.id": { $ne: account.id },

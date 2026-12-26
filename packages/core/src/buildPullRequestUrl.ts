@@ -1,6 +1,8 @@
 import type { ReviewflowPr } from "./mongo.ts";
 
-export const buildPullRequestUrl = (
-  reviewflowPullRequest: ReviewflowPr,
-): string =>
-  `https://github.com/${reviewflowPullRequest.account.login}/${reviewflowPullRequest.repo.name}/pull/${reviewflowPullRequest.pr.number}`;
+export const buildPullRequestUrl = ({
+  account,
+  repo,
+  pr,
+}: Pick<ReviewflowPr, "account" | "pr" | "repo">): string =>
+  `https://github.com/${account.login}/${repo.name}/pull/${pr.number}`;

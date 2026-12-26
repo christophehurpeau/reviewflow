@@ -87,4 +87,31 @@ describe("initTeamSlack", () => {
     expect(slack.mention("old-login")).toBe("old-login");
     expect(slack.mention("taker")).toBe("<@U4104>");
   });
+
+  test.each(["already_reacted", "message_not_found"])(
+    "ignores a reaction slack refuses with %s",
+    async (slackError) => {
+      const appContext = {
+        mongoStores: {
+          orgMembers: { findAll: () => Promise.resolve([keptMember]) },
+        },
+      } as unknown as AppContext;
+      const slackApi = nock("https://slack.com")
+        .post("/api/conversations.open")
+        .reply(200, { ok: true, channel: { id: "D1" } })
+        .post("/api/reactions.add")
+        .reply(200, { ok: false, error: slackError });
+
+      const slack = await initTeamSlack(
+        appContext,
+        { log: { debug: () => {}, error: () => {} } } as any,
+        org,
+      );
+
+      await expect(
+        slack.addReaction(keptMember.user, "ts-1", "D1", "speech_balloon"),
+      ).resolves.toBeUndefined();
+      expect(slackApi.isDone()).toBe(true);
+    },
+  );
 });

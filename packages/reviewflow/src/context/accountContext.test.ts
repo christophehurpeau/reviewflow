@@ -39,15 +39,20 @@ const appContext = {
       partialUpdateByKey: updateOrg,
     },
     ...Object.fromEntries(
-      ["repositories", "labels", "prs", "slackSentMessages", "orgTeams"].map(
-        (name) => [
-          name,
-          {
-            findAll: () => Promise.resolve([]),
-            partialUpdateMany: () => Promise.resolve(),
-          },
-        ],
-      ),
+      [
+        "repositories",
+        "labels",
+        "prs",
+        "slackSentMessages",
+        "notifications",
+        "orgTeams",
+      ].map((name) => [
+        name,
+        {
+          findAll: () => Promise.resolve([]),
+          partialUpdateMany: () => Promise.resolve(),
+        },
+      ]),
     ),
     orgMembers: {
       findAll: findOrgMembers,

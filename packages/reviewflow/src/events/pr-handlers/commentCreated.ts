@@ -240,7 +240,6 @@ export default function prCommentCreated(
         toUser: AccountInfo,
         threadParentMessageIfNotFound: SlackMessage,
         threadMessage: SlackMessage,
-        forTeamId?: number,
       ): Promise<SlackMessageResult | null> => {
         if (isReviewComment) {
           let reviewSlackMessageTs: string | null = null;
@@ -263,7 +262,6 @@ export default function prCommentCreated(
               category,
               toUser,
               threadParentMessageIfNotFound,
-              forTeamId,
             );
             if (newMessage) {
               reviewSlackMessageTs = newMessage.ts;
@@ -271,12 +269,10 @@ export default function prCommentCreated(
           }
 
           if (reviewSlackMessageTs) {
-            return repoContext.slack.postMessage(
-              category,
-              toUser,
-              { ...threadMessage, threadTs: reviewSlackMessageTs },
-              forTeamId,
-            );
+            return repoContext.slack.postMessage(category, toUser, {
+              ...threadMessage,
+              threadTs: reviewSlackMessageTs,
+            });
           }
           return null;
         } else {
@@ -284,7 +280,6 @@ export default function prCommentCreated(
             category,
             toUser,
             threadParentMessageIfNotFound,
-            forTeamId,
           );
         }
       };

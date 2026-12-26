@@ -1,5 +1,6 @@
 import type { ServiceQuery } from "liwi-resources-client";
 import type { MessageCategory } from "../dm/MessageCategory.ts";
+import type { NotificationTarget } from "../dm/notificationTarget.ts";
 import type { MergeBy } from "../users/UsersService.ts";
 import type {
   OrgMergeByPolicy,
@@ -20,12 +21,14 @@ export interface QueryMyDmSettingsParams {
 
 export interface SetDmSettingParams {
   orgId: number;
+  target: NotificationTarget;
   key: MessageCategory;
   value: boolean;
 }
 
 export interface SetTeamSilencedParams {
   orgId: number;
+  target: NotificationTarget;
   teamId: number;
   silenced: boolean;
 }

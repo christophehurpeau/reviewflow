@@ -9,6 +9,7 @@ import type { SpannedAccounts } from "./liveUpdatesGate.ts";
 import { withLiveUpdatesGate } from "./liveUpdatesGate.ts";
 import type { MembershipScopes } from "./membershipScopes.ts";
 import { createMembershipScopes } from "./membershipScopes.ts";
+import { createNotificationsService } from "./notificationsService.ts";
 import { createOrgsService } from "./orgsService.ts";
 import type { PaidAccounts } from "./paidAccounts.ts";
 import { createPaidAccounts } from "./paidAccounts.ts";
@@ -48,6 +49,9 @@ export const createResourcesServerService = (
     return accounts.map((account) => account.accountId);
   };
 
+  const everyAccount: SpannedAccounts = (params, user) =>
+    selectedAccounts({ accountId: null }, user);
+
   /**
    * Only the queries reading an account's data are gated: the user, their
    * orgs, their settings and their tokens stay live, the screens that edit them
@@ -72,6 +76,11 @@ export const createResourcesServerService = (
       { queryMyPrs: selectedAccounts },
     ],
     ["pullRequests", createPullRequestsService(appContext)],
+    [
+      "notifications",
+      createNotificationsService(appContext, scopes),
+      { queryMyNotifications: everyAccount },
+    ],
     [
       "stats",
       createStatsService(appContext, { scopes, paid }),

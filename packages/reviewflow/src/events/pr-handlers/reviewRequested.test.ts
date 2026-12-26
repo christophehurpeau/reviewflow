@@ -20,6 +20,9 @@ nock.disableNetConnect();
 describe("review requested", (): void => {
   let probot: Probot;
   const partialUpdateOnePr = vi.fn();
+  const insertOneNotification = vi.fn((notification: unknown) =>
+    Promise.resolve(notification),
+  );
   const requestedReviewer = {
     ...pullRequestOpened.payload.sender,
     id: 42,
@@ -32,6 +35,7 @@ describe("review requested", (): void => {
 
   beforeEach(async () => {
     partialUpdateOnePr.mockClear();
+    insertOneNotification.mockClear();
     probot = await initializeProbotApp({
       prs: {
         findOne: () =>
@@ -47,6 +51,7 @@ describe("review requested", (): void => {
           }),
         partialUpdateOne: partialUpdateOnePr,
       },
+      notifications: { insertOne: insertOneNotification },
     });
     mockAccessToken();
     mockLabels();
@@ -75,7 +80,7 @@ describe("review requested", (): void => {
     nock("https://api.github.com").persist().delete(/.*/).reply(200, {});
   });
 
-  test("stores the receipt time of the request", async () => {
+  test("stores the receipt time of the request and notifies the reviewer", async () => {
     await probot.receive({
       id: "1",
       name: "pull_request",
@@ -103,5 +108,16 @@ describe("review requested", (): void => {
         reviewState: "requested",
       },
     });
+    expect(insertOneNotification).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        type: "review-requested",
+        status: "todo",
+        recipient: expect.objectContaining({ id: 42, login: "reviewer" }),
+        requestedBy: {
+          id: pullRequestOpened.payload.sender.id,
+          login: pullRequestOpened.payload.sender.login,
+        },
+      }),
+    );
   });
 });

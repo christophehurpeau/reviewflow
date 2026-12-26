@@ -1,4 +1,4 @@
-import type { OrgTeamSummary } from "@reviewflow/modules";
+import type { NotificationTarget, OrgTeamSummary } from "@reviewflow/modules";
 import {
   ErrorMessage,
   HeldListItem,
@@ -14,12 +14,14 @@ import { useOperation } from "react-liwi";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
 
 interface TeamSilenceRowsProps {
+  target: NotificationTarget;
   teams: OrgTeamSummary[];
   silentTeamIds: number[];
   onSetSilenced: (teamId: number, silenced: boolean) => void;
 }
 
 function TeamSilenceRows({
+  target,
   teams,
   silentTeamIds,
   onSetSilenced,
@@ -33,7 +35,7 @@ function TeamSilenceRows({
     <View className="gap-xs">
       {entries.map((entry) => {
         const team = entry.item;
-        const labelId = `team-${team.id}`;
+        const labelId = `${target}-team-${team.id}`;
         return (
           <HeldListItem
             key={entry.key}
@@ -59,12 +61,14 @@ function TeamSilenceRows({
 
 interface TeamSilenceListProps {
   orgId: number;
+  target: NotificationTarget;
   teams: OrgTeamSummary[];
   silentTeamIds: number[];
 }
 
 export function TeamSilenceList({
   orgId,
+  target,
   teams,
   silentTeamIds,
 }: TeamSilenceListProps): ReactNode {
@@ -83,10 +87,13 @@ export function TeamSilenceList({
       </Paragraph>
       <ListHoldScope>
         <TeamSilenceRows
+          target={target}
           teams={teams}
           silentTeamIds={silentTeamIds}
           onSetSilenced={(teamId, silenced) => {
-            setTeamSilenced({ orgId, teamId, silenced }).catch(console.error);
+            setTeamSilenced({ orgId, target, teamId, silenced }).catch(
+              console.error,
+            );
           }}
         />
       </ListHoldScope>

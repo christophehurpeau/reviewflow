@@ -10,6 +10,10 @@ import {
   View,
 } from "alouette";
 import {
+  BellDuotoneIcon,
+  BellRegularIcon,
+} from "alouette-icons/phosphor-icons/Bell";
+import {
   ChartBarDuotoneIcon,
   ChartBarRegularIcon,
 } from "alouette-icons/phosphor-icons/ChartBar";
@@ -26,6 +30,7 @@ import type { ReactNode } from "react";
 import {
   LogOutMenuItem,
   ReviewflowBrand,
+  notificationsHref,
   prsHref,
   sectionOf,
   settingsHref,
@@ -90,6 +95,13 @@ export function ReviewflowSidebar(): ReactNode {
               label="Pull requests"
               icon={<GitPullRequestRegularIcon />}
               activeIcon={<GitPullRequestDuotoneIcon />}
+            />
+          </Link>
+          <Link asChild href={notificationsHref}>
+            <SidebarNavItem
+              label="Notifications"
+              icon={<BellRegularIcon />}
+              activeIcon={<BellDuotoneIcon />}
             />
           </Link>
           <Link asChild href={statsHref}>

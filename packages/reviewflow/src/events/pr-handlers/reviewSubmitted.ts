@@ -117,12 +117,7 @@ export default function reviewSubmitted(
         html_url: reviewUrl,
       } = payload.review;
 
-      const [{ reviewers }, reviewerGithubTeams] = await Promise.all([
-        getReviewersAndReviewStates(context),
-        repoContext.accountEmbed.type !== "Organization"
-          ? []
-          : repoContext.getGithubTeamsForMember(reviewer!.id),
-      ]);
+      const { reviewers } = await getReviewersAndReviewStates(context);
       const { owner, ownerToNotify, assigneesNotOwner, assignees, followers } =
         getRolesFromPullRequestAndReviewers(pullRequest, reviewers, {
           excludeIds: [reviewer!.id],
@@ -178,116 +173,12 @@ export default function reviewSubmitted(
           }
         }
 
-        const createTeamsRegex = () => {
-          if (reviewerGithubTeams.length === 1) {
-            return reviewerGithubTeams[0]?.id;
-          }
-          return `(${reviewerGithubTeams.map((team) => team.id).join("|")})`;
-        };
-
-        const [
-          sentMessageRequestedReview,
-          sentMessageRequestedReviewForReviewerTeams,
-        ] = await Promise.all([
-          appContext.mongoStores.slackSentMessages.findOne(
-            {
-              "account.id": repoContext.accountEmbed.id,
-              "account.type": repoContext.accountEmbed.type,
-              type: "review-requested",
-              typeId: `${pullRequest.id}_${reviewer!.id}`,
-            } as const,
-            { created: -1 },
-          ),
-          reviewerGithubTeams.length > 0
-            ? appContext.mongoStores.slackSentMessages.findAll(
-                {
-                  "account.id": repoContext.accountEmbed.id,
-                  "account.type": repoContext.accountEmbed.type,
-                  type: "review-requested",
-                  typeId: {
-                    $regex: `^${pullRequest.id}_${createTeamsRegex()}_`,
-                  },
-                } as const,
-                { created: -1 },
-              )
-            : [],
-        ]);
-
         updateSlackHomeForPr(repoContext, pullRequest, {
           owners: true,
-          otherLogins: [
-            reviewer!.login,
-            ...sentMessageRequestedReviewForReviewerTeams.flatMap(
-              ({ sentTo }) => sentTo.map(({ user }) => user.login),
-            ),
-          ],
+          otherLogins: [reviewer!.login],
         });
 
         const emoji = getEmojiFromState(state);
-
-        if (
-          sentMessageRequestedReview ||
-          sentMessageRequestedReviewForReviewerTeams.length > 0
-        ) {
-          await Promise.all([
-            ...(sentMessageRequestedReview
-              ? [
-                  ...sentMessageRequestedReview.sentTo.map((sentTo) => [
-                    repoContext.slack.updateMessage(
-                      sentTo.user,
-                      sentTo.ts,
-                      sentTo.channel,
-                      {
-                        ...sentMessageRequestedReview.message,
-                        text: sentMessageRequestedReview.message.text
-                          .split("\n")
-                          .map((l) => `~${l}~`)
-                          .join("\n"),
-                      },
-                    ),
-                    repoContext.slack.addReaction(
-                      sentTo.user,
-                      sentTo.ts,
-                      sentTo.channel,
-                      emoji,
-                    ),
-                  ]),
-                  appContext.mongoStores.slackSentMessages.deleteOne(
-                    sentMessageRequestedReview,
-                  ),
-                ]
-              : []),
-            ...sentMessageRequestedReviewForReviewerTeams.flatMap(
-              (sentMessageRequestedReviewForReviewerTeam) => [
-                ...sentMessageRequestedReviewForReviewerTeam.sentTo.map(
-                  (sentTo) => [
-                    repoContext.slack.updateMessage(
-                      sentTo.user,
-                      sentTo.ts,
-                      sentTo.channel,
-                      {
-                        ...sentMessageRequestedReviewForReviewerTeam.message,
-                        text: sentMessageRequestedReviewForReviewerTeam.message.text
-                          .split("\n")
-                          .map((l) => `~${l}~`)
-                          .join("\n"),
-                      },
-                    ),
-                    repoContext.slack.addReaction(
-                      sentTo.user,
-                      sentTo.ts,
-                      sentTo.channel,
-                      emoji,
-                    ),
-                  ],
-                ),
-                appContext.mongoStores.slackSentMessages.deleteOne(
-                  sentMessageRequestedReviewForReviewerTeam,
-                ),
-              ],
-            ),
-          ]);
-        }
 
         const mention = repoContext.slack.mention(reviewer!.login);
         const prUrl = slackUtils.createPrLink(pullRequest, repoContext);

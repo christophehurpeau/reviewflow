@@ -558,8 +558,8 @@
     },
     "defaultDmSettings": {
       "title": "Direct messages",
-      "description": "The Slack direct messages a member gets until they choose in their preferences. By category: a category left out takes its default.",
-      "markdownDescription": "The Slack direct messages a member gets until they choose in their preferences. By category: a category left out takes its default.",
+      "description": "The Slack direct messages, and the notifications of the webapp, a member gets until they choose in their preferences. By category: a category left out takes its default.",
+      "markdownDescription": "The Slack direct messages, and the notifications of the webapp, a member gets until they choose in their preferences. By category: a category left out takes its default.",
       "type": "object",
       "properties": {
         "pr-checksAndStatuses": {

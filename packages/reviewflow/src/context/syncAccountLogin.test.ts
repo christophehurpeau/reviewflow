@@ -32,6 +32,7 @@ const embeddingCollections = [
   "labels",
   "prs",
   "slackSentMessages",
+  "notifications",
   "orgTeams",
   "orgMembers",
 ] as const;

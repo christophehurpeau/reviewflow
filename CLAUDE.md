@@ -146,6 +146,22 @@ good or bad color on what people do, and no id of a person sent to the client
 request of someone else is listed only when GitHub shows its repository to the
 reader (`createReadableRepositories`).
 
+## Bot: notifications
+
+What is asked from a person is a document of the `notifications` store, one per
+person and pull request, listed by the webapp's `/notifications`. Its status
+(`todo`, `done`) is derived from the state of the pull request after each of its
+events (`syncReviewRequestNotifications`, run by `createPullRequestHandler`),
+never set by the handler of one event: a missed event is caught up by the next
+one. The Slack message follows the notification, whose `slack` field holds it.
+
+Only review requests are notifications so far. The other messages still go
+straight to Slack, tracked in `slackSentMessages`: to move a category, derive its
+notifications from the state and add it to `feedMessageCategories` (`modules`),
+which lists the ones a member can set for the webapp. A member's Slack settings
+and webapp settings are apart, in the same `userDmSettings` document; the
+account's `defaultDmSettings` is the default of both.
+
 ## Bot: identifying GitHub accounts
 
 A login can be renamed, then registered by another account, and GitHub sends

@@ -22,6 +22,8 @@ const createExisting = (
   ...overrides,
 });
 
+const team: OrgTeamEmbed = { id: 9, name: "dev", slug: "dev" };
+
 interface MockedStores {
   mongoStores: MongoStores;
   insertOne: ReturnType<typeof vi.fn>;
@@ -52,7 +54,12 @@ describe("setDmSetting", () => {
   it("creates the document on the first change", async () => {
     const { mongoStores, insertOne } = createStores(undefined);
 
-    await setDmSetting(mongoStores, ref, "pr-review", false);
+    await setDmSetting(mongoStores, {
+      ...ref,
+      target: "slack",
+      key: "pr-review",
+      value: false,
+    });
 
     expect(insertOne).toHaveBeenCalledWith(
       expect.objectContaining({ _id: "1_42", orgId: 1, userId: 42 }),
@@ -62,7 +69,12 @@ describe("setDmSetting", () => {
   it("only changes the requested setting", async () => {
     const { mongoStores, partialUpdateOne } = createStores(createExisting());
 
-    await setDmSetting(mongoStores, ref, "pr-review", false);
+    await setDmSetting(mongoStores, {
+      ...ref,
+      target: "slack",
+      key: "pr-review",
+      value: false,
+    });
 
     expect(partialUpdateOne).toHaveBeenCalledWith(expect.anything(), {
       $set: { settings: { ...defaultDmSettings, "pr-review": false } },
@@ -76,7 +88,12 @@ describe("setDmSetting", () => {
       }),
     );
 
-    await setDmSetting(mongoStores, ref, "pr-review", false);
+    await setDmSetting(mongoStores, {
+      ...ref,
+      target: "slack",
+      key: "pr-review",
+      value: false,
+    });
 
     expect(partialUpdateOne).toHaveBeenCalledWith(expect.anything(), {
       $set: {
@@ -91,12 +108,15 @@ describe("setDmSetting", () => {
 });
 
 describe("setTeamSilenced", () => {
-  const team: OrgTeamEmbed = { id: 9, name: "dev", slug: "dev" };
-
   it("pushes the team when silencing it", async () => {
     const { mongoStores, partialUpdateOne } = createStores(createExisting());
 
-    await setTeamSilenced(mongoStores, ref, team, true);
+    await setTeamSilenced(mongoStores, {
+      ...ref,
+      target: "slack",
+      team,
+      silenced: true,
+    });
 
     expect(partialUpdateOne).toHaveBeenCalledWith(expect.anything(), {
       $push: { silentTeams: team },
@@ -108,10 +128,54 @@ describe("setTeamSilenced", () => {
       createExisting({ silentTeams: [team] }),
     );
 
-    await setTeamSilenced(mongoStores, ref, team, false);
+    await setTeamSilenced(mongoStores, {
+      ...ref,
+      target: "slack",
+      team,
+      silenced: false,
+    });
 
     expect(partialUpdateOne).toHaveBeenCalledWith(expect.anything(), {
       $pull: { silentTeams: { id: 9 } },
+    });
+  });
+});
+
+describe("the feed", () => {
+  it("is set apart from slack", async () => {
+    const { mongoStores, partialUpdateOne } = createStores(
+      createExisting({ feedSettings: { "pr-comment": false } }),
+    );
+
+    await setDmSetting(mongoStores, {
+      ...ref,
+      target: "feed",
+      key: "pr-review",
+      value: false,
+    });
+
+    expect(partialUpdateOne).toHaveBeenCalledWith(expect.anything(), {
+      $set: { feedSettings: { "pr-comment": false, "pr-review": false } },
+    });
+  });
+
+  it("silences and unsilences a team by id", async () => {
+    const { mongoStores, partialUpdateOne } = createStores(createExisting());
+
+    for (const silenced of [true, false]) {
+      await setTeamSilenced(mongoStores, {
+        ...ref,
+        target: "feed",
+        team,
+        silenced,
+      });
+    }
+
+    expect(partialUpdateOne).toHaveBeenNthCalledWith(1, expect.anything(), {
+      $addToSet: { feedSilentTeamIds: 9 },
+    });
+    expect(partialUpdateOne).toHaveBeenNthCalledWith(2, expect.anything(), {
+      $pull: { feedSilentTeamIds: 9 },
     });
   });
 });

@@ -3,6 +3,8 @@ import type {
   LabelRole,
   MergeBy,
   MessageCategory,
+  NotificationDoneReason,
+  NotificationStatus,
   PrMergeable,
   RepositoryRef,
 } from "@reviewflow/modules";
@@ -55,6 +57,9 @@ export interface UserDmSettings extends MongoBaseModel {
   orgId: number;
   settings: Record<MessageCategory, boolean>;
   silentTeams?: OrgTeamEmbed[];
+  /** the webapp's notifications: a category left out takes the account's default */
+  feedSettings?: Partial<Record<MessageCategory, boolean>>;
+  feedSilentTeamIds?: OrgTeam["_id"][];
 }
 
 /**
@@ -206,6 +211,44 @@ export interface SlackSentMessage extends MongoBaseModel {
     channel: string;
     ts: string;
   }[];
+}
+
+interface NotificationPrEmbed extends PrEmbed {
+  /** absent in a repository reviewflow ignores, whose pull requests are not stored */
+  id?: ReviewflowPr["_id"];
+  title: ReviewflowPr["title"];
+}
+
+/** the message last sent for a notification, as it was before any strike */
+export interface NotificationSlackMessage {
+  channel: string;
+  ts: string;
+  message: SlackMessage;
+}
+
+/**
+ * One thing asked from one person. Its status follows the state of the pull
+ * request, see `applyReviewRequests` in the bot; the slack message only
+ * reflects it. Removed by a ttl index some time after `doneAt`.
+ */
+export interface Notification extends MongoBaseModel {
+  type: "review-requested";
+  category: MessageCategory;
+  account: AccountEmbed;
+  repo: RepoEmbed;
+  pr: NotificationPrEmbed;
+  recipient: AccountInfo;
+  /** absent when reviewflow did not see the request being made */
+  requestedBy?: Pick<AccountInfo, "id" | "login">;
+  /** the recipient's teams the request is for, empty when asked by name */
+  teamIds: OrgTeam["_id"][];
+  status: NotificationStatus;
+  /** last time it became something to do */
+  notifiedAt: Date;
+  /** both absent while there is something to do */
+  doneAt?: Date;
+  doneReason?: NotificationDoneReason;
+  slack?: NotificationSlackMessage;
 }
 
 export type ReviewState =
@@ -474,6 +517,7 @@ export interface MongoStores {
   slackTeams: MongoStore<SlackTeam>;
   slackTeamInstallations: MongoStore<SlackTeamInstallation>;
   slackSentMessages: MongoStore<SlackSentMessage>;
+  notifications: MongoSubscribeStore<Notification>;
   prs: MongoSubscribeStore<ReviewflowPr>;
   installationsEvents: MongoStore<InstallationEvent>;
   personalTokens: MongoSubscribeStore<PersonalToken>;
@@ -495,6 +539,7 @@ export interface InitializedMongoStores extends MongoStores {
 const dayMs = 24 * 60 * 60 * 1000;
 /** more than a year, so the 12-month stats are complete to their first week */
 const prsRetentionDays = 400;
+const doneNotificationsRetentionDays = 30;
 
 const hasCodeName = (error: unknown, codeName: string): boolean =>
   typeof error === "object" &&
@@ -525,6 +570,14 @@ export function createMongoConnection(): MongoConnection {
     password: process.env.MONGO_USER ? process.env.MONGO_PASSWORD : undefined,
   });
 }
+
+/** without its indexes, which `init()` creates: what a script takes */
+export const createNotificationsStore = (
+  connection: MongoConnection,
+): MongoSubscribeStore<Notification> =>
+  createMongoSubscribeStore(
+    new MongoStore<Notification>(connection, "notifications"),
+  );
 
 export default function init(): InitializedMongoStores {
   const connection = createMongoConnection();
@@ -600,6 +653,23 @@ export default function init(): InitializedMongoStores {
       });
     },
   );
+
+  const notifications = new MongoStore<Notification>(
+    connection,
+    "notifications",
+  );
+  const notificationsReady = notifications.collection.then(async (coll) => {
+    await coll.createIndex({ "recipient.id": 1, status: 1, notifiedAt: -1 });
+    await coll.createIndex({ "recipient.id": 1, notifiedAt: -1 });
+    await coll.createIndex({ "repo.id": 1, "pr.number": 1 });
+    await coll.createIndex({ "account.id": 1 });
+    await coll.createIndex(
+      { doneAt: 1 },
+      {
+        expireAfterSeconds: (doneNotificationsRetentionDays * dayMs) / 1000,
+      },
+    );
+  });
 
   const prs = new MongoStore<ReviewflowPr>(connection, "prs");
   const prsReady = prs.collection.then(async (coll) => {
@@ -749,6 +819,7 @@ export default function init(): InitializedMongoStores {
     orgMembersReady,
     orgTeamsReady,
     slackSentMessagesReady,
+    notificationsReady,
     prsReady,
     repositoriesReady,
     labelsReady,
@@ -772,6 +843,7 @@ export default function init(): InitializedMongoStores {
     slackTeams,
     slackTeamInstallations,
     slackSentMessages,
+    notifications: createMongoSubscribeStore(notifications),
     repositories: createMongoSubscribeStore(repositories),
     labels,
     prs: createMongoSubscribeStore(prs),

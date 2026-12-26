@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import {
   LogOutMenuItem,
   ReviewflowBrand,
+  notificationsHref,
   prsHref,
   sectionOf,
   settingsHref,
@@ -46,6 +47,9 @@ export function ReviewflowHeader(): ReactNode {
       <HeaderNav aria-label="Sections" value={sectionOf(pathname)}>
         <Link asChild href={prsHref}>
           <HeaderNavItem label="Pull requests" />
+        </Link>
+        <Link asChild href={notificationsHref}>
+          <HeaderNavItem label="Notifications" />
         </Link>
         <Link asChild href={statsHref}>
           <HeaderNavItem label="Stats" />

@@ -229,10 +229,14 @@ export const createOrgsService = (
               _id,
               settings,
               silentTeams,
+              feedSettings,
+              feedSilentTeamIds,
             }): UserDmSettingsSummary => ({
               _id,
               settings,
               silentTeamIds: silentTeams?.map((team) => team.id) ?? [],
+              feedSettings: feedSettings ?? {},
+              feedSilentTeamIds: feedSilentTeamIds ?? [],
             }),
           }),
       });
@@ -240,13 +244,22 @@ export const createOrgsService = (
   },
 
   operations: {
-    setDmSetting: async ({ orgId, key, value }, loggedInUser) => {
+    setDmSetting: async ({ orgId, target, key, value }, loggedInUser) => {
       const { user } = await requireOrgMember(mongoStores, orgId, loggedInUser);
 
-      await setDmSetting(mongoStores, { orgId, userId: user.id }, key, value);
+      await setDmSetting(mongoStores, {
+        orgId,
+        userId: user.id,
+        target,
+        key,
+        value,
+      });
     },
 
-    setTeamSilenced: async ({ orgId, teamId, silenced }, loggedInUser) => {
+    setTeamSilenced: async (
+      { orgId, target, teamId, silenced },
+      loggedInUser,
+    ) => {
       const { user, orgMember } = await requireOrgMember(
         mongoStores,
         orgId,
@@ -260,12 +273,13 @@ export const createOrgsService = (
         );
       }
 
-      await setTeamSilenced(
-        mongoStores,
-        { orgId, userId: user.id },
+      await setTeamSilenced(mongoStores, {
+        orgId,
+        userId: user.id,
+        target,
         team,
         silenced,
-      );
+      });
     },
 
     forceSync: async ({ orgId }, loggedInUser) => {

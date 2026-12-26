@@ -36,6 +36,11 @@ export default function repoRenamed(app: Probot, appContext: AppContext): void {
           // a rename is not activity: it must not postpone retention
           { touchUpdated: false },
         ),
+        appContext.mongoStores.notifications.partialUpdateMany(
+          { "repo.id": repo.id },
+          { $set: { "repo.name": repo.name } },
+          { touchUpdated: false },
+        ),
         appContext.mongoStores.labels.partialUpdateMany(
           {
             "repo.id": repo.id,

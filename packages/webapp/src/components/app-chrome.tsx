@@ -6,17 +6,17 @@ import type { ReactNode } from "react";
 import { serverUrl } from "#/services/serverUrl.ts";
 
 export const prsHref = "/prs";
+export const notificationsHref = "/notifications";
 export const statsHref = "/stats";
 export const settingsHref = "/settings";
 
-const sectionHrefs = [prsHref, statsHref];
+const sectionHrefs = [prsHref, notificationsHref, statsHref];
 /** one pull request, opened from the list */
 const prPathPrefix = "/pr/";
 
 /**
- * Every route but the pull requests and stats ones, user and org pages
- * included, is reached from the settings section, so it is what the nav marks
- * as current.
+ * Every route but the ones of `sectionHrefs`, user and org pages included, is
+ * reached from the settings section, so it is what the nav marks as current.
  */
 export const sectionOf = (pathname: string): string => {
   if (pathname.startsWith(prPathPrefix)) return prsHref;

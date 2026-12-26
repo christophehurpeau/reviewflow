@@ -102,6 +102,7 @@ export const initializeProbotApp = async (
     repositories,
     installationsEvents,
     slackSentMessages,
+    notifications,
     orgTeams,
     userDmSettings,
     accountOptions,
@@ -208,6 +209,14 @@ export const initializeProbotApp = async (
       insertOne: () => Promise.resolve(),
       deleteOne: () => Promise.resolve(),
       ...slackSentMessages,
+    },
+    notifications: {
+      findAll: () => Promise.resolve([]),
+      insertOne: (notification: unknown) => Promise.resolve(notification),
+      partialUpdateOne: () => Promise.resolve(),
+      partialUpdateMany: () => Promise.resolve(),
+      deleteMany: () => Promise.resolve(),
+      ...notifications,
     },
     orgTeams: {
       upsertOne: () => Promise.resolve(),

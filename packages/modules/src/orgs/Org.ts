@@ -72,4 +72,7 @@ export interface UserDmSettingsSummary {
   _id: string;
   settings: Partial<Record<MessageCategory, boolean>>;
   silentTeamIds: number[];
+  /** the webapp's notifications, set apart from slack */
+  feedSettings: Partial<Record<MessageCategory, boolean>>;
+  feedSilentTeamIds: number[];
 }

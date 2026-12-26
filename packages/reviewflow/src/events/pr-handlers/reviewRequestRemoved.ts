@@ -71,7 +71,7 @@ export default function reviewRequestRemoved(
                   repoContext,
                 )}${isMerged ? " and PR is merged :tada:" : ""}`,
               },
-              requestedTeam ? requestedTeam.id : undefined,
+              requestedTeam ? [requestedTeam.id] : undefined,
             );
           });
         } else {
@@ -89,53 +89,10 @@ export default function reviewRequestRemoved(
                   repoContext,
                 )}${isMerged ? " and PR is merged :tada:" : ""}`,
               },
-              requestedTeam ? requestedTeam.id : undefined,
+              requestedTeam ? [requestedTeam.id] : undefined,
             );
           });
         }
-
-        await Promise.all(
-          requestedReviewers.map(async (potentialReviewer) => {
-            const sentMessageRequestedReview =
-              await appContext.mongoStores.slackSentMessages.findOne({
-                "account.id": repoContext.accountEmbed.id,
-                "account.type": repoContext.accountEmbed.type,
-                type: "review-requested",
-                typeId: `${pullRequest.id}_${
-                  requestedTeam ? `${requestedTeam.id}_` : ""
-                }${potentialReviewer.id}`,
-              } as const);
-
-            if (sentMessageRequestedReview) {
-              const message = sentMessageRequestedReview.message;
-              await Promise.all(
-                sentMessageRequestedReview.sentTo.flatMap((sentTo) => [
-                  repoContext.slack.updateMessage(
-                    sentTo.user,
-                    sentTo.ts,
-                    sentTo.channel,
-                    {
-                      ...message,
-                      text: message.text
-                        .split("\n")
-                        .map((l) => `~${l}~`)
-                        .join("\n"),
-                    },
-                  ),
-                  repoContext.slack.addReaction(
-                    sentTo.user,
-                    sentTo.ts,
-                    sentTo.channel,
-                    "skull_and_crossbones",
-                  ),
-                  appContext.mongoStores.slackSentMessages.deleteOne(
-                    sentMessageRequestedReview,
-                  ),
-                ]),
-              );
-            }
-          }),
-        );
       }
     },
   );

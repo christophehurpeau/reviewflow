@@ -146,7 +146,7 @@ export const initTeamSlack = async (
       category: MessageCategory,
       toUser: AccountInfo,
       message: SlackMessage,
-      forTeamId?: number,
+      forTeamIds: readonly number[] = [],
     ): Promise<PostSlackMessageResult> => {
       context.log.debug(
         {
@@ -166,8 +166,10 @@ export const initTeamSlack = async (
 
       if (!userDmSettings.settings[category]) return null;
       if (
-        forTeamId &&
-        userDmSettings.silentTeams?.some((team) => team.id === forTeamId)
+        forTeamIds.length > 0 &&
+        forTeamIds.every((teamId) =>
+          userDmSettings.silentTeams?.some((team) => team.id === teamId),
+        )
       ) {
         return null;
       }
@@ -301,7 +303,12 @@ export const initTeamSlack = async (
           name,
         });
       } catch (error: CodedError | any) {
-        if (error?.code === "message_not_found") {
+        // slack's own error is in `data`, `code` only says that it is one.
+        // already_reacted: a request reviewed twice keeps the same message
+        if (
+          error?.data?.error === "message_not_found" ||
+          error?.data?.error === "already_reacted"
+        ) {
           return;
         }
         throw error;

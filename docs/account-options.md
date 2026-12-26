@@ -213,7 +213,7 @@ GitHub Apps (`<app-slug>[bot]`) whose approval counts. No other app's approval d
 
 **Direct messages**. Type: object, optional.
 
-The Slack direct messages a member gets until they choose in their preferences. By category: a category left out takes its default.
+The Slack direct messages, and the notifications of the webapp, a member gets until they choose in their preferences. By category: a category left out takes its default.
 
 | Key                          | Type    | Description                                                             |
 | ---------------------------- | ------- | ----------------------------------------------------------------------- |

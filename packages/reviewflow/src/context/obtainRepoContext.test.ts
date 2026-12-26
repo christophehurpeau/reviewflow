@@ -75,6 +75,7 @@ const appContext = {
       partialUpdateMany: () => Promise.resolve(),
     },
     prs: { findAll: findPrs, partialUpdateMany: () => Promise.resolve() },
+    notifications: { partialUpdateMany: () => Promise.resolve() },
   },
 } as unknown as AppContext;
 

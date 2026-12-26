@@ -2,6 +2,7 @@ import type {
   AccountOptionsService,
   AdminService,
   AuthSessionsService,
+  NotificationsService,
   OrgsService,
   PersonalTokensService,
   PrsService,
@@ -83,6 +84,12 @@ const createPullRequestsServiceClient =
     },
   });
 
+const createNotificationsServiceClient =
+  createResourceClientService<NotificationsService>("notifications", {
+    queries: { queryMyNotifications: null },
+    operations: {},
+  });
+
 const createStatsServiceClient = createResourceClientService<StatsService>(
   "stats",
   {
@@ -130,6 +137,7 @@ interface ReviewflowServices {
   repositoriesService: RepositoriesService;
   prsService: PrsService;
   pullRequestsService: PullRequestsService;
+  notificationsService: NotificationsService;
   statsService: StatsService;
   personalTokensService: PersonalTokensService;
   authSessionsService: AuthSessionsService;
@@ -164,6 +172,7 @@ export function ReviewflowServicesProvider({
     repositoriesService: createRepositoriesServiceClient(transportClient),
     prsService: createPrsServiceClient(transportClient),
     pullRequestsService: createPullRequestsServiceClient(transportClient),
+    notificationsService: createNotificationsServiceClient(transportClient),
     statsService: createStatsServiceClient(transportClient),
     personalTokensService: createPersonalTokensServiceClient(transportClient),
     authSessionsService: createAuthSessionsServiceClient(transportClient),

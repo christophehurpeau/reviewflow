@@ -156,7 +156,7 @@ export const createAccountOptionsDocs = (
     defaultDmSettings: {
       title: "Direct messages",
       description:
-        "The Slack direct messages a member gets until they choose in their preferences.",
+        "The Slack direct messages, and the notifications of the webapp, a member gets until they choose in their preferences.",
       inFile: "By category: a category left out takes its default.",
     },
     titleTicket: {

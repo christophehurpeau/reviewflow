@@ -101,6 +101,11 @@ const updateLoginEmbeds = async (
       setAccountLogin,
       notActivity,
     ),
+    mongoStores.notifications.partialUpdateMany(
+      accountCriteria,
+      setAccountLogin,
+      notActivity,
+    ),
     accountInfo.type === "Organization"
       ? Promise.all([
           mongoStores.orgTeams.partialUpdateMany(
@@ -114,11 +119,23 @@ const updateLoginEmbeds = async (
             notActivity,
           ),
         ])
-      : mongoStores.orgMembers.partialUpdateMany(
-          { "user.id": id },
-          { $set: { "user.login": login } },
-          notActivity,
-        ),
+      : Promise.all([
+          mongoStores.orgMembers.partialUpdateMany(
+            { "user.id": id },
+            { $set: { "user.login": login } },
+            notActivity,
+          ),
+          mongoStores.notifications.partialUpdateMany(
+            { "recipient.id": id },
+            { $set: { "recipient.login": login } },
+            notActivity,
+          ),
+          mongoStores.notifications.partialUpdateMany(
+            { "requestedBy.id": id },
+            { $set: { "requestedBy.login": login } },
+            notActivity,
+          ),
+        ]),
   ]);
 };
 
