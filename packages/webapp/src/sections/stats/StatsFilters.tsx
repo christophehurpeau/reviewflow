@@ -7,7 +7,6 @@ import type {
   PrStatsView,
 } from "@reviewflow/modules";
 import {
-  defaultPrStatsRange,
   getPrStatsGroupView,
   getPrStatsViewGroup,
   isPrStatsPerDayAvailable,
@@ -83,8 +82,9 @@ function StatsRangeFilter({
         <CompactFilterChip
           {...triggerProps}
           label="Range"
-          value={range === defaultPrStatsRange ? undefined : rangeLabels[range]}
-          placeholder={rangeLabels[defaultPrStatsRange]}
+          // always set: every range leaves out what is older
+          value={rangeLabels[range]}
+          placeholder={rangeLabels[range]}
           icon={<CalendarBlankRegularIcon />}
         />
       )}
@@ -142,8 +142,9 @@ function StatsScopeFilter({
 }: StatsScopeFilterProps): ReactNode {
   const { label, mine } = view === "load" ? reviewerLabels : authorLabels;
   const selectedLabel = ((): string | undefined => {
-    if (filters.scope === "me") return undefined;
-    if (filters.scope === "account") return everyoneLabel;
+    // the only scope that filters nothing out, though not the default one
+    if (filters.scope === "account") return undefined;
+    if (filters.scope === "me") return mine;
     return teams.find(({ slug }) => slug === filters.team)?.name ?? "Team";
   })();
 
@@ -156,7 +157,7 @@ function StatsScopeFilter({
           {...triggerProps}
           label={label}
           value={selectedLabel}
-          placeholder={mine}
+          placeholder={everyoneLabel}
           icon={<UsersRegularIcon />}
         />
       )}
@@ -210,8 +211,8 @@ function StatsBotsFilter({
         <CompactFilterChip
           {...triggerProps}
           label="Bots"
-          value={includeBots ? botsIncludedLabel : undefined}
-          placeholder={botsExcludedLabel}
+          value={includeBots ? undefined : botsExcludedLabel}
+          placeholder={botsIncludedLabel}
           icon={<RobotRegularIcon />}
         />
       )}
@@ -254,8 +255,8 @@ function StatsDaysOffFilter({
         <CompactFilterChip
           {...triggerProps}
           label="Days off"
-          value={workingDaysOnly ? undefined : daysOffCountedLabel}
-          placeholder={daysOffLeftOutLabel}
+          value={workingDaysOnly ? daysOffLeftOutLabel : undefined}
+          placeholder={daysOffCountedLabel}
           icon={<CalendarXRegularIcon />}
         />
       )}
