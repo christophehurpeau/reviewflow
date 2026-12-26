@@ -81,7 +81,7 @@
   },
   "dependencies": {
     "@tanstack/markdown": "1.2.3",
-    "oxc-parser": "0.162.0"
+    "oxc-parser": "0.164.0"
   },
   "devDependencies": {
     "@pob/rollup-esbuild": "13.0.0",
