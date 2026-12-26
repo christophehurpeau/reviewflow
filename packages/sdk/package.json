@@ -80,7 +80,7 @@
     "tsc": "tsrs"
   },
   "dependencies": {
-    "@tanstack/markdown": "1.2.3",
+    "@tanstack/markdown": "1.2.4",
     "oxc-parser": "0.162.0"
   },
   "devDependencies": {
