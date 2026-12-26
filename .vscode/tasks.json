@@ -272,6 +272,17 @@
       }
     },
     {
+      "label": "prelint:eslint",
+      "problemMatcher": [],
+      "type": "npm",
+      "script": "prelint:eslint",
+      "presentation": {
+        "panel": "dedicated",
+        "clear": true,
+        "isBackground": false
+      }
+    },
+    {
       "label": "prepare",
       "problemMatcher": [],
       "type": "npm",

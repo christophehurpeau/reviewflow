@@ -22,6 +22,7 @@
     "lint": "pnpm run format && pnpm run lint:oxlint && pnpm run lint:eslint",
     "lint:eslint": "eslint --quiet .",
     "lint:oxlint": "oxlint --quiet",
+    "prelint:eslint": "pnpm --filter @reviewflow/app run build",
     "prepare": "pob-root-postinstall",
     "test": "TZ=UTC vitest --exclude '**/.claude/worktrees/**'",
     "test:coverage": "TZ=UTC POB_VITEST_COVERAGE=json,text vitest run --coverage --exclude '**/.claude/worktrees/**'",
