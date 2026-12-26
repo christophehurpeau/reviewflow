@@ -57,14 +57,17 @@ const useAlwaysAttached = (): RepositoryAttachment => ({
  * Why the diff's options that read every file or every commit are off, or
  * null when the repository has a local checkout: from GitHub they would cost
  * a request a commit, and the reading order is read from git only. A source
- * without `useRepositoryAttachment` always has its checkouts; an attachment
- * not known yet, or not readable, counts as none.
+ * without `useRepositoryAttachment` always has its checkouts, unless it
+ * `readsFromGitHubOnly`; an attachment not known yet, or not readable, counts
+ * as none.
  */
 export const useMissingCheckoutReason = (
   ref: PullRequestRef,
 ): string | null => {
-  const { useRepositoryAttachment } = usePullRequestDataSource();
+  const { readsFromGitHubOnly, useRepositoryAttachment } =
+    usePullRequestDataSource();
   const attachment = (useRepositoryAttachment ?? useAlwaysAttached)(ref);
+  if (readsFromGitHubOnly) return "Not available on a diff read from GitHub";
   if (attachment === null) {
     return "Whether the repository has a local checkout is not known";
   }

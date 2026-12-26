@@ -47,6 +47,8 @@ export interface MockDataSourceOptions {
   loading?: boolean;
   /** whether a checkout is attached, as `useRepositoryAttachment` answers it; absent: no such hook */
   attachment?: RepositoryAttachment | null;
+  /** the source has no checkout and reads GitHub alone */
+  readsFromGitHubOnly?: boolean;
   /** a summary the source holds, as `useSummary` answers it; absent: no `useSummary` */
   summary?: PullRequestSummary | null;
   /** the reading order `useReadingOrder` answers once asked; defaults to the fixture's */
@@ -65,6 +67,7 @@ export const createMockDataSource = ({
   diff,
   loading = false,
   attachment,
+  readsFromGitHubOnly = false,
   summary,
   readingOrder = fixtures.readingOrder,
   impacts,
@@ -79,6 +82,7 @@ export const createMockDataSource = ({
     files: fixtures.files,
   };
   return {
+    readsFromGitHubOnly,
     ...(summary === undefined ? {} : { useSummary: () => summary }),
     ...(attachment === undefined
       ? {}

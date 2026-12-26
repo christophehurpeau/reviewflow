@@ -37,6 +37,7 @@ import {
 } from "react";
 import { Platform, useWindowDimensions } from "react-native";
 import type { PullRequestDiffRefusal } from "../dataSource.ts";
+import { usePullRequestDataSource } from "../dataSource.ts";
 import { usePullRequestReviewDraft } from "../services/PullRequestReviewDraftProvider.tsx";
 import { usePullRequestSlots } from "../slots.tsx";
 import {
@@ -279,6 +280,7 @@ export function PullRequestDiffView({
   const mode = useCurrentMode();
   const { wordWrap, theme, fontFamily, fileOrder, setFileOrder } =
     useDiffSettings();
+  const { readsFromGitHubOnly } = usePullRequestDataSource();
   const missingCheckout = useMissingCheckoutReason(range);
   const readingOrder = usePullRequestReadingOrder(
     range,
@@ -450,9 +452,14 @@ export function PullRequestDiffView({
           {orderEnd}
           <WhitespaceButton
             whitespace={whitespace.whitespace}
-            disabledReason={
-              composing ? "Post or close the comment being written first" : null
-            }
+            disabledReason={((): string | null => {
+              if (readsFromGitHubOnly) {
+                return "GitHub's API cannot hide whitespace changes";
+              }
+              return composing
+                ? "Post or close the comment being written first"
+                : null;
+            })()}
             onToggle={whitespace.toggle}
           />
           <TooltipIconButton

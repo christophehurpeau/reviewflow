@@ -102,6 +102,14 @@ export interface PullRequestImpactsState extends PullRequestReadState<DiffImpact
  */
 export interface PullRequestDataSource {
   /**
+   * The source never has a local checkout and reads every diff from GitHub.
+   * What needs one (commit by commit, the reading order, impacts, hiding
+   * whitespace) is off, and no banner asks to attach one. Leave
+   * `useRepositoryAttachment` out with it.
+   */
+  readsFromGitHubOnly?: boolean;
+
+  /**
    * What the app already holds of the pull request (a copy from another
    * source, reviewflow's say), enough to head the screen until the `detail`
    * part arrives. Optional: without it the screen shows its pending notice
@@ -122,7 +130,8 @@ export interface PullRequestDataSource {
    * Whether the repository has a local checkout the diff can be read from, so
    * the screen can say so on every tab rather than only once a diff is asked
    * for. `null` while unknown: no banner. Optional: a source that always has
-   * its checkouts (or reads no diff from one) leaves it out.
+   * its checkouts leaves it out, and so does one that never has any, which sets
+   * `readsFromGitHubOnly`.
    */
   useRepositoryAttachment?: (
     ref: PullRequestRef,

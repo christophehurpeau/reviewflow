@@ -439,6 +439,29 @@ export const ReviewDiffByCommitNoCheckoutStory: Story = {
   },
 };
 
+/** Two commits on different files: with a checkout, they would be read one by one. */
+export const ReviewDiffGitHubOnlyStory: Story = {
+  name: "PullRequestScreen Review, from GitHub only",
+  render: () => (
+    <ScreenCase
+      readsFromGitHubOnly
+      initialTab="review"
+      diffsByHead={fixtures.commitDiffs}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByRole("button", { name: "Read commit by commit" }),
+    ).toHaveAttribute("aria-disabled", "true");
+    await expect(
+      canvas.getByRole("button", { name: "Hide whitespace changes" }),
+    ).toHaveAttribute("aria-disabled", "true");
+    await expect(canvas.queryByText("1 / 2")).toBeNull();
+    await expect(canvas.queryByText(/local checkout/)).toBeNull();
+  },
+};
+
 export const ReviewDiffFetchingStory: Story = {
   name: "PullRequestScreen Review, fetching commits",
   render: () => (
