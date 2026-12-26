@@ -7,8 +7,8 @@ import { verdictRefusal } from "@reviewflow/sdk";
 import type { Accent, AccentOrNeutral } from "alouette";
 import {
   ActionButton,
-  Button,
   Code,
+  DecisionBar,
   IconButton,
   MenuItem,
   Modal,
@@ -255,36 +255,33 @@ export function PullRequestReviewButton({
         size="lg"
         accent={accent}
         footer={
-          <>
-            <Button
-              text="Cancel"
-              accent="neutral"
-              variant="soft"
-              onPress={() => {
-                setOpen(false);
-              }}
-            />
-            <ActionButton
-              expectedDurationMs={1000}
-              text="Submit review"
-              accent={accent ?? "neutral"}
-              variant={accent === undefined ? "filled" : "tonal"}
-              disabledReason={blocker}
-              errorMessageVariant="flat"
-              errorToMessage={errorToMessage}
-              onPress={async () => {
-                await sendReview({
-                  event,
-                  body,
-                  commitId: shas?.head ?? pullRequest.headSha,
-                });
-                clear();
-                summary.discard(body);
-                setChosen("comment");
-                setOpen(false);
-              }}
-            />
-          </>
+          <DecisionBar
+            primary={
+              <ActionButton
+                expectedDurationMs={1000}
+                text="Submit review"
+                accent={accent ?? "neutral"}
+                variant={accent === undefined ? "filled" : "tonal"}
+                disabledReason={blocker}
+                errorMessageVariant="flat"
+                errorToMessage={errorToMessage}
+                onPress={async () => {
+                  await sendReview({
+                    event,
+                    body,
+                    commitId: shas?.head ?? pullRequest.headSha,
+                  });
+                  clear();
+                  summary.discard(body);
+                  setChosen("comment");
+                  setOpen(false);
+                }}
+              />
+            }
+            onDismiss={() => {
+              setOpen(false);
+            }}
+          />
         }
         onClose={() => {
           setOpen(false);

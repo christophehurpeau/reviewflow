@@ -3,7 +3,15 @@ import type {
   PullRequestThread,
 } from "@reviewflow/sdk";
 import { pluralOf, suggestionOriginalLines } from "@reviewflow/sdk";
-import { ActionButton, Badge, Button, Text, Tooltip, View } from "alouette";
+import {
+  ActionButton,
+  Badge,
+  Button,
+  DecisionBar,
+  Text,
+  Tooltip,
+  View,
+} from "alouette";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import {
@@ -262,28 +270,23 @@ export function PendingAnnotation({
             value={body.text}
             onChange={body.setText}
           />
-          <View className="flex-row justify-end gap-xs">
-            <Button
-              size="sm"
-              accent="neutral"
-              variant="soft"
-              text="Cancel"
-              onPress={() => {
-                body.discard();
-                setEditing(false);
-              }}
-            />
-            <Button
-              size="sm"
-              text="Save"
-              onPress={() => {
-                if (body.text.trim() === "") return;
-                draft.update(comment.key, body.text);
-                body.discard();
-                setEditing(false);
-              }}
-            />
-          </View>
+          <DecisionBar
+            primary={
+              <Button
+                text="Save"
+                onPress={() => {
+                  if (body.text.trim() === "") return;
+                  draft.update(comment.key, body.text);
+                  body.discard();
+                  setEditing(false);
+                }}
+              />
+            }
+            onDismiss={() => {
+              body.discard();
+              setEditing(false);
+            }}
+          />
         </View>
       ) : (
         <>
@@ -384,54 +387,51 @@ export function ComposerAnnotation({
             )}
           />
         )}
-        <View className="ml-auto flex-row flex-wrap items-center justify-end gap-xs">
-          <Button
-            size="sm"
-            accent="neutral"
-            variant="soft"
-            text="Cancel"
-            onPress={close}
-          />
-          {draft === null ? null : (
+        <DecisionBar
+          className="ml-auto w-auto"
+          alternative={
+            draft === null ? undefined : (
+              <Tooltip
+                content="Keep the comment pending: it is sent with your review, from Review changes"
+                render={(triggerProps) => (
+                  <Button
+                    {...triggerProps}
+                    accent="neutral"
+                    text={
+                      draft.hasPending ? "Add review comment" : "Start a review"
+                    }
+                    onPress={() => {
+                      if (body.text.trim() === "") return;
+                      draft.add(comment);
+                      close();
+                    }}
+                  />
+                )}
+              />
+            )
+          }
+          primary={
             <Tooltip
-              content="Keep the comment pending: it is sent with your review, from Review changes"
+              content="Post this comment now, on its own, outside any review"
               render={(triggerProps) => (
-                <Button
+                <ActionButton
+                  expectedDurationMs={1000}
                   {...triggerProps}
-                  size="sm"
-                  accent="neutral"
-                  text={
-                    draft.hasPending ? "Add review comment" : "Start a review"
-                  }
-                  onPress={() => {
-                    if (body.text.trim() === "") return;
-                    draft.add(comment);
-                    close();
+                  text="Add single comment"
+                  errorMessageVariant="flat"
+                  errorToMessage={errorToMessage}
+                  onPress={async () => {
+                    if (comment.body.trim() === "") return;
+                    await onEdit({ kind: "inlineComment", commitId, comment });
+                    body.discard(comment.body);
+                    onClose();
                   }}
                 />
               )}
             />
-          )}
-          <Tooltip
-            content="Post this comment now, on its own, outside any review"
-            render={(triggerProps) => (
-              <ActionButton
-                expectedDurationMs={1000}
-                {...triggerProps}
-                size="sm"
-                text="Add single comment"
-                errorMessageVariant="flat"
-                errorToMessage={errorToMessage}
-                onPress={async () => {
-                  if (comment.body.trim() === "") return;
-                  await onEdit({ kind: "inlineComment", commitId, comment });
-                  body.discard(comment.body);
-                  onClose();
-                }}
-              />
-            )}
-          />
-        </View>
+          }
+          onDismiss={close}
+        />
       </View>
     </Frame>
   );

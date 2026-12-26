@@ -1,5 +1,5 @@
 import type { PullRequestDetail, PullRequestEdit } from "@reviewflow/sdk";
-import { ActionButton, Button, Text, View } from "alouette";
+import { ActionButton, DecisionBar, Text, View } from "alouette";
 import type { ReactNode } from "react";
 import { usePullRequestDataSource } from "../dataSource.ts";
 import { useDraftText } from "../services/PullRequestDraftsProvider.tsx";
@@ -53,32 +53,26 @@ export function BodyEditor({
         value={draft.text}
         onChange={draft.setText}
       />
-      <View className="flex-row flex-wrap items-center justify-end gap-xs">
-        <Button
-          text="Cancel"
-          accent="neutral"
-          variant="soft"
-          size="sm"
-          onPress={() => {
-            draft.discard();
-            onDone();
-          }}
-        />
-        <ActionButton
-          expectedDurationMs={1000}
-          text="Save"
-          accent="brand"
-          variant="tonal"
-          size="sm"
-          errorToMessage={errorToMessage}
-          onPress={async () => {
-            const sent = draft.text;
-            await sendEdit(toEdit(sent));
-            draft.discard(sent);
-            onDone();
-          }}
-        />
-      </View>
+      <DecisionBar
+        primary={
+          <ActionButton
+            expectedDurationMs={1000}
+            text="Save"
+            accent="brand"
+            errorToMessage={errorToMessage}
+            onPress={async () => {
+              const sent = draft.text;
+              await sendEdit(toEdit(sent));
+              draft.discard(sent);
+              onDone();
+            }}
+          />
+        }
+        onDismiss={() => {
+          draft.discard();
+          onDone();
+        }}
+      />
     </View>
   );
 }

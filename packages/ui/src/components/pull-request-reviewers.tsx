@@ -5,14 +5,20 @@ import type {
   PullRequestRequestedReviewer,
   PullRequestReviewState,
 } from "@reviewflow/sdk";
-import type { Accent, SelectOption } from "alouette";
-import { Badge, ErrorMessage, FilterableSelect, Text, View } from "alouette";
+import type { Accent, ActionHandle, SelectOption } from "alouette";
+import {
+  ActionErrorMessage,
+  Badge,
+  FilterableSelect,
+  IconButton,
+  Text,
+  View,
+  useAction,
+} from "alouette";
 import { ArrowClockwiseRegularIcon } from "alouette-icons/phosphor-icons/ArrowClockwise";
 import { PencilSimpleRegularIcon } from "alouette-icons/phosphor-icons/PencilSimple";
 import type { ReactNode } from "react";
-import { useState } from "react";
 import { errorToMessage } from "../services/errorToMessage.ts";
-import { LoadingIconButton } from "./loading-icon-button.tsx";
 import type { PullRequestActionProps } from "./pull-request-actions-review.tsx";
 import {
   PersonAvatar,
@@ -89,71 +95,44 @@ interface ReviewerLineProps {
   onRerequest?: () => Promise<void>;
 }
 
-function RerequestButton({
-  name,
-  onRerequest,
-}: {
-  name: string;
-  onRerequest: () => Promise<void>;
-}): ReactNode {
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  return (
-    <>
-      <LoadingIconButton
-        icon={<ArrowClockwiseRegularIcon />}
-        aria-label={`Re-request a review from ${name}`}
-        variant="soft"
-        size="sm"
-        loading={pending}
-        expectedDurationMs={1000}
-        onPress={() => {
-          setPending(true);
-          setError(null);
-          onRerequest()
-            .catch((error_: unknown) => {
-              setError(errorToMessage(error_));
-            })
-            .finally(() => {
-              setPending(false);
-            });
-        }}
-      />
-      {error === null ? null : (
-        <View className="basis-full">
-          <ErrorMessage>{error}</ErrorMessage>
-        </View>
-      )}
-    </>
-  );
-}
-
 function ReviewerLine({
   name,
   avatar,
   state,
   onRerequest,
 }: ReviewerLineProps): ReactNode {
+  const rerequest = useAction(() => onRerequest?.(), {
+    expectedDurationMs: 1000,
+  });
   return (
-    <View className="flex-row flex-wrap items-center gap-xs">
-      {avatar}
-      <Text className="min-w-0 flex-1 text-sm" numberOfLines={1}>
-        {name}
-      </Text>
-      <CenteredBadge>
-        {state === null ? (
-          <Badge accent="warning" size="sm">
-            awaiting
-          </Badge>
-        ) : (
-          <Badge accent={reviewStateAccent(state)} size="sm">
-            {reviewStateLabel(state)}
-          </Badge>
+    <View>
+      <View className="flex-row flex-wrap items-center gap-xs">
+        {avatar}
+        <Text className="min-w-0 flex-1 text-sm" numberOfLines={1}>
+          {name}
+        </Text>
+        <CenteredBadge>
+          {state === null ? (
+            <Badge accent="warning" size="sm">
+              awaiting
+            </Badge>
+          ) : (
+            <Badge accent={reviewStateAccent(state)} size="sm">
+              {reviewStateLabel(state)}
+            </Badge>
+          )}
+        </CenteredBadge>
+        {onRerequest === undefined ? null : (
+          <IconButton
+            action={rerequest}
+            icon={<ArrowClockwiseRegularIcon />}
+            aria-label={`Re-request a review from ${name}`}
+            variant="soft"
+            size="sm"
+          />
         )}
-      </CenteredBadge>
-      {onRerequest === undefined ? null : (
-        <RerequestButton name={name} onRerequest={onRerequest} />
-      )}
+      </View>
+      <ActionErrorMessage action={rerequest} errorToMessage={errorToMessage} />
     </View>
   );
 }
@@ -352,20 +331,19 @@ function ReviewerOptionRow({
   );
 }
 
-interface ReviewersPickerProps extends Pick<ReviewersProps, "onEdit"> {
+interface ReviewersPickerProps {
   pullRequest: PullRequestDetail;
   candidates: PullRequestCandidatesResponse;
-  onError: (error: string | null) => void;
+  /** runs with the values selected as the panel closes */
+  save: ActionHandle<string[]>;
 }
 
 /** Opens beside its button; what it changed is one edit, as it closes. */
 function ReviewersPicker({
   pullRequest,
   candidates,
-  onEdit,
-  onError,
+  save,
 }: ReviewersPickerProps): ReactNode {
-  const [saving, setSaving] = useState(false);
   return (
     <FilterableSelect
       multiple
@@ -379,26 +357,19 @@ function ReviewersPicker({
       renderOption={(option) => <ReviewerOptionRow {...option} />}
       values={requestedValues(pullRequest)}
       render={(trigger) => (
-        <LoadingIconButton
+        <IconButton
           {...trigger}
           size="sm"
           icon={<PencilSimpleRegularIcon />}
           withFocusVisibleOutline="inset"
-          loading={saving}
-          expectedDurationMs={1000}
+          // a settled state would keep the picker closed while it shows
+          state={save.state === "loading" ? "loading" : undefined}
+          expectedDurationMs={save.expectedDurationMs}
           aria-label="Edit the requested reviewers"
         />
       )}
       onValuesChange={(selected) => {
-        setSaving(true);
-        onError(null);
-        onEdit(reviewersEdit(pullRequest, selected))
-          .catch((error: unknown) => {
-            onError(errorToMessage(error));
-          })
-          .finally(() => {
-            setSaving(false);
-          });
+        save.press(selected);
       }}
     />
   );
@@ -416,8 +387,11 @@ export function Reviewers({
   onEdit,
 }: ReviewersProps): ReactNode {
   const { pullRequest } = detail;
-  // here rather than in the picker, whose panel is closed by then
-  const [error, setError] = useState<string | null>(null);
+  // here rather than in the picker: its failure shows in the section
+  const save = useAction(
+    (selected: string[]) => onEdit(reviewersEdit(pullRequest, selected)),
+    { expectedDurationMs: 1000 },
+  );
 
   return (
     <TitledSection
@@ -427,8 +401,7 @@ export function Reviewers({
           <ReviewersPicker
             pullRequest={pullRequest}
             candidates={candidates}
-            onEdit={onEdit}
-            onError={setError}
+            save={save}
           />
         ) : null
       }
@@ -438,7 +411,7 @@ export function Reviewers({
         candidates={candidates}
         onEdit={onEdit}
       />
-      {error === null ? null : <ErrorMessage>{error}</ErrorMessage>}
+      <ActionErrorMessage action={save} errorToMessage={errorToMessage} />
     </TitledSection>
   );
 }

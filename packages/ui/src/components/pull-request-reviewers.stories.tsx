@@ -232,8 +232,9 @@ export const PickerTestsStory: ReviewersStory = {
     panel = await openPicker(canvasElement);
     await userEvent.click(panel.getByRole("option", { name: "ken" }));
     await userEvent.click(canvas.getByText("Reviewers"));
-    await expect(
-      await canvas.findByText(/Reviews may only be requested/),
-    ).toBeVisible();
+    const refusal = await canvas.findByText(/Reviews may only be requested/);
+    await waitFor(async () => {
+      await expect(refusal).toBeVisible();
+    });
   },
 };
