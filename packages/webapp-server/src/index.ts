@@ -23,6 +23,7 @@ import {
   createSubscriptionSlots,
   readSubscriptionLimits,
 } from "./resources/subscriptionLimits.ts";
+import { webappSecurityHeaders } from "./securityHeaders.ts";
 import { connectBotStoreRelay } from "./storeRelay.ts";
 
 initErrorReporting({ service: "webapp-server" });
@@ -80,6 +81,7 @@ expressApp.use(
 
 // The webapp is a single page app: static assets first, then everything that
 // is not an api or oauth route falls back to its entry point.
+expressApp.use(webappSecurityHeaders);
 expressApp.use(Express.static(webappDistPath, { index: false }));
 expressApp.get(/^(?!\/(?:api|app|ws)(?:\/|$)).*/, (req, res) => {
   res.sendFile(join(webappDistPath, "index.html"));
