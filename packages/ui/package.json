@@ -51,6 +51,7 @@
       "browser": "./src/components/branch-diff/diff-worker-pool.web.tsx",
       "default": "./src/components/branch-diff/diff-worker-pool.tsx"
     },
+    "./editor-colors.css": "./src/editor-colors.css",
     "./palette": {
       "types": "./src/palette.ts",
       "default": "./src/palette.ts"
@@ -68,26 +69,11 @@
     "tsc": "tsrs"
   },
   "dependencies": {
-    "@codemirror/autocomplete": "6.20.4",
-    "@codemirror/commands": "6.11.2",
-    "@codemirror/lang-css": "6.3.1",
-    "@codemirror/lang-html": "6.4.12",
-    "@codemirror/lang-javascript": "6.2.5",
-    "@codemirror/lang-json": "6.0.2",
-    "@codemirror/lang-markdown": "6.5.3",
-    "@codemirror/lang-yaml": "6.1.4",
-    "@codemirror/language": "6.13.1",
-    "@codemirror/search": "6.7.3",
-    "@codemirror/state": "6.7.6",
-    "@codemirror/view": "6.44.4",
-    "@lezer/common": "1.5.7",
-    "@lezer/highlight": "1.2.5",
-    "@lezer/markdown": "1.8.3",
     "@pierre/diffs": "1.7.3",
     "@pierre/trees": "1.4.0",
     "@reviewflow/sdk": "workspace:*",
     "@tanstack/markdown": "1.2.3",
-    "alouette-icons": "13.0.2",
+    "alouette-icons": "14.0.0",
     "gemoji": "8.1.0",
     "htmlparser2": "12.0.0"
   },
@@ -95,7 +81,8 @@
     "@pierre/theme": "2.1.0",
     "@storybook/react-native": "11.0.1",
     "@types/react": "19.3.3",
-    "alouette": "26.5.0",
+    "alouette": "27.1.0",
+    "alouette-editor": "0.1.0",
     "colorjs.io": "0.7.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -108,7 +95,8 @@
     "typescript": "npm:@typescript/typescript6@6.0.2"
   },
   "peerDependencies": {
-    "alouette": "^26.5.0",
+    "alouette": "^27.1.0",
+    "alouette-editor": "^0.1.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "react-native": "*",

@@ -192,7 +192,9 @@ The app (`app-expo`) has its own palette, whose spec lives in
 `src/palette-oklch.css`, `src/themeVariables.ts` and, from the same spec, the
 `reviewflow` code theme by `packages/ui/build-code-theme.ts`: the diff's
 (`packages/ui/src/components/branch-diff/reviewflow-diff-themes.ts`, Pierre's
-themes recolored) and CodeMirror's (`packages/ui/src/editor/code-token-colors.css`).
+themes recolored) and that of the `alouette-editor` package, which provides the
+markdown and code editors (`packages/ui/src/editor-colors.css`, its `--editor-*`
+variables).
 Syntax colors are picked per role there (`roleInks`), from the palette plus
 the hues alouette has no accent for (`reviewflowCodePalette`, a purple). All
 generated, committed and never edited by hand.

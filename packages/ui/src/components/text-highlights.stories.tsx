@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-native";
 import { Box, Button, Text, View } from "alouette";
+import type { EditorHighlight } from "alouette-editor";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import type { EditorHighlight } from "../editor/highlights.ts";
 import { Story } from "../stories/Story.tsx";
 import { MarkdownText } from "./markdown-text.tsx";
 import type { PlacedHighlight } from "./text-highlights.tsx";

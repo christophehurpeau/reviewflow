@@ -254,6 +254,11 @@ const onSaveArchived = fn(() => Promise.resolve());
 const archivedError =
   "Remove legacy-api: an archived repository cannot be saved.";
 
+const failureIconOf = (dialog: HTMLElement): Element | null =>
+  within(dialog)
+    .getByRole("button", { name: "Save" })
+    .querySelector('[data-theme$="_danger"]');
+
 export const ArchivedRepositoryStory: StoryObj<typeof meta> = {
   name: "AccountOptionsSection Archived repository removed before saving",
   args: {
@@ -275,16 +280,17 @@ export const ArchivedRepositoryStory: StoryObj<typeof meta> = {
     await save(dialog);
     await expect(await within(dialog).findByText(archivedError)).toBeVisible();
     await expect(onSaveArchived).not.toHaveBeenCalled();
+    await waitFor(async () => {
+      await expect(failureIconOf(dialog)).not.toBeNull();
+    });
 
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Remove legacy-api" }),
     );
-    // a failed submit keeps its button disabled while it shows the failure
+    // a failed submit's button ignores presses while it shows the failure icon
     await waitFor(
       async () => {
-        await expect(
-          within(dialog).getByRole("button", { name: "Save" }),
-        ).toBeEnabled();
+        await expect(failureIconOf(dialog)).toBeNull();
       },
       { timeout: 6000 },
     );

@@ -8,11 +8,7 @@ import {
   readRepoPathsSetting,
   writeRepoPathsSetting,
 } from "@reviewflow/sdk";
-import {
-  DiffSettingsSection,
-  EditableFile,
-  errorToMessage,
-} from "@reviewflow/ui";
+import { DiffSettingsSection, errorToMessage } from "@reviewflow/ui";
 import type { QueryClient } from "@tanstack/react-query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -32,6 +28,7 @@ import {
   WarningAlertDialog,
   WarningMessage,
 } from "alouette";
+import { EditableFile } from "alouette-editor";
 import { ArrowLeftRegularIcon } from "alouette-icons/phosphor-icons/ArrowLeft";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
@@ -410,6 +407,8 @@ function CheckoutsEditor({
       source={file.source}
       initialValue={suggestion?.source}
       cursor={suggestion?.cursor ?? null}
+      errorToMessage={errorToMessage}
+      expectedSaveDurationMs={100}
       onSave={(source, expectedSource) =>
         saveConfigFile(client, source, expectedSource)
       }

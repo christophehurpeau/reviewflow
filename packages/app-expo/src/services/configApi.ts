@@ -1,5 +1,5 @@
-import type { EditableFileSaveResult } from "@reviewflow/ui";
 import type { QueryClient } from "@tanstack/react-query";
+import type { EditableFileSaveResult } from "alouette-editor";
 import { getJson, requestAnswer } from "./api.ts";
 
 export interface ConfigFile {

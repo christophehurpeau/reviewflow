@@ -153,26 +153,10 @@ export { errorToMessage } from "./services/errorToMessage.ts";
 export { isViewerAuthor } from "./services/isViewerAuthor.ts";
 export { prStatusAccents } from "./prStatus.ts";
 export * from "./board/index.ts";
-export { MarkdownEditor } from "./editor/markdown-editor.tsx";
-export type { MarkdownEditorFieldProps } from "./editor/markdown-editor.tsx";
-export type {
-  EditorHighlight,
-  EditorTextSelection,
-} from "./editor/highlights.ts";
-export type { EditorAnnotationProps } from "./editor/useEditorAnnotations.tsx";
 export { TextHighlights } from "./components/text-highlights.tsx";
 export type {
   InlineAnnotation,
   PlacedHighlight,
   TextHighlightsProps,
 } from "./components/text-highlights.tsx";
-export { CodeEditor } from "./editor/code-editor.tsx";
-export type { CodeEditorProps } from "./editor/code-editor.tsx";
-export type { CodeLanguage } from "./editor/codeEditorExtensions.ts";
-export { codeLanguageOfPath } from "./editor/codeEditorExtensions.ts";
-export { EditableFile } from "./editor/editable-file.tsx";
-export type {
-  EditableFileProps,
-  EditableFileSaveResult,
-} from "./editor/editable-file.tsx";
 export { RepositoryAttachmentBanner } from "./components/repository-attachment-banner.tsx";

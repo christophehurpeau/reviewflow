@@ -2,6 +2,8 @@
 @import "./palette.css";
 @import "./palette-oklch.css";
 @import "./palette-violet.css";
+@import "alouette-editor/editor.css";
+@import "../../ui/src/editor-colors.css";
 
 /* Tailwind only emits classes it finds while scanning the @source paths below.
    alouette is hoisted to the repo root node_modules, hence the depth. */
@@ -12,3 +14,4 @@
    through the node_modules symlink */
 @source "../../ui/src/**/*.{ts,tsx}";
 @source "../../../node_modules/alouette/src/**/*.{ts,tsx,js}";
+@source "../../../node_modules/alouette-editor/src/**/*.{ts,tsx}";
