@@ -124,7 +124,6 @@ describe("queryMyNotifications", () => {
       repoName: "api",
       number: 3,
       title: "feat: ship it",
-      url: "https://github.com/acme/api/pull/3",
       prId: "pr-id",
       requestedByLogin: "frank",
       isTeamRequest: true,

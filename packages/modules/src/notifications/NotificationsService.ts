@@ -20,7 +20,6 @@ export interface NotificationSummary {
   repoName: string;
   number: number;
   title: string;
-  url: string;
   /** `null` when reviewflow does not store the pull request: no review to start from here */
   prId: string | null;
   /** `null` when reviewflow did not see the request being made */

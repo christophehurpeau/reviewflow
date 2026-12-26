@@ -1,5 +1,6 @@
 import type { ServiceQuery } from "liwi-resources-client";
 import type { SessionUser } from "../auth/AuthenticatedUser.ts";
+import type { OpenPullRequestsIn } from "./openPullRequestsIn.ts";
 
 /**
  * Who merges a pull request whose automerge the user requested: reviewflow in
@@ -14,11 +15,17 @@ export interface UserSummary {
   paidEnabled: boolean;
   /** in every org where the user chose nothing else; absent = not chosen */
   mergeBy?: MergeBy;
+  /** absent = not chosen, see `defaultOpenPullRequestsIn` */
+  openPullRequestsIn?: OpenPullRequestsIn;
 }
 
 export interface SetMergeByParams {
   /** `null` = back to not chosen */
   mergeBy: MergeBy | null;
+}
+
+export interface SetOpenPullRequestsInParams {
+  openPullRequestsIn: OpenPullRequestsIn;
 }
 
 export interface UsersService {
@@ -30,5 +37,9 @@ export interface UsersService {
     forceSync: () => Promise<void>;
     /** the authenticated user's own setting only */
     setMergeBy: (params: SetMergeByParams) => Promise<void>;
+    /** the authenticated user's own setting only */
+    setOpenPullRequestsIn: (
+      params: SetOpenPullRequestsInParams,
+    ) => Promise<void>;
   };
 }

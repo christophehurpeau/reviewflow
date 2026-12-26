@@ -2,15 +2,18 @@ import { parseNotificationsFilter } from "@reviewflow/modules";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useResource } from "react-liwi";
-import { openPullRequest } from "#/openPullRequest.ts";
 import { NotificationsScreen } from "#/sections/notifications/NotificationsScreen.tsx";
+import { usePullRequestOpener } from "#/sections/pull-request/usePullRequestOpener.ts";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
 
 export default function NotificationsPage(): ReactNode {
   const router = useRouter();
   const params = useLocalSearchParams<{ show?: string }>();
   const filter = parseNotificationsFilter(params.show);
-  const { notificationsService, prsService } = useReviewflowServices();
+  const { notificationsService, prsService, usersService } =
+    useReviewflowServices();
+  const me = useResource(usersService.queries.queryMe, { subscribe: true }, []);
+  const { openPullRequest, startReviewAndOpen } = usePullRequestOpener(me.data);
 
   const notifications = useResource(
     notificationsService.queries.queryMyNotifications,
@@ -25,14 +28,12 @@ export default function NotificationsPage(): ReactNode {
       onFilterChange={(next) => {
         router.setParams({ show: next === "all" ? "all" : undefined });
       }}
-      onOpen={({ url }) => {
-        openPullRequest(url);
-      }}
-      onStartReview={async ({ url }, prId) => {
-        // before awaiting: the browser only opens a tab during the press
-        openPullRequest(url);
-        await prsService.operations.startReview({ prId });
-      }}
+      onOpen={openPullRequest}
+      onStartReview={(notification, prId) =>
+        startReviewAndOpen(notification, () =>
+          prsService.operations.startReview({ prId }),
+        )
+      }
     />
   );
 }

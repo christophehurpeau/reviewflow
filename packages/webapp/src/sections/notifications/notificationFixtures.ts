@@ -12,7 +12,6 @@ export const buildNotification = (
   repoName: "reviewflow",
   number,
   title: "Fix flaky worker retry loop",
-  url: `https://github.com/elax/reviewflow/pull/${number}`,
   prId: `pr-${number}`,
   requestedByLogin: "frank",
   isTeamRequest: false,

@@ -1,7 +1,11 @@
+import {
+  defaultOpenPullRequestsIn,
+  externalPullRequestUrl,
+} from "@reviewflow/modules";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { useTransportClientIsReady } from "react-liwi";
+import { useResource, useTransportClientIsReady } from "react-liwi";
 import type { StartReviewTarget } from "#/sections/prs/StartReviewScreen.tsx";
 import { StartReviewScreen } from "#/sections/prs/StartReviewScreen.tsx";
 import { pullRequestHref } from "#/sections/pull-request/pullRequestHref.ts";
@@ -20,7 +24,10 @@ const missingPrId: StartReviewTarget = {
 export default function StartReviewPage(): ReactNode {
   const router = useRouter();
   const { prId } = useLocalSearchParams<{ prId?: string }>();
-  const { prsService } = useReviewflowServices();
+  const { prsService, usersService } = useReviewflowServices();
+  const me = useResource(usersService.queries.queryMe, {}, []);
+  // failing to read the choice must not prevent the review
+  const isChoiceKnown = me.fetched || me.initialError;
   const isReady = useTransportClientIsReady();
   const [loadedTarget, setLoadedTarget] = useState<StartReviewTarget>({
     status: "loading",
@@ -44,12 +51,25 @@ export default function StartReviewPage(): ReactNode {
 
   return (
     <StartReviewScreen
-      target={prId ? loadedTarget : missingPrId}
+      target={(() => {
+        if (!prId) return missingPrId;
+        if (loadedTarget.status === "loaded" && !isChoiceKnown) {
+          return { status: "loading" };
+        }
+        return loadedTarget;
+      })()}
       onStartReview={async () => {
         if (!prId || loadedTarget.status !== "loaded") return;
         await prsService.operations.startReview({ prId });
+        const { pr } = loadedTarget;
+        const place = me.data?.openPullRequestsIn ?? defaultOpenPullRequestsIn;
         // replaced rather than pushed: going back lands before this page
-        router.replace(pullRequestHref(loadedTarget.pr, "review"));
+        if (place === "webapp") router.replace(pullRequestHref(pr, "review"));
+        else {
+          globalThis.location.replace(
+            externalPullRequestUrl(place, pr, "review"),
+          );
+        }
       }}
     />
   );

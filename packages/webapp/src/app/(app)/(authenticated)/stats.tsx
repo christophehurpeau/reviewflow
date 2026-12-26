@@ -24,7 +24,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import type { ResourceResult } from "react-liwi";
 import { useResource } from "react-liwi";
-import { openPullRequest } from "#/openPullRequest.ts";
+import { usePullRequestOpener } from "#/sections/pull-request/usePullRequestOpener.ts";
 import type {
   PrStatsPeriods,
   StatsRead,
@@ -133,6 +133,7 @@ function StatsAccountPage({
   onFiltersChange,
   onDisplayChange,
 }: StatsAccountPageProps): ReactNode {
+  const { openPullRequest } = usePullRequestOpener(me.data);
   const { orgsService, repositoriesService, statsService } =
     useReviewflowServices();
   const account = reach?.account;
@@ -223,9 +224,7 @@ function StatsAccountPage({
       onSelectAccountLogin={onSelectAccountLogin}
       onFiltersChange={onFiltersChange}
       onDisplayChange={onDisplayChange}
-      onSelectPr={(pr) => {
-        openPullRequest(pr.url);
-      }}
+      onSelectPr={openPullRequest}
     />
   );
 }

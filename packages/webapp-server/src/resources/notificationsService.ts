@@ -1,7 +1,4 @@
-import {
-  buildNotificationsCriteria,
-  buildPullRequestUrl,
-} from "@reviewflow/core";
+import { buildNotificationsCriteria } from "@reviewflow/core";
 import type {
   AccountFeed,
   MongoStores,
@@ -67,7 +64,6 @@ const toNotificationSummary = (
   repoName: notification.repo.name,
   number: notification.pr.number,
   title: notification.pr.title,
-  url: buildPullRequestUrl(notification),
   prId: notification.pr.id ?? null,
   requestedByLogin: notification.requestedBy?.login ?? null,
   isTeamRequest: notification.teamIds.length > 0,

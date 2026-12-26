@@ -1,4 +1,6 @@
 import { isPaidEnabled } from "@reviewflow/core";
+import type { MongoStores } from "@reviewflow/core";
+import { isOpenPullRequestsIn } from "@reviewflow/modules";
 import type { UserSummary, UsersService } from "@reviewflow/modules";
 import { ResourcesServerError } from "liwi-resources-server";
 import type { ServiceResource } from "liwi-resources-server";
@@ -9,6 +11,27 @@ import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import { requireMergeByOrNull } from "./mergeBy.ts";
 import { requireAuthenticatedUser } from "./requireAuth.ts";
 import { createSyncGate } from "./syncGate.ts";
+
+type UserUpdate = Parameters<MongoStores["users"]["partialUpdateByKey"]>[1];
+
+const updateOwnDocument = async (
+  mongoStores: MongoStores,
+  user: AuthenticatedWsUser,
+  update: UserUpdate,
+): Promise<void> => {
+  const updated = await mongoStores.users.partialUpdateByKey(
+    user.id,
+    update,
+    undefined,
+    { allowNotFound: true },
+  );
+  if (!updated) {
+    throw new ResourcesServerError(
+      "NOT_FOUND",
+      "Reviewflow does not know this user yet",
+    );
+  }
+};
 
 export const createUsersService = (
   { mongoStores }: ResourcesContext,
@@ -26,6 +49,7 @@ export const createUsersService = (
           installed: account.installationId != null,
           paidEnabled: isPaidEnabled(account),
           mergeBy: account.mergeBy,
+          openPullRequestsIn: account.openPullRequestsIn,
         }),
       });
     },
@@ -59,20 +83,28 @@ export const createUsersService = (
       const user = requireAuthenticatedUser(loggedInUser);
       requireMergeByOrNull(mergeBy);
 
-      const updated = await mongoStores.users.partialUpdateByKey(
-        user.id,
+      await updateOwnDocument(
+        mongoStores,
+        user,
         mergeBy === null
           ? { $unset: { mergeBy: true } }
           : { $set: { mergeBy } },
-        undefined,
-        { allowNotFound: true },
       );
-      if (!updated) {
+    },
+
+    setOpenPullRequestsIn: async ({ openPullRequestsIn }, loggedInUser) => {
+      const user = requireAuthenticatedUser(loggedInUser);
+      // the params come from the websocket: their type is not checked
+      if (!isOpenPullRequestsIn(openPullRequestsIn)) {
         throw new ResourcesServerError(
-          "NOT_FOUND",
-          "Reviewflow does not know this user yet",
+          "BAD_REQUEST",
+          "Unknown place to open pull requests in",
         );
       }
+
+      await updateOwnDocument(mongoStores, user, {
+        $set: { openPullRequestsIn },
+      });
     },
   },
 });

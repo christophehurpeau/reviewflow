@@ -18,6 +18,9 @@ export default function PreferencesPage(): ReactNode {
       onSetMergeBy={(mergeBy) =>
         usersService.operations.setMergeBy({ mergeBy })
       }
+      onSetOpenPullRequestsIn={(openPullRequestsIn) =>
+        usersService.operations.setOpenPullRequestsIn({ openPullRequestsIn })
+      }
     />
   );
 }

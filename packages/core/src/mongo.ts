@@ -5,6 +5,7 @@ import type {
   MessageCategory,
   NotificationDoneReason,
   NotificationStatus,
+  OpenPullRequestsIn,
   PrMergeable,
   RepositoryRef,
 } from "@reviewflow/modules";
@@ -87,6 +88,8 @@ export interface User extends BaseAccount {
    * see `resolveMergeBy`.
    */
   mergeBy?: MergeBy;
+  /** where the webapp opens a pull request; absent = not chosen */
+  openPullRequestsIn?: OpenPullRequestsIn;
 }
 
 export interface OrgConfig {

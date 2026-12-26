@@ -24,6 +24,7 @@ const createUsersServiceClient = createResourceClientService<UsersService>(
       getAuthenticatedUser: null,
       forceSync: null,
       setMergeBy: null,
+      setOpenPullRequestsIn: null,
     },
   },
 );

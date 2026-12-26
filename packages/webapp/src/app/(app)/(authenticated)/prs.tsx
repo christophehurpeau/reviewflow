@@ -10,8 +10,7 @@ import type { ReactNode } from "react";
 import { useResource } from "react-liwi";
 import { PrsScreen } from "#/sections/prs/PrsScreen.tsx";
 import { buildPrAccounts } from "#/sections/prs/prAccounts.ts";
-import { pullRequestHref } from "#/sections/pull-request/pullRequestHref.ts";
-import { forgetPullRequest } from "#/sections/pull-request/pullRequestQueries.ts";
+import { usePullRequestOpener } from "#/sections/pull-request/usePullRequestOpener.ts";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
 import { useMyPrsByBucket } from "#/services/useMyPrsByBucket.ts";
 
@@ -45,6 +44,7 @@ export default function PrsPage(): ReactNode {
   const { orgsService, prsService, usersService } = useReviewflowServices();
 
   const me = useResource(usersService.queries.queryMe, { subscribe: true }, []);
+  const { openPullRequest, startReviewAndOpen } = usePullRequestOpener(me.data);
   const orgs = useResource(
     orgsService.queries.queryMyOrgs,
     { subscribe: true },
@@ -123,18 +123,12 @@ export default function PrsPage(): ReactNode {
           ...toPrFilterParams(state, nextFilters),
         });
       }}
-      onSelectPr={(pr) => {
-        router.push(pullRequestHref(pr));
-      }}
-      onStartReview={async (pr) => {
-        // a refusal is shown on the row, so the page opens only once started
-        await prsService.operations.startReview({ prId: pr._id });
-        forgetPullRequest({
-          ownerRepo: `${pr.orgLogin}/${pr.repoName}`,
-          number: pr.number,
-        });
-        router.push(pullRequestHref(pr, "review"));
-      }}
+      onSelectPr={openPullRequest}
+      onStartReview={(pr) =>
+        startReviewAndOpen(pr, () =>
+          prsService.operations.startReview({ prId: pr._id }),
+        )
+      }
       onEnableAutoMerge={async (pr, { withSkipCi }) => {
         await prsService.operations.enableAutoMerge({
           prId: pr._id,

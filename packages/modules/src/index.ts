@@ -48,4 +48,6 @@ export * from "./stats/toPrStatsSeries.ts";
 export * from "./stats/utcPeriods.ts";
 export * from "./stats/waitingPrs.ts";
 export type * from "./users/UsersService.ts";
+export * from "./users/externalPullRequestUrl.ts";
+export * from "./users/openPullRequestsIn.ts";
 export * from "./users/pickMergeBy.ts";

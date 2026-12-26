@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MongoStores, User } from "@reviewflow/core";
-import type { MergeBy } from "@reviewflow/modules";
+import type { MergeBy, OpenPullRequestsIn } from "@reviewflow/modules";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import { createUsersService } from "./usersService.ts";
 
@@ -103,6 +103,51 @@ describe("setMergeBy", () => {
   });
 });
 
+describe("setOpenPullRequestsIn", () => {
+  it.each(["webapp", "github", "app"] as const)(
+    "sets %s on the logged-in user's own document",
+    async (openPullRequestsIn) => {
+      const { mongoStores, partialUpdateByKey } = createStores();
+
+      await createService(mongoStores).operations.setOpenPullRequestsIn(
+        { openPullRequestsIn },
+        loggedInUser,
+      );
+
+      expect(partialUpdateByKey).toHaveBeenCalledWith(
+        42,
+        { $set: { openPullRequestsIn } },
+        undefined,
+        { allowNotFound: true },
+      );
+    },
+  );
+
+  it("refuses a value outside the setting", async () => {
+    const { mongoStores, partialUpdateByKey } = createStores();
+
+    await expect(
+      createService(mongoStores).operations.setOpenPullRequestsIn(
+        { openPullRequestsIn: "https://evil.test" as OpenPullRequestsIn },
+        loggedInUser,
+      ),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(partialUpdateByKey).not.toHaveBeenCalled();
+  });
+
+  it("refuses an unauthenticated connection", async () => {
+    const { mongoStores, partialUpdateByKey } = createStores();
+
+    await expect(
+      createService(mongoStores).operations.setOpenPullRequestsIn(
+        { openPullRequestsIn: "app" },
+        undefined,
+      ),
+    ).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    expect(partialUpdateByKey).not.toHaveBeenCalled();
+  });
+});
+
 describe("queryMe", () => {
   const transformMe = async (account: Partial<User>) => {
     const { mongoStores, createQuerySingleItem } = createStores();
@@ -114,8 +159,14 @@ describe("queryMe", () => {
     return { criteria, summary: transformer(account as User) };
   };
 
-  it("reads the logged-in user's own document, with their setting", async () => {
-    expect(await transformMe({ ...knownUser, mergeBy: "self" })).toEqual({
+  it("reads the logged-in user's own document, with their settings", async () => {
+    expect(
+      await transformMe({
+        ...knownUser,
+        mergeBy: "self",
+        openPullRequestsIn: "github",
+      }),
+    ).toEqual({
       criteria: { _id: 42 },
       summary: {
         _id: 42,
@@ -123,6 +174,7 @@ describe("queryMe", () => {
         installed: false,
         paidEnabled: false,
         mergeBy: "self",
+        openPullRequestsIn: "github",
       },
     });
   });
