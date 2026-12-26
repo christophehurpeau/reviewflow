@@ -1,7 +1,7 @@
 import { AccentScope, Box, Tab, Tabs, Text, View } from "alouette";
+import { MarkdownEditor } from "alouette-editor";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { MarkdownEditor } from "../editor/markdown-editor.tsx";
 import type { MarkdownEditorProps } from "../slots.tsx";
 import { usePullRequestSlots } from "../slots.tsx";
 import { MarkdownText } from "./markdown-text.tsx";

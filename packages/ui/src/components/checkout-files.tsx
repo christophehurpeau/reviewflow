@@ -22,12 +22,12 @@ import {
   WarningMessage,
   useCurrentMode,
 } from "alouette";
+import type { EditableFileSaveResult } from "alouette-editor";
+import { EditableFile, codeLanguageOfPath } from "alouette-editor";
 import type { ReactNode } from "react";
 import { Suspense, lazy, useState } from "react";
 import { FlatList, Platform } from "react-native";
-import { codeLanguageOfPath } from "../editor/codeEditorExtensions.ts";
-import type { EditableFileSaveResult } from "../editor/editable-file.tsx";
-import { EditableFile } from "../editor/editable-file.tsx";
+import { errorToMessage } from "../services/errorToMessage.ts";
 import { useDiffSettings } from "./branch-diff/use-diff-settings.tsx";
 import type { CheckoutRead } from "./checkout-view.tsx";
 import { FileTypeIcon } from "./file-type-icon.tsx";
@@ -421,6 +421,8 @@ export function CheckoutFileEditor({
         aria-label={path}
         language={codeLanguageOfPath(path)}
         source={value.source}
+        errorToMessage={errorToMessage}
+        expectedSaveDurationMs={100}
         headerExtra={
           <>
             {linkNote}

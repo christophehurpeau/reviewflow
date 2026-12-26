@@ -1,10 +1,6 @@
+import type { EditorHighlight, EditorTextSelection } from "alouette-editor";
 import type { ReactNode } from "react";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
-import { EditorInkScope } from "../editor/editorInkScope.tsx";
-import type {
-  EditorHighlight,
-  EditorTextSelection,
-} from "../editor/highlights.ts";
 import "./text-highlights.css";
 
 /**
@@ -490,48 +486,46 @@ export function TextHighlights({
   }, []);
 
   return (
-    <EditorInkScope>
-      <div ref={contentRef} className="text-highlights">
-        {children}
-        {inlineAnnotations?.map(({ highlightId, node }) => {
-          const top = annotationTops.get(highlightId);
-          return (
-            <div
-              key={highlightId}
-              ref={(element) => {
-                if (element === null) {
-                  annotationElements.current.delete(highlightId);
-                } else {
-                  annotationElements.current.set(highlightId, element);
-                }
-              }}
-              data-text-highlights-annotation
-              className="text-highlights-annotation"
-              style={top === undefined ? { visibility: "hidden" } : { top }}
-            >
-              {node}
-            </div>
-          );
-        })}
-        {placed === null || renderSelectionAction === undefined ? null : (
+    <div ref={contentRef} className="text-highlights">
+      {children}
+      {inlineAnnotations?.map(({ highlightId, node }) => {
+        const top = annotationTops.get(highlightId);
+        return (
           <div
-            data-text-highlights-action
-            role="presentation"
-            className="text-highlights-action"
-            style={{
-              top: placed.top,
-              left: placed.left ?? undefined,
-              right: placed.right ?? undefined,
+            key={highlightId}
+            ref={(element) => {
+              if (element === null) {
+                annotationElements.current.delete(highlightId);
+              } else {
+                annotationElements.current.set(highlightId, element);
+              }
             }}
-            // a press in the bubble must not collapse the selection it acts on
-            onMouseDown={(event) => {
-              event.preventDefault();
-            }}
+            data-text-highlights-annotation
+            className="text-highlights-annotation"
+            style={top === undefined ? { visibility: "hidden" } : { top }}
           >
-            {renderSelectionAction(placed.selection)}
+            {node}
           </div>
-        )}
-      </div>
-    </EditorInkScope>
+        );
+      })}
+      {placed === null || renderSelectionAction === undefined ? null : (
+        <div
+          data-text-highlights-action
+          role="presentation"
+          className="text-highlights-action"
+          style={{
+            top: placed.top,
+            left: placed.left ?? undefined,
+            right: placed.right ?? undefined,
+          }}
+          // a press in the bubble must not collapse the selection it acts on
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
+        >
+          {renderSelectionAction(placed.selection)}
+        </div>
+      )}
+    </div>
   );
 }

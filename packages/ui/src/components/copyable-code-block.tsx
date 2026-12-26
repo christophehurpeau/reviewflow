@@ -1,11 +1,11 @@
 import type { CodeBlockProps } from "alouette";
 import { CodeBlock, IconButton, Text, View } from "alouette";
+import { highlightCode } from "alouette-editor";
 import { CheckRegularIcon } from "alouette-icons/phosphor-icons/Check";
 import { CopyRegularIcon } from "alouette-icons/phosphor-icons/Copy";
 import { WarningRegularIcon } from "alouette-icons/phosphor-icons/Warning";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
-import { highlightCode } from "./code-tokens.ts";
 
 type CopyState = "copied" | "failed" | "idle";
 

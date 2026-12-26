@@ -12,6 +12,7 @@ minimumReleaseAgeExclude:
   - pob-dependencies
   - check-package-dependencies
   - alouette
+  - alouette-editor
   - alouette-icons
   - nightingale
   - nightingale-logger
