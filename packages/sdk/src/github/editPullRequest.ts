@@ -9,6 +9,7 @@ import type {
   PullRequestReviewEvent,
   PullRequestSuggestionRef,
 } from "../api/pullRequest.ts";
+import { isSha } from "../utils/isSha.ts";
 import { isPullRequestReactionContent } from "../utils/pullRequestReaction.ts";
 import { verdictRefusal } from "../utils/pullRequestReview.ts";
 import { commitSuggestions } from "./applySuggestions.ts";
@@ -25,9 +26,6 @@ const isNonEmptyString = (value: unknown): value is string =>
 
 const isPositiveInteger = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value > 0;
-
-const isSha = (value: unknown): value is string =>
-  typeof value === "string" && /^[\da-f]{40}$/i.test(value);
 
 const isSide = (value: unknown): value is PullRequestDiffSide =>
   value === "LEFT" || value === "RIGHT";

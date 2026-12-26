@@ -83,13 +83,9 @@ export type {
   ReadCheckoutSyncParams,
   StatusV2,
 } from "./git/checkoutSync.ts";
-export {
-  groupDiffPaths,
-  noPackages,
-  packagesAtTree,
-  packagesOnDisk,
-} from "./git/groupDiffPaths.ts";
-export type { IsPackage } from "./git/groupDiffPaths.ts";
+export { groupDiffPaths, noPackages } from "./diff/groupDiffPaths.ts";
+export type { IsPackage } from "./diff/groupDiffPaths.ts";
+export { packagesAtTree, packagesOnDisk } from "./git/packages.ts";
 export { readFileAtSha, readPullRequestDiff } from "./git/pullRequestDiff.ts";
 export type { PullRequestDiffRequest } from "./git/pullRequestDiff.ts";
 export { readReadingOrder } from "./git/readingOrder.ts";

@@ -1,20 +1,21 @@
 import { parseSync } from "oxc-parser";
-import { isTypescriptPath, orderForReading } from "../diff/readingOrder.ts";
-import type { DiffReadingOrderResponse } from "../diff/types.ts";
 import {
   groupDiffPaths,
-  listTree,
   packageOf,
   packagesInListing,
-} from "./groupDiffPaths.ts";
-import type { IsPackage } from "./groupDiffPaths.ts";
+} from "../diff/groupDiffPaths.ts";
+import type { IsPackage } from "../diff/groupDiffPaths.ts";
+import { isTypescriptPath, orderForReading } from "../diff/readingOrder.ts";
+import type { DiffReadingOrderResponse } from "../diff/types.ts";
+import { isSha } from "../utils/isSha.ts";
 import {
   dependencyNamesOf,
   readManifests,
   resolveLocalSpecifier,
 } from "./manifests.ts";
 import type { Manifest } from "./manifests.ts";
-import { ensureCommits, isSha } from "./pullRequestDiff.ts";
+import { listTree } from "./packages.ts";
+import { ensureCommits } from "./pullRequestDiff.ts";
 import { readNumstat } from "./readBranchDiff.ts";
 import { catFiles, git } from "./run.ts";
 

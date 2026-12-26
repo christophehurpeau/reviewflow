@@ -1,22 +1,16 @@
 import type { PullRequestRef } from "../api/pullRequest.ts";
-import { diffPaths } from "../diff/diffPaths.ts";
+import { groupDiffPaths, noPackages } from "../diff/groupDiffPaths.ts";
 import type {
   DiffStep,
   DiffWhitespace,
   PullRequestDiffResponse,
 } from "../diff/types.ts";
-import { fetchCompareDiff } from "../github/fetchCompareDiff.ts";
+import { readGitHubDiff } from "../github/readGitHubDiff.ts";
 import type { GitHubTransport } from "../github/transport.ts";
-import {
-  groupDiffPaths,
-  noPackages,
-  packagesAtTree,
-} from "./groupDiffPaths.ts";
-import type { IsPackage } from "./groupDiffPaths.ts";
+import { isSha } from "../utils/isSha.ts";
+import { packagesAtTree } from "./packages.ts";
 import { readBranchDiff } from "./readBranchDiff.ts";
 import { git, gitOrNull } from "./run.ts";
-
-export const isSha = (value: string): boolean => /^[\da-f]{40}$/i.test(value);
 
 const hasCommit = async (checkout: string, sha: string): Promise<boolean> =>
   (await gitOrNull(checkout, ["cat-file", "-e", `${sha}^{commit}`])) !== null;
@@ -90,33 +84,20 @@ const readFromGit = async (
 };
 
 /**
- * The compare endpoint rather than the pull request's own diff: it takes any
- * range. Three dots, from the merge base, as the local path does. Grouped by
- * the head's manifests when a checkout holds the head, else by first directory.
+ * Grouped by the head's manifests when a checkout holds the head, else by first
+ * directory.
  */
 const readFromGitHub = async (
   { checkout, transport, ref, head, base }: PullRequestDiffRequest,
   fallbackReason: string,
 ): Promise<PullRequestDiffResponse> => {
-  const patch = await fetchCompareDiff(transport, {
-    ownerRepo: ref.ownerRepo,
-    base,
-    head,
-  });
-  let isPackage: IsPackage = noPackages;
-  if (checkout !== null) {
-    // the head may be absent from the checkout (that is a reason to be here)
-    isPackage = await packagesAtTree(checkout, head).catch(() => noPackages);
-  }
-  return {
-    source: "github",
-    fallbackReason,
-    whitespace: "show",
-    patch,
-    sides: null,
-    omitted: [],
-    groups: groupDiffPaths(isPackage, diffPaths(patch)),
-  };
+  // the head may be absent from the checkout (that is a reason to be here)
+  const isPackage =
+    checkout === null
+      ? noPackages
+      : await packagesAtTree(checkout, head).catch(() => noPackages);
+  const diff = await readGitHubDiff({ transport, ref, head, base, isPackage });
+  return { ...diff, fallbackReason };
 };
 
 /**

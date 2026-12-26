@@ -1,6 +1,7 @@
 import type { DiffOmittedFile } from "../diff/types.ts";
 import { annotatePatch } from "../diff/walkthrough.ts";
-import { ensureCommits, isSha } from "./pullRequestDiff.ts";
+import { isSha } from "../utils/isSha.ts";
+import { ensureCommits } from "./pullRequestDiff.ts";
 import { readBranchDiff } from "./readBranchDiff.ts";
 import { git } from "./run.ts";
 

@@ -12,6 +12,7 @@ import {
   specificity,
   targetOf,
 } from "../diff/readingOrder.ts";
+import { isSha } from "../utils/isSha.ts";
 import { createBindingsParser } from "./bindingsParser.ts";
 import type { BindingsParser, SourceFile } from "./bindingsParser.ts";
 import {
@@ -28,7 +29,7 @@ import {
   touchedExports,
 } from "./moduleBindings.ts";
 import type { LineRange, ModuleSummary } from "./moduleBindings.ts";
-import { ensureCommits, isSha } from "./pullRequestDiff.ts";
+import { ensureCommits } from "./pullRequestDiff.ts";
 import { readNumstat } from "./readBranchDiff.ts";
 import type { NumstatEntry } from "./readBranchDiff.ts";
 import { catFiles, git } from "./run.ts";

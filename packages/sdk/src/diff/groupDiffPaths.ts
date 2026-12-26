@@ -1,7 +1,4 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
-import type { DiffGroup } from "../diff/types.ts";
-import { git } from "./run.ts";
+import type { DiffGroup } from "./types.ts";
 
 /**
  * A monorepo's changes read by package: `apps/resident` and `.claude` rather
@@ -21,7 +18,7 @@ import { git } from "./run.ts";
  * directory: there is no manifest left to find.
  */
 
-const manifestNames = [
+export const manifestNames = [
   // javascript
   "package.json",
   // python
@@ -69,21 +66,6 @@ export type IsPackage = (directory: string) => boolean;
 /** No manifest known: every file goes under its first directory. */
 export const noPackages: IsPackage = () => false;
 
-/** Every file at `sha`. The commit must be in the checkout. */
-export const listTree = async (
-  checkout: string,
-  sha: string,
-): Promise<string[]> => {
-  const listing = await git(
-    checkout,
-    ["ls-tree", "-r", "--name-only", "-z", sha],
-    {
-      maxBuffer: 256 * 1024 * 1024,
-    },
-  );
-  return listing.split("\0").filter((path) => path !== "");
-};
-
 /** The directories holding a manifest among `paths`. The root does not count. */
 export const packagesInListing = (paths: readonly string[]): IsPackage => {
   const directories = new Set<string>();
@@ -93,26 +75,6 @@ export const packagesInListing = (paths: readonly string[]): IsPackage => {
     if (isManifestPath(path)) directories.add(path.slice(0, slash));
   }
   return (directory) => directories.has(directory);
-};
-
-/** The directories holding a manifest at `sha`, from one `git ls-tree`. */
-export const packagesAtTree = async (
-  checkout: string,
-  sha: string,
-): Promise<IsPackage> => packagesInListing(await listTree(checkout, sha));
-
-/** For a caller whose files are in a working tree, uncommitted ones included. */
-export const packagesOnDisk = (worktree: string): IsPackage => {
-  const known = new Map<string, boolean>();
-  return (directory) => {
-    const cached = known.get(directory);
-    if (cached !== undefined) return cached;
-    const found = manifestNames.some((manifest) =>
-      existsSync(join(worktree, directory, manifest)),
-    );
-    known.set(directory, found);
-    return found;
-  };
 };
 
 export const groupDiffPaths = (

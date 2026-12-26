@@ -1,12 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  groupDiffPaths,
-  noPackages,
-  packagesAtTree,
-  packagesOnDisk,
-} from "./groupDiffPaths.ts";
+import { groupDiffPaths } from "../diff/groupDiffPaths.ts";
+import { packagesAtTree, packagesOnDisk } from "./packages.ts";
 import type { GitRepoFixture } from "./test/gitRepo.ts";
 import { createGitRepo } from "./test/gitRepo.ts";
 
@@ -42,24 +38,6 @@ const expected = [
   { name: "services/api", paths: ["services/api/src/app/main.py"] },
   { name: "", paths: ["README.md"] },
 ];
-
-describe("groupDiffPaths", () => {
-  /** The shape of a monorepo: a dotted root directory beside a workspace app. */
-  it("groups by the nearest package, else the first directory, else the root, root last", () => {
-    const manifests = new Set(["apps/resident", "services/api"]);
-
-    expect(
-      groupDiffPaths((directory) => manifests.has(directory), paths),
-    ).toEqual(expected);
-  });
-
-  it("groups by first directory when no package is known", () => {
-    expect(groupDiffPaths(noPackages, ["a/b/c.ts", "a/d.ts", "e.md"])).toEqual([
-      { name: "a", paths: ["a/b/c.ts", "a/d.ts"] },
-      { name: "", paths: ["e.md"] },
-    ]);
-  });
-});
 
 describe("packagesAtTree", () => {
   it("knows the directories holding a manifest at the commit, not the root", async () => {

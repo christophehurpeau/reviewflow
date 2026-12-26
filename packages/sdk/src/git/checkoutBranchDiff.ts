@@ -1,10 +1,11 @@
+import { groupDiffPaths } from "../diff/groupDiffPaths.ts";
 import type {
   BranchDiffBase,
   BranchDiffScope,
   CheckoutBranchDiffResponse,
   DiffWhitespace,
 } from "../diff/types.ts";
-import { groupDiffPaths, packagesOnDisk } from "./groupDiffPaths.ts";
+import { packagesOnDisk } from "./packages.ts";
 import type { DiffLimits } from "./readBranchDiff.ts";
 import { readBranchDiff } from "./readBranchDiff.ts";
 import { git, gitOrNull } from "./run.ts";
