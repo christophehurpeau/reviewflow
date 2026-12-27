@@ -89,16 +89,15 @@ export const initRepoLabels = async <T extends EmitterWebhookEventName>(
       (label) => !matchedIds.has(label.id) && predicate(label),
     );
 
-  for (const name of labels.toRemove) {
-    const existingLabel = findUnmatched((label) =>
-      isSameLabelName(label.name, name),
+  const namesToRemove = new Set(
+    labels.toRemove.map((name) => name.toLowerCase()),
+  );
+  for (const label of repoLabels) {
+    if (!namesToRemove.has(label.name.toLowerCase())) continue;
+    await context.octokit.rest.issues.deleteLabel(
+      context.repo({ name: label.name }),
     );
-    if (existingLabel) {
-      await context.octokit.rest.issues.deleteLabel(
-        context.repo({ name: existingLabel.name }),
-      );
-      allLabels.delete(existingLabel.id);
-    }
+    allLabels.delete(label.id);
   }
 
   const syncLabel = async (

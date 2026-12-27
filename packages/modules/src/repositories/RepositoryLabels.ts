@@ -3,10 +3,7 @@ import type {
   LabelDefinition,
   LabelRole,
 } from "../account-options/AccountLabels.ts";
-import {
-  isSameLabelName,
-  toGithubLabelDescription,
-} from "../account-options/AccountLabels.ts";
+import { toGithubLabelDescription } from "../account-options/AccountLabels.ts";
 
 /** how the account's labels configure a label of the repository */
 export type RepositoryLabelConfig =
@@ -81,20 +78,30 @@ export const describeRepositoryLabels = ({
   syncPending,
 }: DescribeRepositoryLabelsParams): RepositoryLabels => {
   const configByLabelId = new Map<number, RepositoryLabelConfig>();
-  const findUnmatched = (
-    predicate: (label: StoredRepositoryLabel) => boolean,
+  const labelByName = new Map(
+    labels.map((label) => [label.name.toLowerCase(), label]),
+  );
+  const labelById = new Map(labels.map((label) => [label.id, label]));
+  const unlessMatched = (
+    label: StoredRepositoryLabel | undefined,
   ): StoredRepositoryLabel | undefined =>
-    labels.find((label) => !configByLabelId.has(label.id) && predicate(label));
+    label && !configByLabelId.has(label.id) ? label : undefined;
+  const findUnmatchedByName = (
+    name: string,
+  ): StoredRepositoryLabel | undefined =>
+    unlessMatched(labelByName.get(name.toLowerCase()));
   const missing: MissingRepositoryLabel[] = [];
 
   for (const [role, definition] of Object.entries(accountLabels.roles) as [
     LabelRole,
     LabelDefinition,
   ][]) {
+    const syncedId = labelRoles?.[role];
     const label =
-      findUnmatched((candidate) =>
-        isSameLabelName(candidate.name, definition.name),
-      ) ?? findUnmatched((candidate) => candidate.id === labelRoles?.[role]);
+      findUnmatchedByName(definition.name) ??
+      (syncedId === undefined
+        ? undefined
+        : unlessMatched(labelById.get(syncedId)));
     if (label) {
       configByLabelId.set(label.id, {
         kind: "role",
@@ -107,9 +114,7 @@ export const describeRepositoryLabels = ({
   }
 
   for (const definition of accountLabels.extra) {
-    const label = findUnmatched((candidate) =>
-      isSameLabelName(candidate.name, definition.name),
-    );
+    const label = findUnmatchedByName(definition.name);
     if (label) {
       configByLabelId.set(label.id, {
         kind: "extra",
@@ -120,8 +125,9 @@ export const describeRepositoryLabels = ({
     }
   }
 
-  const isToRemove = (label: StoredRepositoryLabel): boolean =>
-    accountLabels.toRemove.some((name) => isSameLabelName(name, label.name));
+  const namesToRemove = new Set(
+    accountLabels.toRemove.map((name) => name.toLowerCase()),
+  );
 
   return {
     labels: labels
@@ -133,7 +139,9 @@ export const describeRepositoryLabels = ({
         description: label.description ?? null,
         config:
           configByLabelId.get(label.id) ??
-          (isToRemove(label) ? { kind: "toRemove" } : null),
+          (namesToRemove.has(label.name.toLowerCase())
+            ? { kind: "toRemove" }
+            : null),
       })),
     missing,
     syncPending,

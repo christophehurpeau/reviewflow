@@ -116,32 +116,35 @@ export const checkAccountLabels = (
   labels: AccountLabels,
   path = "labels",
 ): string | null => {
-  const named: { name: string; path: string }[] = [];
+  const namedByKey = new Map<string, { name: string; path: string }>();
+  const checkNamed = (
+    definition: LabelDefinition,
+    definitionPath: string,
+  ): string | null => {
+    const refusal = checkDefinition(definition, definitionPath);
+    if (refusal) return refusal;
+    const key = definition.name.toLowerCase();
+    const named = namedByKey.get(key);
+    if (named) {
+      return `\`${definitionPath}\` has the name of \`${named.path}\`: \`${named.name}\``;
+    }
+    namedByKey.set(key, { name: definition.name, path: definitionPath });
+    return null;
+  };
+
   for (const [role, definition] of Object.entries(labels.roles) as [
     LabelRole,
     LabelDefinition,
   ][]) {
-    const definitionPath = `${path}.roles.${role}`;
-    const refusal = checkDefinition(definition, definitionPath);
+    const refusal = checkNamed(definition, `${path}.roles.${role}`);
     if (refusal) return refusal;
-    named.push({ name: definition.name, path: definitionPath });
   }
   for (const [index, definition] of labels.extra.entries()) {
-    const definitionPath = `${path}.extra[${index}]`;
-    const refusal = checkDefinition(definition, definitionPath);
+    const refusal = checkNamed(definition, `${path}.extra[${index}]`);
     if (refusal) return refusal;
-    named.push({ name: definition.name, path: definitionPath });
-  }
-  for (const [index, entry] of named.entries()) {
-    const duplicate = named
-      .slice(index + 1)
-      .find(({ name }) => isSameLabelName(name, entry.name));
-    if (duplicate) {
-      return `\`${duplicate.path}\` has the name of \`${entry.path}\`: \`${entry.name}\``;
-    }
   }
   for (const [index, name] of labels.toRemove.entries()) {
-    const kept = named.find((entry) => isSameLabelName(entry.name, name));
+    const kept = namedByKey.get(name.toLowerCase());
     if (kept) {
       return `\`${path}.toRemove[${index}]\` is the name of \`${kept.path}\`: \`${name}\``;
     }
