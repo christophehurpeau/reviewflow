@@ -73,6 +73,8 @@ export interface PaidFeatures {
   changedBy?: { id: number; login: string; at: Date };
 }
 
+export type InstallationStatus = "active" | "deleted" | "suspended";
+
 interface BaseAccount extends MongoBaseModel<number> {
   login: string;
   installationId?: number;
@@ -82,6 +84,8 @@ interface BaseAccount extends MongoBaseModel<number> {
 
 export interface User extends BaseAccount {
   type: string;
+  /** of the installation on the personal account, absent when never changed */
+  status?: InstallationStatus;
   /**
    * The user's choice in every org where they have not chosen otherwise
    * (`OrgMember.mergeBy`), and on personal repositories. Absent = not chosen:
@@ -107,7 +111,7 @@ export interface Org extends BaseAccount {
   /** @deprecated */
   slackToken?: string;
   config: OrgConfig;
-  status: "active" | "deleted" | "suspended";
+  status: InstallationStatus;
 }
 
 export interface Repository extends MongoBaseModel<number> {
@@ -150,6 +154,8 @@ export interface OrgTeam extends MongoBaseModel<number> {
   name: string;
   slug: string;
   description: string | null;
+  /** GitHub shows a `secret` team to its members and the owners only */
+  privacy?: string;
 }
 
 export interface OrgTeamEmbed {

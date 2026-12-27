@@ -1,6 +1,6 @@
 import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext.ts";
-import { syncTeams } from "./actions/syncTeams.ts";
+import { syncTeams, syncTeamsAndTeamMembers } from "./actions/syncTeams.ts";
 import { createHandlerOrgChange } from "./utils/createHandlerOrgChange.ts";
 
 export default function teamChanged(app: Probot, appContext: AppContext): void {
@@ -10,7 +10,12 @@ export default function teamChanged(app: Probot, appContext: AppContext): void {
     appContext,
     ["team.created", "team.deleted", "team.edited"],
     async (context, accountContext) => {
-      await syncTeams(
+      // the members of a parent team include those of its child teams
+      const sync =
+        context.payload.action === "created"
+          ? syncTeams
+          : syncTeamsAndTeamMembers;
+      await sync(
         appContext.mongoStores,
         context.octokit.rest,
         context.octokit.paginate,

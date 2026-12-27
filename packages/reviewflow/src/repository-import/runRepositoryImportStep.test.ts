@@ -103,6 +103,7 @@ describe("runRepositoryImportStep", () => {
     await Promise.all([
       stores.repositoryImports.deleteMany({}),
       stores.orgs.deleteMany({}),
+      stores.users.deleteMany({}),
       stores.prs.deleteMany({}),
     ]);
   });
@@ -143,6 +144,49 @@ describe("runRepositoryImportStep", () => {
       Date.now() + stepIntervalMs,
     );
     expect(auth).not.toHaveBeenCalled();
+  });
+
+  it("holds the jobs of a suspended personal installation", async () => {
+    await stores.users.insertOne({
+      _id: 99,
+      login: "jane-doe",
+      type: "User",
+      installationId,
+      status: "suspended",
+    } as any);
+    const job = await insertJob({
+      account: { id: 99, login: "jane-doe", type: "User" },
+    });
+
+    await run(job);
+
+    expect(auth).not.toHaveBeenCalled();
+    const heldJob = await findJob();
+    expect(heldJob?.nextAttemptAt.getTime()).toBeGreaterThan(
+      Date.now() + stepIntervalMs,
+    );
+  });
+
+  it("postpones the installation and counts an attempt when GitHub refuses it a token", async () => {
+    auth.mockRejectedValueOnce(new Error("suspended"));
+
+    await run(await insertJob());
+
+    const heldJob = await findJob();
+    expect(heldJob?.attempts).toBe(1);
+    expect(heldJob?.nextAttemptAt.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it("drops the job of a repository transferred to another account", async () => {
+    mockRateLimit();
+    nock("https://api.github.com")
+      .get(`/repositories/${repository.id}`)
+      .reply(200, { ...repository, owner: { id: 12, login: "other" } });
+
+    await run(await insertJob());
+
+    expect(await findJob()).toBeUndefined();
+    expect(storeRepository).not.toHaveBeenCalled();
   });
 
   it("holds every job of the installation until the rate limit resets when under the reserve", async () => {

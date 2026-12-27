@@ -1,11 +1,12 @@
 import type { EmitterWebhookEventName } from "@octokit/webhooks";
-import { isOrgInstallationActive } from "@reviewflow/core";
+import { isInstallationActive } from "@reviewflow/core";
 import type { AccountInfo, Org, User } from "@reviewflow/core";
 import { syncOrg } from "../events/account-handlers/actions/syncOrg.ts";
 import { syncTeamsAndTeamMembers } from "../events/account-handlers/actions/syncTeams.ts";
 import { syncUser } from "../events/account-handlers/actions/syncUser.ts";
 import type { ProbotEvent } from "../events/probot-types.ts";
 import type { AppContext } from "./AppContext.ts";
+import { readInstallationAccount } from "./readInstallationAccount.ts";
 import { syncAccountLogin } from "./syncAccountLogin.ts";
 
 const followRename = async <T extends Org | User>(
@@ -30,6 +31,15 @@ const isSyncedWithInstallation = (
   !!account.installationId &&
   (installationId === undefined || account.installationId === installationId);
 
+const requireOwnInstallation = async (
+  github: ProbotEvent<EmitterWebhookEventName>["octokit"],
+  installationId: number | undefined,
+  accountId: number,
+): Promise<void> => {
+  if (installationId === undefined) return;
+  await readInstallationAccount(github, installationId, accountId);
+};
+
 export const getOrCreateAccount = async <T extends EmitterWebhookEventName>(
   { mongoStores }: AppContext,
   github: ProbotEvent<T>["octokit"],
@@ -42,11 +52,12 @@ export const getOrCreateAccount = async <T extends EmitterWebhookEventName>(
       if (
         org &&
         isSyncedWithInstallation(org, installationId) &&
-        isOrgInstallationActive(org)
+        isInstallationActive(org)
       ) {
         return followRename(mongoStores, org, accountInfo);
       }
 
+      await requireOwnInstallation(github, installationId, accountInfo.id);
       // TODO diff org vs user...
       org = await syncOrg(
         mongoStores,
@@ -66,10 +77,15 @@ export const getOrCreateAccount = async <T extends EmitterWebhookEventName>(
 
     case "User": {
       let user = await mongoStores.users.findByKey(accountInfo.id);
-      if (user && isSyncedWithInstallation(user, installationId)) {
+      if (
+        user &&
+        isSyncedWithInstallation(user, installationId) &&
+        isInstallationActive(user)
+      ) {
         return followRename(mongoStores, user, accountInfo);
       }
 
+      await requireOwnInstallation(github, installationId, accountInfo.id);
       user = await syncUser(
         mongoStores,
         github.rest,

@@ -74,17 +74,14 @@ export const readInstallationState = async (
       ? await mongoStores.orgs.findByKey(job.account.id)
       : await mongoStores.users.findByKey(job.account.id);
   if (!account) return "current";
-  if ("status" in account && account.status === "deleted") return "gone";
+  if (account.status === "deleted") return "gone";
   if (
     account.installationId !== undefined &&
     account.installationId !== job.installationId
   ) {
     return "gone";
   }
-  if ("status" in account && account.status === "suspended") {
-    return "suspended";
-  }
-  return "current";
+  return account.status === "suspended" ? "suspended" : "current";
 };
 
 /** `null` while the installation's rate limit is over the reserve */
@@ -291,8 +288,13 @@ const runStep = async (
 ): Promise<void> => {
   const { mongoStores, job } = options;
   const repository = await fetchRepository(octokit, job._id);
-  // archived: read-only on github, and kept without its pull requests
-  if (!repository || repository.archived) {
+  // archived: read-only on github, and kept without its pull requests.
+  // transferred: the installation of the job is not its new owner's
+  if (
+    !repository ||
+    repository.archived ||
+    repository.owner.id !== job.account.id
+  ) {
     await deleteJob(mongoStores, job);
     return;
   }
@@ -333,19 +335,19 @@ export const runRepositoryImportStep = async (
     return;
   }
 
-  const octokit = await options.auth(job.installationId);
-
-  const resumeAt = await readRateLimitResumeAt(octokit);
-  if (resumeAt) {
-    log.info(
-      { installationId: job.installationId, resumeAt },
-      "repository import paused until the rate limit resets",
-    );
-    await postponeInstallation(mongoStores, job.installationId, resumeAt);
-    return;
-  }
-
   try {
+    const octokit = await options.auth(job.installationId);
+
+    const resumeAt = await readRateLimitResumeAt(octokit);
+    if (resumeAt) {
+      log.info(
+        { installationId: job.installationId, resumeAt },
+        "repository import paused until the rate limit resets",
+      );
+      await postponeInstallation(mongoStores, job.installationId, resumeAt);
+      return;
+    }
+
     await runStep(options, octokit);
   } catch (error: unknown) {
     await recordFailure(options, error);

@@ -1,6 +1,8 @@
 import type { MongoStores } from "@reviewflow/core";
 import { checkSyncRepositoryFile } from "../../../account-options/checkSyncRepositoryFile.ts";
 import { getExistingAccountContext } from "../../../context/accountContext.ts";
+import { lockAccount } from "../../../context/accountLock.ts";
+import { syncAccountLogin } from "../../../context/syncAccountLogin.ts";
 import type { OctokitPaginate, OctokitRestCompat } from "../../../octokit";
 import { syncOrg } from "./syncOrg.ts";
 import { syncTeamsAndTeamMembers } from "./syncTeams.ts";
@@ -21,26 +23,27 @@ export const resyncOrg = async (
   installationId: number,
   org: { id: number; login: string },
 ): Promise<void> => {
-  await syncOrg(
-    mongoStores,
-    octokit.rest,
-    octokit.paginate,
-    installationId,
-    org,
-  );
-  await syncTeamsAndTeamMembers(
-    mongoStores,
-    octokit.rest,
-    octokit.paginate,
-    org,
-  );
+  const accountInfo = { type: "Organization" as const, ...org };
+  await lockAccount(org.id, async () => {
+    await syncAccountLogin(mongoStores, accountInfo);
+    await syncOrg(
+      mongoStores,
+      octokit.rest,
+      octokit.paginate,
+      installationId,
+      org,
+    );
+    await syncTeamsAndTeamMembers(
+      mongoStores,
+      octokit.rest,
+      octokit.paginate,
+      org,
+    );
 
-  const accountContext = await getExistingAccountContext({
-    type: "Organization",
-    ...org,
+    const accountContext = await getExistingAccountContext(accountInfo);
+    await accountContext?.updateGithubTeamMembers();
+    await accountContext?.slack.pruneRemovedMembers();
   });
-  await accountContext?.updateGithubTeamMembers();
-  await accountContext?.slack.pruneRemovedMembers();
 
   await checkSyncRepositoryFile({ mongoStores, octokit, accountId: org.id });
 };

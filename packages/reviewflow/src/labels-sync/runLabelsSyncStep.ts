@@ -126,19 +126,19 @@ export const runLabelsSyncStep = async (
     return;
   }
 
-  const octokit = await options.auth(job.installationId);
-
-  const resumeAt = await readRateLimitResumeAt(octokit);
-  if (resumeAt) {
-    log.info(
-      { installationId: job.installationId, resumeAt },
-      "labels sync paused until the rate limit resets",
-    );
-    await postponeInstallation(mongoStores, job.installationId, resumeAt);
-    return;
-  }
-
   try {
+    const octokit = await options.auth(job.installationId);
+
+    const resumeAt = await readRateLimitResumeAt(octokit);
+    if (resumeAt) {
+      log.info(
+        { installationId: job.installationId, resumeAt },
+        "labels sync paused until the rate limit resets",
+      );
+      await postponeInstallation(mongoStores, job.installationId, resumeAt);
+      return;
+    }
+
     await runStep(options, octokit);
   } catch (error: unknown) {
     await recordFailure(options, error);

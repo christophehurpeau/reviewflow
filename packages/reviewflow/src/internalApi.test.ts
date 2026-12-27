@@ -15,6 +15,7 @@ import {
 } from "./account-options/writeAccountOptions.ts";
 import type { AppContext } from "./context/AppContext.ts";
 import { getExistingAccountContext } from "./context/accountContext.ts";
+import { syncAccountLogin } from "./context/syncAccountLogin.ts";
 import { syncOrg } from "./events/account-handlers/actions/syncOrg.ts";
 import { syncTeamsAndTeamMembers } from "./events/account-handlers/actions/syncTeams.ts";
 import { syncUser } from "./events/account-handlers/actions/syncUser.ts";
@@ -42,6 +43,9 @@ vi.mock("./events/repository-handlers/utils/deleteRepositoryData.ts", () => ({
 vi.mock("./events/repository-handlers/actions/syncRepository.ts", () => ({
   syncRepository: vi.fn(() => Promise.resolve("synced")),
 }));
+vi.mock("./context/syncAccountLogin.ts", () => ({
+  syncAccountLogin: vi.fn(() => Promise.resolve()),
+}));
 vi.mock("./account-options/checkSyncRepositoryFile.ts", () => ({
   checkSyncRepositoryFile: vi.fn(() => Promise.resolve()),
 }));
@@ -63,8 +67,9 @@ const { AccountOptionsWriteRefusalError } =
 const secret = "internal-secret";
 const authorized = { authorization: `Bearer ${secret}` };
 
+const getInstallation = vi.fn();
 const installationOctokit = {
-  rest: { name: "rest" },
+  rest: { name: "rest", apps: { getInstallation } },
   paginate: { name: "paginate" },
 };
 
@@ -105,6 +110,17 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("INTERNAL_API_SECRET", secret);
   vi.mocked(getExistingAccountContext).mockReturnValue(null);
+  getInstallation.mockImplementation(
+    ({ installation_id: id }: { installation_id: number }) =>
+      Promise.resolve({
+        data: {
+          account:
+            id === 9
+              ? { id: 42, login: "someone" }
+              : { id: 1, login: "reviewflow" },
+        },
+      }),
+  );
 });
 
 describe("secret", () => {
@@ -214,6 +230,56 @@ describe("POST /sync/org", () => {
       octokit: installationOctokit,
       accountId: 1,
     });
+  });
+
+  it("syncs with the login GitHub has now, not the stored one", async () => {
+    getInstallation.mockResolvedValue({
+      data: { account: { id: 1, login: "renamed" } },
+    });
+    const { app } = createApp({
+      org: { _id: 1, login: "reviewflow", installationId: 77 },
+    });
+
+    await callApp(app, {
+      method: "POST",
+      url: "/api/internal/sync/org",
+      headers: authorized,
+      body: { orgId: 1 },
+    });
+
+    expect(syncAccountLogin).toHaveBeenCalledWith(expect.anything(), {
+      type: "Organization",
+      id: 1,
+      login: "renamed",
+    });
+    expect(syncOrg).toHaveBeenCalledWith(
+      expect.anything(),
+      installationOctokit.rest,
+      installationOctokit.paginate,
+      77,
+      { id: 1, login: "renamed" },
+    );
+  });
+
+  it("refuses the installation of another account", async () => {
+    getInstallation.mockResolvedValue({
+      data: { account: { id: 2, login: "reviewflow" } },
+    });
+    const { app } = createApp({
+      org: { _id: 1, login: "reviewflow", installationId: 77 },
+    });
+
+    // express answers the error with its html page
+    await expect(
+      callApp(app, {
+        method: "POST",
+        url: "/api/internal/sync/org",
+        headers: authorized,
+        body: { orgId: 1 },
+      }),
+    ).rejects.toThrow("not valid JSON");
+
+    expect(syncOrg).not.toHaveBeenCalled();
   });
 
   it("refreshes the cached teams of the account context", async () => {
@@ -486,8 +552,9 @@ describe("POST /slack/org-installed", () => {
 describe("POST /slack/member-linked", () => {
   it("updates the slack member on the cached account context", async () => {
     const updateSlackMember = vi.fn();
+    const lock = vi.fn((callback: () => Promise<void>) => callback());
     vi.mocked(getExistingAccountContext).mockReturnValue(
-      Promise.resolve({ slack: { updateSlackMember } }) as any,
+      Promise.resolve({ lock, slack: { updateSlackMember } }) as any,
     );
     const { app } = createApp();
 
@@ -503,6 +570,7 @@ describe("POST /slack/member-linked", () => {
     });
 
     expect(response.status).toBe(204);
+    expect(lock).toHaveBeenCalledOnce();
     expect(updateSlackMember).toHaveBeenCalledWith(42);
   });
 

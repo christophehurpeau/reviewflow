@@ -99,7 +99,7 @@ describe("installation", (): void => {
 
     expect(updateUser).toHaveBeenCalledWith(
       userAccount.id,
-      { $unset: { installationId: true } },
+      { $set: { status: "deleted" }, $unset: { installationId: true } },
       undefined,
       allowNotFound,
     );
@@ -116,6 +116,18 @@ describe("installation", (): void => {
       allowNotFound,
     );
     expect(upsertOrg).not.toHaveBeenCalled();
+  });
+
+  test("suspend marks a user account suspended", async (): Promise<void> => {
+    await receive(createPayload("suspend", userAccount));
+
+    expect(updateUser).toHaveBeenCalledWith(
+      userAccount.id,
+      { $set: { status: "suspended" } },
+      undefined,
+      allowNotFound,
+    );
+    expect(updateOrg).not.toHaveBeenCalled();
   });
 
   test.each(["created", "unsuspend"])(
@@ -177,6 +189,7 @@ describe("installation", (): void => {
       login: userAccount.login,
       type: "User",
       installationId: newInstallationId,
+      status: "active",
     });
     expect(upsertOrg).not.toHaveBeenCalled();
   });

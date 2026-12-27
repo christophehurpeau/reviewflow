@@ -75,7 +75,7 @@ const markAccountUninstalled = async (
   } else {
     await mongoStores.users.partialUpdateByKey(
       accountInfo.id,
-      { $unset: { installationId: true } },
+      { $set: { status: "deleted" }, $unset: { installationId: true } },
       undefined,
       allowNotFound,
     );
@@ -151,6 +151,13 @@ export default function installation(
       case "suspend":
         if (accountInfo.type === "Organization") {
           await appContext.mongoStores.orgs.partialUpdateByKey(
+            accountInfo.id,
+            { $set: { status: "suspended" } },
+            undefined,
+            allowNotFound,
+          );
+        } else {
+          await appContext.mongoStores.users.partialUpdateByKey(
             accountInfo.id,
             { $set: { status: "suspended" } },
             undefined,

@@ -1,4 +1,8 @@
-import type { Org } from "./mongo.ts";
+import type { InstallationStatus, Org } from "./mongo.ts";
+
+export const isInstallationActive = (account: {
+  status?: InstallationStatus;
+}): boolean => account.status !== "suspended" && account.status !== "deleted";
 
 /**
  * Suspended or uninstalled, the app receives no membership event for the org:
@@ -7,4 +11,4 @@ import type { Org } from "./mongo.ts";
  * absent on an org that was never suspended nor uninstalled.
  */
 export const isOrgInstallationActive = (org: Pick<Org, "status">): boolean =>
-  org.status !== "suspended" && org.status !== "deleted";
+  isInstallationActive(org);

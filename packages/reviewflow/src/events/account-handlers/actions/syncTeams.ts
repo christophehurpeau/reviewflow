@@ -66,6 +66,7 @@ export const syncTeams = async (
             name: team.name,
             slug: team.slug,
             description: team.description,
+            privacy: team.privacy,
           }),
           propagateTeamEmbed(mongoStores, org.id, teamEmbed),
         ]);

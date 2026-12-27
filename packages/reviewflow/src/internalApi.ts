@@ -16,6 +16,7 @@ import {
 } from "./account-options/writeAccountOptions.ts";
 import type { AppContext } from "./context/AppContext.ts";
 import { getExistingAccountContext } from "./context/accountContext.ts";
+import { readInstallationAccount } from "./context/readInstallationAccount.ts";
 import { resyncOrg } from "./events/account-handlers/actions/resyncOrg.ts";
 import { syncUser } from "./events/account-handlers/actions/syncUser.ts";
 import { syncRepository } from "./events/repository-handlers/actions/syncRepository.ts";
@@ -90,10 +91,12 @@ export default function internalApiRouter(
       }
 
       const octokit = await probot.auth(org.installationId);
-      await resyncOrg(mongoStores, octokit, org.installationId, {
-        id: org._id,
-        login: org.login,
-      });
+      await resyncOrg(
+        mongoStores,
+        octokit,
+        org.installationId,
+        await readInstallationAccount(octokit, org.installationId, org._id),
+      );
 
       res.status(204).end();
     })().catch(next);
@@ -117,10 +120,12 @@ export default function internalApiRouter(
 
       const octokit = await probot.auth(user.installationId);
 
-      await syncUser(mongoStores, octokit.rest, user.installationId, {
-        id: user._id,
-        login: user.login,
-      });
+      await syncUser(
+        mongoStores,
+        octokit.rest,
+        user.installationId,
+        await readInstallationAccount(octokit, user.installationId, user._id),
+      );
 
       res.status(204).end();
     })().catch(next);
@@ -356,7 +361,10 @@ export default function internalApiRouter(
         id: orgId,
         login: orgLogin,
       });
-      await accountContext?.slack.updateSlackMember(userId);
+      // a removal of the member meanwhile is applied after, never undone
+      await accountContext?.lock(() =>
+        accountContext.slack.updateSlackMember(userId),
+      );
       res.status(204).end();
     })().catch(next);
   });

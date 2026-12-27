@@ -201,6 +201,16 @@ describe("runLabelsSyncStep", () => {
     syncRepositoryLabels.mockReset();
   });
 
+  it("counts an attempt when GitHub refuses the installation a token", async () => {
+    auth.mockRejectedValueOnce(new Error("suspended"));
+
+    await run(await insertJob());
+
+    const heldJob = await findJob();
+    expect(heldJob?.attempts).toBe(1);
+    expect(heldJob?.nextAttemptAt.getTime()).toBeGreaterThan(Date.now());
+  });
+
   it("drops the job of an org installed again since", async () => {
     await stores.orgs.partialUpdateByKey(account.id, {
       $set: { installationId: installationId + 1 },

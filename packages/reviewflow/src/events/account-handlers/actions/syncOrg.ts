@@ -14,16 +14,6 @@ export const syncOrg = async (
   installationId: number | undefined,
   org: OrgInfo,
 ): Promise<Org> => {
-  await releaseStaleLogin(mongoStores.orgs, org);
-  // run from an event or with an installation token, both of which GitHub
-  // refuses to a suspended or deleted installation
-  const orgInStore = await mongoStores.orgs.upsertOne({
-    _id: org.id,
-    login: org.login,
-    installationId,
-    status: "active",
-  });
-
   const orgEmbed = { id: org.id, login: org.login };
 
   const memberIds: number[] = [];
@@ -69,5 +59,14 @@ export const syncOrg = async (
     "user.id": { $not: { $in: memberIds } },
   });
 
-  return orgInStore;
+  // last: both are read as the proof that the members removed meanwhile are
+  // gone. Run from an event or with an installation token, both of which GitHub
+  // refuses to a suspended or deleted installation
+  await releaseStaleLogin(mongoStores.orgs, org);
+  return mongoStores.orgs.upsertOne({
+    _id: org.id,
+    login: org.login,
+    installationId,
+    status: "active",
+  });
 };

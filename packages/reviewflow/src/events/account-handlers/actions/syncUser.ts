@@ -21,6 +21,7 @@ export const syncUser = async (
     login: userInfo.login,
     type: "User",
     installationId,
+    status: "active",
   });
 
   await checkSyncRepositoryFile({

@@ -21,7 +21,12 @@ const { getOrCreateAccount } = await import("./getOrCreateAccount.ts");
 
 const orgInfo = { id: 1, login: "org", type: "Organization" };
 const userInfo = { id: 2, login: "jane-doe", type: "User" };
-const github = { rest: {}, paginate: {} } as any;
+const getInstallation = vi.fn();
+const github = { rest: { apps: { getInstallation } }, paginate: {} } as any;
+
+const mockInstallationOf = (account: { id: number; login: string }): void => {
+  getInstallation.mockResolvedValue({ data: { account } });
+};
 
 const createAppContext = (
   org: Partial<Org> | undefined,
@@ -37,6 +42,7 @@ const createAppContext = (
 describe("getOrCreateAccount", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockInstallationOf(orgInfo);
   });
 
   test("keeps an org synced with the installation of the event", async () => {
@@ -62,6 +68,16 @@ describe("getOrCreateAccount", () => {
     );
   });
 
+  test("does not sync an org with the installation of another account", async () => {
+    mockInstallationOf(userInfo);
+    const org = { _id: 1, login: "org", installationId: 5 };
+
+    await expect(
+      getOrCreateAccount(createAppContext(org), github, 7, orgInfo),
+    ).rejects.toThrow("installation 7 does not belong to account 1");
+    expect(syncOrg).not.toHaveBeenCalled();
+  });
+
   test.each(["suspended", "deleted"] as const)(
     "resyncs an org still marked %s",
     async (status) => {
@@ -74,6 +90,7 @@ describe("getOrCreateAccount", () => {
   );
 
   test("resyncs a user reinstalled under another installation id", async () => {
+    mockInstallationOf(userInfo);
     const user = { _id: 2, login: "jane-doe", installationId: 5 };
 
     await getOrCreateAccount(

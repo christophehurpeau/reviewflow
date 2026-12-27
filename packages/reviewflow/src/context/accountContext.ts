@@ -9,11 +9,11 @@ import type {
 } from "@reviewflow/core";
 import type { AccountOptions } from "@reviewflow/modules";
 import { defaultAccountOptions } from "@reviewflow/modules";
-import { Lock } from "lock";
 import type { EventsWithOrganisation } from "../events/account-handlers/utils/createHandlerOrgChange";
 import type { ProbotEvent } from "../events/probot-types";
 import type { AppContext } from "./AppContext.ts";
 import { accountContexts, accountContextsPromise } from "./accountContexts.ts";
+import { lockAccount } from "./accountLock.ts";
 import { getOrCreateAccount } from "./getOrCreateAccount.ts";
 import type { EventsWithRepository } from "./repoContext.ts";
 import type { TeamSlack } from "./slack/initTeamSlack.ts";
@@ -91,8 +91,6 @@ const initAccountContext = async <
     updateGithubTeamMembers(),
   ]);
 
-  const lock = Lock();
-
   // a reload started earlier can resolve later: only the last one applies
   let lastOptionsReload = 0;
 
@@ -114,29 +112,7 @@ const initAccountContext = async <
       login: accountInfo.login,
       type: accountInfo.type as AccountType,
     },
-    lock: (callback: () => Promise<void> | void): Promise<void> => {
-      return new Promise((resolve, reject) => {
-        const logInfos = { account: accountInfo.login };
-        context.log.info(logInfos, "lock: try to lock account");
-        // oxlint-disable-next-line typescript/no-misused-promises
-        lock("_", async (createReleaseCallback) => {
-          const release = createReleaseCallback(() => {});
-          context.log.info(logInfos, "lock: lock account acquired");
-          try {
-            await callback();
-          } catch (error) {
-            context.log.info(logInfos, "lock: release account (with error)");
-            release();
-            // oxlint-disable-next-line typescript/prefer-promise-reject-errors
-            reject(error);
-            return;
-          }
-          context.log.info(logInfos, "lock: release account");
-          release();
-          resolve();
-        });
-      });
-    },
+    lock: (callback) => lockAccount(accountInfo.id, callback, context.log),
 
     getGithubTeamIdsForUser: (githubUserId): number[] =>
       githubUserIdToGithubTeamIds.get(githubUserId) || [],

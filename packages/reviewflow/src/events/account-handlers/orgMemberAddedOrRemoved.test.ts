@@ -35,6 +35,10 @@ const memberRemovedPayload = {
 describe("organization member removed", (): void => {
   let probot: Probot;
   let storedMembers: OrgMember[];
+  const deleteMembers = vi.fn(() => {
+    storedMembers = [];
+    return Promise.resolve();
+  });
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -50,13 +54,34 @@ describe("organization member removed", (): void => {
         findOne: () => Promise.resolve(undefined),
         upsertOne: () => Promise.resolve({ _id: organization.id }),
       },
+      users: {
+        findOne: () => Promise.resolve(undefined),
+        upsertOne: () => Promise.resolve(),
+      },
       orgMembers: {
         findAll: () => Promise.resolve(storedMembers),
-        deleteMany: vi.fn(() => {
-          storedMembers = [];
-          return Promise.resolve();
-        }),
+        upsertOne: () => Promise.resolve(),
+        deleteMany: deleteMembers,
       },
+    });
+  });
+
+  test("deletes the member GitHub removed even when it still lists them", async (): Promise<void> => {
+    mockAccessToken();
+    nock("https://api.github.com")
+      .get(`/orgs/${organization.login}/members`)
+      .query(true)
+      .reply(200, [{ ...dev, type: "User" }]);
+
+    await probot.receive({
+      id: "1",
+      name: "organization",
+      payload: memberRemovedPayload,
+    });
+
+    expect(deleteMembers).toHaveBeenLastCalledWith({
+      "org.id": organization.id,
+      "user.id": dev.id,
     });
   });
 
