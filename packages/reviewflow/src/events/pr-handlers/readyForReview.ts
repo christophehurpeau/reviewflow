@@ -8,7 +8,10 @@ import { checkIsAutoApproveLabelPullRequest } from "./actions/syncAutoApprovalRe
 import { updateReviewStatus } from "./actions/updateReviewStatus.ts";
 import { updateStatusCheckFromStepsState } from "./actions/updateStatusCheckFromStepsState.ts";
 import hasLabelInPR from "./actions/utils/labels/hasLabelInPR.ts";
-import { calcStepsState } from "./actions/utils/steps/calcStepsState.ts";
+import {
+  calcStepsState,
+  isAllStepsExceptMergePassed,
+} from "./actions/utils/steps/calcStepsState.ts";
 import { updateSlackHomeForPr } from "./actions/utils/updateSlackHome.ts";
 import { createPullRequestHandler } from "./utils/createPullRequestHandler.ts";
 
@@ -77,7 +80,7 @@ export default function readyForReview(
             repoContext,
             appContext,
             reviewflowPrContext,
-          ).then(async (statusCheckResult) => {
+          ).then(async () => {
             if (
               repoContext.settings.allowAutoMerge &&
               hasLabelInPR(pullRequest.labels, autoMergeLabel)
@@ -88,7 +91,7 @@ export default function readyForReview(
                 repoContext,
                 reviewflowPrContext,
                 undefined,
-                statusCheckResult === "failure",
+                !isAllStepsExceptMergePassed(stepsState),
               );
             }
           }),
