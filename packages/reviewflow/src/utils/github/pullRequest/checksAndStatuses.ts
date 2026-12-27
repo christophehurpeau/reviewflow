@@ -56,29 +56,42 @@ export const isSameStoredRecord = <T extends object>(
     (key) => stored[key] === received[key],
   );
 
+const PER_PAGE = 100;
+
+const readAllPages = async <Item>(
+  readPage: (page?: number) => Promise<Item[]>,
+): Promise<Item[]> => {
+  const items = await readPage();
+  for (let page = 2; items.length === (page - 1) * PER_PAGE; page++) {
+    items.push(...(await readPage(page)));
+  }
+  return items;
+};
+
 export const getChecksAndStatusesForPullRequest = async <
   Name extends EmitterWebhookEventName,
 >(
   context: ProbotEvent<Name>,
   pr: PullRequestData,
 ): Promise<ChecksAndStatuses> => {
-  const [checks, combinedStatus] = await Promise.all([
-    context.octokit.rest.checks.listForRef(
-      context.repo({
-        ref: pr.head.sha,
-        per_page: 100,
-      }),
-    ),
-    context.octokit.rest.repos.getCombinedStatusForRef(
-      context.repo({
-        ref: pr.head.sha,
-        per_page: 100,
-      }),
-    ),
+  const ref = pr.head.sha;
+  const [checkRuns, statuses] = await Promise.all([
+    readAllPages(async (page) => {
+      const { data } = await context.octokit.rest.checks.listForRef(
+        context.repo({ ref, per_page: PER_PAGE, page }),
+      );
+      return data.check_runs;
+    }),
+    readAllPages(async (page) => {
+      const { data } = await context.octokit.rest.repos.getCombinedStatusForRef(
+        context.repo({ ref, per_page: PER_PAGE, page }),
+      );
+      return data.statuses;
+    }),
   ]);
 
   const checksConclusionRecord = Object.fromEntries(
-    checks.data.check_runs
+    checkRuns
       .filter((checkRun) => checkRun.name !== process.env.REVIEWFLOW_NAME)
       .map((checkRun) => [
         getCheckRunKey(checkRun),
@@ -86,7 +99,7 @@ export const getChecksAndStatusesForPullRequest = async <
       ]),
   );
   const statusesConclusionRecord = Object.fromEntries(
-    combinedStatus.data.statuses
+    statuses
       .filter((status) => status.context !== process.env.REVIEWFLOW_NAME)
       .map((status) => [
         getCommitStatusKey(status),
