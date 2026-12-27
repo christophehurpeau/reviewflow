@@ -23,6 +23,7 @@ import { createRepositoryImportWorker } from "./repository-import/createReposito
 import { createSlackHomeWorker } from "./slack/home.ts";
 import { createStoreRelayServer } from "./storeRelay.ts";
 import { checkWebappUrlConfig } from "./webappUrl.ts";
+import { createWebhookBodyLimit } from "./webhookBodyLimit.ts";
 
 // probot reports to Sentry itself from SENTRY_DSN, through its own logger
 initErrorReporting({ service: "reviewflow", reportToSentry: false });
@@ -87,6 +88,7 @@ const middleware = await createNodeMiddleware(
 );
 
 expressApp.use(healthRouter(mongoStores));
+expressApp.use(webhooksPath, createWebhookBodyLimit());
 expressApp.use(middleware);
 
 const internalApiApp = Express();
