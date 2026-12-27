@@ -17,10 +17,10 @@ import apiRouter from "./api/apiRouter.ts";
 import appRouter from "./appRouter.ts";
 import { getBotInternalUrl } from "./botApi.ts";
 import {
-  MAX_MESSAGE_BYTES,
   getConnectionLimits,
   getUpgradeIp,
   limitConnections,
+  messageLimits,
 } from "./resources/connectionLimits.ts";
 import { closeEndedSessionSockets } from "./resources/endedSessionSockets.ts";
 import { getAuthenticatedUser } from "./resources/getAuthenticatedUser.ts";
@@ -125,7 +125,7 @@ const wsServer = createWsServer(
     limits: getConnectionLimits(),
   }),
   // the landing page asks who is signed in: anonymous connections are accepted
-  { maxPayload: MAX_MESSAGE_BYTES },
+  messageLimits,
 );
 
 const endedSessionSockets = closeEndedSessionSockets(wsServer.wss, mongoStores);
