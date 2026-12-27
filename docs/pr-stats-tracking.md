@@ -168,8 +168,8 @@ always served). Registered with spans, so the subscription slots apply unchanged
 `/stats`, in the authenticated layout, with an entry in the sidebar and the
 phone navigation. One bar chart and the total of the period. Controls, all kept
 in the url: account, scope (me, a team, everyone), repositories (several), week
-or day, range (30 days, 90 days, 6 months, 12 months), bots. Per day stops at 90
-days. Bars are plain views, no chart dependency.
+or day, range (7 days, 30 days, 90 days, 6 months, 12 months), bots. Per day
+stops at 90 days, and 7 days are per day only. Bars are plain views, no chart dependency.
 
 Two views of the same result:
 

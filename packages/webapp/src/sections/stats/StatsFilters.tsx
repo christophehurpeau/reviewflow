@@ -10,6 +10,7 @@ import {
   getPrStatsGroupView,
   getPrStatsViewGroup,
   isPrStatsPerDayAvailable,
+  isPrStatsPerWeekAvailable,
   isPrStatsViewOverTime,
   parsePrStatsView,
   prStatsFiltersForRange,
@@ -37,6 +38,7 @@ import { PrsAccountFilter } from "#/sections/prs/PrsAccountFilter.tsx";
 import { StatsRepositoriesFilter } from "./StatsRepositoriesFilter.tsx";
 
 const rangeLabels: Record<PrStatsRange, string> = {
+  "7d": "Last 7 days",
   "30d": "Last 30 days",
   "90d": "Last 90 days",
   "6m": "Last 6 months",
@@ -89,6 +91,11 @@ function StatsRangeFilter({
         />
       )}
     >
+      <StatsRangeMenuItem
+        range="7d"
+        selected={range}
+        onRangeChange={onRangeChange}
+      />
       <StatsRangeMenuItem
         range="30d"
         selected={range}
@@ -371,6 +378,7 @@ export function StatsFilters({
   }
 
   const perDayAvailable = isPrStatsPerDayAvailable(filters.range);
+  const perWeekAvailable = isPrStatsPerWeekAvailable(filters.range);
   const { view } = display;
   const isOverTime = isPrStatsViewOverTime(view);
   const isOfDelays = getPrStatsViewGroup(view) === "delays";
@@ -397,13 +405,18 @@ export function StatsFilters({
               });
             }}
           >
-            <Tab value="week" label="Per week" />
+            <Tab value="week" label="Per week" disabled={!perWeekAvailable} />
             <Tab value="day" label="Per day" disabled={!perDayAvailable} />
           </Tabs>
         ) : null}
         {perDayAvailable || !isOverTime ? null : (
           <Text className="text-sm text-muted">
             Per day is available up to 90 days.
+          </Text>
+        )}
+        {perWeekAvailable || !isOverTime ? null : (
+          <Text className="text-sm text-muted">
+            Per week is available from 30 days.
           </Text>
         )}
       </View>

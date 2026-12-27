@@ -3,6 +3,7 @@ import {
   defaultPrStatsFilters,
   getPrStatsRangeFrom,
   isPrStatsPerDayAvailable,
+  isPrStatsPerWeekAvailable,
   parsePrStatsFilters,
   prStatsFiltersForAccount,
   prStatsFiltersForRange,
@@ -16,6 +17,9 @@ const now = new Date("2026-12-10T15:42:00.000Z");
 
 describe("getPrStatsRangeFrom", () => {
   it("goes back by days or by months, to a UTC midnight", () => {
+    expect(getPrStatsRangeFrom("7d", now)).toEqual(
+      new Date("2026-12-03T00:00:00.000Z"),
+    );
     expect(getPrStatsRangeFrom("30d", now)).toEqual(
       new Date("2026-11-10T00:00:00.000Z"),
     );
@@ -53,8 +57,20 @@ describe("isPrStatsPerDayAvailable", () => {
 
   it("stops at 90 days", () => {
     expect(prStatsRanges.filter(isPrStatsPerDayAvailable)).toEqual([
+      "7d",
       "30d",
       "90d",
+    ]);
+  });
+});
+
+describe("isPrStatsPerWeekAvailable", () => {
+  it("starts at 30 days", () => {
+    expect(prStatsRanges.filter(isPrStatsPerWeekAvailable)).toEqual([
+      "30d",
+      "90d",
+      "6m",
+      "12m",
     ]);
   });
 });
@@ -126,6 +142,17 @@ describe("parsePrStatsFilters", () => {
       "week",
     );
     expect(parsePrStatsFilters({ by: "day", range: "90d" }).granularity).toBe(
+      "day",
+    );
+  });
+
+  it("is per day over 7 days, whatever is asked", () => {
+    expect(parsePrStatsFilters({ range: "7d" })).toEqual({
+      ...defaultPrStatsFilters,
+      granularity: "day",
+      range: "7d",
+    });
+    expect(parsePrStatsFilters({ by: "week", range: "7d" }).granularity).toBe(
       "day",
     );
   });
@@ -229,6 +256,14 @@ describe("prStatsFiltersForRange", () => {
         "30d",
       ),
     ).toEqual({ ...defaultPrStatsFilters, granularity: "day", range: "30d" });
+  });
+
+  it("goes to per day over 7 days", () => {
+    expect(prStatsFiltersForRange(defaultPrStatsFilters, "7d")).toEqual({
+      ...defaultPrStatsFilters,
+      granularity: "day",
+      range: "7d",
+    });
   });
 
   it("goes back to per week over a longer range", () => {
