@@ -32,6 +32,7 @@ import {
   PressableBox,
   Text,
   View,
+  WarningMessage,
 } from "alouette";
 import { CaretDownRegularIcon } from "alouette-icons/phosphor-icons/CaretDown";
 import { CaretRightRegularIcon } from "alouette-icons/phosphor-icons/CaretRight";
@@ -49,6 +50,7 @@ import type { PullRequestDataSource } from "../dataSource.ts";
 import { usePullRequestDataSource } from "../dataSource.ts";
 import type { PendingComment } from "../services/PullRequestReviewDraftProvider.tsx";
 import { usePullRequestReviewDraft } from "../services/PullRequestReviewDraftProvider.tsx";
+import { invisibleCharactersOf } from "../services/invisibleCharacters.ts";
 import {
   DiffChangeMark,
   hidePierreChangeIcon,
@@ -266,6 +268,24 @@ const unplacedLineText = (
   if (originalLine === null) return "Line no longer in the diff";
   return `Was on line ${String(originalLine)}`;
 };
+
+/** The browser draws them as nothing, or draws the text around in another order. */
+function InvisibleCharactersWarning({
+  file,
+}: {
+  file: FileDiffMetadata;
+}): ReactNode {
+  const names = useMemo(
+    () => invisibleCharactersOf(file.additionLines),
+    [file.additionLines],
+  );
+  if (names.length === 0) return null;
+  return (
+    <WarningMessage size="sm">
+      {`${file.name} holds characters that hide or reorder text (${names.join(", ")}): it may not read as it runs.`}
+    </WarningMessage>
+  );
+}
 
 interface UnplacedThreadsProps {
   kind: UnplacedKind;
@@ -745,6 +765,7 @@ function DiffFile({
           />
         </>
       )}
+      <InvisibleCharactersWarning file={file} />
       <FileDiff<AnnotationGroup>
         fileDiff={file}
         lineAnnotations={lineAnnotations}

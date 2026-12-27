@@ -1,8 +1,4 @@
-import type {
-  PullRequestComment,
-  PullRequestSuggestionRef,
-  PullRequestThread,
-} from "@reviewflow/sdk";
+import type { PullRequestComment, PullRequestThread } from "@reviewflow/sdk";
 import {
   parseSuggestions,
   pluralOf,
@@ -11,6 +7,7 @@ import {
 } from "@reviewflow/sdk";
 import {
   Button,
+  Code,
   FormItem,
   InputText,
   QuestionAlertDialog,
@@ -25,6 +22,7 @@ import type {
 } from "../services/PullRequestSuggestionBatchProvider.tsx";
 import { useSuggestionBatch } from "../services/PullRequestSuggestionBatchProvider.tsx";
 import { errorToMessage } from "../services/errorToMessage.ts";
+import { SuggestedLines } from "./markdown-suggestion.tsx";
 
 const defaultHeadline = (count: number): string =>
   count === 1
@@ -77,6 +75,34 @@ function CommitMessageFields({
   );
 }
 
+const linesOf = ({ startLine, line }: BatchedSuggestion): string =>
+  startLine === null || startLine === line
+    ? String(line)
+    : `${String(startLine)}-${String(line)}`;
+
+/**
+ * What the commit writes, whatever the comment around it shows: it may be
+ * folded in its details.
+ */
+function CommittedSuggestions({
+  suggestions,
+}: {
+  suggestions: BatchedSuggestion[];
+}): ReactNode {
+  return (
+    <View className="gap-sm">
+      {suggestions.map((suggestion) => (
+        <View key={suggestion.commentId} className="gap-xxs">
+          <Code className="text-xs">
+            {`${suggestion.path}:${linesOf(suggestion)}`}
+          </Code>
+          <SuggestedLines lines={suggestion.lines} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 interface SuggestionActionsProps {
   thread: PullRequestThread;
   comment: PullRequestComment;
@@ -93,7 +119,7 @@ export function SuggestionActions({
 }: SuggestionActionsProps): ReactNode {
   const batch = useSuggestionBatch();
   const [message, setMessage] = useState<SuggestionCommitMessage | null>(null);
-  const [committing, setCommitting] = useState<PullRequestSuggestionRef[]>([]);
+  const [committing, setCommitting] = useState<BatchedSuggestion[]>([]);
   const suggestions = parseSuggestions(comment.body);
   if (batch === null || suggestions.shownCount === 0) return null;
 
@@ -183,7 +209,10 @@ export function SuggestionActions({
         errorToMessage={errorToMessage}
         content={
           message === null ? undefined : (
-            <CommitMessageFields value={message} onChange={setMessage} />
+            <View className="gap-m">
+              <CommittedSuggestions suggestions={committing} />
+              <CommitMessageFields value={message} onChange={setMessage} />
+            </View>
           )
         }
         onConfirm={async () => {
