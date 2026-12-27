@@ -637,6 +637,31 @@ describe("readImpacts", () => {
     ).toEqual({ tooLarge: true, reason: "time" });
   });
 
+  it("tells the files that crash the parser apart from the ones without a user", async () => {
+    writeBase();
+    const nested = `x = ${"(".repeat(200_000)}`;
+    write("packages/ui/src/nested.ts", nested);
+    const base = commitAll();
+    write("packages/sdk/src/render.ts", "export const render = () => 2;\n");
+    write("packages/sdk/src/changed-nested.ts", nested);
+    const head = commitAll();
+
+    const answer = await readImpacts({
+      checkout: repo.path,
+      head,
+      base,
+      cache: createBindingsCache(),
+    });
+
+    expect(impactsOf(answer)["packages/sdk/src/render.ts"]).toEqual({
+      render: ["packages/ui/src/screen.tsx"],
+    });
+    expect(answer).toMatchObject({
+      notAnalyzed: ["packages/sdk/src/changed-nested.ts"],
+      unresolvedIn: expect.arrayContaining(["packages/sdk", "packages/ui"]),
+    });
+  });
+
   it("refuses a ref that is not a sha", async () => {
     await expect(
       readImpacts({

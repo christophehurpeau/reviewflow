@@ -317,3 +317,17 @@ describe("orderForReading", () => {
     ]);
   });
 });
+
+describe("orderPackages of many packages", () => {
+  it("orders a long chain of dependencies", () => {
+    const names = Array.from(
+      { length: 600 },
+      (_, index) => `p${String(index).padStart(4, "0")}`,
+    );
+    const dependsOn = new Map(
+      names.slice(1).map((name, index) => [name, new Set([names[index]!])]),
+    );
+
+    expect(orderPackages(names, dependsOn)).toEqual(names.toReversed());
+  });
+});

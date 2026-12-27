@@ -348,3 +348,35 @@ describe("touchedExports", () => {
     });
   });
 });
+
+describe("a source crafted to be slow", () => {
+  it("follows a long chain of helpers", () => {
+    const count = 5000;
+    const source = [
+      ...Array.from(
+        { length: count },
+        (_, index) => `const h${String(index)} = () => h${String(index + 1)};`,
+      ),
+      `const h${String(count)} = 1;`,
+      "export const a = h0;",
+      "export const b = 1;",
+    ].join("\n");
+
+    expect(
+      touchedExports({
+        path: "a.ts",
+        source,
+        touchedLines: [{ start: count + 1, end: count + 1 }],
+        baseExports: [],
+      }).touched,
+    ).toEqual(["a"]);
+  });
+
+  it("reads an array literal of any length", () => {
+    const source = `import { a } from "./a";\nexport const b = [${"1,".repeat(300_000)}a];`;
+
+    expect(importedBindings("b.ts", source)).toEqual([
+      { specifier: "./a", names: ["a"] },
+    ]);
+  });
+});

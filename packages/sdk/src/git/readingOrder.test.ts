@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { importSpecifiers, readReadingOrder } from "./readingOrder.ts";
+import { importSpecifiers } from "./moduleBindings.ts";
+import { readReadingOrder } from "./readingOrder.ts";
 import type { GitRepoFixture } from "./test/gitRepo.ts";
 import { createGitRepo } from "./test/gitRepo.ts";
 

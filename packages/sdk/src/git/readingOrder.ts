@@ -1,4 +1,3 @@
-import { parseSync } from "oxc-parser";
 import {
   groupDiffPaths,
   packageOf,
@@ -8,6 +7,8 @@ import type { IsPackage } from "../diff/groupDiffPaths.ts";
 import { isTypescriptPath, orderForReading } from "../diff/readingOrder.ts";
 import type { DiffReadingOrderResponse } from "../diff/types.ts";
 import { isSha } from "../utils/isSha.ts";
+import { createBindingsParser } from "./bindingsParser.ts";
+import type { BindingsParser } from "./bindingsParser.ts";
 import {
   dependencyNamesOf,
   readManifests,
@@ -25,48 +26,11 @@ import { catFiles, git } from "./run.ts";
  */
 const maxUnchangedHops = 2;
 
-const stringLiteral = /^(["'`])(.*)\1$/s;
+/** Past this many changed files, as many as a diff shows, no import is read. */
+const maxOrderedFiles = 1000;
 
-/**
- * The modules a TypeScript file imports or re-exports, as written, in source
- * order: `import type` included, a dynamic `import()` only when its argument
- * is a plain string. A syntax error yields whatever was parsed before it.
- */
-export const importSpecifiers = (path: string, source: string): string[] => {
-  const { staticImports, staticExports, dynamicImports } = parseSync(
-    path,
-    source,
-  ).module;
-  const found: { start: number; specifier: string }[] = [
-    ...staticImports.map(({ start, moduleRequest }) => ({
-      start,
-      specifier: moduleRequest.value,
-    })),
-    ...staticExports.flatMap(({ start, entries }) =>
-      entries.flatMap(({ moduleRequest }) =>
-        moduleRequest === null
-          ? []
-          : [{ start, specifier: moduleRequest.value }],
-      ),
-    ),
-    ...dynamicImports.flatMap(({ start, moduleRequest }) => {
-      const literal = stringLiteral.exec(
-        source.slice(moduleRequest.start, moduleRequest.end),
-      );
-      const specifier = literal?.[2];
-      return specifier === undefined || specifier.includes("${")
-        ? []
-        : [{ start, specifier }];
-    }),
-  ];
-  return [
-    ...new Set(
-      found
-        .toSorted((left, right) => left.start - right.start)
-        .map(({ specifier }) => specifier),
-    ),
-  ];
-};
+/** Wall time after which the imports are given up. */
+const maxReadMs = 15_000;
 
 interface ReadImportsParams {
   checkout: string;
@@ -80,27 +44,33 @@ interface ReadImportsParams {
 /**
  * The resolved imports within the package of the changed TypeScript files,
  * and of the unchanged files of the same package they reach within
- * `maxUnchangedHops`.
+ * `maxUnchangedHops`. Those read so far past `maxReadMs`.
  */
-const readImports = async ({
-  checkout,
-  head,
-  changed,
-  exists,
-  isPackage,
-  manifests,
-}: ReadImportsParams): Promise<Map<string, string[]>> => {
+const readImportsWith = async (
+  parser: BindingsParser,
+  { checkout, head, changed, exists, isPackage, manifests }: ReadImportsParams,
+): Promise<Map<string, string[]>> => {
+  const deadline = Date.now() + maxReadMs;
   const changedSet = new Set(changed);
   const imports = new Map<string, string[]>();
   let toRead = changed.filter((path) => isTypescriptPath(path) && exists(path));
   for (let hop = 0; hop <= maxUnchangedHops && toRead.length > 0; hop++) {
     const contents = await catFiles(checkout, head, toRead);
+    const read = await parser.run(
+      [...contents].map(([path, source]) => ({
+        kind: "imports" as const,
+        path,
+        source,
+      })),
+      deadline,
+    );
+    if (read === null) break;
+    const specifiersOf = new Map(
+      [...contents.keys()].map((path, index) => [path, read[index]]),
+    );
     const next = new Set<string>();
     for (const path of toRead) {
-      const source = contents.get(path);
-      const resolved = (
-        source === undefined ? [] : importSpecifiers(path, source)
-      )
+      const resolved = (specifiersOf.get(path) ?? [])
         .map((specifier) =>
           resolveLocalSpecifier({ from: path, specifier, exists, manifests }),
         )
@@ -115,6 +85,17 @@ const readImports = async ({
     toRead = [...next];
   }
   return imports;
+};
+
+const readImports = async (
+  params: ReadImportsParams,
+): Promise<Map<string, string[]>> => {
+  const parser = createBindingsParser();
+  try {
+    return await readImportsWith(parser, params);
+  } finally {
+    await parser.close();
+  }
 };
 
 /**
@@ -153,7 +134,8 @@ export interface ReadingOrderRequest {
 /**
  * The files of the range `/api/prs/diff` reads (head against its merge base
  * with base), with whitespace shown, ordered for reading. The commits are
- * fetched by sha when the checkout lacks them, as the diff does.
+ * fetched by sha when the checkout lacks them, as the diff does. Past
+ * `maxOrderedFiles`, by package and by path only.
  */
 export const readReadingOrder = async ({
   checkout,
@@ -173,14 +155,17 @@ export const readReadingOrder = async ({
   const exists = (path: string): boolean => inTree.has(path);
   const isPackage = packagesInListing(tree);
   const manifests = await readManifests(checkout, head, tree);
-  const imports = await readImports({
-    checkout,
-    head,
-    changed,
-    exists,
-    isPackage,
-    manifests,
-  });
+  const imports =
+    changed.length > maxOrderedFiles
+      ? new Map<string, string[]>()
+      : await readImports({
+          checkout,
+          head,
+          changed,
+          exists,
+          isPackage,
+          manifests,
+        });
   return {
     groups: orderForReading({
       groups: groupDiffPaths(isPackage, changed),

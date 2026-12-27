@@ -31,10 +31,11 @@ export type DiffImpactsResponse =
   | {
       tooLarge: false;
       files: DiffFileImpacts[];
-      /** changed files not analyzed: not TypeScript, or deleted */
+      /** changed files not analyzed: not TypeScript, deleted, or that the parser fails on */
       notAnalyzed: string[];
       /**
-       * packages holding imports that could hide a user of a changed file: a
+       * packages holding imports that could hide a user of a changed file: any
+       * of a file the parser fails on; a
        * path alias in a package holding a changed TypeScript file (a bare
        * specifier that is no workspace package, no node built-in and no
        * dependency of the importing package), or a workspace package specifier resolving to no file (its `exports`

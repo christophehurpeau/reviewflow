@@ -389,27 +389,44 @@ export const orderPackages = (
   names: readonly string[],
   dependsOn: ReadonlyMap<string, ReadonlySet<string>>,
 ): string[] => {
-  const remaining = new Set(names.filter((name) => name !== ""));
+  const remaining = new Set(
+    names
+      .filter((name) => name !== "")
+      .toSorted((left, right) => left.localeCompare(right)),
+  );
   const dependencies = new Map(
     [...remaining].map((name) => [
       name,
-      transitiveDependencies(name, dependsOn),
+      [...transitiveDependencies(name, dependsOn)].filter((dependency) =>
+        remaining.has(dependency),
+      ),
     ]),
   );
-  const isDependedOnByRemaining = (name: string): boolean =>
-    [...remaining].some(
-      (other) => other !== name && dependencies.get(other)!.has(name),
-    );
+  const dependentCounts = new Map([...remaining].map((name) => [name, 0]));
+  const countDependent = (name: string, change: number): void => {
+    for (const dependency of dependencies.get(name)!) {
+      dependentCounts.set(
+        dependency,
+        dependentCounts.get(dependency)! + change,
+      );
+    }
+  };
+  for (const name of remaining) countDependent(name, 1);
 
+  const nextOf = (): string => {
+    let first: string | null = null;
+    for (const name of remaining) {
+      if (dependentCounts.get(name) === 0) return name;
+      first ??= name;
+    }
+    return first!;
+  };
   const ordered: string[] = [];
   while (remaining.size > 0) {
-    const sorted = [...remaining].toSorted((left, right) =>
-      left.localeCompare(right),
-    );
-    const next =
-      sorted.find((name) => !isDependedOnByRemaining(name)) ?? sorted[0]!;
+    const next = nextOf();
     ordered.push(next);
     remaining.delete(next);
+    countDependent(next, -1);
   }
   if (names.includes("")) ordered.push("");
   return ordered;

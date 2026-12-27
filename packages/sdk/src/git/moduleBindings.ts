@@ -44,6 +44,47 @@ export interface ImportedBinding {
 
 const stringLiteral = /^(["'`])(.*)\1$/s;
 
+/**
+ * The modules a TypeScript file imports or re-exports, as written, in source
+ * order: `import type` included, a dynamic `import()` only when its argument
+ * is a plain string. A syntax error yields whatever was parsed before it.
+ */
+export const importSpecifiers = (path: string, source: string): string[] => {
+  const { staticImports, staticExports, dynamicImports } = parseSync(
+    path,
+    source,
+  ).module;
+  const found: { start: number; specifier: string }[] = [
+    ...staticImports.map(({ start, moduleRequest }) => ({
+      start,
+      specifier: moduleRequest.value,
+    })),
+    ...staticExports.flatMap(({ start, entries }) =>
+      entries.flatMap(({ moduleRequest }) =>
+        moduleRequest === null
+          ? []
+          : [{ start, specifier: moduleRequest.value }],
+      ),
+    ),
+    ...dynamicImports.flatMap(({ start, moduleRequest }) => {
+      const literal = stringLiteral.exec(
+        source.slice(moduleRequest.start, moduleRequest.end),
+      );
+      const specifier = literal?.[2];
+      return specifier === undefined || specifier.includes("${")
+        ? []
+        : [{ start, specifier }];
+    }),
+  ];
+  return [
+    ...new Set(
+      found
+        .toSorted((left, right) => left.start - right.start)
+        .map(({ specifier }) => specifier),
+    ),
+  ];
+};
+
 const lineStartsOf = (source: string): number[] => {
   const starts = [0];
   for (let index = source.indexOf("\n"); index !== -1;) {
@@ -73,8 +114,26 @@ const rangeOf = (
   end: lineOf(starts, Math.max(start, end - 1)),
 });
 
-const overlaps = (left: LineRange, right: LineRange): boolean =>
-  left.start <= right.end && right.start <= left.end;
+/** The ones of `ranges`, sorted and apart, sharing a line with `lines`. */
+const overlapping = <Range extends LineRange>(
+  ranges: readonly Range[],
+  lines: LineRange,
+): Range[] => {
+  let low = 0;
+  let high = ranges.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (ranges[middle]!.end < lines.start) low = middle + 1;
+    else high = middle;
+  }
+  const found: Range[] = [];
+  for (let index = low; index < ranges.length; index++) {
+    const range = ranges[index]!;
+    if (range.start > lines.end) break;
+    found.push(range);
+  }
+  return found;
+};
 
 interface NameOf {
   kind: unknown;
@@ -191,7 +250,7 @@ const collectNames = (root: unknown, names: Set<string>): void => {
   while (stack.length > 0) {
     const value = stack.pop();
     if (Array.isArray(value)) {
-      stack.push(...(value as unknown[]));
+      for (const item of value as unknown[]) stack.push(item);
       continue;
     }
     if (!isNode(value)) continue;
@@ -443,8 +502,7 @@ const declaredNamesOf = (statement: AstNode): string[] => {
   return names;
 };
 
-interface Statement {
-  lines: LineRange;
+interface Statement extends LineRange {
   /** `isExportList`: its names have lines of their own */
   isList: boolean;
   /** declared by a statement that is not an export */
@@ -458,12 +516,49 @@ const statementsOf = ({ result, starts }: Parsed): Statement[] =>
     const mentioned = new Set<string>();
     collectNames(node, mentioned);
     return {
-      lines: rangeOf(starts, node),
+      ...rangeOf(starts, node),
       isList: isExportList(node),
       declared: declaredNamesOf(node),
       mentioned,
     };
   });
+
+const pushTo = <Key, Item>(
+  map: Map<Key, Item[]>,
+  key: Key,
+  item: Item,
+): void => {
+  const items = map.get(key);
+  if (items === undefined) map.set(key, [item]);
+  else items.push(item);
+};
+
+/**
+ * The names declared by the helpers on a touched line, and by those
+ * mentioning one of these names, directly or through another helper.
+ */
+const touchedNamesOf = (
+  helpers: readonly Statement[],
+  isTouched: (lines: LineRange) => boolean,
+): Set<string> => {
+  const declared = new Set(helpers.flatMap((helper) => helper.declared));
+  const mentioning = new Map<string, Statement[]>();
+  for (const helper of helpers) {
+    for (const name of helper.mentioned) {
+      if (declared.has(name)) pushTo(mentioning, name, helper);
+    }
+  }
+  const touched = new Set<string>();
+  const pending = helpers.filter(isTouched);
+  while (pending.length > 0) {
+    for (const name of pending.pop()!.declared) {
+      if (touched.has(name)) continue;
+      touched.add(name);
+      for (const helper of mentioning.get(name) ?? []) pending.push(helper);
+    }
+  }
+  return touched;
+};
 
 export interface TouchedExportsParams {
   path: string;
@@ -509,8 +604,11 @@ export const touchedExports = ({
   const parsed = parse(path, source);
   const { bindings, reExports } = readBindings(parsed);
   const statements = statementsOf(parsed);
+  const sortedTouchedLines = touchedLines.toSorted(
+    (left, right) => left.start - right.start,
+  );
   const isTouched = (lines: LineRange): boolean =>
-    touchedLines.some((touched) => overlaps(touched, lines));
+    overlapping(sortedTouchedLines, lines).length > 0;
 
   const exportedLocals = new Set(
     bindings.flatMap(({ local }) => (local === null ? [] : [local])),
@@ -519,41 +617,28 @@ export const touchedExports = ({
     ({ declared }) =>
       declared.length > 0 && !declared.some((name) => exportedLocals.has(name)),
   );
-  const touchedHelperNames = new Set(
-    helpers
-      .filter(({ lines }) => isTouched(lines))
-      .flatMap(({ declared }) => declared),
+  const touchedHelperNames = touchedNamesOf(helpers, isTouched);
+  const touchedStatements = new Set(
+    statements.filter(
+      (statement) =>
+        isTouched(statement) ||
+        [...statement.mentioned].some((name) => touchedHelperNames.has(name)),
+    ),
   );
-  for (let grown = true; grown;) {
-    grown = false;
-    for (const { declared, mentioned } of helpers) {
-      if (declared.every((name) => touchedHelperNames.has(name))) continue;
-      if (![...touchedHelperNames].some((name) => mentioned.has(name))) {
-        continue;
-      }
-      for (const name of declared) touchedHelperNames.add(name);
-      grown = true;
-    }
+  const declaringOf = new Map<string, Statement[]>();
+  for (const statement of statements) {
+    for (const name of statement.declared) pushTo(declaringOf, name, statement);
   }
 
-  const isBindingTouched = ({ local, lines }: ExportedBinding): boolean => {
-    const declaring = [
-      ...statements.filter(
-        (statement) => !statement.isList && overlaps(statement.lines, lines),
-      ),
-      ...(local === null
-        ? []
-        : statements.filter(({ declared }) => declared.includes(local))),
-    ];
-    return (
-      isTouched(lines) ||
-      declaring.some(
-        ({ lines: declaringLines, mentioned }) =>
-          isTouched(declaringLines) ||
-          [...touchedHelperNames].some((name) => mentioned.has(name)),
-      )
-    );
-  };
+  const isBindingTouched = ({ local, lines }: ExportedBinding): boolean =>
+    isTouched(lines) ||
+    overlapping(statements, lines).some(
+      (statement) => !statement.isList && touchedStatements.has(statement),
+    ) ||
+    (local !== null &&
+      (declaringOf.get(local) ?? []).some((statement) =>
+        touchedStatements.has(statement),
+      ));
 
   const touched = new Set([
     ...bindings.filter(isBindingTouched).map(({ name }) => name),
@@ -578,6 +663,8 @@ export interface ModuleSummary {
   exports: string[];
   imports: ImportedBinding[];
   reExports: ReExport[];
+  /** the parser failed on it: what it imports and exports is not known */
+  unread?: true;
 }
 
 export const summarizeModule = (

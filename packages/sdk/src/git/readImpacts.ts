@@ -14,7 +14,7 @@ import {
 } from "../diff/readingOrder.ts";
 import { isSha } from "../utils/isSha.ts";
 import { createBindingsParser } from "./bindingsParser.ts";
-import type { BindingsParser, SourceFile } from "./bindingsParser.ts";
+import type { BindingsParser } from "./bindingsParser.ts";
 import {
   dependencyNamesOf,
   manifestDirectoryOf,
@@ -22,12 +22,7 @@ import {
   resolveLocalSpecifier,
 } from "./manifests.ts";
 import type { Manifest } from "./manifests.ts";
-import {
-  exportedBindings,
-  exportedNames,
-  starSpecifiers,
-  touchedExports,
-} from "./moduleBindings.ts";
+import { starSpecifiers } from "./moduleBindings.ts";
 import type { LineRange, ModuleSummary } from "./moduleBindings.ts";
 import { ensureCommits } from "./pullRequestDiff.ts";
 import { readNumstat, submoduleFlags } from "./readBranchDiff.ts";
@@ -113,6 +108,7 @@ const isInNodeModules = (path: string): boolean =>
   path.split("/").includes("node_modules");
 
 const emptySummary: ModuleSummary = { exports: [], imports: [], reExports: [] };
+const unreadSummary: ModuleSummary = { ...emptySummary, unread: true };
 
 const chunksOf = <Item>(items: readonly Item[], size: number): Item[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
@@ -159,11 +155,17 @@ const readSummaries = async ({
       { signal },
     );
     const read = batch.filter(([, path]) => contents.has(path));
-    const parsed = await parser.summarize(
-      read.map(([, path]) => ({ path, source: contents.get(path)! })),
+    const parsed = await parser.run(
+      read.map(([, path]) => ({
+        kind: "summary" as const,
+        path,
+        source: contents.get(path)!,
+      })),
+      deadline,
     );
+    if (parsed === null) return null;
     const summaryOf = new Map(
-      read.map(([oid], index) => [oid, parsed[index]!]),
+      read.map(([oid], index) => [oid, parsed[index] ?? unreadSummary]),
     );
     for (const [oid] of batch) {
       const summary = summaryOf.get(oid) ?? emptySummary;
@@ -420,12 +422,14 @@ interface ReadSummariesAtParams {
   roots: readonly string[];
   resolveFile: (from: string, specifier: string) => string | null;
   parser: BindingsParser;
+  deadline: number;
   signal: AbortSignal | undefined;
 }
 
 /**
  * The summaries of `roots` at `ref`, and of the modules their `export *` reach,
- * within `maxStarHops`. A file missing at `ref` has none.
+ * within `maxStarHops`. A file missing at `ref`, or that cannot be parsed in
+ * time, has none.
  */
 const readSummariesAt = async ({
   checkout,
@@ -433,20 +437,24 @@ const readSummariesAt = async ({
   roots,
   resolveFile,
   parser,
+  deadline,
   signal,
 }: ReadSummariesAtParams): Promise<Map<string, ModuleSummary>> => {
   const found = new Map<string, ModuleSummary>();
   let toRead = [...new Set(roots)];
   for (let hop = 0; hop < maxStarHops && toRead.length > 0; hop++) {
     const contents = await catFiles(checkout, ref, toRead, { signal });
-    const files: SourceFile[] = [...contents].map(([path, source]) => ({
+    const files = [...contents].map(([path, source]) => ({
+      kind: "summary" as const,
       path,
       source,
     }));
-    const parsed = await parser.summarize(files);
+    const parsed = await parser.run(files, deadline);
+    if (parsed === null) break;
     const next = new Set<string>();
     for (const [index, { path }] of files.entries()) {
-      const summary = parsed[index]!;
+      const summary = parsed[index];
+      if (summary == null) continue;
       found.set(path, summary);
       for (const specifier of starSpecifiers(summary.reExports)) {
         const target = resolveFile(path, specifier);
@@ -479,40 +487,59 @@ const starNames = ({
 }: StarNamesParams): string[] | null => {
   const names = new Set<string>();
   const visited = new Set<string>();
-  const visit = (importer: string, request: string): boolean => {
+  const pending = [{ importer: from, request: specifier }];
+  while (pending.length > 0) {
+    const { importer, request } = pending.pop()!;
     const target = resolveFile(importer, request);
-    if (target === null) return false;
-    if (visited.has(target)) return true;
+    if (target === null) return null;
+    if (visited.has(target)) continue;
     visited.add(target);
     const summary = summaryOf(target);
-    if (summary === undefined) return false;
+    if (summary?.unread !== undefined || summary === undefined) return null;
     for (const name of summary.exports) {
       if (name !== "default") names.add(name);
     }
-    return starSpecifiers(summary.reExports).every((next) =>
-      visit(target, next),
-    );
-  };
-  return visit(from, specifier) ? [...names] : null;
+    for (const next of starSpecifiers(summary.reExports)) {
+      pending.push({ importer: target, request: next });
+    }
+  }
+  return [...names];
 };
-
-interface Importer {
-  from: string;
-  names: readonly string[];
-}
 
 interface Passer {
   from: string;
-  local: string;
   exported: string;
 }
 
+/** By file, then by the name used of it, `*` for all of them. */
+type ByFileAndName<Item> = Map<string, Map<string, Item[]>>;
+
 interface ReverseGraph {
-  importers: ReadonlyMap<string, readonly Importer[]>;
-  reExporters: ReadonlyMap<string, readonly Passer[]>;
+  /** the files importing it */
+  importers: ByFileAndName<string>;
+  reExporters: ByFileAndName<Passer>;
   /** the packages holding an import that resolves to no file of the tree */
   unresolvedIn: ReadonlySet<string>;
 }
+
+const pushUse = <Item>(
+  uses: ByFileAndName<Item>,
+  file: string,
+  name: string,
+  item: Item,
+): void => {
+  const byName = uses.get(file) ?? new Map<string, Item[]>();
+  uses.set(file, byName);
+  const items = byName.get(name);
+  if (items === undefined) byName.set(name, [item]);
+  else items.push(item);
+};
+
+const usesOf = <Item>(
+  uses: ByFileAndName<Item>,
+  file: string,
+  name: string,
+): Item[] => uses.get(file)?.get(name) ?? [];
 
 interface BuildGraphParams {
   files: ReadonlyMap<string, ModuleSummary>;
@@ -529,19 +556,11 @@ const buildGraph = ({
   packageOfFile,
   changedPackages,
 }: BuildGraphParams): ReverseGraph => {
-  const importers = new Map<string, Importer[]>();
-  const reExporters = new Map<string, Passer[]>();
+  const importers: ByFileAndName<string> = new Map();
+  const reExporters: ByFileAndName<Passer> = new Map();
   const unresolvedIn = new Set<string>();
-  const push = <Item>(
-    map: Map<string, Item[]>,
-    key: string,
-    item: Item,
-  ): void => {
-    const items = map.get(key);
-    if (items === undefined) map.set(key, [item]);
-    else items.push(item);
-  };
-  for (const [path, { imports, reExports }] of files) {
+  for (const [path, { imports, reExports, unread }] of files) {
+    if (unread) unresolvedIn.add(packageOfFile(path));
     const reach = (specifier: string): string | null => {
       const resolution = resolve(path, specifier);
       const importerPackage = packageOfFile(path);
@@ -558,12 +577,13 @@ const buildGraph = ({
     };
     for (const { specifier, names } of imports) {
       const target = reach(specifier);
-      if (target !== null) push(importers, target, { from: path, names });
+      if (target === null) continue;
+      for (const name of names) pushUse(importers, target, name, path);
     }
     for (const { specifier, local, exported } of reExports) {
       const target = reach(specifier);
       if (target !== null) {
-        push(reExporters, target, { from: path, local, exported });
+        pushUse(reExporters, target, local, { from: path, exported });
       }
     }
   }
@@ -584,21 +604,20 @@ const importersOf = (
   const stack: [string, string][] = [[file, name]];
   while (stack.length > 0) {
     const [current, currentName] = stack.pop()!;
-    for (const { from, names } of importers.get(current) ?? []) {
-      if (names.includes(currentName) || names.includes("*")) found.add(from);
-    }
-    for (const { from, local, exported } of reExporters.get(current) ?? []) {
-      const passesAll = local === "*" && exported === "*";
-      if (local !== "*" && local !== currentName) continue;
-      if (passesAll && currentName === "default") continue;
-      const next: [string, string] = [
-        from,
-        exported === "*" ? currentName : exported,
-      ];
-      const key = `${next[0]}\0${next[1]}`;
-      if (visited.has(key)) continue;
-      visited.add(key);
-      stack.push(next);
+    for (const used of [currentName, "*"]) {
+      for (const from of usesOf(importers, current, used)) found.add(from);
+      for (const { from, exported } of usesOf(reExporters, current, used)) {
+        const passesAll = used === "*" && exported === "*";
+        if (passesAll && currentName === "default") continue;
+        const next: [string, string] = [
+          from,
+          exported === "*" ? currentName : exported,
+        ];
+        const key = `${next[0]}\0${next[1]}`;
+        if (visited.has(key)) continue;
+        visited.add(key);
+        stack.push(next);
+      }
     }
   }
   found.delete(file);
@@ -712,28 +731,32 @@ const analyzeImpacts = async (
     { signal },
   );
 
+  const deadline = Date.now() + budgetMs;
+  const readable = analyzed.filter(({ path }) => sources.has(path));
+  const touchedExports = await parser.run(
+    readable.map(({ path, paths }) => ({
+      kind: "touched" as const,
+      path,
+      source: sources.get(path)!,
+      baseSource: baseSources.get(paths[0]!) ?? null,
+      touchedLines: touchedLines.get(path) ?? [],
+    })),
+    deadline,
+  );
+  if (touchedExports === null) return { tooLarge: true, reason: "time" };
+  const touchedByPath = new Map(
+    readable.map(({ path }, index) => [path, touchedExports[index]]),
+  );
+
   const impacts: DiffFileImpacts[] = [];
   for (const { path, paths } of analyzed) {
     signal?.throwIfAborted();
-    const source = sources.get(path);
-    if (source === undefined) {
+    const exported = touchedByPath.get(path);
+    if (exported == null) {
       notAnalyzed.push(path);
       continue;
     }
-    const baseSource = baseSources.get(paths[0]!);
-    const baseBindings =
-      baseSource === undefined ? undefined : exportedBindings(path, baseSource);
-    const { touched, removed, touchedStars, removedStars } = touchedExports({
-      path,
-      source,
-      touchedLines: touchedLines.get(path) ?? [],
-      baseExports:
-        baseBindings === undefined ? [] : exportedNames(baseBindings),
-      baseStars:
-        baseBindings === undefined
-          ? []
-          : starSpecifiers(baseBindings.reExports),
-    });
+    const { touched, removed, touchedStars, removedStars } = exported;
     let starsUnknown = false;
     const known = (names: string[] | null): string[] => {
       if (names === null) starsUnknown = true;
@@ -759,6 +782,7 @@ const analyzeImpacts = async (
             ),
             resolveFile,
             parser,
+            deadline,
             signal,
           });
     const removedByStars = removedStars.flatMap((specifier) =>
@@ -828,7 +852,7 @@ const analyzeImpacts = async (
 export const readImpacts = async (
   request: ImpactsRequest,
 ): Promise<DiffImpactsResponse> => {
-  const parser = createBindingsParser(request.signal);
+  const parser = createBindingsParser({ signal: request.signal });
   try {
     return await analyzeImpacts(request, parser);
   } finally {
