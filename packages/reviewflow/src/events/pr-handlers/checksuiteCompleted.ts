@@ -1,3 +1,4 @@
+import { isPassedCheckConclusion } from "@reviewflow/core";
 import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext.ts";
 import { createPullRequestsHandler } from "./utils/createPullRequestHandler.ts";
@@ -20,9 +21,8 @@ export default function checksuiteCompleted(
       await repoContext.rescheduleOnChecksUpdated(context, pullRequest, {
         checkName: checkSuite.app.name,
         hasFailed:
-          checkSuite.conclusion === "failure" ||
-          checkSuite.conclusion === "cancelled" ||
-          checkSuite.conclusion === "timed_out",
+          checkSuite.conclusion !== null &&
+          !isPassedCheckConclusion(checkSuite.conclusion),
       });
     },
   );

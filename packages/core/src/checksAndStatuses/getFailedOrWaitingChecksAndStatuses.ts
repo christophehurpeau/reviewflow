@@ -15,6 +15,16 @@ export interface FailedOrWaitingChecksAndStatuses {
   state: ChecksAndStatusesState;
 }
 
+const passedCheckConclusions: ReadonlySet<string> = new Set([
+  "neutral",
+  "skipped",
+  "success",
+]);
+
+/** any other conclusion fails, `action_required` and `stale` included */
+export const isPassedCheckConclusion = (conclusion: string): boolean =>
+  passedCheckConclusions.has(conclusion);
+
 /** `checksAllowedToFail`: name patterns, see `matchesNamePattern` */
 export const isCheckNotAllowedToFail = (
   checksAllowedToFail: readonly string[],
@@ -41,10 +51,9 @@ export const getFailedOrWaitingChecksAndStatuses = (
   const failedChecks = checksEntries
     .filter(
       ([, check]) =>
-        (check?.conclusion === "failure" ||
-          check?.conclusion === "cancelled" ||
-          check?.conclusion === "timed_out") &&
-        !check?.name.includes("/hold-") &&
+        check?.conclusion != null &&
+        !isPassedCheckConclusion(check.conclusion) &&
+        !check.name.includes("/hold-") &&
         !(check.name && isAllowedToFail(check.name)),
     )
     .map(([checkId, check]) => check?.name || checkId)

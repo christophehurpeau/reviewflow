@@ -10,6 +10,7 @@ import type {
 } from "@reviewflow/modules";
 import { prBucketsInOrder } from "@reviewflow/modules";
 import { Query } from "mingo";
+import { isPassedCheckConclusion } from "../checksAndStatuses/getFailedOrWaitingChecksAndStatuses.ts";
 import type { AccountInfo } from "../models/AccountInfo.ts";
 import type { ReviewerRequest } from "../models/ReviewerRequest.ts";
 import type { ReviewerReview } from "../models/ReviewerReview.ts";
@@ -39,8 +40,6 @@ const toState = ({
   return isMerged ? "merged" : "closed";
 };
 
-const passedCheckConclusions = new Set(["neutral", "skipped", "success"]);
-
 const toDetailChecks = (
   checksAndStatuses: PrChecksAndStatuses,
 ): PrDetailChecks => {
@@ -54,7 +53,7 @@ const toDetailChecks = (
     passed:
       checks.filter(
         ({ conclusion }) =>
-          conclusion != null && passedCheckConclusions.has(conclusion),
+          conclusion != null && isPassedCheckConclusion(conclusion),
       ).length + statuses.filter(({ state }) => state === "success").length,
     failed: result.failedChecks.length + result.failedStatuses.length,
     pending: result.pendingChecks.length + result.pendingStatuses.length,
