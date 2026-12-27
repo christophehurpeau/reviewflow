@@ -1,6 +1,6 @@
 import type { AppContext } from "../../../context/AppContext.ts";
 import type { RepoContext } from "../../../context/repoContext.ts";
-import { readCountedApproverIds } from "../../../utils/github/pullRequest/countedApprovals.ts";
+import { readCountedReviewerIds } from "../../../utils/github/pullRequest/countedApprovals.ts";
 import type { ReviewsState } from "../../../utils/github/pullRequest/reviews.ts";
 import type { ProbotEvent } from "../../probot-types.ts";
 import type { PullRequestFromRestEndpoint } from "../utils/PullRequestData.ts";
@@ -35,7 +35,7 @@ export async function updateAfterReviewChange<
   reviewsState: ReviewsState,
   requestedNow?: ReceivedReviewRequest,
 ): Promise<UpdateAfterReviewChangeResult> {
-  const countedApproverIds = await readCountedApproverIds({
+  const countedReviewerIds = await readCountedReviewerIds({
     context,
     repoContext,
     reviewsState,
@@ -44,7 +44,7 @@ export async function updateAfterReviewChange<
   reviewflowPrContext.reviewflowPr.reviews = groupReviewsState(
     reviewsState,
     reviewflowPrContext.reviewflowPr.reviews,
-    countedApproverIds,
+    countedReviewerIds,
     requestedNow,
   );
 
@@ -72,7 +72,7 @@ export async function updateAfterReviewChange<
       pullRequest,
       reviewflowPr: reviewflowPrContext.reviewflowPr,
       reviewsState,
-      countedApproverIds,
+      countedReviewerIds,
     }),
     // on a bot pull request, the approvers are credited in the commit
     syncAutoMergeCommitMessage({

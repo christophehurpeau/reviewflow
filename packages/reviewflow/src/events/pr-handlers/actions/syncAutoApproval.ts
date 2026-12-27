@@ -11,7 +11,7 @@ import {
   checkIfUserIsBot,
   checkIfUserIsTrustedBot,
 } from "../../../utils/github/isBotUser.ts";
-import { readCountedApproverIds } from "../../../utils/github/pullRequest/countedApprovals.ts";
+import { readCountedReviewerIds } from "../../../utils/github/pullRequest/countedApprovals.ts";
 import { getReviewsState } from "../../../utils/github/pullRequest/reviews.ts";
 import type { ProbotEvent } from "../../probot-types";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData";
@@ -341,14 +341,15 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
 
   if (botState === undefined && !canStartApproving) return null;
 
-  const countedApproverIds = await readCountedApproverIds({
+  const countedReviewerIds = await readCountedReviewerIds({
     context,
     repoContext,
     reviewsState,
   });
   const hasHumanApproval = reviewers.some(
     (reviewer) =>
-      countedApproverIds.has(reviewer.id) &&
+      reviewer.state === "APPROVED" &&
+      countedReviewerIds.has(reviewer.id) &&
       !checkIfUserIsBot(repoContext, reviewer),
   );
 

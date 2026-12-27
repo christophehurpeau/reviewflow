@@ -151,7 +151,7 @@ export const createAccountOptionsDocs = (
     },
     trustedApprovalApps: {
       title: "Trusted approval apps",
-      description: `GitHub Apps (\`<app-slug>[bot]\`) whose approval counts. No other app's approval does, ${reviewflowName}'s excepted.`,
+      description: `GitHub Apps (\`<app-slug>[bot]\`) whose approval and requests for changes count. No other app's do, ${reviewflowName}'s excepted.`,
     },
     defaultDmSettings: {
       title: "Direct messages",

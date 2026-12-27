@@ -208,3 +208,30 @@ describe("groupReviewsState approvals", () => {
     expect(reviews.commented).toEqual([dan]);
   });
 });
+
+describe("groupReviewsState decisions", () => {
+  const changesRequestedState = {
+    reviewersWithState: [{ ...chris, state: "CHANGES_REQUESTED" as const }],
+    requestedReviewers: [],
+    requestedTeam: [],
+  };
+
+  it("groups a request for changes that does not count as a comment", () => {
+    const reviews = groupReviewsState(
+      changesRequestedState,
+      undefined,
+      noApprover,
+    );
+    expect(reviews.changesRequested).toEqual([]);
+    expect(reviews.commented).toEqual([chris]);
+  });
+
+  it("keeps a request for changes that counts", () => {
+    const reviews = groupReviewsState(
+      changesRequestedState,
+      undefined,
+      new Set([chris.id]),
+    );
+    expect(reviews.changesRequested).toEqual([chris]);
+  });
+});

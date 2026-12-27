@@ -7,7 +7,7 @@ import type {
   RepoContext,
 } from "../../../context/repoContext.ts";
 import { ExcludesFalsy } from "../../../utils/Excludes.ts";
-import { readCountedApproverIds } from "../../../utils/github/pullRequest/countedApprovals.ts";
+import { readCountedReviewerIds } from "../../../utils/github/pullRequest/countedApprovals.ts";
 import {
   countTimesSentBack,
   toReviewDates,
@@ -115,7 +115,7 @@ interface FirstSeenFactsOptions {
   pullRequest: PullRequestDataMinimumData | PullRequestWithDecentData;
   repoContext: RepoContext;
   reviewsState: ReviewsState;
-  countedApproverIds: ReadonlySet<number>;
+  countedReviewerIds: ReadonlySet<number>;
 }
 
 /** Of a pull request met after its opening: it may have been reviewed already. */
@@ -123,7 +123,7 @@ const getFirstSeenFacts = ({
   pullRequest,
   repoContext,
   reviewsState,
-  countedApproverIds,
+  countedReviewerIds,
 }: FirstSeenFactsOptions):
   | (Pick<ReviewflowPr, "sentBackCount"> & ReturnType<typeof toFlowDatesSet>)
   | undefined => {
@@ -139,7 +139,7 @@ const getFirstSeenFacts = ({
   return {
     ...toFlowDatesSet({
       ...flowDates,
-      ...toReviewDates({ ...reviewsOptions, countedApproverIds }),
+      ...toReviewDates({ ...reviewsOptions, countedReviewerIds }),
     }),
     ...(sentBackCount === undefined ? {} : { sentBackCount }),
   };
@@ -223,8 +223,8 @@ export const getReviewflowPrContext = async <T extends EventsWithRepository>(
       ])
     : await readCommentAndReviews();
 
-  const countedApproverIds = reviewsState
-    ? await readCountedApproverIds({ context, repoContext, reviewsState })
+  const countedReviewerIds = reviewsState
+    ? await readCountedReviewerIds({ context, repoContext, reviewsState })
     : new Set<number>();
 
   const createReviewflowPr = (
@@ -246,7 +246,7 @@ export const getReviewflowPrContext = async <T extends EventsWithRepository>(
           }
         : undefined,
     commentId,
-    reviews: groupReviewsState(reviewsState!, undefined, countedApproverIds),
+    reviews: groupReviewsState(reviewsState!, undefined, countedReviewerIds),
     ...getBranchesFromPullRequest(pullRequest),
     ...getMergeableFromPullRequest(pullRequest),
     creator: getCreatorFromPullRequest(pullRequest),
@@ -260,7 +260,7 @@ export const getReviewflowPrContext = async <T extends EventsWithRepository>(
       pullRequest,
       repoContext,
       reviewsState: reviewsState!,
-      countedApproverIds,
+      countedReviewerIds,
     }),
   });
 

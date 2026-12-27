@@ -39,7 +39,7 @@ export interface StoreReviewFactsOptions {
   pullRequest: Pick<PullRequestWithDecentData, "user">;
   reviewflowPr: ReviewflowPr;
   reviewsState: ReviewsState;
-  countedApproverIds: ReadonlySet<number>;
+  countedReviewerIds: ReadonlySet<number>;
 }
 
 /**
@@ -52,7 +52,7 @@ export const storeReviewFacts = async ({
   pullRequest,
   reviewflowPr,
   reviewsState,
-  countedApproverIds,
+  countedReviewerIds,
 }: StoreReviewFactsOptions): Promise<void> => {
   const { flowDates } = reviewflowPr;
   if (!flowDates) return;
@@ -64,7 +64,7 @@ export const storeReviewFacts = async ({
   };
   const { firstReviewedAt, approvedAt } = toReviewDates({
     ...reviewsOptions,
-    countedApproverIds,
+    countedReviewerIds,
   });
   const sentBackCount = countTimesSentBack(reviewsOptions);
   if (

@@ -25,7 +25,7 @@ const datesOf = (
   toReviewDates({
     reviews,
     authorId: author.id,
-    countedApproverIds: new Set([bob.id, carol.id]),
+    countedReviewerIds: new Set([bob.id, carol.id]),
     botUsersContext: {
       options: { botUsers: [{ id: machineUser.id, login: "ci" }] },
     },

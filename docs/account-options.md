@@ -208,7 +208,7 @@ Accounts treated as bots, as GitHub Apps are: the auto-approve label approves th
 
 **Trusted approval apps**. Type: account[], default `[]`.
 
-GitHub Apps (`<app-slug>[bot]`) whose approval counts. No other app's approval does, reviewflow's excepted.
+GitHub Apps (`<app-slug>[bot]`) whose approval and requests for changes count. No other app's do, reviewflow's excepted.
 
 ### `defaultDmSettings`
 

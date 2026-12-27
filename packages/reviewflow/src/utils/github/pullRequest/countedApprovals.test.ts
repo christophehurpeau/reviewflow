@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { UserRef } from "@reviewflow/modules";
 import { defaultAccountOptions } from "@reviewflow/modules";
-import { readCountedApproverIds } from "./countedApprovals.ts";
+import { readCountedReviewerIds } from "./countedApprovals.ts";
 import type { ReviewerWithState } from "./reviews.ts";
 
 const buildContext = (permissions: Record<string, string>): any => ({
@@ -48,7 +48,7 @@ const readCounted = (
   approvers: ReviewerWithState[],
   trustedApprovalApps?: UserRef[],
 ): Promise<Set<number>> =>
-  readCountedApproverIds({
+  readCountedReviewerIds({
     context,
     repoContext: repoContext(trustedApprovalApps),
     reviewsState: {
@@ -58,7 +58,7 @@ const readCounted = (
     },
   });
 
-describe("readCountedApproverIds", () => {
+describe("readCountedReviewerIds", () => {
   it("counts users with write access", async () => {
     const context = buildContext({ owner: "admin", writer: "write" });
 

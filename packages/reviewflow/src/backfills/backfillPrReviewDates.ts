@@ -173,7 +173,7 @@ const repairPr = async ({
     reviews,
     authorId,
     // those reviewflow counted at the time: the permissions may have changed
-    countedApproverIds: new Set(stored.reviews?.approved?.map(({ id }) => id)),
+    countedReviewerIds: new Set(stored.reviews?.approved?.map(({ id }) => id)),
     botUsersContext,
   });
   const values: Record<RepairedField, unknown> = {

@@ -67,15 +67,15 @@ const createReviewerRequest = (
 
 /**
  * `previous` carries over what github cannot return: when a pending request
- * was received, and whether reviewflow made it. `countedApproverIds` are the
- * approvals that count, from `readCountedApproverIds`: any other approval is
- * grouped as a comment. `requestedNow` is the request the event being handled
+ * was received, and whether reviewflow made it. `countedReviewerIds` are the
+ * reviewers whose decision counts, from `readCountedReviewerIds`: any other
+ * approval or request for changes is grouped as a comment. `requestedNow` is the request the event being handled
  * is about.
  */
 export function groupReviewsState(
   reviewsState: Omit<ReviewsState, "submittedReviews">,
   previous: ReviewersGroupedByState | undefined,
-  countedApproverIds: ReadonlySet<number>,
+  countedReviewerIds: ReadonlySet<number>,
   requestedNow?: ReceivedReviewRequest,
 ): ReviewersGroupedByState {
   const reviews: ReviewersGroupedByState = createEmptyReviews();
@@ -90,7 +90,10 @@ export function groupReviewsState(
             requestedNow,
           ),
         );
-      } else if (state === "APPROVED" && !countedApproverIds.has(reviewer.id)) {
+      } else if (
+        (state === "APPROVED" || state === "CHANGES_REQUESTED") &&
+        !countedReviewerIds.has(reviewer.id)
+      ) {
         reviews.commented.push(reviewer);
       } else {
         reviews[getKeyFromState(state)].push(reviewer);

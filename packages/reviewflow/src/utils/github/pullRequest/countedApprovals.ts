@@ -44,38 +44,38 @@ export const readHasWriteAccess = async <
   }
 };
 
-interface IsApprovalCountedOptions<EventName extends EventsWithRepository> {
+interface IsDecisionCountedOptions<EventName extends EventsWithRepository> {
   context: ProbotEvent<EventName>;
   repoContext: RepoContext;
-  approver: ReviewerWithState;
+  reviewer: ReviewerWithState;
 }
 
 /**
  * Without a branch protection requiring reviews, github merges whatever
- * reviewflow decides, so only an approval github itself would count does:
- * from someone with write access. Among apps, only reviewflow and the apps the
+ * reviewflow decides, so only a decision github itself would count does: from
+ * someone with write access. Among apps, only reviewflow and the apps the
  * account config trusts count. Write access implies an owner, member or
  * collaborator association, which spares the permission request for everyone
  * else.
  */
-const isApprovalCounted = async <EventName extends EventsWithRepository>({
+const isDecisionCounted = async <EventName extends EventsWithRepository>({
   context,
   repoContext,
-  approver,
-}: IsApprovalCountedOptions<EventName>): Promise<boolean> => {
-  if (approver.type === "Bot") {
+  reviewer,
+}: IsDecisionCountedOptions<EventName>): Promise<boolean> => {
+  if (reviewer.type === "Bot") {
     return (
-      isThisBotLogin(approver.login) ||
+      isThisBotLogin(reviewer.login) ||
       repoContext.options.trustedApprovalApps.some(
-        ({ id }) => id === approver.id,
+        ({ id }) => id === reviewer.id,
       )
     );
   }
-  if (!isTrustedAuthorAssociation(approver.authorAssociation)) return false;
-  return readHasWriteAccess(context, approver.login);
+  if (!isTrustedAuthorAssociation(reviewer.authorAssociation)) return false;
+  return readHasWriteAccess(context, reviewer.login);
 };
 
-interface ReadCountedApproverIdsOptions<
+interface ReadCountedReviewerIdsOptions<
   EventName extends EventsWithRepository,
 > {
   context: ProbotEvent<EventName>;
@@ -83,20 +83,21 @@ interface ReadCountedApproverIdsOptions<
   reviewsState: Omit<ReviewsState, "submittedReviews">;
 }
 
-export const readCountedApproverIds = async <
+/** those whose approval or request for changes counts */
+export const readCountedReviewerIds = async <
   EventName extends EventsWithRepository,
 >({
   context,
   repoContext,
   reviewsState,
-}: ReadCountedApproverIdsOptions<EventName>): Promise<Set<number>> => {
-  const approvers = reviewsState.reviewersWithState.filter(
-    ({ state }) => state === "APPROVED",
+}: ReadCountedReviewerIdsOptions<EventName>): Promise<Set<number>> => {
+  const deciders = reviewsState.reviewersWithState.filter(
+    ({ state }) => state === "APPROVED" || state === "CHANGES_REQUESTED",
   );
   const counted = await Promise.all(
-    approvers.map(async (approver) =>
-      (await isApprovalCounted({ context, repoContext, approver }))
-        ? [approver.id]
+    deciders.map(async (reviewer) =>
+      (await isDecisionCounted({ context, repoContext, reviewer }))
+        ? [reviewer.id]
         : [],
     ),
   );

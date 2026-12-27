@@ -17,12 +17,12 @@ export interface ToReviewDatesOptions {
   /** every review of the pull request, oldest first */
   reviews: readonly SubmittedReview[];
   authorId: number | undefined;
-  /** the approvals that count, see `readCountedApproverIds` */
-  countedApproverIds: ReadonlySet<number>;
+  /** the approvals that count, see `readCountedReviewerIds` */
+  countedReviewerIds: ReadonlySet<number>;
   botUsersContext: BotUsersContext;
 }
 
-type PeopleReviewsOptions = Omit<ToReviewDatesOptions, "countedApproverIds">;
+type PeopleReviewsOptions = Omit<ToReviewDatesOptions, "countedReviewerIds">;
 
 /**
  * A bot reviews within minutes of the opening, and replying in a thread makes
@@ -63,7 +63,7 @@ export const countTimesSentBack = (
  */
 const findApprovedAt = ({
   reviews,
-  countedApproverIds,
+  countedReviewerIds,
 }: ToReviewDatesOptions): Date | undefined => {
   const approverIds = new Set<number>();
   const changesRequesterIds = new Set<number>();
@@ -74,7 +74,7 @@ const findApprovedAt = ({
     approverIds.delete(reviewer.id);
     changesRequesterIds.delete(reviewer.id);
     if (state === "CHANGES_REQUESTED") changesRequesterIds.add(reviewer.id);
-    if (state === "APPROVED" && countedApproverIds.has(reviewer.id)) {
+    if (state === "APPROVED" && countedReviewerIds.has(reviewer.id)) {
       approverIds.add(reviewer.id);
     }
 
