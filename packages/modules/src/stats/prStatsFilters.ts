@@ -3,7 +3,7 @@ import { prStatsMaxDaysPerDay } from "./prStatsRange.ts";
 import type { UrlParam } from "./urlParams.ts";
 import { allUrlValuesOf, firstUrlValueOf } from "./urlParams.ts";
 
-export type PrStatsRange = "12m" | "30d" | "6m" | "90d";
+export type PrStatsRange = "12m" | "30d" | "6m" | "7d" | "90d";
 
 interface PrStatsRangeSpan {
   days: number;
@@ -11,6 +11,7 @@ interface PrStatsRangeSpan {
 }
 
 const rangeSpans: Record<PrStatsRange, PrStatsRangeSpan> = {
+  "7d": { days: 7, months: 0 },
   "30d": { days: 30, months: 0 },
   "90d": { days: 90, months: 0 },
   "6m": { days: 0, months: 6 },
@@ -19,6 +20,7 @@ const rangeSpans: Record<PrStatsRange, PrStatsRangeSpan> = {
 
 /** shortest first */
 export const prStatsRanges: readonly PrStatsRange[] = [
+  "7d",
   "30d",
   "90d",
   "6m",
@@ -47,6 +49,19 @@ export const getPrStatsRangeFrom = (range: PrStatsRange, now: Date): Date => {
 export const isPrStatsPerDayAvailable = (range: PrStatsRange): boolean => {
   const { days, months } = rangeSpans[range];
   return months === 0 && days <= prStatsMaxDaysPerDay;
+};
+
+/** a week has too few periods per week to be a series */
+export const isPrStatsPerWeekAvailable = (range: PrStatsRange): boolean =>
+  range !== "7d";
+
+/** `granularity`, or the other one when the range cannot show it */
+const toAvailableGranularity = (
+  granularity: PrStatsGranularity,
+  range: PrStatsRange,
+): PrStatsGranularity => {
+  if (!isPrStatsPerWeekAvailable(range)) return "day";
+  return isPrStatsPerDayAvailable(range) ? granularity : "week";
 };
 
 /** What the stats screen keeps in its url, beside the account. */
@@ -103,14 +118,13 @@ export const parsePrStatsFilters = (
     rangeParam !== undefined && isPrStatsRange(rangeParam)
       ? rangeParam
       : defaultPrStatsRange;
-  const perDay =
-    firstUrlValueOf(params.by) === "day" && isPrStatsPerDayAvailable(range);
+  const granularity = firstUrlValueOf(params.by) === "day" ? "day" : "week";
 
   return {
     scope: parseScope(scopeParam, team),
     ...(team === undefined ? {} : { team }),
     repos: allUrlValuesOf(params.repo),
-    granularity: perDay ? "day" : "week",
+    granularity: toAvailableGranularity(granularity, range),
     range,
     includeBots: firstUrlValueOf(params.bots) === "1",
     workingDaysOnly: firstUrlValueOf(params.days) !== everyDayParam,
@@ -159,12 +173,12 @@ export const prStatsFiltersForAccount = (
   workingDaysOnly: filters.workingDaysOnly,
 });
 
-/** A range per day cannot show goes back to per week, the range being what was just picked. */
+/** A granularity the range cannot show gives way to the other, the range being what was just picked. */
 export const prStatsFiltersForRange = (
   filters: PrStatsFilters,
   range: PrStatsRange,
 ): PrStatsFilters => ({
   ...filters,
   range,
-  granularity: isPrStatsPerDayAvailable(range) ? filters.granularity : "week",
+  granularity: toAvailableGranularity(filters.granularity, range),
 });

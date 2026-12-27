@@ -169,6 +169,16 @@ export const VariantsStory: StoryObj<typeof StatsFilters> = {
           }}
         />
       </Story.Section>
+      <Story.Section title="7 days: per week is unavailable">
+        <StatsFilters
+          {...args}
+          filters={{
+            ...defaultPrStatsFilters,
+            granularity: "day",
+            range: "7d",
+          }}
+        />
+      </Story.Section>
       <Story.Section title="over 90 days: per day is unavailable">
         <StatsFilters
           {...args}
