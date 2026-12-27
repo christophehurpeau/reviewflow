@@ -227,20 +227,20 @@ importers:
         specifier: 8.1.0
         version: 8.1.0
       liwi-mongo:
-        specifier: 15.4.0
-        version: 15.4.0
+        specifier: 16.0.0
+        version: 16.0.0
       liwi-store:
-        specifier: 15.1.0
-        version: 15.1.0
+        specifier: 16.0.0
+        version: 16.0.0
       mingo:
         specifier: 7.2.8
         version: 7.2.8
       nightingale:
-        specifier: 18.3.0
-        version: 18.3.0
+        specifier: 19.0.0
+        version: 19.0.0
       nightingale-logger:
-        specifier: 18.3.0
-        version: 18.3.0
+        specifier: 19.0.0
+        version: 19.0.0
       nightingale-sentry:
         specifier: 18.3.0
         version: 18.3.0(@sentry/core@11.29.0)
@@ -273,11 +273,11 @@ importers:
         specifier: workspace:*
         version: link:../sdk
       liwi-mongo:
-        specifier: 15.4.0
-        version: 15.4.0
+        specifier: 16.0.0
+        version: 16.0.0
       liwi-resources-client:
-        specifier: 15.2.0
-        version: 15.2.0
+        specifier: 16.0.0
+        version: 16.0.0
     devDependencies:
       '@pob/rollup-esbuild':
         specifier: 13.0.0
@@ -334,23 +334,23 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
       liwi-mongo:
-        specifier: 15.4.0
-        version: 15.4.0
+        specifier: 16.0.0
+        version: 16.0.0
       liwi-resources-server:
-        specifier: 15.2.0
-        version: 15.2.0
+        specifier: 16.1.0
+        version: 16.1.0
       liwi-resources-websocket-server:
-        specifier: 15.4.0
-        version: 15.4.0
+        specifier: 16.1.0
+        version: 16.1.0
       liwi-store:
-        specifier: 15.1.0
-        version: 15.1.0
+        specifier: 16.0.0
+        version: 16.0.0
       lock:
         specifier: 1.1.0
         version: 1.1.0
       nightingale-logger:
-        specifier: 18.3.0
-        version: 18.3.0
+        specifier: 19.0.0
+        version: 19.0.0
       probot:
         specifier: 14.3.7
         version: 14.3.7
@@ -374,11 +374,11 @@ importers:
         specifier: 24.12.4
         version: 24.12.4
       liwi-resources-client:
-        specifier: 15.2.0
-        version: 15.2.0
+        specifier: 16.0.0
+        version: 16.0.0
       liwi-resources-websocket-client-node:
-        specifier: 15.4.0
-        version: 15.4.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+        specifier: 16.0.0
+        version: 16.0.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       nock:
         specifier: 15.0.7
         version: 15.0.7(supports-color@8.1.1)
@@ -547,14 +547,14 @@ importers:
         specifier: 1.33.0
         version: 1.33.0
       liwi-resources-client:
-        specifier: 15.2.0
-        version: 15.2.0
+        specifier: 16.0.0
+        version: 16.0.0
       liwi-resources-void-client:
-        specifier: 15.2.0
-        version: 15.2.0
+        specifier: 16.1.0
+        version: 16.1.0
       liwi-resources-websocket-client:
-        specifier: 15.2.0
-        version: 15.2.0
+        specifier: 16.0.0
+        version: 16.0.0
       nativewind:
         specifier: 5.0.0-rc.2
         version: 5.0.0-rc.2(react-native-css@4.0.0-rc.1(@expo/metro-config@58.0.24(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.15)(@expo/metro-runtime@58.0.17)(@typescript/typescript6@6.0.2)(bufferutil@4.2.0)(expo-constants@58.0.16)(expo-linking@58.0.17)(expo-router@58.0.33)(expo@58.1.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(lightningcss@1.33.0)(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0)(supports-color@8.1.1))(tailwindcss@4.3.5)
@@ -568,8 +568,8 @@ importers:
         specifier: 7.94.0
         version: 7.94.0(@types/react@19.3.3)(react@19.3.0)
       react-liwi:
-        specifier: 15.3.1
-        version: 15.3.1(react@19.3.0)
+        specifier: 16.0.0
+        version: 16.0.0(react@19.3.0)
       react-native:
         specifier: 0.88.1
         version: 0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0)
@@ -683,26 +683,26 @@ importers:
         specifier: 9.0.3
         version: 9.0.3
       liwi-mongo:
-        specifier: 15.4.0
-        version: 15.4.0
+        specifier: 16.0.0
+        version: 16.0.0
       liwi-resources-client:
-        specifier: 15.2.0
-        version: 15.2.0
+        specifier: 16.0.0
+        version: 16.0.0
       liwi-resources-server:
-        specifier: 15.2.0
-        version: 15.2.0
+        specifier: 16.1.0
+        version: 16.1.0
       liwi-resources-websocket-client-node:
-        specifier: 15.4.0
-        version: 15.4.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+        specifier: 16.0.0
+        version: 16.0.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       liwi-resources-websocket-server:
-        specifier: 15.4.0
-        version: 15.4.0
+        specifier: 16.1.0
+        version: 16.1.0
       liwi-store:
-        specifier: 15.1.0
-        version: 15.1.0
+        specifier: 16.0.0
+        version: 16.0.0
       nightingale-logger:
-        specifier: 18.3.0
-        version: 18.3.0
+        specifier: 19.0.0
+        version: 19.0.0
       simple-oauth2:
         specifier: 5.1.0
         version: 5.1.0(supports-color@8.1.1)
@@ -5516,9 +5516,9 @@ packages:
   extend@3.0.2:
     resolution: {integrity: sha512-fjquC59cD7CyW6urNXK0FBufkZcoiGG80wTuPujX590cB5Ttln20E2UB4S/WARVqhXffZl2LNgS+gQdPIIim/g==}
 
-  extended-json@15.0.2:
-    resolution: {integrity: sha512-yKDuJFGyMIjR9qsnwEK9OxIUt+JLyuX+dgQofSA0LnEW1QDHBKQ/9LS2US5TZA3jyc4wz+HgZWbHC8M/CqNJHg==}
-    engines: {node: '>=22.18.0'}
+  extended-json@16.0.0:
+    resolution: {integrity: sha512-jUwTqD1NBjw8THH2Dl0NpjW+wotHqHvRo7cdK6qLAQlev3ID1n05wk1Qs18ZJCbcxsHlbpPvrum5n5Id7eKsUw==}
+    engines: {node: ^24.24.0 || >=26.15.0}
 
   fast-copy@4.1.2:
     resolution: {integrity: sha512-DUHggaYcouhy5I1LacDJ+JDSqGlumVJP2EAi5Nwt1pWPeLpSvIjkrY+x4fsoI1/+GlTyq+DM9zdgWCFSfqNODA==}
@@ -6081,45 +6081,45 @@ packages:
     engines: {node: '>=22.22.1'}
     hasBin: true
 
-  liwi-mongo@15.4.0:
-    resolution: {integrity: sha512-a70rYgTNs6FDetbfxXyzNnfTy57CmHVKaQxEtxKzX13FSIqd279kmzK6wauIZtVJatqElUvAwNoTvhlYTtPseA==}
-    engines: {node: ^22.23.4 || ^24.22.1 || >=26.13.0}
+  liwi-mongo@16.0.0:
+    resolution: {integrity: sha512-1Fd8dkHN4tsw18zeL7dGBmRF+2p/pzXuxA0cQWTEh6aPmaJmTr9Q/eVjn3hInni69KUsBLJaeIdtALwEgEEMgw==}
+    engines: {node: ^24.24.0 || >=26.15.0}
 
-  liwi-resources-client@15.2.0:
-    resolution: {integrity: sha512-aSDXXz1k3qz+aotV2/Kefh0oGqqEOrDxyrDNG5/Qc/rTIaIVWr5ZGtqF0T+RnQSktIRydygTqaHfIa7ertOxFg==}
-    engines: {node: '>=22.18.0'}
+  liwi-resources-client@16.0.0:
+    resolution: {integrity: sha512-D6p+Fs7RMb+2VplymRu3rwNE7voIuFLtXdiArDUT+Xe07u4FjVywzgng4LHoGTK0yIyxBbCUzVJKBPENsp2Qpw==}
+    engines: {node: ^24.24.0 || >=26.15.0}
 
-  liwi-resources-server@15.2.0:
-    resolution: {integrity: sha512-A+5E2c0t/0aon6fSpZ+hVz9L7DFQ5ZOnamk/q79k9m6+hySfUt2h5ywOM/pCK1ARQBKwtaN5F7T6nCShp8I3LQ==}
-    engines: {node: '>=22.18.0'}
+  liwi-resources-server@16.1.0:
+    resolution: {integrity: sha512-vRx9QliZPAUK0yj/ti25/QFQu/Vz41epBP5Z56sub0uI9ztXm6HOiJ4o+FCyja5FCRmn6nMyAi3f4ncXVAA39w==}
+    engines: {node: ^24.24.0 || >=26.15.0}
 
-  liwi-resources-void-client@15.2.0:
-    resolution: {integrity: sha512-0Q+IChVqUa8ahM6plAsV9ZkBX8mhg2n+Iq44lMYdBwn40Kfe7etAbVJtACkqVWbGAC1HJjRi7tPjNBzvFSqAmw==}
-    engines: {node: '>=22.18.0'}
+  liwi-resources-void-client@16.1.0:
+    resolution: {integrity: sha512-I5JUwRv8hBsLIYZpV3rAlJgsKnnoxWLPrQnZYFTpr1ixOJt6KtNPp/s2YnFr21gM8nRsVPtsd58rqNzclbJKzA==}
+    engines: {node: ^24.24.0 || >=26.15.0}
 
-  liwi-resources-websocket-client-node@15.4.0:
-    resolution: {integrity: sha512-kgm9jrsbm5l7D47CTMLJkGw9cTbQwva2uZ9DIXzmFUqwR8xOPyRFMw8N7yJqh8HyIrumbSfSwraOuLOWdrmX+g==}
-    engines: {node: ^22.23.4 || ^24.22.1 || >=26.13.0}
+  liwi-resources-websocket-client-node@16.0.0:
+    resolution: {integrity: sha512-pEhaLeJE7e4Jfck7pG4s2gLZOfoJpj3VDYLtCIizK3IXLNZ9EyXkEipZwmyMDtPcT7j1367+KT22Dv00XhCZjw==}
+    engines: {node: ^24.24.0 || >=26.15.0}
 
-  liwi-resources-websocket-client@15.2.0:
-    resolution: {integrity: sha512-L2k7HoExsTy+oFoq8rotom/tuviT9Qbd0WJjZTHfinPM3erIZ/ntIkISY0Uv34jpOIApCZkkxF7KgS1VY4rMRw==}
-    engines: {node: '>=22.18.0'}
+  liwi-resources-websocket-client@16.0.0:
+    resolution: {integrity: sha512-xfP1CMrGv57jVVWQJU3WVmZ6sJRrhhfflbqn12ACNXQTP6PnVYqL+34t8whI6BboIvoRZgQ0nJhWAOy5WuZmPQ==}
+    engines: {node: ^24.24.0 || >=26.15.0}
 
-  liwi-resources-websocket-server@15.4.0:
-    resolution: {integrity: sha512-hjC7FyPyHQraUB+On9ntGGg/zMPCqTg1yqZx7i6agleNCzbSUc6QznIqlTCRUUMg7k/GBCTlqA2wYOpdUiNJZg==}
-    engines: {node: ^22.23.4 || ^24.22.1 || >=26.13.0}
+  liwi-resources-websocket-server@16.1.0:
+    resolution: {integrity: sha512-MIbLEetO++cLuq2LA1Ash8lXffT53gwjXpxwO0yA7EARjcBN2w+cJbYIAAVP51hftTLgNkUzHlFtIGDp4ZXNng==}
+    engines: {node: ^24.24.0 || >=26.15.0}
 
-  liwi-resources@15.2.0:
-    resolution: {integrity: sha512-anU+70bbuYl6UddI0j151Rshj9rJtOWiIAqCOXBOuxkITfGfDmiq6VV4GyI9hkHRWJBVyTPp3CFULRc0lKp6Pw==}
-    engines: {node: '>=22.18.0'}
+  liwi-resources@16.0.0:
+    resolution: {integrity: sha512-kGu+Kx4NLJsiFgRQUV1bEuhhCIiLwmW+l9zNrTF9ZPcjRm6C3m1nLmtVGnMC4DwpLWQefO6e3y0Sbh2D5Z3zMQ==}
+    engines: {node: ^24.24.0 || >=26.15.0}
 
-  liwi-store@15.1.0:
-    resolution: {integrity: sha512-cFyJd8OO+zvHJNx52Nap7D8BPS1JjRiQWlXRRCqoJeL4hWqHQl/tLw6JnvXQhCdNypU97CJ4m2b4U0sEgiu8QQ==}
-    engines: {node: '>=22.18.0'}
+  liwi-store@16.0.0:
+    resolution: {integrity: sha512-3u8YFtUloqapSlxjK3rO7tPEkVHL5eEY3kaXqvQs+a25kwMtQ9lnhN3s543rE2guDh7UjvlIlgSPChNmQxir3A==}
+    engines: {node: ^24.24.0 || >=26.15.0}
 
-  liwi-subscribe-store@15.1.0:
-    resolution: {integrity: sha512-61/wGxIGLWWCw8WUk3tR6jwQNO9jb6lXYRqWUgW3uq1KrYYon7SSbqb4K1Vpm0Y4BcUm7o6Ia81KNELnOFRWdQ==}
-    engines: {node: '>=22.18.0'}
+  liwi-subscribe-store@16.0.0:
+    resolution: {integrity: sha512-0JTqGtKlWf+w+iVLKTD4HfaVbnUuyaNAgLanukcitgCEw4/xRs9ViKdW1gqeyLork0dWzUybp/eoFu0CcWEqRg==}
+    engines: {node: ^24.24.0 || >=26.15.0}
 
   load-json-file@7.0.1:
     resolution: {integrity: sha512-Gnxj3ev3mB5TkVBGad0JM6dmLiQL+o0t23JPBZ9sd+yvSLk05mFoqKBw5N8gbbkU4TNXyqCgIrl/VM17OgUIgQ==}
@@ -7065,9 +7065,9 @@ packages:
   react-is@19.3.1:
     resolution: {integrity: sha512-RRieF6IyxQBkcK6pP8xOHprLTPW6QjRkbGdImtqNme+/hYVwCZkLQLdlZGOhUqXwkS9IEynaGvPJtv6XB/cz0Q==}
 
-  react-liwi@15.3.1:
-    resolution: {integrity: sha512-/bYKOtz0qM4E/y+Tmrk5eXSh/sgH3lad0mhJGH5W0vL9tvlcWwVkz/QZ62Qlf90GEw+CTYMhAiL46zi7Rza2Hg==}
-    engines: {node: ^22.23.4 || ^24.22.1 || >=26.13.0}
+  react-liwi@16.0.0:
+    resolution: {integrity: sha512-4CMn83RqxqDEIwTp8/HXjMkaNUtcVL2uG7AiLWcLU5ommmDcJcsmJMvdypH55ZGH0FMP+NTp/evXCvW2CgJxAg==}
+    engines: {node: ^24.24.0 || >=26.15.0}
     peerDependencies:
       react: ^19.0.0
 
@@ -12925,7 +12925,7 @@ snapshots:
 
   extend@3.0.2: {}
 
-  extended-json@15.0.2: {}
+  extended-json@16.0.0: {}
 
   fast-copy@4.1.2: {}
 
@@ -13468,13 +13468,13 @@ snapshots:
     optionalDependencies:
       yaml: 2.9.1
 
-  liwi-mongo@15.4.0:
+  liwi-mongo@16.0.0:
     dependencies:
-      liwi-store: 15.1.0
-      liwi-subscribe-store: 15.1.0
+      liwi-store: 16.0.0
+      liwi-subscribe-store: 16.0.0
       mingo: 7.2.8
       mongodb: 7.10.1
-      nightingale-logger: 18.3.0
+      nightingale-logger: 19.0.0
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
       - '@mongodb-js/zstd'
@@ -13484,62 +13484,62 @@ snapshots:
       - snappy
       - socks
 
-  liwi-resources-client@15.2.0:
+  liwi-resources-client@16.0.0:
     dependencies:
-      extended-json: 15.0.2
-      liwi-resources: 15.2.0
-      liwi-store: 15.1.0
-      nightingale-logger: 18.3.0
+      extended-json: 16.0.0
+      liwi-resources: 16.0.0
+      liwi-store: 16.0.0
+      nightingale-logger: 19.0.0
 
-  liwi-resources-server@15.2.0:
+  liwi-resources-server@16.1.0:
     dependencies:
-      extended-json: 15.0.2
-      liwi-resources: 15.2.0
-      liwi-store: 15.1.0
-      nightingale-logger: 18.3.0
+      extended-json: 16.0.0
+      liwi-resources: 16.0.0
+      liwi-store: 16.0.0
+      nightingale-logger: 19.0.0
 
-  liwi-resources-void-client@15.2.0:
+  liwi-resources-void-client@16.1.0:
     dependencies:
-      liwi-resources-client: 15.2.0
-      liwi-resources-server: 15.2.0
+      liwi-resources-client: 16.0.0
+      liwi-resources-server: 16.1.0
 
-  liwi-resources-websocket-client-node@15.4.0(bufferutil@4.2.0)(utf-8-validate@6.1.0):
+  liwi-resources-websocket-client-node@16.0.0(bufferutil@4.2.0)(utf-8-validate@6.1.0):
     dependencies:
-      liwi-resources-client: 15.2.0
-      liwi-resources-websocket-client: 15.2.0
+      liwi-resources-client: 16.0.0
+      liwi-resources-websocket-client: 16.0.0
       ws: 8.23.4(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  liwi-resources-websocket-client@15.2.0:
+  liwi-resources-websocket-client@16.0.0:
     dependencies:
       backo2: 1.0.2
-      extended-json: 15.0.2
-      liwi-resources-client: 15.2.0
-      nightingale-logger: 18.3.0
+      extended-json: 16.0.0
+      liwi-resources-client: 16.0.0
+      nightingale-logger: 19.0.0
 
-  liwi-resources-websocket-server@15.4.0:
+  liwi-resources-websocket-server@16.1.0:
     dependencies:
-      extended-json: 15.0.2
-      liwi-resources-server: 15.2.0
-      liwi-store: 15.1.0
-      nightingale-logger: 18.3.0
+      extended-json: 16.0.0
+      liwi-resources-server: 16.1.0
+      liwi-store: 16.0.0
+      nightingale-logger: 19.0.0
       ws: 8.23.4(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     optionalDependencies:
       bufferutil: 4.2.0
       utf-8-validate: 6.1.0
 
-  liwi-resources@15.2.0:
+  liwi-resources@16.0.0:
     dependencies:
-      extended-json: 15.0.2
-      liwi-store: 15.1.0
+      extended-json: 16.0.0
+      liwi-store: 16.0.0
 
-  liwi-store@15.1.0: {}
+  liwi-store@16.0.0: {}
 
-  liwi-subscribe-store@15.1.0:
+  liwi-subscribe-store@16.0.0:
     dependencies:
-      liwi-store: 15.1.0
+      liwi-store: 16.0.0
 
   load-json-file@7.0.1: {}
 
@@ -14870,12 +14870,12 @@ snapshots:
 
   react-is@19.3.1: {}
 
-  react-liwi@15.3.1(react@19.3.0):
+  react-liwi@16.0.0(react@19.3.0):
     dependencies:
-      liwi-resources-client: 15.2.0
-      liwi-store: 15.1.0
+      liwi-resources-client: 16.0.0
+      liwi-store: 16.0.0
       mingo: 7.2.8
-      nightingale-logger: 18.3.0
+      nightingale-logger: 19.0.0
       react: 19.3.0
 
   react-native-css@4.0.0-rc.1(@expo/metro-config@58.0.24(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.15)(@expo/metro-runtime@58.0.17)(@typescript/typescript6@6.0.2)(bufferutil@4.2.0)(expo-constants@58.0.16)(expo-linking@58.0.17)(expo-router@58.0.33)(expo@58.1.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(lightningcss@1.33.0)(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.2.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(@types/react@19.3.3)(bufferutil@4.2.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.1.0))(react@19.3.0)(supports-color@8.1.1):
