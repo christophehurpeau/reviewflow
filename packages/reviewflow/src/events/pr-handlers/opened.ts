@@ -31,7 +31,8 @@ export default function opened(app: Probot, appContext: AppContext): void {
     async (pullRequest, context, repoContext, reviewflowPrContext) => {
       if (reviewflowPrContext === null) return;
       const isFromBot = checkIfUserIsBot(repoContext, pullRequest.user!);
-      const requestsAutoMerge = checkIfBotRequestsAutoMergeOnOpen(
+      const requestsAutoMerge = await checkIfBotRequestsAutoMergeOnOpen(
+        context,
         repoContext,
         pullRequest,
       );

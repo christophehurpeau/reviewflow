@@ -1,5 +1,7 @@
 import type { RepoContext } from "../../../context/repoContext.ts";
 import { checkIfUserIsBot } from "../../../utils/github/isBotUser.ts";
+import { readHasWriteAccess } from "../../../utils/github/pullRequest/countedApprovals.ts";
+import type { ProbotEvent } from "../../probot-types.ts";
 
 interface PullRequestOpenedByPossibleBot {
   user: { id: number | bigint; login: string; type?: string } | null;
@@ -8,14 +10,16 @@ interface PullRequestOpenedByPossibleBot {
 }
 
 /**
- * A login ending in `-bot` is open to any account, so only a branch of the
- * repository itself, which takes write access to push, makes a bot's pull
- * request ask for automerge.
+ * A login ending in `-bot` is open to any account, which can open a pull
+ * request from a branch of the repository someone else pushed: only one with
+ * write access makes its pull request ask for automerge.
  */
-export const checkIfBotRequestsAutoMergeOnOpen = (
+export const checkIfBotRequestsAutoMergeOnOpen = async (
+  context: ProbotEvent<"pull_request.opened">,
   repoContext: RepoContext,
-  pullRequest: PullRequestOpenedByPossibleBot,
-): boolean =>
-  pullRequest.user !== null &&
-  checkIfUserIsBot(repoContext, pullRequest.user) &&
-  pullRequest.head.repo?.id === pullRequest.base.repo.id;
+  { user, head, base }: PullRequestOpenedByPossibleBot,
+): Promise<boolean> => {
+  if (!user || !checkIfUserIsBot(repoContext, user)) return false;
+  if (head.repo?.id !== base.repo.id) return false;
+  return user.type === "Bot" || readHasWriteAccess(context, user.login);
+};
