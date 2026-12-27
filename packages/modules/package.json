@@ -43,8 +43,8 @@
   },
   "dependencies": {
     "@reviewflow/sdk": "workspace:*",
-    "liwi-mongo": "16.0.0",
-    "liwi-resources-client": "16.0.0"
+    "liwi-mongo": "17.0.0",
+    "liwi-resources-client": "17.0.0"
   },
   "devDependencies": {
     "@pob/rollup-esbuild": "13.0.0",
