@@ -1,4 +1,7 @@
-import { matchesAnyNamePattern } from "@reviewflow/modules";
+import {
+  createNamePatternsMatcher,
+  matchesAnyNamePattern,
+} from "@reviewflow/modules";
 /* oxlint-disable typescript/no-unnecessary-condition */
 import type { ChecksAndStatuses } from "../models/ChecksAndStatuses.ts";
 
@@ -33,6 +36,7 @@ export const getFailedOrWaitingChecksAndStatuses = (
 ): FailedOrWaitingChecksAndStatuses => {
   const checksEntries = Object.entries(checksConclusionRecord);
   const statusesEntries = Object.entries(statusesConclusionRecord);
+  const isAllowedToFail = createNamePatternsMatcher(checksAllowedToFail);
 
   const failedChecks = checksEntries
     .filter(
@@ -41,7 +45,7 @@ export const getFailedOrWaitingChecksAndStatuses = (
           check?.conclusion === "cancelled" ||
           check?.conclusion === "timed_out") &&
         !check?.name.includes("/hold-") &&
-        isCheckNotAllowedToFail(checksAllowedToFail, check.name),
+        !(check.name && isAllowedToFail(check.name)),
     )
     .map(([checkId, check]) => check?.name || checkId)
     .filter(isDefinedName);
@@ -61,7 +65,7 @@ export const getFailedOrWaitingChecksAndStatuses = (
       ([, status]) =>
         (status?.state === "failure" || status?.state === "error") &&
         !status?.context.includes("/hold-") &&
-        isCheckNotAllowedToFail(checksAllowedToFail, status.context),
+        !(status.context && isAllowedToFail(status.context)),
     )
     .map(([, status]) => status?.context)
     .filter(isDefinedName);
