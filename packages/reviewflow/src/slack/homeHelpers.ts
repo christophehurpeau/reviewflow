@@ -15,7 +15,12 @@ import {
 import type { KnownBlock } from "@slack/web-api";
 import type { OctokitRestCompat } from "../octokit.ts";
 import { prsUrl } from "../webappUrl.ts";
-import { createLink, createStartReviewLink, escapeText } from "./utils.ts";
+import {
+  createInlineCode,
+  createLink,
+  createStartReviewLink,
+  escapeText,
+} from "./utils.ts";
 
 export type GithubSearchResponse = Awaited<
   ReturnType<OctokitRestCompat["search"]["issuesAndPullRequests"]>
@@ -51,9 +56,24 @@ const maxContextElements = 10;
 /** the viewer reads as themselves where naming them is the point of the segment */
 const slackSelfLabel = "_you_";
 
-/** a backtick in the name would close the code span and let the rest be parsed */
+const maxCheckNameLength = 60;
+
 const wrapCheckName = (name: string): string =>
-  `\`${escapeText(name.replaceAll("`", "'"))}\``;
+  createInlineCode(
+    name.length > maxCheckNameLength
+      ? `${name.slice(0, maxCheckNameLength - 1)}…`
+      : name,
+  );
+
+/** slack rejects the whole home view when a text is longer than 3000 */
+const maxContextTextLength = 2900;
+
+/** cut between two names or segments, never inside an escaped character */
+const limitContextText = (text: string): string => {
+  if (text.length <= maxContextTextLength) return text;
+  const end = text.lastIndexOf(" ", maxContextTextLength - 1);
+  return `${text.slice(0, Math.max(end, 0))} …`;
+};
 
 const createTitleBlock = (title: string): KnownBlock => ({
   type: "section",
@@ -133,7 +153,10 @@ const createRowContextBlock = (
 ): KnownBlock | undefined => {
   const textElements = texts
     .filter((text) => text !== undefined)
-    .map((text): MrkdwnElement => ({ type: "mrkdwn", text }));
+    .map((text): MrkdwnElement => ({
+      type: "mrkdwn",
+      text: limitContextText(text),
+    }));
 
   const avatars = (owners?.users ?? [])
     .flatMap((user): ImageElement[] =>
@@ -182,6 +205,7 @@ const createBlocksForPrSummary = (
         currentUserLogin: userLogin,
         selfLabel: slackSelfLabel,
         wrapCheckName,
+        escapeTeamName: escapeText,
       }),
     ),
     formatPrFlowDate(pr),

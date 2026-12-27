@@ -162,9 +162,7 @@ export default function reopened(app: Probot, appContext: AppContext): void {
       const { owner, assigneesNotOwner, followers } =
         getRolesFromPullRequestAndReviewers(pullRequest, reviewers);
 
-      const senderMention = repoContext.slack.mention(
-        context.payload.sender.login,
-      );
+      const senderMention = repoContext.slack.mention(context.payload.sender);
       const prLink = slackUtils.createPrLink(pullRequest, repoContext);
 
       const createMessage = (

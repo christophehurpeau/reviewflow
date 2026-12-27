@@ -60,7 +60,7 @@ export default function reviewRequested(
 
       updateSlackHomeForPr(repoContext, pullRequest, {
         owners: true,
-        otherLogins: requestedReviewers.map((reviewer) => reviewer.login),
+        otherUsers: requestedReviewers,
       });
     },
   );

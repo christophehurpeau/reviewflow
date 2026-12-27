@@ -14,8 +14,16 @@ export interface ChannelSlackMessageResult {
 
 export type PostSlackMessageResult = SlackMessageResult | null;
 
+/**
+ * Matched by id: a login can be renamed, then registered by another account.
+ */
+export interface GithubUser {
+  id: bigint | number;
+  login: string;
+}
+
 export interface TeamSlack {
-  mention: (githubLogin: string) => string;
+  mention: (user: GithubUser) => string;
   postMessage: (
     category: MessageCategory,
     toUser: AccountInfo,
@@ -45,9 +53,9 @@ export interface TeamSlack {
     channel: string,
     name: string,
   ) => Promise<void>;
-  updateHome: (githubLogin: string) => void;
+  updateHome: (user: GithubUser) => void;
   updateSlackMember: (githubId: number) => Promise<void>;
   /** Stops messaging the users no longer stored as members of the account. */
   pruneRemovedMembers: () => Promise<void>;
-  shouldShowLoginMessage: (githubLogin: string) => boolean;
+  shouldShowLoginMessage: (user: GithubUser) => boolean;
 }

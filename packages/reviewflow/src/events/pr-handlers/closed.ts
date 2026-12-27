@@ -86,7 +86,7 @@ export default function closed(app: Probot, appContext: AppContext): void {
             ).map(({ channel, labelNames }) =>
               repoContext.slack.postChannelMessage(channel, {
                 text: `${repoContext.slack.mention(
-                  context.payload.sender.login,
+                  context.payload.sender,
                 )} merged ${slackUtils.createOwnerPart(repoContext, pullRequest, { isSender: context.payload.sender.id === pullRequest.user?.id })} ${slackUtils.createPrLink(pullRequest, repoContext)} with the label ${labelNames.join(", ")}\n> ${slackUtils.escapeText(pullRequest.title)}`,
               }),
             ),
@@ -139,9 +139,7 @@ export default function closed(app: Probot, appContext: AppContext): void {
       const { owner, assigneesNotOwner, followers } =
         getRolesFromPullRequestAndReviewers(pullRequest, reviewers);
 
-      const senderMention = repoContext.slack.mention(
-        context.payload.sender.login,
-      );
+      const senderMention = repoContext.slack.mention(context.payload.sender);
       const prLink = slackUtils.createPrLink(pullRequest, repoContext);
 
       const createMessage = (

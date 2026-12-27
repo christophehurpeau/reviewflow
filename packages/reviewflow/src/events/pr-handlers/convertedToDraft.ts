@@ -99,9 +99,9 @@ export default function convertedToDraft(
         teamMembers,
       });
 
-      const mention = repoContext.slack.mention(sender.login);
+      const mention = repoContext.slack.mention(sender);
       const prUrl = slackUtils.createPrLink(pullRequest, repoContext);
-      const ownerMention = repoContext.slack.mention(owner!.login);
+      const ownerMention = repoContext.slack.mention(owner!);
       const createMessage = (
         toOwner?: boolean,
         isAssignedTo?: boolean,

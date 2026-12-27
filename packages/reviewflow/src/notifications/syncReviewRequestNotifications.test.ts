@@ -50,7 +50,7 @@ describe("syncReviewRequestNotifications", () => {
     [api.id, [jane]],
   ]);
   const slack = {
-    mention: (login: string) => `@${login}`,
+    mention: ({ login }: { login: string }) => `@${login}`,
     postMessage: vi.fn(),
     updateMessage: vi.fn(),
     addReaction: vi.fn(),

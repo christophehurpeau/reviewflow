@@ -32,6 +32,8 @@ export interface PrRowDisplayOptions {
   reviewRequestVerb?: ReviewRequestVerb;
   /** slack renders a check name as code, the webapp renders it plain */
   wrapCheckName?: (name: string) => string;
+  /** slack reads markup in a team name, the webapp none */
+  escapeTeamName?: (name: string) => string;
 }
 
 /**
@@ -133,6 +135,7 @@ const formatChecks = (
 interface FormatReviewRequestsOptions extends FormatLoginsOptions {
   verb: ReviewRequestVerb;
   showReRequests: boolean;
+  escapeTeamName: (name: string) => string;
 }
 
 /**
@@ -149,7 +152,12 @@ const formatReviewRequests = (
     PrSummary,
     "reRequestedReviewers" | "requestedReviewers" | "requestedTeams"
   >,
-  { verb, showReRequests, ...loginsOptions }: FormatReviewRequestsOptions,
+  {
+    verb,
+    showReRequests,
+    escapeTeamName,
+    ...loginsOptions
+  }: FormatReviewRequestsOptions,
 ): string | undefined => {
   const reviewers = [
     ...requestedReviewers,
@@ -159,7 +167,7 @@ const formatReviewRequests = (
 
   return `${verb} ${[
     formatLogins(reviewers, loginsOptions),
-    ...requestedTeams.map((team) => `#${team}`),
+    ...requestedTeams.map((team) => `#${escapeTeamName(team)}`),
   ]
     .filter(Boolean)
     .join(", ")}`;
@@ -175,6 +183,7 @@ export const selectPrRowStatus = (
     showReRequests = true,
     reviewRequestVerb = "awaiting",
     wrapCheckName = (name) => name,
+    escapeTeamName = (name) => name,
   }: PrRowDisplayOptions = {},
 ): PrRowStatus => {
   const loginsOptions: FormatLoginsOptions = { currentUserLogin, selfLabel };
@@ -203,6 +212,7 @@ export const selectPrRowStatus = (
         ...loginsOptions,
         verb: reviewRequestVerb,
         showReRequests,
+        escapeTeamName,
       }),
     ]),
   };

@@ -371,6 +371,50 @@ describe("homeHelpers", () => {
     );
   });
 
+  it("createBlocksForDataFromMongoPr escapes a requested team name", () => {
+    const mockPr = createMockPr({
+      reviews: {
+        ...createMockPr({}).reviews,
+        teamReviewRequested: [{ id: 1, name: "<!channel> & co" }],
+      },
+    });
+
+    const texts = JSON.stringify(
+      createBlocksForDataFromMongoPr(mockPr, "bob", []),
+    );
+    expect(texts).toContain("#&lt;!channel&gt; &amp; co");
+    expect(texts).not.toContain("<!channel>");
+  });
+
+  it("createBlocksForDataFromMongoPr keeps every text under slack's limit", () => {
+    const mockPr = createMockPr({
+      checksConclusion: Object.fromEntries(
+        Array.from({ length: 9 }, (_, index) => [
+          `1_${index}`,
+          { name: `${index}${"&".repeat(3000)}`, conclusion: "failure" },
+        ]),
+      ),
+      reviews: {
+        ...createMockPr({}).reviews,
+        teamReviewRequested: Array.from({ length: 100 }, (_, id) => ({
+          id,
+          name: `team-${id}-${"&".repeat(100)}`,
+        })),
+      },
+    } as any);
+
+    const [, context] = createBlocksForDataFromMongoPr(mockPr, "bob", []);
+    if (context?.type !== "context") throw new Error("expected context block");
+    const texts = context.elements.flatMap((element) =>
+      "text" in element ? [element.text] : [],
+    );
+    texts.forEach((text) => {
+      expect(text.length).toBeLessThanOrEqual(3000);
+      expect(text).not.toMatch(/&(?!amp;)/);
+    });
+    expect(texts.join("")).toContain("check");
+  });
+
   it("buildBlocksForDataFromMongo wraps rows in a titled section", () => {
     expect(
       buildBlocksForDataFromMongo({

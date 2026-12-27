@@ -67,7 +67,7 @@ const createContexts = () => {
 
   const slack = {
     ...voidTeamSlack(),
-    mention: (login: string) => `@${login}`,
+    mention: ({ login }: { login: string }) => `@${login}`,
     postMessage: vi.fn((_category: string, user: { id: number }) =>
       Promise.resolve({ ts: `ts-${user.id}`, channel: "dm", user }),
     ),

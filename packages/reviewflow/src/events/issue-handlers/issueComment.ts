@@ -41,7 +41,7 @@ export default function issueComment(
 
       const message = createSlackMessageWithSecondaryBlock(
         `:speech_balloon: ${repoContext.slack.mention(
-          commentUser.login,
+          commentUser,
         )} ${slackUtils.createLink(
           comment.html_url,
           "mentioned you",

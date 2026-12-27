@@ -8,6 +8,7 @@ import type { MessageCategory } from "@reviewflow/modules";
 import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext.ts";
 import type {
+  GithubUser,
   PostSlackMessageResult,
   SlackMessageResult,
 } from "../../context/slack/TeamSlack.ts";
@@ -19,6 +20,10 @@ import { createSlackMessageWithSecondaryBlock } from "../../utils/slack/createSl
 import { slackifyCommentBody } from "../../utils/slackifyCommentBody.ts";
 import { createCommitHandler } from "./utils/createCommitHandler.ts";
 import { fetchCommitComments } from "./utils/fetchCommitComments.ts";
+
+/** GitHub answers `{}` for a commit whose email no account has */
+const isGithubUser = (author: object): author is GithubUser =>
+  "id" in author && "login" in author;
 
 export default function commitCommentCreated(
   app: Probot,
@@ -76,11 +81,13 @@ export default function commitCommentCreated(
         }
       });
 
-      const mention = repoContext.slack.mention(comment.user!.login);
+      const mention = repoContext.slack.mention(comment.user!);
       const commitUrl = slackUtils.createCommitLink(commit, repoContext);
       const author = commit.author || commit.committer;
       const commitAuthorMention =
-        author && repoContext.slack.mention(author.login);
+        author && isGithubUser(author)
+          ? repoContext.slack.mention(author)
+          : "unknown";
 
       const commentLink = slackUtils.createLink(comment.html_url, "commented");
       // const commentLinkPathText =

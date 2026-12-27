@@ -45,17 +45,17 @@ describe("initTeamSlack", () => {
       { log: { error: () => {} } } as any,
       org,
     );
-    expect(slack.mention("removed")).toBe("<@U4102>");
+    expect(slack.mention(removedMember.user)).toBe("<@U4102>");
 
     storedMembers = [keptMember];
     await slack.pruneRemovedMembers();
 
-    expect(slack.mention("removed")).toBe("removed");
-    expect(slack.shouldShowLoginMessage("removed")).toBe(true);
-    expect(slack.mention("kept")).toBe("<@U4101>");
+    expect(slack.mention(removedMember.user)).toBe("removed");
+    expect(slack.shouldShowLoginMessage(removedMember.user)).toBe(true);
+    expect(slack.mention(keptMember.user)).toBe("<@U4101>");
   });
 
-  test("keys a relinked member by its stored login, dropping the login it had", async () => {
+  test("follows a member through a rename, never the account that took their login", async () => {
     const renamedMember = createMember(4103, "old-login");
     const takerMember = createMember(4104, "taker");
     const relinkedMember: OrgMember = {
@@ -83,9 +83,9 @@ describe("initTeamSlack", () => {
     );
     await slack.updateSlackMember(4103);
 
-    expect(slack.mention("new-login")).toBe("<@U4103-relinked>");
-    expect(slack.mention("old-login")).toBe("old-login");
-    expect(slack.mention("taker")).toBe("<@U4104>");
+    expect(slack.mention(relinkedMember.user)).toBe("<@U4103-relinked>");
+    expect(slack.mention({ id: 4199, login: "old-login" })).toBe("old-login");
+    expect(slack.mention(takerMember.user)).toBe("<@U4104>");
   });
 
   test.each(["already_reacted", "message_not_found"])(

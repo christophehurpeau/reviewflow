@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSlackHomeWorker } from "./home.ts";
 
+const storedMember = {
+  slack: { id: "U123" },
+  org: { id: "1", login: "org" },
+  user: { id: "2", login: "user" },
+  teams: [],
+};
+
 describe("createSlackHomeWorker", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -88,6 +95,96 @@ describe("createSlackHomeWorker", () => {
     worker.scheduleUpdateMember(octokitRest, {} as any, member);
   });
 
+  describe("the updates of each org", () => {
+    const createWorker = (findMember: (userId: number) => unknown) => {
+      const mongoStores: any = {
+        accountOptions: { findByKey: () => Promise.resolve(undefined) },
+        prs: { findAll: () => Promise.resolve([]) },
+        orgMembers: {
+          findOne: (criteria: Record<string, number>) =>
+            Promise.resolve(findMember(criteria["user.id"]!)),
+        },
+      };
+      const publish = vi.fn(() => Promise.resolve({}));
+      const worker = createSlackHomeWorker(mongoStores, {
+        error: vi.fn(),
+        info: vi.fn(),
+      } as any);
+      const octokitRest: any = {
+        search: {
+          issuesAndPullRequests: () =>
+            Promise.resolve({ data: { total_count: 0, items: [] } }),
+        },
+      };
+      return {
+        publish,
+        schedule: (member: unknown) => {
+          worker.scheduleUpdateMember(
+            octokitRest,
+            { views: { publish } } as any,
+            member as any,
+          );
+        },
+      };
+    };
+
+    const createMember = (orgId: number, userId: number) => ({
+      slack: { id: `U${userId}` },
+      org: { id: orgId, login: `org-${orgId}` },
+      user: { id: userId, login: `user-${userId}` },
+      teams: [],
+    });
+
+    it("run beside those of another org", async () => {
+      const members = [
+        createMember(1, 10),
+        createMember(1, 11),
+        createMember(2, 20),
+      ];
+      const { publish, schedule } = createWorker((userId) =>
+        members.find(({ user }) => user.id === userId),
+      );
+      members.forEach(schedule);
+
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(publish).toHaveBeenCalledTimes(2);
+      expect(publish).toHaveBeenCalledWith(
+        expect.objectContaining({ user_id: "U20" }),
+      );
+
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(publish).toHaveBeenCalledTimes(3);
+      expect(publish).toHaveBeenLastCalledWith(
+        expect.objectContaining({ user_id: "U11" }),
+      );
+    });
+
+    it("publish nothing to a member removed meanwhile", async () => {
+      const { publish, schedule } = createWorker(() => undefined);
+      schedule(createMember(1, 10));
+
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(publish).not.toHaveBeenCalled();
+    });
+
+    it("publish to the slack user the member is linked to now", async () => {
+      const { publish, schedule } = createWorker(() => ({
+        ...createMember(1, 10),
+        slack: { id: "U-relinked" },
+      }));
+      schedule(createMember(1, 10));
+
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(publish).toHaveBeenCalledWith(
+        expect.objectContaining({ user_id: "U-relinked" }),
+      );
+    });
+  });
+
   it("updateMember publishes a minimal home view when no PRs", async () => {
     const publish = vi.fn().mockResolvedValue({});
     const fakeSlackClient = { views: { publish } } as any;
@@ -99,7 +196,7 @@ describe("createSlackHomeWorker", () => {
       },
       prs: { findAll: vi.fn().mockResolvedValue([]) },
       slackTeams: { findByKey: vi.fn() },
-      orgMembers: { cursor: vi.fn() },
+      orgMembers: { findOne: () => Promise.resolve(storedMember) },
       orgs: { cursor: vi.fn() },
     };
 
@@ -163,7 +260,7 @@ describe("createSlackHomeWorker", () => {
       },
       prs: { findAll: vi.fn().mockResolvedValue([mockPr]) },
       slackTeams: { findByKey: vi.fn() },
-      orgMembers: { cursor: vi.fn() },
+      orgMembers: { findOne: () => Promise.resolve(storedMember) },
       orgs: { cursor: vi.fn() },
     };
 
@@ -286,7 +383,7 @@ describe("createSlackHomeWorker", () => {
           }),
         },
         slackTeams: { findByKey: vi.fn() },
-        orgMembers: { cursor: vi.fn() },
+        orgMembers: { findOne: () => Promise.resolve(storedMember) },
         orgs: { cursor: vi.fn() },
       };
 

@@ -175,14 +175,14 @@ export default function reviewSubmitted(
 
         updateSlackHomeForPr(repoContext, pullRequest, {
           owners: true,
-          otherLogins: [reviewer!.login],
+          otherUsers: [reviewer!],
         });
 
         const emoji = getEmojiFromState(state);
 
-        const mention = repoContext.slack.mention(reviewer!.login);
+        const mention = repoContext.slack.mention(reviewer!);
         const prUrl = slackUtils.createPrLink(pullRequest, repoContext);
-        const ownerMention = repoContext.slack.mention(owner!.login);
+        const ownerMention = repoContext.slack.mention(owner!);
 
         const createMessage = (
           toOwner?: boolean,
@@ -281,7 +281,7 @@ export default function reviewSubmitted(
           }),
         ]);
       } else if (body) {
-        const mention = repoContext.slack.mention(reviewer!.login);
+        const mention = repoContext.slack.mention(reviewer!);
         const prUrl = slackUtils.createPrLink(pullRequest, repoContext);
         const commentLink = slackUtils.createLink(reviewUrl, "commented");
 

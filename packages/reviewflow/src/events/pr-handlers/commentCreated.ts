@@ -180,9 +180,9 @@ export default function prCommentCreated(
           !usersInThread.some((u) => u.login === m),
       );
 
-      const mention = repoContext.slack.mention(comment.user!.login);
+      const mention = repoContext.slack.mention(comment.user!);
       const prUrl = slackUtils.createPrLink(pr, repoContext);
-      const ownerMention = repoContext.slack.mention(prUser.login);
+      const ownerMention = repoContext.slack.mention(prUser);
       const commentLink = slackUtils.createLink(
         comment.html_url,
         (() => {

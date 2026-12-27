@@ -109,9 +109,7 @@ export const createOwnerPart = (
   if (isSender) return "their own PR";
 
   const owner = pullRequest.user;
-  const ownerMention = !owner
-    ? "unknown"
-    : repoContext.slack.mention(owner.login);
+  const ownerMention = !owner ? "unknown" : repoContext.slack.mention(owner);
 
   return `${ownerMention}'s PR${isAssigned ? " you're assigned to" : ""}`;
 };

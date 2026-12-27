@@ -21,10 +21,20 @@ import {
 } from "./homeHelpers.ts";
 import { createLink } from "./utils.ts";
 
+/** github allows 30 searches a minute to an installation, and 9s goes over */
+const updateIntervalMs = 10_000;
+
 interface QueueItem {
   octokitRest: OctokitRestCompat;
   slackClient: WebClient;
   member: OrgMember;
+}
+
+/** the updates of one org: they wait for each other, never for another org's */
+interface OrgQueue {
+  items: QueueItem[];
+  keys: Set<string>;
+  interval: ReturnType<typeof setInterval>;
 }
 
 // helpers are in src/slack/homeHelpers.ts
@@ -36,9 +46,14 @@ export const createSlackHomeWorker = (
   const updateMember = async (
     octokitRest: OctokitRestCompat,
     slackClient: WebClient,
-    member: OrgMember,
+    queuedMember: OrgMember,
   ): Promise<void> => {
-    if (!member.slack?.id) return;
+    // removed, linked to another slack user or moved to other teams meanwhile
+    const member = await mongoStores.orgMembers.findOne({
+      "org.id": queuedMember.org.id,
+      "user.id": queuedMember.user.id,
+    });
+    if (!member?.slack?.id) return;
 
     const accountOptions = await mongoStores.accountOptions.findByKey(
       member.org.id,
@@ -296,40 +311,33 @@ export const createSlackHomeWorker = (
       });
   };
 
-  let workerInterval: ReturnType<typeof setInterval> | undefined;
-  const queueKeys = new Set<string>();
-  const queue: QueueItem[] = [];
+  const orgQueues = new Map<number, OrgQueue>();
 
-  const stop = (): void => {
-    if (workerInterval !== undefined) {
-      clearInterval(workerInterval);
-      workerInterval = undefined;
-    }
-  };
+  const createOrgQueue = (orgId: number): OrgQueue => {
+    let lastKey: string | undefined;
+    const queue: OrgQueue = {
+      items: [],
+      keys: new Set(),
+      interval: setInterval(() => {
+        const item = queue.items.shift();
+        if (!item) {
+          clearInterval(queue.interval);
+          orgQueues.delete(orgId);
+          return;
+        }
 
-  const start = (): void => {
-    if (workerInterval !== undefined) return;
-    let lastMemberId: string | undefined;
-    workerInterval = setInterval(() => {
-      const item = queue.shift();
-      if (!item) {
-        stop();
-        return;
-      }
+        const { octokitRest, slackClient, member } = item;
+        const key = String(member.slack?.id);
+        queue.keys.delete(key);
 
-      const { octokitRest, slackClient, member } = item;
-      const memberId = member.slack?.id;
-
-      const key = `${member.org.id}_${memberId}`;
-      queueKeys.delete(key);
-
-      if (key === lastMemberId) {
-        // delay if retriggered
-        // oxlint-disable-next-line no-use-before-define
-        scheduleUpdateMember(octokitRest, slackClient, member);
-        lastMemberId = undefined;
-      } else {
-        lastMemberId = key;
+        if (key === lastKey) {
+          // delay if retriggered
+          // oxlint-disable-next-line no-use-before-define
+          scheduleUpdateMember(octokitRest, slackClient, member);
+          lastKey = undefined;
+          return;
+        }
+        lastKey = key;
         // an unhandled rejection here would take the whole process down
         updateMember(octokitRest, slackClient, member).catch(
           (error: unknown) => {
@@ -343,8 +351,10 @@ export const createSlackHomeWorker = (
             );
           },
         );
-      }
-    }, 10_000); // 7/min 60s 1min = 1 ttes les 8.5s max (with 9s we have rate limit errors)
+      }, updateIntervalMs),
+    };
+    orgQueues.set(orgId, queue);
+    return queue;
   };
 
   const scheduleUpdateMember = (
@@ -352,20 +362,14 @@ export const createSlackHomeWorker = (
     slackClient: WebClient,
     member: OrgMember,
   ): void => {
-    const memberId = member.slack?.id;
-    if (!memberId) return;
+    const key = member.slack?.id;
+    if (!key) return;
 
-    const key = `${member.org.id}_${memberId}`;
-
-    if (!queueKeys.has(key)) {
-      queueKeys.add(key);
-      queue.push({
-        octokitRest,
-        slackClient,
-        member,
-      });
-      start();
-    }
+    const orgId = member.org.id;
+    const queue = orgQueues.get(orgId) ?? createOrgQueue(orgId);
+    if (queue.keys.has(key)) return;
+    queue.keys.add(key);
+    queue.items.push({ octokitRest, slackClient, member });
   };
 
   const createSlackClient = async (

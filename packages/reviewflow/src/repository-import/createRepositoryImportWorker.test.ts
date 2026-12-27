@@ -134,9 +134,9 @@ describe("createRepositoryImportWorker", () => {
     const repository = { id: 42, name: "reviewflow-test" };
     const pullRequest = {
       number: 3,
-      user: { login: "author" },
+      user: { id: 5, login: "author" },
       assignees: [],
-      requested_reviewers: [{ login: "reviewer" }],
+      requested_reviewers: [{ id: 6, login: "reviewer" }],
     };
 
     await importPullRequest(
@@ -158,7 +158,7 @@ describe("createRepositoryImportWorker", () => {
         sender,
       }),
     });
-    expect(updateHome).toHaveBeenCalledWith("author");
-    expect(updateHome).toHaveBeenCalledWith("reviewer");
+    expect(updateHome).toHaveBeenCalledWith({ id: 5, login: "author" });
+    expect(updateHome).toHaveBeenCalledWith({ id: 6, login: "reviewer" });
   });
 });

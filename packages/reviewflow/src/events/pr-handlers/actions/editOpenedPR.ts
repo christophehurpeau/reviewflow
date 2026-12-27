@@ -469,7 +469,7 @@ export const editOpenedPR = async <EventName extends EventsWithRepository>({
     // belongs to the organization
     pullRequest.head.repo?.full_name === pullRequest.base.repo.full_name &&
     // has not connected its slack account yet
-    repoContext.slack.shouldShowLoginMessage(pullRequest.user!.login)
+    repoContext.slack.shouldShowLoginMessage(pullRequest.user!)
   ) {
     commentBodyInfos.push({
       type: "tip",

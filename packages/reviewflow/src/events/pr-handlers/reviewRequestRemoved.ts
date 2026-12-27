@@ -65,7 +65,7 @@ export default function reviewRequestRemoved(
                   potentialReviewer,
                   {
                     text: `:skull_and_crossbones: ${repoContext.slack.mention(
-                      sender.login,
+                      sender,
                     )} removed the request for your team _${slackUtils.escapeText(requestedTeam.name)}_ review on ${slackUtils.createPrLink(
                       pullRequest,
                       repoContext,
@@ -83,7 +83,7 @@ export default function reviewRequestRemoved(
                 potentialReviewer,
                 {
                   text: `:skull_and_crossbones: ${repoContext.slack.mention(
-                    sender.login,
+                    sender,
                   )} removed the request for  ${
                     requestedTeam
                       ? `your team _${slackUtils.escapeText(requestedTeam.name)}_`

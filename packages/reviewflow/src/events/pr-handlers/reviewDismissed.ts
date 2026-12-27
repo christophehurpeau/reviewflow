@@ -96,7 +96,7 @@ export default function reviewDismissed(
       if (repoContext.slack) {
         updateSlackHomeForPr(repoContext, pullRequest, {
           owners: true,
-          otherLogins: [reviewer.login],
+          otherUsers: [reviewer],
         });
 
         if (sender.login === reviewer.login) {
@@ -109,7 +109,7 @@ export default function reviewDismissed(
               .map((ownerOrAssignee) =>
                 repoContext.slack.postMessage("pr-review", ownerOrAssignee, {
                   text: `:recycle: ${repoContext.slack.mention(
-                    reviewer.login,
+                    reviewer,
                   )} dismissed their own review on ${slackUtils.createPrLink(
                     pullRequest,
                     repoContext,
@@ -120,7 +120,7 @@ export default function reviewDismissed(
         } else {
           await repoContext.slack.postMessage("pr-review", reviewer, {
             text: `:recycle: ${repoContext.slack.mention(
-              sender.login,
+              sender,
             )} dismissed your review on ${slackUtils.createPrLink(
               pullRequest,
               repoContext,

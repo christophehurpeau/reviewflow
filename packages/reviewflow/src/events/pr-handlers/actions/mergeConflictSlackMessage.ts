@@ -2,7 +2,11 @@ import type { PrMergeable } from "@reviewflow/modules";
 import type { AppContext } from "../../../context/AppContext.ts";
 import type { RepoContext } from "../../../context/repoContext.ts";
 import type { CreateOwnerPartOptions } from "../../../slack/utils.ts";
-import { createOwnerPart, createPrLink } from "../../../slack/utils.ts";
+import {
+  createInlineCode,
+  createOwnerPart,
+  createPrLink,
+} from "../../../slack/utils.ts";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData.ts";
 import { getOwnersFromPullRequest } from "../utils/getRolesFromPullRequestAndReviewers.ts";
 import {
@@ -42,7 +46,7 @@ const notifyMergeConflict = async (
       repoContext,
       pullRequest,
       createOwnerPartOptions,
-    )} ${createPrLink(pullRequest, repoContext)} with \`${pullRequest.base.ref}\``;
+    )} ${createPrLink(pullRequest, repoContext)} with ${createInlineCode(pullRequest.base.ref)}`;
 
   const isPrClosed = !!pullRequest.closed_at;
   const { owner, assigneesNotOwner } = getOwnersFromPullRequest(pullRequest);

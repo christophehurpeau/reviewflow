@@ -1,5 +1,6 @@
 import type { AccountEmbedWithoutType } from "@reviewflow/core";
 import type { RepoContext } from "../../../../context/repoContext";
+import type { GithubUser } from "../../../../context/slack/TeamSlack.ts";
 import type { PullRequestWithDecentData } from "../../utils/PullRequestData";
 
 interface UpdateSlackHomeForPrOptions {
@@ -8,7 +9,7 @@ interface UpdateSlackHomeForPrOptions {
   requestedReviewers?: boolean;
   requestedTeams?: boolean;
   teamMembers?: AccountEmbedWithoutType[];
-  otherLogins?: string[];
+  otherUsers?: GithubUser[];
 }
 
 export function updateSlackHomeForPr(
@@ -19,17 +20,21 @@ export function updateSlackHomeForPr(
     requestedReviewers,
     requestedTeams,
     teamMembers,
-    otherLogins,
+    otherUsers = [],
   }: UpdateSlackHomeForPrOptions,
 ): void {
   if (repoContext.slack) {
-    const logins = new Set<string>(otherLogins);
+    const users = new Map<number, GithubUser>();
+    const addUser = (user: GithubUser): void => {
+      users.set(Number(user.id), user);
+    };
+    otherUsers.forEach(addUser);
 
     if (owners) {
-      if (pullRequest.user) logins.add(pullRequest.user.login);
+      if (pullRequest.user) addUser(pullRequest.user);
       pullRequest.assignees?.forEach((assignee) => {
         if (!assignee) return;
-        logins.add(assignee.login);
+        addUser(assignee);
       });
     }
 
@@ -37,18 +42,16 @@ export function updateSlackHomeForPr(
       pullRequest.requested_reviewers.forEach((requestedReviewer) => {
         if (!requestedReviewer) return;
         if (!("login" in requestedReviewer)) return;
-        logins.add(requestedReviewer.login);
+        addUser(requestedReviewer);
       });
     }
 
     if (requestedTeams && pullRequest.requested_teams && teamMembers) {
-      teamMembers.forEach((member) => {
-        logins.add(member.login);
-      });
+      teamMembers.forEach(addUser);
     }
 
-    logins.forEach((login) => {
-      repoContext.slack.updateHome(login);
+    users.forEach((user) => {
+      repoContext.slack.updateHome(user);
     });
   }
 }

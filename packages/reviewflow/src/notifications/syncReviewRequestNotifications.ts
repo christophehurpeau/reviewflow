@@ -215,7 +215,7 @@ const createRequestText = ({
       ? ` (team members requested by name: ${membersRequestedByName.join(", ")})`
       : "";
   const details = [
-    `:eyes: ${repoContext.slack.mention(sender.login)} ${verb} ${whose} review on ${createPrLink(pullRequest, repoContext)}${requestedByName}`,
+    `:eyes: ${repoContext.slack.mention(sender)} ${verb} ${whose} review on ${createPrLink(pullRequest, repoContext)}${requestedByName}`,
     createPrChangesInformationFromPullRequestRest(
       pullRequest as PullRequestFromRestEndpoint,
     ),
@@ -339,7 +339,7 @@ export const syncReviewRequestNotifications = async (
     changes.map(async (change) => {
       await syncSlackMessage({ ...options, teams, reviewers, change });
       if (change.previous?.status !== change.current.status) {
-        repoContext.slack.updateHome(change.current.recipient.login);
+        repoContext.slack.updateHome(change.current.recipient);
       }
     }),
   );

@@ -14,6 +14,7 @@ import type { ProbotEvent } from "../../events/probot-types";
 import type { AppContext } from "../AppContext.ts";
 import type {
   ChannelSlackMessageResult,
+  GithubUser,
   PostSlackMessageResult,
   TeamSlack,
 } from "./TeamSlack.ts";
@@ -39,7 +40,6 @@ async function getSlackAccountFromAccount(
 interface MemberObject {
   member: {
     id: string;
-    userGithubId: number;
     teamId?: string;
     /** the requested-reviews bucket matches on them, so the home needs them */
     teams: OrgTeamEmbed[] | undefined;
@@ -61,17 +61,18 @@ export const initTeamSlack = async (
 
   const orgSlackClient = new WebClient(slackToken);
 
-  const membersMap = new Map<string, MemberObject>();
+  const members = new Map<number, MemberObject>();
+  const findMember = ({ id }: Pick<GithubUser, "id">) =>
+    members.get(Number(id));
   const membersInDb = await mongoStores.orgMembers.findAll({
     "org.id": account._id,
   });
 
   membersInDb.forEach((member) => {
-    if (member.slack?.id && !membersMap.has(member.user.login)) {
-      membersMap.set(member.user.login, {
+    if (member.slack?.id) {
+      members.set(member.user.id, {
         member: {
           id: member.slack.id,
-          userGithubId: member.user.id,
           teamId: member.slack.teamId,
           teams: member.teams,
         },
@@ -121,7 +122,7 @@ export const initTeamSlack = async (
     }
   };
 
-  for (const user of membersMap.values()) {
+  for (const user of members.values()) {
     const slackClient = getSlackClient(user.member.teamId);
     if (slackClient) {
       user.slackClient = slackClient;
@@ -131,12 +132,12 @@ export const initTeamSlack = async (
   }
 
   return {
-    mention: (githubLogin: string): string => {
-      // TODO pass AccountInfo instead
+    mention: (githubUser): string => {
+      const { login: githubLogin } = githubUser;
       if (githubLogin.endsWith("[bot]")) {
         return `:robot_face: ${githubLogin.slice(0, -"[bot]".length)}`;
       }
-      const user = membersMap.get(githubLogin);
+      const user = findMember(githubUser);
       if (!user) return githubLogin;
       return process.env.REVIEWFLOW_DEBUG
         ? `<@${user.member.id}> (${githubLogin})`
@@ -174,7 +175,7 @@ export const initTeamSlack = async (
         return null;
       }
 
-      const user = membersMap.get(toUser.login);
+      const user = findMember(toUser);
       if (!user?.slackClient || !user.im) return null;
 
       try {
@@ -246,7 +247,7 @@ export const initTeamSlack = async (
       context.log.debug({ ts, channel, message }, "slack: update message");
       if (process.env.DRY_RUN && process.env.DRY_RUN !== "false") return null;
 
-      const user = membersMap.get(toUser.login);
+      const user = findMember(toUser);
       if (!user?.slackClient || !user.im) return null;
 
       try {
@@ -277,7 +278,7 @@ export const initTeamSlack = async (
     ): Promise<void> => {
       context.log.debug({ ts, channel }, "slack: delete message");
 
-      const user = membersMap.get(toUser.login);
+      const user = findMember(toUser);
       if (!user?.slackClient || !user.im) return;
 
       await user.slackClient.chat.delete({
@@ -293,7 +294,7 @@ export const initTeamSlack = async (
     ): Promise<void> => {
       context.log.debug({ ts, channel, name }, "slack: add reaction");
 
-      const user = membersMap.get(toUser.login);
+      const user = findMember(toUser);
       if (!user?.slackClient || !user.im) return;
 
       try {
@@ -314,26 +315,23 @@ export const initTeamSlack = async (
         throw error;
       }
     },
-    updateHome: (githubLogin: string): void => {
+    updateHome: (githubUser): void => {
+      const { login: githubLogin } = githubUser;
       context.log.debug({ githubLogin }, "update slack home");
 
-      const user = membersMap.get(githubLogin);
+      const user = findMember(githubUser);
       if (!user?.slackClient || !user.member) return;
 
       slackHome.scheduleUpdateMember(context.octokit.rest, user.slackClient, {
-        user: { id: user.member.userGithubId, login: githubLogin },
+        user: { id: Number(githubUser.id), login: githubLogin },
         org: { id: account._id, login: account.login },
         slack: { id: user.member.id },
         teams: user.member.teams,
       } as any);
     },
 
-    // the login is read from the stored membership, never from the caller: a
-    // session can still carry a login its account renamed and another took
     updateSlackMember: async (userId): Promise<void> => {
-      for (const [githubLogin, user] of membersMap) {
-        if (user.member.userGithubId === userId) membersMap.delete(githubLogin);
-      }
+      members.delete(userId);
 
       const member = await mongoStores.orgMembers.findOne({
         "org.id": account._id,
@@ -345,10 +343,9 @@ export const initTeamSlack = async (
       const slackClient = getSlackClient(member.slack.teamId);
       if (slackClient) {
         const im = await openConversation(slackClient, member.slack.id);
-        membersMap.set(member.user.login, {
+        members.set(userId, {
           member: {
             id: member.slack.id,
-            userGithubId: member.user.id,
             teamId: member.slack.teamId,
             teams: member.teams,
           },
@@ -358,18 +355,14 @@ export const initTeamSlack = async (
       }
     },
     pruneRemovedMembers: async (): Promise<void> => {
-      const members = await mongoStores.orgMembers.findAll({
+      const storedMembers = await mongoStores.orgMembers.findAll({
         "org.id": account._id,
       });
-      const memberIds = new Set(members.map((member) => member.user.id));
-      for (const [githubLogin, user] of membersMap) {
-        if (!memberIds.has(user.member.userGithubId)) {
-          membersMap.delete(githubLogin);
-        }
+      const storedIds = new Set(storedMembers.map(({ user }) => user.id));
+      for (const memberId of members.keys()) {
+        if (!storedIds.has(memberId)) members.delete(memberId);
       }
     },
-    shouldShowLoginMessage: (githubLogin: string) => {
-      return !membersMap.has(githubLogin);
-    },
+    shouldShowLoginMessage: (githubUser) => !findMember(githubUser),
   };
 };

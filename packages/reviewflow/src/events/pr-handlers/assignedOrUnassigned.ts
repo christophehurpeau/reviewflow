@@ -51,7 +51,7 @@ export default function assignedOrUnassignedHandler(
 
       if (repoContext.slack) {
         updateSlackHomeForPr(repoContext, pullRequest, {
-          otherLogins: [newlyAssigned!.login],
+          otherUsers: [newlyAssigned!],
         });
 
         await Promise.all(
@@ -71,13 +71,13 @@ export default function assignedOrUnassignedHandler(
               {
                 text: `${
                   isUnassigned ? ":man-gesturing-no:" : ":man-raising-hand:"
-                } ${repoContext.slack.mention(sender.login)} ${
+                } ${repoContext.slack.mention(sender)} ${
                   isUnassigned ? "unassigned" : "assigned"
                 } ${(() => {
                   if (sender.login === newlyAssigned!.login) return "himself";
                   return newlyAssigned!.id === assigneeOrOwner!.id
                     ? "you"
-                    : repoContext.slack.mention(newlyAssigned!.login);
+                    : repoContext.slack.mention(newlyAssigned!);
                 })()} on ${slackUtils.createPrLink(pullRequest, repoContext)}`,
               },
             );
