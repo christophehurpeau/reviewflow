@@ -4,27 +4,40 @@ allowBuilds:
   mongodb-memory-server: false
   unrs-resolver: true
   utf-8-validate: false
-dedupePeerDependents: true
 minimumReleaseAge: 3600
 minimumReleaseAgeExclude:
   - "@pob/*"
-  - pob
   - pob-dependencies
   - check-package-dependencies
+  - pnpm-dedup
+  - pm-dedup-core
+  - rollup-config-external-dependencies
+  - "@reviewflow/sdk"
+  - "@reviewflow/ui"
+  - nightingale
+  - nightingale-app-console
+  - nightingale-levels
+  - nightingale-logger
+  - nightingale-sentry
+  - nightingale-types
   - alouette
   - alouette-editor
   - alouette-icons
-  - nightingale
-  - nightingale-logger
-  - nightingale-levels
-  - nightingale-types
-  - nightingale-sentry
-  - nightingale-app-console
   - extended-json
-  - liwi-*
+  - liwi-mongo
+  - liwi-resources
+  - liwi-resources-client
+  - liwi-resources-server
+  - liwi-resources-void-client
+  - liwi-resources-websocket-client
+  - liwi-resources-websocket-client-node
+  - liwi-resources-websocket-server
+  - liwi-store
+  - liwi-subscribe-store
   - react-liwi
-  - nativewind@5.0.0-rc.2
-  - react-native-css@4.0.0-rc.1
+  - "@reviewtools/cli"
+  - "@reviewtools/shared"
+  - liwi-*
 nodeLinker: hoisted
 overrides:
   rollup: npm:@rollup/wasm-node@5.2.1
