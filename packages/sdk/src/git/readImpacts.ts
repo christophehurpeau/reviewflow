@@ -30,7 +30,7 @@ import {
 } from "./moduleBindings.ts";
 import type { LineRange, ModuleSummary } from "./moduleBindings.ts";
 import { ensureCommits } from "./pullRequestDiff.ts";
-import { readNumstat } from "./readBranchDiff.ts";
+import { readNumstat, submoduleFlags } from "./readBranchDiff.ts";
 import type { NumstatEntry } from "./readBranchDiff.ts";
 import { catFiles, git } from "./run.ts";
 
@@ -241,6 +241,7 @@ const readTouchedLines = async ({
         "--no-ext-diff",
         "--no-textconv",
         "--no-relative",
+        ...submoduleFlags,
         "--src-prefix=a/",
         "--dst-prefix=b/",
         mergeBase,

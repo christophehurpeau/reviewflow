@@ -12,6 +12,7 @@ import {
   toCheckoutStatus,
 } from "./checkoutSync.ts";
 import { git, gitOrNull } from "./run.ts";
+import { toIsoDate } from "./toIsoDate.ts";
 
 interface ListedWorktree {
   path: string;
@@ -224,7 +225,7 @@ const toBranch = (ref: ListedRef, merged: Set<string>): CheckoutBranch => {
     worktreePath: ref.worktreePath === "" ? null : ref.worktreePath,
     lastCommit: {
       subject: ref.subject,
-      committedAt: new Date(ref.committedAt).toISOString(),
+      committedAt: toIsoDate(ref.committedAt),
     },
   };
 };

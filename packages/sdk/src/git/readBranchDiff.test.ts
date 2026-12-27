@@ -606,3 +606,50 @@ describe("parseNumstat", () => {
     ]);
   });
 });
+
+describe("readBranchDiff of a crafted tree", () => {
+  it("shows a file below a folder named as an omitted one", async () => {
+    commitFile("yarn.lock", "line\n".repeat(20));
+    const diff = await readBranch(
+      () => {
+        repo.git(["rm", "--quiet", "yarn.lock"]);
+        write("yarn.lock/x.ts", "evil\n");
+        write("other.ts", "line\n");
+        repo.git(["add", "-A"]);
+        repo.commit();
+      },
+      { limits: { ...defaultDiffLimits, maxLinesPerFile: 10 } },
+    );
+
+    expect(diff.omitted).toEqual([{ path: "yarn.lock", reason: "tooLarge" }]);
+    expect(patchPaths(diff.patch)).toEqual(["other.ts", "yarn.lock/x.ts"]);
+  });
+
+  it("shows a submodule the repository asks to ignore", async () => {
+    const [first, second] = ["1".repeat(40), "2".repeat(40)];
+    const pointTo = (sha: string): void => {
+      repo.git([
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        `160000,${sha},vendor`,
+      ]);
+    };
+    write(
+      ".gitmodules",
+      '[submodule "vendor"]\n\tpath = vendor\n\turl = ./vendor\n\tignore = all\n',
+    );
+    mkdirSync(join(repo.path, "vendor"));
+    repo.git(["add", ".gitmodules"]);
+    pointTo(first);
+    repo.commit();
+
+    const diff = await readBranch(() => {
+      pointTo(second);
+      repo.commit();
+    });
+
+    expect(diff.paths).toEqual(["vendor"]);
+    expect(diff.patch).toContain(`+Subproject commit ${second}`);
+  });
+});

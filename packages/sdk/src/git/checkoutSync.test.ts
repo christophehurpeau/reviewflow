@@ -190,3 +190,17 @@ describe("pullCheckout and pushCheckout", () => {
     );
   });
 });
+
+describe("a crafted branch", () => {
+  it("pushes a branch named like a forced refspec under its own name", async () => {
+    ({ repo, remote } = createTrackingClone());
+    const main = repo.git(["rev-parse", "main"]).trim();
+    repo.git(["switch", "--quiet", "-c", "+main"]);
+    repo.commit();
+
+    await pushCheckout(repo.path);
+    const refs = repo.git(["ls-remote", "origin"]);
+    expect(refs).toContain(`${main}\trefs/heads/main`);
+    expect(refs).toContain("refs/heads/+main");
+  });
+});

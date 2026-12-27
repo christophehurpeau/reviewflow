@@ -5,6 +5,7 @@ import type {
 } from "../checkout/sync.ts";
 import { pullRefusal, pushRefusal } from "../checkout/sync.ts";
 import { git, gitOrNull } from "./run.ts";
+import { toIsoDate } from "./toIsoDate.ts";
 
 export interface StatusV2 extends Omit<CheckoutStatus, "commit" | "path"> {
   /** null on a branch with no commit yet (`branch.oid (initial)`) */
@@ -81,7 +82,7 @@ export const readHeadCommits = async (
     commits.set(sha, {
       shortSha,
       subject,
-      committedAt: new Date(committedAt).toISOString(),
+      committedAt: toIsoDate(committedAt),
     });
   }
   return commits;
@@ -193,10 +194,12 @@ export const pushCheckout = async (cwd: string): Promise<void> => {
   ]);
   const refusal = pushRefusal(status, hasOrigin);
   if (refusal !== null) throw new Error(refusal);
+  // spelled in full: alone, a branch named `+main` is a forced push of `main`
+  const ref = `refs/heads/${status.branch ?? ""}`;
   await git(
     cwd,
     status.upstream === null && status.branch !== null
-      ? ["push", "--quiet", "--set-upstream", "origin", status.branch]
+      ? ["push", "--quiet", "--set-upstream", "origin", `${ref}:${ref}`]
       : ["push", "--quiet"],
     { network: true },
   );

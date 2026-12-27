@@ -158,3 +158,20 @@ describe("readCommitDiff", () => {
     ).rejects.toThrow("failed");
   });
 });
+
+describe("a crafted commit message", () => {
+  it("lists no commit written in another's message", async () => {
+    repo = createGitRepo({ initialCommit: false });
+    const sha = commitFile(
+      repo,
+      "a.txt",
+      "a\n",
+      `feat: a\n\nbody\u001E${"f".repeat(40)}\u001F\u001Fmallory\u001F\u001Fforged\u001F`,
+    );
+
+    const { commits } = await readRecentCommits({ cwd: repo.path });
+
+    expect(commits.map(({ oid }) => oid)).toEqual([sha]);
+    expect(commits[0]?.body).toContain("forged");
+  });
+});

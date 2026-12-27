@@ -61,6 +61,15 @@ const maxPatchBytes = 64 * 1024 * 1024;
 
 const neutralConfig = ["-c", "core.quotePath=false"];
 
+/**
+ * Git's own default, named so that the repository's `.gitmodules` cannot hide
+ * a submodule moved to another commit.
+ */
+export const submoduleFlags = [
+  "--ignore-submodules=untracked",
+  "--submodule=short",
+];
+
 const diffFlags = [
   "--no-color",
   "--no-ext-diff",
@@ -181,6 +190,21 @@ export const parseRawNumstat = (output: string): FileChangeEntry[] => {
   );
 };
 
+const isAnyBelow = (
+  paths: readonly string[],
+  parents: ReadonlySet<string>,
+): boolean =>
+  paths.some((path) => {
+    for (
+      let slash = path.indexOf("/");
+      slash !== -1;
+      slash = path.indexOf("/", slash + 1)
+    ) {
+      if (parents.has(path.slice(0, slash))) return true;
+    }
+    return false;
+  });
+
 interface Budget {
   files: number;
   lines: number;
@@ -206,10 +230,15 @@ const omissionReason = (
  * One pathspec per path makes the command line grow with the diff: naming
  * the shorter side keeps it under the OS argument limit for a codemod touching
  * tens of thousands of files, since what is shown is capped by `maxFiles`.
+ * A pathspec also names what is below it: a deleted file is not excluded when
+ * a directory of its name holds a file to show.
  */
 const pathspecs = (included: string[], excluded: string[]): string[] => {
   if (excluded.length === 0) return [];
-  if (included.length < excluded.length) {
+  if (
+    included.length < excluded.length ||
+    isAnyBelow(included, new Set(excluded))
+  ) {
     return ["--", ...included.map((path) => `:(literal)${path}`)];
   }
   return ["--", ...excluded.map((path) => `:(exclude,literal)${path}`)];
@@ -234,6 +263,7 @@ export const readNumstat = async (
       ...neutralConfig,
       "diff",
       "--no-relative",
+      ...submoduleFlags,
       "-M",
       ...whitespaceFlags,
       "--numstat",
@@ -252,6 +282,7 @@ const readFileChanges = async (
       ...neutralConfig,
       "diff",
       "--no-relative",
+      ...submoduleFlags,
       "-M",
       ...whitespaceFlags,
       "--raw",
@@ -320,6 +351,7 @@ const readTrackedDiff = async ({
       "diff",
       ...diffFlags,
       "--no-relative",
+      ...submoduleFlags,
       "-M",
       ...whitespaceFlags,
       ...range,

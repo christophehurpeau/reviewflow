@@ -15,12 +15,13 @@ import { packagesOnDisk } from "./packages.ts";
 import type { DiffLimits } from "./readBranchDiff.ts";
 import { readBranchDiff } from "./readBranchDiff.ts";
 import { git, gitOrNull } from "./run.ts";
+import { toIsoDate } from "./toIsoDate.ts";
 
 export const defaultRecentCommits = 30;
 
-const fieldSeparator = "\u001F";
-const recordSeparator = "\u001E";
-const logFormat = ["%H", "%P", "%an", "%cI", "%s", "%b"].join("%x1f");
+/** NUL is the one byte a commit's names and message cannot hold. */
+const logFields = ["%H", "%P", "%an", "%cI", "%s", "%b"];
+const logFormat = logFields.join("%x00");
 
 interface LoggedCommit {
   sha: string;
@@ -31,12 +32,11 @@ interface LoggedCommit {
   body: string;
 }
 
-const parseLog = (output: string): LoggedCommit[] =>
-  output
-    .split(recordSeparator)
-    .map((record) => record.replace(/^\n/, ""))
-    .filter((record) => record !== "")
-    .map((record) => {
+const parseLog = (output: string): LoggedCommit[] => {
+  const fields = output.split("\0");
+  return Array.from(
+    { length: Math.floor(fields.length / logFields.length) },
+    (_, index) => {
       const [
         sha = "",
         parents = "",
@@ -44,16 +44,18 @@ const parseLog = (output: string): LoggedCommit[] =>
         committedAt = "",
         headline = "",
         body = "",
-      ] = record.split(fieldSeparator);
+      ] = fields.slice(index * logFields.length);
       return {
         sha,
         parents: parents === "" ? [] : parents.split(" "),
         author,
-        committedAt,
+        committedAt: toIsoDate(committedAt),
         headline,
         body: body.trim(),
       };
-    });
+    },
+  );
+};
 
 interface BranchStart {
   base: BranchDiffBase;
@@ -151,7 +153,8 @@ export const readRecentCommits = async ({
       "log",
       "--no-color",
       `--max-count=${String(limit)}`,
-      `--format=${logFormat}%x1e`,
+      "-z",
+      `--format=${logFormat}`,
       head.ref,
     ]),
   ]);
