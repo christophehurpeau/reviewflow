@@ -144,6 +144,18 @@ export const createPullRequestHandler = <
   });
 };
 
+/** a check lists the pull requests of its commit, those of a fork included */
+const isPullRequestOfRepository = (
+  pullRequest: PullRequestDataMinimumData,
+  repository: { id: number },
+): boolean => {
+  const base: { repo?: { id?: number } } | undefined =
+    "base" in pullRequest
+      ? (pullRequest.base as { repo?: { id?: number } })
+      : undefined;
+  return base?.repo?.id === undefined || base.repo.id === repository.id;
+};
+
 export const createPullRequestsHandler = <
   EventName extends EventsWithPullRequests,
   U extends PullRequestDataMinimumData,
@@ -169,7 +181,10 @@ export const createPullRequestsHandler = <
         appContext,
         context,
       );
-      const prs = await getPrs(context.payload, repoContext, context);
+      const foundPrs = await getPrs(context.payload, repoContext, context);
+      const prs = foundPrs.filter((pr) =>
+        isPullRequestOfRepository(pr, context.payload.repository),
+      );
       if (prs.length === 0) return;
 
       await Promise.all(
