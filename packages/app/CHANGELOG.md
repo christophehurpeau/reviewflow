@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.3.0](https://github.com/christophehurpeau/reviewflow/compare/v8.2.0...v8.3.0) (2026-12-27)
+
+### Features
+
+* **deps:** update nightingale to v18.3.0 ([#1375](https://github.com/christophehurpeau/reviewflow/issues/1375))
+
+### Bug Fixes
+
+* merge and approve only what the screen showed
+
+Version bump for dependency: @reviewflow/sdk
+
+
 ## [7.19.0](https://github.com/christophehurpeau/reviewflow/compare/v7.18.0...v7.19.0) (2026-12-25)
 
 Version bump for dependency: @reviewflow/sdk

@@ -3,6 +3,30 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.3.0](https://github.com/christophehurpeau/reviewflow/compare/v8.2.0...v8.3.0) (2026-12-27)
+
+### Features
+
+* **deps:** update liwi to v16 and nightingale to v19
+* **webapp:** filter the notifications by account and type
+* **webapp:** walk the list a pull request was opened from
+
+### Bug Fixes
+
+* enable auto-merge from the list only on the head it shows
+* keep the drafts of a pull request to the account that wrote them
+* limit the lists of the account options
+* refuse to save options changed since the form was opened
+* **reviewflow:** bind approbations to the code they were given for
+* **reviewflow:** count a request for changes from someone with write access only
+* **webapp:** open only web links from a pull request row
+* **webapp:** show the stats filters as active whenever they filter
+
+Version bump for dependency: @reviewflow/modules
+Version bump for dependency: @reviewflow/sdk
+Version bump for dependency: @reviewflow/ui
+
+
 ## [8.2.0](https://github.com/christophehurpeau/reviewflow/compare/v8.1.0...v8.2.0) (2026-12-26)
 
 ### Features

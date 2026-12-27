@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.3.0](https://github.com/christophehurpeau/reviewflow/compare/v8.2.0...v8.3.0) (2026-12-27)
+
+### Features
+
+* **deps:** update dependency oxc-parser to v0.164.0 ([#1374](https://github.com/christophehurpeau/reviewflow/issues/1374))
+
+### Bug Fixes
+
+* bound what a comment costs to read and commit only a suggestion it shows
+* **deps:** update dependency @tanstack/markdown to v1.2.4 ([#1383](https://github.com/christophehurpeau/reviewflow/issues/1383))
+* merge and approve only what the screen showed
+* **sdk:** analyze the sources of a pull request in a bounded process of its own
+* **sdk:** read crafted paths, commits and branch names for what they are
+* show every file and line of a crafted patch
+
 ## [7.19.0](https://github.com/christophehurpeau/reviewflow/compare/v7.18.0...v7.19.0) (2026-12-25)
 
 ### Features

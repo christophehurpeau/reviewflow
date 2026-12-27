@@ -3,6 +3,36 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.3.0](https://github.com/christophehurpeau/reviewflow/compare/v8.2.0...v8.3.0) (2026-12-27)
+
+### Features
+
+* **deps:** update liwi to v16 and nightingale to v19
+* **deps:** update nightingale to v18.3.0 ([#1375](https://github.com/christophehurpeau/reviewflow/issues/1375))
+* **webapp:** filter the notifications by account and type
+
+### Bug Fixes
+
+* enable auto-merge from the list only on the head it shows
+* merge and approve only what the screen showed
+* refuse to save options changed since the form was opened
+* **reviewflow:** refuse the store relay upgrade without the internal api secret
+* **webapp-server:** bind sign ins to who started them and end sockets with their session
+* **webapp-server:** end a subscription whose memberships cannot be read again
+* **webapp-server:** keep a stream's place until its connection closes
+* **webapp-server:** limit websocket message size and open connections
+* **webapp-server:** limit what one user can ask of the server and of github
+* **webapp-server:** show a secret team to its members and the owners only
+
+### Performance Improvements
+
+* load only the listed pull requests waiting for a review
+
+Version bump for dependency: @reviewflow/core
+Version bump for dependency: @reviewflow/modules
+Version bump for dependency: @reviewflow/sdk
+
+
 ## [8.2.0](https://github.com/christophehurpeau/reviewflow/compare/v8.1.0...v8.2.0) (2026-12-26)
 
 ### Features

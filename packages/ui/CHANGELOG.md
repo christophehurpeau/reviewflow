@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.3.0](https://github.com/christophehurpeau/reviewflow/compare/v8.2.0...v8.3.0) (2026-12-27)
+
+### Features
+
+* **deps:** update dependency @pierre/trees to v1.5.0 ([#1379](https://github.com/christophehurpeau/reviewflow/issues/1379))
+* **webapp:** walk the list a pull request was opened from
+
+### Bug Fixes
+
+* bound what a comment costs to read and commit only a suggestion it shows
+* **deps:** update dependency @tanstack/markdown to v1.2.4 ([#1383](https://github.com/christophehurpeau/reviewflow/issues/1383))
+* keep the drafts of a pull request to the account that wrote them
+* merge and approve only what the screen showed
+* show every file and line of a crafted patch
+* **ui:** bound how deep a comment nests across its blocks
+* **ui:** spell out the characters that hide or reorder code
+
+Version bump for dependency: @reviewflow/sdk
+
+
 ## [8.2.0](https://github.com/christophehurpeau/reviewflow/compare/v8.1.0...v8.2.0) (2026-12-26)
 
 ### Features

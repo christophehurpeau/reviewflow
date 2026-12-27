@@ -3,6 +3,50 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.3.0](https://github.com/christophehurpeau/reviewflow/compare/v8.2.0...v8.3.0) (2026-12-27)
+
+### Features
+
+* **deps:** update liwi to v16 and nightingale to v19
+* **deps:** update nightingale to v18.3.0 ([#1375](https://github.com/christophehurpeau/reviewflow/issues/1375))
+* **reviewflow:** add a script filling the privacy of the stored teams
+
+### Bug Fixes
+
+* fail a check concluded neither success, neutral nor skipped
+* limit the lists of the account options
+* look labels up by name instead of scanning them for each entry
+* refuse to save options changed since the form was opened
+* **reviewflow:** apply pushed options only when an owner made the change
+* **reviewflow:** ask automerge on opening only for a bot with write access
+* **reviewflow:** bind approbations to the code they were given for
+* **reviewflow:** bound the commit messages given to the parser
+* **reviewflow:** count a request for changes from someone with write access only
+* **reviewflow:** cut every markdown body converted for Slack
+* **reviewflow:** decide merges on the state of the handled head and base
+* **reviewflow:** escape the team name of a removed review request
+* **reviewflow:** give up on allowed file globs too long to match
+* **reviewflow:** handle the refusals of requests nobody awaited
+* **reviewflow:** ignore a check of another head than the pull request's
+* **reviewflow:** leave the pull requests of a fork out of check events
+* **reviewflow:** match slack members by github id and escape names
+* **reviewflow:** read commit notes without backtracking
+* **reviewflow:** read every page of checks and statuses
+* **reviewflow:** read the mentions of a comment in linear time
+* **reviewflow:** refuse a webhook larger than the 25 MB of GitHub
+* **reviewflow:** refuse the store relay upgrade without the internal api secret
+* **reviewflow:** sync an account only with its own installation
+* **reviewflow:** wait for every step before merging a pull request leaving draft
+* **reviewflow:** write commit notes as code in the comment
+
+### Performance Improvements
+
+* **reviewflow:** read once an account named by several options
+
+Version bump for dependency: @reviewflow/core
+Version bump for dependency: @reviewflow/modules
+
+
 ## [8.2.0](https://github.com/christophehurpeau/reviewflow/compare/v8.1.0...v8.2.0) (2026-12-26)
 
 ### Features
