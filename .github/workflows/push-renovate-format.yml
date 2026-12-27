@@ -8,19 +8,17 @@ on:
       - "renovate/prettier-**"
       - "renovate/major-prettier"
 
-# the commit is pushed with PUSH_DEPLOY_KEY, so that it triggers the CI: the GITHUB_TOKEN only reads
+# the commit is pushed with PUSH_DEPLOY_KEY: the GITHUB_TOKEN only reads
 permissions:
   contents: read
 
 jobs:
-  update:
+  run-format:
     runs-on: ubuntu-latest
-    outputs:
-      modified: ${{ steps.changes.outputs.modified }}
     steps:
       - uses: actions/checkout@v7
         with:
-          persist-credentials: false
+          ssh-key: ${{ secrets.PUSH_DEPLOY_KEY }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v6
@@ -35,42 +33,14 @@ jobs:
       - name: Run format
         run: pnpm run format
 
-      - name: Collect the changes
-        id: changes
+      - name: Check for added or modified files
+        id: git-check-modified
+        run: if [[ -z $(git status -s) ]]; then echo "modified=false" >> $GITHUB_OUTPUT ; else echo "modified=true" >> $GITHUB_OUTPUT ; fi
+
+      - name: Commit report
+        if: steps.git-check-modified.outputs.modified == 'true'
         run: |
-          git add --all
-          if git diff --cached --quiet; then
-            echo "modified=false" >> "$GITHUB_OUTPUT"
-          else
-            git diff --cached --binary > "$RUNNER_TEMP/changes.patch"
-            echo "modified=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - uses: actions/upload-artifact@v7
-        if: steps.changes.outputs.modified == 'true'
-        with:
-          name: changes
-          path: ${{ runner.temp }}/changes.patch
-          retention-days: 1
-
-  # no code of the repository nor of its dependencies runs beside the key
-  push:
-    needs: update
-    if: needs.update.outputs.modified == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ssh-key: ${{ secrets.PUSH_DEPLOY_KEY }}
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: changes
-          path: ${{ runner.temp }}
-
-      - name: Commit and push
-        run: |
-          git apply --index "$RUNNER_TEMP/changes.patch"
+          git add .
           git -c user.name="Christophe Hurpeau" \
             -c user.email="christophehurpeau@users.noreply.github.com" \
             commit -m "style: format" --author="github-actions[bot] <actions@github.com>"

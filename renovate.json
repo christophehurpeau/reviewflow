@@ -3,8 +3,7 @@
   "extends": [
     "config:js-app",
     "github>christophehurpeau/renovate-presets",
-    "github>christophehurpeau/renovate-presets:expo",
-    "customManagers:githubActionsVersions"
+    "github>christophehurpeau/renovate-presets:expo"
   ],
   "packageRules": [
     {
