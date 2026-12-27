@@ -15,6 +15,12 @@ import type { ResourcesContext } from "./ResourcesContext.ts";
 import apiRouter from "./api/apiRouter.ts";
 import appRouter from "./appRouter.ts";
 import { getBotInternalUrl } from "./botApi.ts";
+import {
+  MAX_MESSAGE_BYTES,
+  getConnectionLimits,
+  getUpgradeIp,
+  limitConnections,
+} from "./resources/connectionLimits.ts";
 import { closeEndedSessionSockets } from "./resources/endedSessionSockets.ts";
 import { getAuthenticatedUser } from "./resources/getAuthenticatedUser.ts";
 import { createResourcesServerService } from "./resources/index.ts";
@@ -99,16 +105,22 @@ const wsServer = createWsServer(
   server,
   "/ws",
   createResourcesServerService(resourcesContext, subscriptionSlots),
-  async (request) => {
-    const user = await getAuthenticatedUser(mongoStores, request);
-    // when the user opens the app, so a revoked slack sign-in asks to sign in again
-    if (user) {
-      checkSlackUserTokens(user.id).catch((error: unknown) => {
-        logger.error("Could not check the slack user tokens", { error });
-      });
-    }
-    return user;
-  },
+  limitConnections({
+    authenticate: async (request) => {
+      const user = await getAuthenticatedUser(mongoStores, request);
+      // when the user opens the app, so a revoked slack sign-in asks to sign in again
+      if (user) {
+        checkSlackUserTokens(user.id).catch((error: unknown) => {
+          logger.error("Could not check the slack user tokens", { error });
+        });
+      }
+      return user;
+    },
+    getIp: (request) => getUpgradeIp(expressApp, request),
+    limits: getConnectionLimits(),
+  }),
+  // the landing page asks who is signed in: anonymous connections are accepted
+  { maxPayload: MAX_MESSAGE_BYTES },
 );
 
 const endedSessionSockets = closeEndedSessionSockets(wsServer.wss, mongoStores);
