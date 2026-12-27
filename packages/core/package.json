@@ -52,7 +52,7 @@
     "mingo": "7.2.8",
     "nightingale": "19.0.0",
     "nightingale-logger": "19.0.0",
-    "nightingale-sentry": "18.3.0"
+    "nightingale-sentry": "19.0.0"
   },
   "devDependencies": {
     "@octokit/rest": "22.0.1",
