@@ -9,6 +9,7 @@ import type { OAuthNonceCookie } from "../auth/oauthNonce.ts";
 import { consumeOAuthNonce, createOAuthNonce } from "../auth/oauthNonce.ts";
 import { slackOAuth2, slackOAuth2Version2 } from "../auth/slack.ts";
 import { callBotApiBestEffort } from "../botApi.ts";
+import { isOrgOwner } from "../resources/requireAuth.ts";
 import { webappUrl } from "../webappUrl.ts";
 import { getUser } from "./auth.ts";
 
@@ -101,7 +102,11 @@ export default function slackConnect(
         state: JSON.stringify({
           orgId,
           orgLogin,
-          nonce: createOAuthNonce(res, slackOAuthNonceCookie),
+          nonce: createOAuthNonce(
+            res,
+            slackOAuthNonceCookie,
+            user.authInfo.sessionId,
+          ),
         }),
         team: org.slackTeamId,
       } as any);
@@ -140,7 +145,11 @@ export default function slackConnect(
           orgId,
           orgLogin,
           isInstall: true,
-          nonce: createOAuthNonce(res, slackOAuthNonceCookie),
+          nonce: createOAuthNonce(
+            res,
+            slackOAuthNonceCookie,
+            user.authInfo.sessionId,
+          ),
         }),
       });
 
@@ -169,6 +178,7 @@ export default function slackConnect(
         res,
         slackOAuthNonceCookie,
         nonce,
+        user.authInfo.sessionId,
       );
 
       if (req.query.error) {
@@ -223,8 +233,18 @@ export default function slackConnect(
           return;
         }
 
+        const slackTeamId = (accessToken.token.team as any).id as string;
+        if (
+          org.slackTeamId &&
+          org.slackTeamId !== slackTeamId &&
+          !(await isOrgOwner(orgId, user.authInfo))
+        ) {
+          res.redirect(orgErrorUrl(orgLogin, "slack-owner-required"));
+          return;
+        }
+
         const slackTeam: SetRequired<MongoInsertType<SlackTeam>, "_id"> = {
-          _id: (accessToken.token.team as any).id as string,
+          _id: slackTeamId,
           teamName: (accessToken.token.team as any).name as string,
           appId: accessToken.token.app_id as string,
           installerUserId: (accessToken.token.authed_user as any).id as string,
@@ -235,8 +255,9 @@ export default function slackConnect(
             : [],
         };
 
+        // a team installed again gets a new token
+        await mongoStores.slackTeams.upsertOne(slackTeam);
         await Promise.all([
-          mongoStores.slackTeams.insertOne(slackTeam),
           mongoStores.slackTeamInstallations.insertOne({
             ...slackTeam,
             teamId: slackTeam._id,

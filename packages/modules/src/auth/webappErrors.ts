@@ -13,6 +13,8 @@ export const webappErrorMessages = {
   "slack-no-token": "Could not get slack access token.",
   "slack-no-team-id": "Invalid token: no team id.",
   "slack-team-mismatch": "Invalid slack team.",
+  "slack-owner-required":
+    "Only an owner of the organization can replace its slack workspace.",
   "not-org-member": "You are not a member of this organization.",
   "org-not-installed": "Organization is not installed.",
   "org-not-linked-to-slack":

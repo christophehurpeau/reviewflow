@@ -20,6 +20,7 @@ import {
   buildVscodeAuthState,
   buildVscodeErrorRedirect,
   createVscodeRedirect,
+  isCodeChallenge,
   parseVscodeAuthState,
   renderEditorHandoffPage,
 } from "./vscode-auth.ts";
@@ -154,6 +155,12 @@ export default function auth(router: Router, mongoStores: MongoStores): void {
       // asked by an operation that needs a recent sign in: the session there is
       // not enough, github has to prove the account again
       const isReauthentication = req.query.reauth === "1";
+      const codeChallenge = req.query.code_challenge;
+
+      if (codeChallenge !== undefined && !isCodeChallenge(codeChallenge)) {
+        res.status(400).send("Invalid code_challenge");
+        return;
+      }
 
       if (
         !vscodeState &&
@@ -177,6 +184,7 @@ export default function auth(router: Router, mongoStores: MongoStores): void {
                   typeof req.query.scheme === "string"
                     ? req.query.scheme
                     : "vscode",
+                  codeChallenge,
                 )
               : undefined,
             returnTo,
@@ -186,6 +194,16 @@ export default function auth(router: Router, mongoStores: MongoStores): void {
     } catch (error) {
       next(error);
     }
+  });
+
+  // `SameSite=Lax` sends the cookie on a link followed from another site, which
+  // must not end the session
+  router.get("/logout", (req, res, next) => {
+    if (req.headers["sec-fetch-site"] === "cross-site") {
+      res.redirect(webappUrl("/"));
+      return;
+    }
+    next();
   });
 
   // clearing the cookie alone would leave any copy of it valid until it expires

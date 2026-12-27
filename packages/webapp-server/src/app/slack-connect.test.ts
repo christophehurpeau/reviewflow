@@ -3,7 +3,9 @@ import type { MongoStores, Org, OrgMember } from "@reviewflow/core";
 import cookieParser from "cookie-parser";
 import express from "express";
 import { authCookieName, signAuthCookie } from "../auth/authCookie.ts";
+import { toNonceCookieValue } from "../auth/oauthNonce.ts";
 import { slackOAuth2Version2 } from "../auth/slack.ts";
+import { callBotApiBestEffort, callBotApiForJson } from "../botApi.ts";
 import { callApp } from "../tests/callRouter.ts";
 import { createFakeAuthSessions } from "../tests/fakeAuthSessions.ts";
 import slackConnect, { slackOAuthNonceCookie } from "./slack-connect.ts";
@@ -11,6 +13,7 @@ import slackConnect, { slackOAuthNonceCookie } from "./slack-connect.ts";
 vi.mock("../botApi.ts", () => ({
   callBotApi: vi.fn(() => Promise.resolve()),
   callBotApiBestEffort: vi.fn(() => Promise.resolve()),
+  callBotApiForJson: vi.fn(),
 }));
 
 const userAgent = "vitest";
@@ -18,6 +21,7 @@ const userId = 42;
 const orgId = 7;
 
 const partialUpdateOne = vi.fn(() => Promise.resolve());
+const upsertSlackTeam = vi.fn(() => Promise.resolve());
 const fakeAuthSessions = createFakeAuthSessions();
 
 const createApp = ({
@@ -39,6 +43,8 @@ const createApp = ({
         }),
       partialUpdateOne,
     },
+    slackTeams: { upsertOne: upsertSlackTeam },
+    slackTeamInstallations: { insertOne: () => Promise.resolve() },
     orgMembers: {
       findOne: () => Promise.resolve(orgMember),
       partialUpdateMany: vi.fn(() => Promise.resolve()),
@@ -69,8 +75,11 @@ const authenticatedHeaders = async (
   };
 };
 
-const nonceCookie = (nonce: string): string =>
-  `${slackOAuthNonceCookie.name}=${nonce}`;
+/** as stored for the session `authenticatedHeaders` creates next */
+const nonceCookie = (nonce: string): string => {
+  const sessionId = `session-${fakeAuthSessions.sessions.size + 1}`;
+  return `${slackOAuthNonceCookie.name}=${toNonceCookieValue(nonce, sessionId)}`;
+};
 
 const installCallbackUrl = (nonce?: string): string =>
   `/app/slack-connect-response?code=attacker-code&state=${encodeURIComponent(
@@ -194,7 +203,9 @@ describe("state binding", () => {
     const state = JSON.parse(
       new URL(response.location!).searchParams.get("state")!,
     ) as { nonce: string };
-    const [cookie] = setCookies(response.headers);
+    const cookie = setCookies(response.headers).find((setCookie) =>
+      setCookie.startsWith(`${slackOAuthNonceCookie.name}=`),
+    );
     expect(state.nonce).toMatch(/^[\w-]{43}$/);
     expect(cookie).toContain(`${slackOAuthNonceCookie.name}=${state.nonce}`);
     expect(cookie).toContain("HttpOnly");
@@ -227,6 +238,23 @@ describe("state binding", () => {
       method: "GET",
       url: installCallbackUrl("attacker-nonce"),
       headers: await authenticatedHeaders(nonceCookie("victim-nonce")),
+    });
+
+    expect(response.location).toBe(
+      `http://localhost:8081/?error=${notStartedHere}`,
+    );
+    expect(getToken).not.toHaveBeenCalled();
+  });
+
+  it("refuses a flow started by another user of the browser", async () => {
+    const app = createApp({ orgMember: { _id: `${orgId}_${userId}` } });
+    const getToken = vi.spyOn(slackOAuth2Version2, "getToken");
+    const cookieOfAnotherSession = `${slackOAuthNonceCookie.name}=${toNonceCookieValue("nonce-1", "session-of-another-user")}`;
+
+    const response = await callApp(app, {
+      method: "GET",
+      url: installCallbackUrl("nonce-1"),
+      headers: await authenticatedHeaders(cookieOfAnotherSession),
     });
 
     expect(response.location).toBe(
@@ -272,5 +300,51 @@ describe("state binding", () => {
           cookie.includes("Path=/app/slack-connect-response"),
       ),
     ).toBe(true);
+  });
+});
+
+describe("installing slack on an org linked to a workspace", () => {
+  const install = async (teamId: string) => {
+    vi.spyOn(slackOAuth2Version2, "getToken").mockResolvedValue({
+      token: {
+        ok: true,
+        team: { id: teamId, name: "team" },
+        authed_user: { id: "U1" },
+        access_token: "xoxb-new",
+      },
+    } as any);
+    return callApp(createApp({ orgMember: { _id: `${orgId}_${userId}` } }), {
+      method: "GET",
+      url: installCallbackUrl("nonce-1"),
+      headers: await authenticatedHeaders(nonceCookie("nonce-1")),
+    });
+  };
+
+  it("stores the new token of the same workspace, whoever installs it", async () => {
+    await install("T1");
+
+    expect(callBotApiForJson).not.toHaveBeenCalled();
+    expect(upsertSlackTeam).toHaveBeenCalledWith(
+      expect.objectContaining({ _id: "T1", botAccessToken: "xoxb-new" }),
+    );
+    expect(callBotApiBestEffort).toHaveBeenCalledWith("/slack/org-installed", {
+      orgId,
+      orgLogin: "reviewflow",
+    });
+  });
+
+  it.each([
+    ["refuses a member", "member", 0],
+    ["lets an owner", "admin", 1],
+  ])("%s replace the workspace", async (_, role, updates) => {
+    vi.mocked(callBotApiForJson).mockResolvedValue({ role });
+
+    const response = await install("T2");
+
+    expect(partialUpdateOne).toHaveBeenCalledTimes(updates);
+    expect(upsertSlackTeam).toHaveBeenCalledTimes(updates);
+    expect(response.location?.includes("error=slack-owner-required")).toBe(
+      updates === 0,
+    );
   });
 });

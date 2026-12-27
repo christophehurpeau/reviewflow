@@ -186,6 +186,15 @@ describe("endAuthSession", () => {
     ).resolves.toMatchObject({ id: 42 });
   });
 
+  it("does not call github again for a session already ended", async () => {
+    const token = await signAuthCookie(mongoStores, authInfo, "vitest");
+
+    await endAuthSession(mongoStores, token, "vitest");
+    await endAuthSession(mongoStores, token, "vitest");
+
+    expect(revokeGithubToken).toHaveBeenCalledOnce();
+  });
+
   it("does nothing for a token it cannot verify", async () => {
     await endAuthSession(mongoStores, "not-a-jwt", "vitest");
 

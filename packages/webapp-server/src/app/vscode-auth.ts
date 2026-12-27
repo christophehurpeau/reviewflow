@@ -1,5 +1,6 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { MongoStores } from "@reviewflow/core";
+import { json } from "express";
 import type { Request, Response, Router } from "express";
 import { readBearerToken } from "../api/authenticatePersonalToken.ts";
 import type { AuthInfo } from "../auth/authCookie.ts";
@@ -43,6 +44,7 @@ const codeTtlMs = 60_000;
 
 interface PendingToken {
   token: string;
+  codeChallenge: string | undefined;
   expiresAt: number;
 }
 
@@ -66,14 +68,25 @@ export interface VscodeAuthState {
   client: "vscode";
   state: string;
   scheme: string;
+  /**
+   * PKCE (S256): only the editor that started the sign in can redeem the code,
+   * whichever application receives its url.
+   */
+  codeChallenge?: string;
 }
+
+/** a sha256 in base64url */
+export const isCodeChallenge = (value: unknown): value is string =>
+  typeof value === "string" && /^[\w-]{43}$/.test(value);
 
 export const isVscodeAuthState = (state: unknown): state is VscodeAuthState =>
   typeof state === "object" &&
   state !== null &&
   (state as VscodeAuthState).client === "vscode" &&
   typeof (state as VscodeAuthState).state === "string" &&
-  isAllowedScheme((state as VscodeAuthState).scheme);
+  isAllowedScheme((state as VscodeAuthState).scheme) &&
+  ((state as VscodeAuthState).codeChallenge === undefined ||
+    isCodeChallenge((state as VscodeAuthState).codeChallenge));
 
 /**
  * The editor's own nonce, handed back untouched so it can tell the response
@@ -92,11 +105,16 @@ export const parseVscodeAuthState = (
   }
 };
 
-export const buildVscodeAuthState = (state: string, scheme: string): string =>
+export const buildVscodeAuthState = (
+  state: string,
+  scheme: string,
+  codeChallenge?: string,
+): string =>
   JSON.stringify({
     client: "vscode",
     state,
     scheme: isAllowedScheme(scheme) ? scheme : "vscode",
+    codeChallenge,
   } satisfies VscodeAuthState);
 
 const buildEditorUrl = (
@@ -121,7 +139,11 @@ export const createVscodeRedirect = async (
 
   const token = await signAuthToken(mongoStores, authInfo, vscodeUserAgent);
   const code = randomUUID();
-  pendingTokens.set(code, { token, expiresAt: now + codeTtlMs });
+  pendingTokens.set(code, {
+    token,
+    codeChallenge: authState.codeChallenge,
+    expiresAt: now + codeTtlMs,
+  });
 
   return buildEditorUrl(authState, { code });
 };
@@ -185,8 +207,20 @@ export const renderEditorHandoffPage = (editorUrl: string): string => {
 </html>`;
 };
 
+const isVerified = (
+  codeChallenge: string | undefined,
+  codeVerifier: unknown,
+): boolean =>
+  codeChallenge === undefined ||
+  (typeof codeVerifier === "string" &&
+    createHash("sha256").update(codeVerifier).digest("base64url") ===
+      codeChallenge);
+
 /** single use: a code that reached anyone else is worthless once the editor has it */
-export const redeemCode = (code: unknown): string | undefined => {
+export const redeemCode = (
+  code: unknown,
+  codeVerifier?: unknown,
+): string | undefined => {
   if (typeof code !== "string") return undefined;
 
   const now = Date.now();
@@ -195,21 +229,28 @@ export const redeemCode = (code: unknown): string | undefined => {
   const pending = pendingTokens.get(code);
   if (!pending) return undefined;
   pendingTokens.delete(code);
-  return pending.token;
+  return isVerified(pending.codeChallenge, codeVerifier)
+    ? pending.token
+    : undefined;
 };
 
 export default function vscodeAuth(
   router: Router,
   mongoStores: MongoStores,
 ): void {
-  router.post("/vscode/token", (req: Request, res: Response): void => {
-    const token = redeemCode(req.query.code);
-    if (!token) {
-      res.status(400).json({ error: "Unknown or expired code" });
-      return;
-    }
-    res.json({ token });
-  });
+  router.post(
+    "/vscode/token",
+    json({ limit: "10kb" }),
+    (req: Request, res: Response): void => {
+      const body = req.body as { code_verifier?: unknown } | undefined;
+      const token = redeemCode(req.query.code, body?.code_verifier);
+      if (!token) {
+        res.status(400).json({ error: "Unknown or expired code" });
+        return;
+      }
+      res.json({ token });
+    },
+  );
 
   // the editor forgetting its token is not enough: a copy of it would stay valid
   router.post("/vscode/logout", async (req, res, next) => {

@@ -116,6 +116,24 @@ describe("login", () => {
   });
 });
 
+describe("login of an editor with a code challenge", () => {
+  const loginWith = (codeChallenge: string) =>
+    callApp(createApp(), {
+      method: "GET",
+      url: `/app/login?client=vscode&state=editor-nonce&code_challenge=${codeChallenge}`,
+      headers: headers(),
+    });
+
+  it("carries it in the editor's state", async () => {
+    const response = await loginWith("c".repeat(43));
+
+    const { editor } = stateOf(response.location);
+    expect(JSON.parse(editor as string)).toMatchObject({
+      codeChallenge: "c".repeat(43),
+    });
+  });
+});
+
 describe("login with a session", () => {
   const signedInHeaders = async (): Promise<Record<string, string>> => ({
     ...headers(),
@@ -307,6 +325,30 @@ describe("logout", () => {
       verifyAuthCookie(mongoStores, token, userAgent),
     ).resolves.toBeUndefined();
     expect(revokeGithubToken).toHaveBeenCalledWith("gh-token");
+  });
+
+  it("keeps the session when the link comes from another site", async () => {
+    const token = await signAuthCookie(
+      mongoStores,
+      { id: 42, login: "someone", accessToken: "gh-token", time: 0 },
+      userAgent,
+    );
+
+    const response = await callApp(createApp(), {
+      method: "GET",
+      url: "/app/logout",
+      headers: {
+        ...headers(),
+        cookie: `${authCookieName}=${token}`,
+        "sec-fetch-site": "cross-site",
+      },
+    });
+
+    expect(response.location).toBe("http://localhost:8081/");
+    expect(revokeGithubToken).not.toHaveBeenCalled();
+    await expect(
+      verifyAuthCookie(mongoStores, token, userAgent),
+    ).resolves.toMatchObject({ id: 42 });
   });
 
   it("signs out without a cookie", async () => {

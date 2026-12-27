@@ -120,7 +120,8 @@ const readAuthToken = async (
   }
 };
 
-const isGrantStillValid = async (
+/** asks github when it was last asked over `githubTokenCheckIntervalMs` ago */
+export const isGrantStillValid = async (
   mongoStores: MongoStores,
   session: AuthSession,
   accessToken: string,
@@ -186,7 +187,14 @@ export const endAuthSession = async (
   const authInfo = await readAuthToken(token, userAgent);
   if (!authInfo) return;
 
-  await mongoStores.authSessions.deleteByKey(authInfo.sessionId, {
+  // ended already: its github token was revoked then, and a token replayed
+  // must not spend the calls github allows to the app
+  const session = await mongoStores.authSessions.findByKey(authInfo.sessionId, {
+    userId: authInfo.id,
+  });
+  if (!session) return;
+
+  await mongoStores.authSessions.deleteByKey(session._id, {
     userId: authInfo.id,
   });
   if (authInfo.accessToken !== keepGithubToken) {

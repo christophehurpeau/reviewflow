@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import type { MongoStores } from "@reviewflow/core";
 import cookieParser from "cookie-parser";
@@ -54,6 +55,17 @@ describe("parseVscodeAuthState", () => {
     expect(
       parseVscodeAuthState(buildVscodeAuthState("nonce", "javascript")),
     ).toMatchObject({ scheme: "vscode" });
+  });
+
+  it("carries the challenge, and refuses one that is not a sha256", () => {
+    const challenge = "c".repeat(43);
+
+    expect(
+      parseVscodeAuthState(buildVscodeAuthState("nonce", "vscode", challenge)),
+    ).toMatchObject({ codeChallenge: challenge });
+    expect(
+      parseVscodeAuthState(buildVscodeAuthState("nonce", "vscode", "short")),
+    ).toBeUndefined();
   });
 
   it("ignores a state that is not the editor's", () => {
@@ -145,6 +157,24 @@ describe("createVscodeRedirect", () => {
       userId: 42,
       client: "editor",
     });
+  });
+
+  it("gives the token of a sign in with a challenge to its verifier only", async () => {
+    const codeVerifier = "a-verifier-only-the-editor-knows";
+    const codeChallenge = createHash("sha256")
+      .update(codeVerifier)
+      .digest("base64url");
+    const createCode = async () =>
+      codeOf(
+        await createVscodeRedirect(mongoStores, authInfo, {
+          ...authState(),
+          codeChallenge,
+        }),
+      );
+
+    expect(redeemCode(await createCode())).toBeUndefined();
+    expect(redeemCode(await createCode(), "another")).toBeUndefined();
+    expect(redeemCode(await createCode(), codeVerifier)).toBeTruthy();
   });
 
   it("burns the code after one use", async () => {

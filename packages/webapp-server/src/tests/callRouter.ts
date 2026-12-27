@@ -57,6 +57,8 @@ export const callApp = async (
 
   app(request, response);
   await finished;
+  // as node does once a response is ended and flushed
+  response.emit("close");
 
   const location = response.getHeader("location");
 

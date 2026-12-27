@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { CookieOptions, Request, Response } from "express";
 import { secureCookie } from "./authCookie.ts";
 
@@ -24,12 +24,23 @@ const cookieOptions = ({ path }: OAuthNonceCookie): CookieOptions => ({
   path,
 });
 
+/**
+ * With a session, the nonce is worth nothing to the next user signing in on the
+ * same browser: they would otherwise complete the flow someone else started.
+ */
+export const toNonceCookieValue = (nonce: string, sessionId?: string): string =>
+  sessionId === undefined
+    ? nonce
+    : `${nonce}.${createHash("sha256").update(sessionId).digest("base64url")}`;
+
+/** `sessionId`: of the user starting the flow, when it needs one signed in */
 export const createOAuthNonce = (
   res: Response,
   cookie: OAuthNonceCookie,
+  sessionId?: string,
 ): string => {
   const nonce = randomBytes(32).toString("base64url");
-  res.cookie(cookie.name, nonce, {
+  res.cookie(cookie.name, toNonceCookieValue(nonce, sessionId), {
     ...cookieOptions(cookie),
     maxAge: nonceTtlMs,
   });
@@ -55,8 +66,14 @@ export const consumeOAuthNonce = (
   res: Response,
   cookie: OAuthNonceCookie,
   receivedNonce: unknown,
+  sessionId?: string,
 ): boolean => {
   const expectedNonce: unknown = req.cookies?.[cookie.name];
   res.clearCookie(cookie.name, cookieOptions(cookie));
-  return isSameNonce(expectedNonce, receivedNonce);
+  return isSameNonce(
+    expectedNonce,
+    typeof receivedNonce === "string"
+      ? toNonceCookieValue(receivedNonce, sessionId)
+      : undefined,
+  );
 };
