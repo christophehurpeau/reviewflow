@@ -36,7 +36,7 @@
   "devDependencies": {
     "@pob/eslint-config": "69.2.0",
     "@pob/eslint-config-typescript-react": "70.2.0",
-    "@pob/root": "31.1.0",
+    "@pob/root": "31.2.0",
     "@reviewtools/cli": "0.2.1",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.17.0",

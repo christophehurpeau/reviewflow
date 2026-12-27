@@ -12,22 +12,10 @@
       "output": "single",
       "favicon": "./assets/favicon.png"
     },
-    "plugins": [
-      [
-        "expo-router",
-        {
-          "asyncRoutes": {
-            "web": false
-          }
-        }
-      ],
-      "expo-web-browser"
-    ],
+    "plugins": ["expo-router", "expo-web-browser"],
     "experiments": {
       "typedRoutes": true,
-      "chunking": {
-        "mode": "granular"
-      }
+      "chunking": { "mode": "granular" }
     }
   }
 }

@@ -37,7 +37,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Report the dependencies
-        run: pnpm exec reviewtools dependencies --project reviewflow
+        run: pnpm exec reviewtools dependencies --project reviewflow --audit
 
       - name: Build
         run: pnpm run build
@@ -52,7 +52,7 @@ jobs:
           key: mongod-${{ runner.os }}-${{ hashFiles('scripts/vitestMongoGlobalSetup.ts') }}
 
       - name: Generate Test Coverage
-        run: pnpm run test:coverage:generate --coverage.reporter=lcovonly '--coverage.include=packages/*/src/**/*.{js,jsx,ts,tsx}' '--coverage.exclude=**/*.stories.*'
+        run: pnpm run test:coverage:generate --coverage.reporter=lcovonly --coverage.reportsDirectory=coverage '--coverage.include=packages/*/src/**/*.{js,jsx,ts,tsx}' '--coverage.exclude=**/*.stories.*'
         env:
           CI: true
 
