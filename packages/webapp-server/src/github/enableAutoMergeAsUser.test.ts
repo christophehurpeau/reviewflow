@@ -46,13 +46,15 @@ const graphqlRefusal = (errors: { type?: string; message: string }[]) =>
     request: { headers: { authorization: `token ${token}` } },
   });
 
-const enable = (labelToAdd?: string) =>
-  enableAutoMergeAsUser(token, pr, commitMessage, labelToAdd);
+const enable = (labelToAdd?: string, headSha: string | null = "head-sha") =>
+  enableAutoMergeAsUser(token, pr, { commitMessage, headSha, labelToAdd });
 
 describe("enableAutoMergeAsUser", () => {
   beforeEach(() => {
     pullsGet.mockReset();
-    pullsGet.mockResolvedValue({ data: { node_id: "PR_node" } });
+    pullsGet.mockResolvedValue({
+      data: { node_id: "PR_node", head: { sha: "head-sha" } },
+    });
     addLabels.mockReset();
     addLabels.mockResolvedValue({});
     graphql.mockReset();
@@ -74,9 +76,28 @@ describe("enableAutoMergeAsUser", () => {
         id: "PR_node",
         commitHeadline: "feat: ship it (#412)",
         commitBody: "Closes #3",
+        expectedHeadOid: "head-sha",
       },
     );
     expect(addLabels).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing when the head is not the one the user saw", async () => {
+    await expect(enable("skip-ci", "older-sha")).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+
+    expect(addLabels).not.toHaveBeenCalled();
+    expect(graphql).not.toHaveBeenCalled();
+  });
+
+  it("binds it to the head read when reviewflow knew none", async () => {
+    await enable(undefined, null);
+
+    expect(graphql).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ expectedHeadOid: "head-sha" }),
+    );
   });
 
   it("adds the label before the auto-merge", async () => {

@@ -19,6 +19,7 @@ export const buildPr = (
   title,
   url: `https://github.com/reviewflow/reviewflow/pull/${number}`,
   headRef: `feat/${number}`,
+  headSha: "0123abc",
   isDraft: false,
   checks: { conclusion: "passed", runningCount: 0, failedNames: [] },
   lintFailed: false,

@@ -147,6 +147,7 @@ export default function PrsPage(): ReactNode {
       onEnableAutoMerge={async (pr, { withSkipCi }) => {
         await prsService.operations.enableAutoMerge({
           prId: pr._id,
+          headSha: pr.headSha,
           withSkipCi,
         });
       }}

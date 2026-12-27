@@ -24,7 +24,8 @@ const { enableAutoMergeAsUser } = vi.hoisted(() => ({
   enableAutoMergeAsUser: vi.fn<() => Promise<void>>(),
 }));
 
-vi.mock("../github/enableAutoMergeAsUser.ts", () => ({
+vi.mock(import("../github/enableAutoMergeAsUser.ts"), async (load) => ({
+  ...(await load()),
   enableAutoMergeAsUser,
 }));
 
@@ -406,9 +407,10 @@ describe("enableAutoMerge", () => {
     mongoStores: MongoStores,
     user: AuthenticatedWsUser | undefined,
     withSkipCi = false,
+    headSha: string | null = null,
   ) =>
     createPrsService({ mongoStores }, scopes).operations.enableAutoMerge(
-      { prId: "pr-id", withSkipCi },
+      { prId: "pr-id", headSha, withSkipCi },
       user,
     );
 
@@ -423,12 +425,30 @@ describe("enableAutoMerge", () => {
 
     await enableAutoMerge(mongoStores, loggedInUser);
 
-    expect(enableAutoMergeAsUser).toHaveBeenCalledWith(
-      "gh-token",
-      pr,
+    expect(enableAutoMergeAsUser).toHaveBeenCalledWith("gh-token", pr, {
       commitMessage,
-    );
+      headSha: null,
+    });
     expect(partialUpdateOne).not.toHaveBeenCalled();
+  });
+
+  it("binds it to the head the user saw", async () => {
+    const pr = buildPr({
+      autoMergeCommitMessage: commitMessage,
+      headSha: "head-sha",
+    });
+    const { mongoStores } = createStores(pr);
+
+    await expect(
+      enableAutoMerge(mongoStores, loggedInUser, false, "older-sha"),
+    ).rejects.toThrow("New commits were pushed");
+    expect(enableAutoMergeAsUser).not.toHaveBeenCalled();
+
+    await enableAutoMerge(mongoStores, loggedInUser, false, "head-sha");
+    expect(enableAutoMergeAsUser).toHaveBeenCalledWith("gh-token", pr, {
+      commitMessage,
+      headSha: "head-sha",
+    });
   });
 
   describe("with [skip ci]", () => {
@@ -452,12 +472,11 @@ describe("enableAutoMerge", () => {
 
       await enableAutoMerge(mongoStores, loggedInUser, true);
 
-      expect(enableAutoMergeAsUser).toHaveBeenCalledWith(
-        "gh-token",
-        pr,
-        skipCiMessage,
-        skipCiLabel,
-      );
+      expect(enableAutoMergeAsUser).toHaveBeenCalledWith("gh-token", pr, {
+        commitMessage: skipCiMessage,
+        headSha: null,
+        labelToAdd: skipCiLabel,
+      });
     });
 
     it("adds no label the pull request has already", async () => {
@@ -469,12 +488,11 @@ describe("enableAutoMerge", () => {
 
       await enableAutoMerge(mongoStores, loggedInUser, true);
 
-      expect(enableAutoMergeAsUser).toHaveBeenCalledWith(
-        "gh-token",
-        pr,
-        skipCiMessage,
-        undefined,
-      );
+      expect(enableAutoMergeAsUser).toHaveBeenCalledWith("gh-token", pr, {
+        commitMessage: skipCiMessage,
+        headSha: null,
+        labelToAdd: undefined,
+      });
     });
 
     it("rejects without calling github when the account has no skip-ci label", async () => {

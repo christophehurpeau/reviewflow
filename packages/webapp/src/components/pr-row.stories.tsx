@@ -21,6 +21,7 @@ const basePr: PrSummary = {
   lintFailed: false,
   statusLinks: [],
   headRef: null,
+  headSha: "0123abc",
   labels: [],
   reviewState: null,
   approvedBy: [],

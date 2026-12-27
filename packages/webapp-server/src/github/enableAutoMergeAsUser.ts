@@ -12,8 +12,8 @@ import {
 const logger = new Logger("reviewflow:webapp-server:enableAutoMergeAsUser");
 
 /** reviewflow squashes: its commit message is a squash commit's */
-const enableAutoMergeMutation = `mutation EnableAutoMerge($id: ID!, $commitHeadline: String!, $commitBody: String!) {
-  enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: SQUASH, commitHeadline: $commitHeadline, commitBody: $commitBody }) { clientMutationId }
+const enableAutoMergeMutation = `mutation EnableAutoMerge($id: ID!, $commitHeadline: String!, $commitBody: String!, $expectedHeadOid: GitObjectID!) {
+  enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: SQUASH, commitHeadline: $commitHeadline, commitBody: $commitBody, expectedHeadOid: $expectedHeadOid }) { clientMutationId }
 }`;
 
 const autoMergeRefusalMessages: GithubRefusalMessages = {
@@ -61,9 +61,22 @@ const toGraphqlResourcesServerError = ({
   );
 };
 
+export const createHeadMovedError = (): ResourcesServerError =>
+  new ResourcesServerError(
+    "BAD_REQUEST",
+    "New commits were pushed to this pull request, check them before trying again",
+  );
+
 export interface AutoMergeCommitMessage {
   title: string;
   body: string;
+}
+
+export interface EnableAutoMergeAsUserOptions {
+  commitMessage: AutoMergeCommitMessage;
+  /** the head the user saw, `null` when reviewflow did not know it either */
+  headSha: string | null;
+  labelToAdd?: string;
 }
 
 /**
@@ -81,12 +94,13 @@ export interface AutoMergeCommitMessage {
 export const enableAutoMergeAsUser = async (
   accessToken: string,
   pr: ReviewflowPr,
-  commitMessage: AutoMergeCommitMessage,
-  labelToAdd?: string,
+  { commitMessage, headSha, labelToAdd }: EnableAutoMergeAsUserOptions,
 ): Promise<void> => {
   const api = createApi(accessToken);
   try {
     const { data } = await api.pulls.get(prTarget(pr));
+    const expectedHeadSha = headSha ?? data.head.sha;
+    if (data.head.sha !== expectedHeadSha) throw createHeadMovedError();
     if (labelToAdd !== undefined) {
       const { pull_number: issueNumber, ...repo } = prTarget(pr);
       await api.issues.addLabels({
@@ -99,6 +113,7 @@ export const enableAutoMergeAsUser = async (
       id: data.node_id,
       commitHeadline: commitMessage.title,
       commitBody: commitMessage.body,
+      expectedHeadOid: expectedHeadSha,
     });
   } catch (error) {
     if (isGraphqlRefusal(error)) {

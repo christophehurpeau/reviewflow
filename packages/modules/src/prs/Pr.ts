@@ -68,6 +68,8 @@ export interface PrSummary {
   title: string;
   url: string;
   headRef: string | null;
+  /** `null` until reviewflow has seen a push or an edition of it */
+  headSha: string | null;
   isDraft: boolean;
   checks: PrChecksSummary;
   /** reviewflow's own pull request lint (title, commits), failing independently of the checks */

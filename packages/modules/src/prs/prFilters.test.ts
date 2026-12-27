@@ -18,6 +18,7 @@ const pr = (overrides: Partial<PrSummary> = {}): PrSummary => ({
   title: "A change",
   url: "https://github.com/reviewflow/api/pull/1",
   headRef: "feat/retry",
+  headSha: "0123abc",
   isDraft: false,
   checks: { conclusion: "passed", runningCount: 0, failedNames: [] },
   lintFailed: false,

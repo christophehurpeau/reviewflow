@@ -18,6 +18,7 @@ const createPrSummary = (overrides: Partial<PrSummary> = {}): PrSummary => ({
   lintFailed: false,
   statusLinks: [],
   headRef: null,
+  headSha: "0123abc",
   labels: [],
   reviewState: null,
   approvedBy: [],

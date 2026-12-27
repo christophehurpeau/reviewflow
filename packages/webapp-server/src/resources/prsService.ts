@@ -24,7 +24,10 @@ import { ResourcesServerError } from "liwi-resources-server";
 import type { ServiceResource } from "liwi-resources-server";
 import { NotFoundError } from "liwi-store";
 import type { ResourcesContext } from "../ResourcesContext.ts";
-import { enableAutoMergeAsUser } from "../github/enableAutoMergeAsUser.ts";
+import {
+  createHeadMovedError,
+  enableAutoMergeAsUser,
+} from "../github/enableAutoMergeAsUser.ts";
 import {
   createReviewAsUser,
   requestOwnReviewAgain,
@@ -163,7 +166,7 @@ const readSkipCiLabel = async (
 
 const enableAutoMergeForUser = async (
   mongoStores: MongoStores,
-  { prId, withSkipCi }: EnableAutoMergeParams,
+  { prId, headSha, withSkipCi }: EnableAutoMergeParams,
   loggedInUser: AuthenticatedWsUser,
 ): Promise<void> => {
   const pr = await mongoStores.prs.findByKey(prId);
@@ -183,6 +186,8 @@ const enableAutoMergeForUser = async (
       "This pull request is closed",
     );
   }
+  // a page opened before the push, or before this param existed, too
+  if ((pr.headSha ?? null) !== (headSha ?? null)) throw createHeadMovedError();
   if (!pr.autoMergeCommitMessage) {
     throw new ResourcesServerError(
       "BAD_REQUEST",
@@ -191,22 +196,20 @@ const enableAutoMergeForUser = async (
   }
 
   if (!withSkipCi) {
-    await enableAutoMergeAsUser(
-      user.accessToken,
-      pr,
-      pr.autoMergeCommitMessage,
-    );
+    await enableAutoMergeAsUser(user.accessToken, pr, {
+      commitMessage: pr.autoMergeCommitMessage,
+      headSha,
+    });
     return;
   }
 
   const skipCiLabel = await readSkipCiLabel(mongoStores, pr.account.id);
   const hasLabel = (pr.labels ?? []).some(({ name }) => name === skipCiLabel);
-  await enableAutoMergeAsUser(
-    user.accessToken,
-    pr,
-    skipCiCommitMessage(pr.autoMergeCommitMessage, pr.pr.number),
-    hasLabel ? undefined : skipCiLabel,
-  );
+  await enableAutoMergeAsUser(user.accessToken, pr, {
+    commitMessage: skipCiCommitMessage(pr.autoMergeCommitMessage, pr.pr.number),
+    headSha,
+    labelToAdd: hasLabel ? undefined : skipCiLabel,
+  });
 };
 
 interface MyPrsScope {

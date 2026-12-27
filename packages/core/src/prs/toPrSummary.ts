@@ -139,6 +139,7 @@ export const toPrSummaryWithoutAutoMerge = (
   title: pr.title,
   url: buildPullRequestUrl(pr),
   headRef: pr.headRef ?? null,
+  headSha: pr.headSha ?? null,
   isDraft: pr.isDraft,
   checks: toChecksSummary(readPrChecksAndStatuses(pr, checksAllowedToFail)),
   lintFailed: hasLintFailure(pr),

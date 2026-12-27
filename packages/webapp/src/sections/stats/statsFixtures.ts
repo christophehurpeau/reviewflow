@@ -190,6 +190,7 @@ const buildWaitingPr = (number: number, waitDays: number): WaitingPr => {
         : "fix: keep the filters when the screen is rotated",
     url: `https://github.com/reviewflow/api/pull/${number}`,
     headRef: "feat/branch",
+    headSha: "0123abc",
     isDraft: false,
     checks: {
       conclusion: "passed",
