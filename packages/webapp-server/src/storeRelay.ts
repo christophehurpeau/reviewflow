@@ -29,6 +29,13 @@ export const connectBotStoreRelay = ({
   const transportClient = createNodeWebsocketTransportClient({
     url: `${botInternalUrl.replace(/^http/, "ws")}${STORE_RELAY_PATH}`,
     headers: { authorization: `Bearer ${secret}` },
+    onConnectionFailure: ({ willReconnect, ...cause }) => {
+      if (willReconnect) return;
+      logger.error(
+        "Store relay refused by the bot, not retried: check INTERNAL_API_SECRET",
+        { cause },
+      );
+    },
   });
   transportClient.connect();
 

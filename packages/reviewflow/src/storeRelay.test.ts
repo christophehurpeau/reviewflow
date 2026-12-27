@@ -10,6 +10,7 @@ import type {
 } from "liwi-resources-client";
 import { connectStoreRelay } from "liwi-resources-client";
 import type { RelayedStore } from "liwi-resources-server";
+import type { NodeWebsocketTransportClientOptions } from "liwi-resources-websocket-client-node";
 import { createNodeWebsocketTransportClient } from "liwi-resources-websocket-client-node";
 import type { ResourcesWebsocketServer } from "liwi-resources-websocket-server";
 import type { AllowedKeyValue } from "liwi-store";
@@ -17,6 +18,10 @@ import nock from "nock";
 import { createStoreRelayServer } from "./storeRelay.ts";
 
 const secret = "internal-secret";
+
+type ConnectionFailure = Parameters<
+  NonNullable<NodeWebsocketTransportClientOptions["onConnectionFailure"]>
+>[0];
 
 interface FakeProducerStore extends RelayedStore {
   write: (keys: AllowedKeyValue[]) => void;
@@ -67,12 +72,19 @@ describe("createStoreRelayServer", () => {
 
   const connect = (
     authorization: string,
-  ): { target: FakeTargetStore; errors: unknown[] } => {
+  ): {
+    target: FakeTargetStore;
+    errors: unknown[];
+    failures: ConnectionFailure[];
+  } => {
     const target = createFakeTargetStore();
     const errors: unknown[] = [];
+    const failures: ConnectionFailure[] = [];
     const transportClient = createNodeWebsocketTransportClient({
       url,
       headers: { authorization },
+      onError: () => {},
+      onConnectionFailure: (failure) => failures.push(failure),
     });
     transportClient.connect();
     const relay = connectStoreRelay({
@@ -82,7 +94,7 @@ describe("createStoreRelayServer", () => {
       onError: (error) => errors.push(error),
     });
     opened.push({ transportClient, relay });
-    return { target, errors };
+    return { target, errors, failures };
   };
 
   beforeAll(async () => {
@@ -123,12 +135,19 @@ describe("createStoreRelayServer", () => {
     expect(errors).toEqual([]);
   });
 
-  it("refuses a connection without the internal api secret", async () => {
-    const { target, errors } = connect("Bearer wrong-secret");
+  it("refuses the upgrade without the internal api secret", async () => {
+    const { target, failures } = connect("Bearer wrong-secret");
 
     await expect
-      .poll(() => errors)
-      .toEqual([expect.objectContaining({ code: "FORBIDDEN" })]);
+      .poll(() => failures)
+      .toEqual([
+        expect.objectContaining({
+          type: "handshake",
+          status: 401,
+          willReconnect: false,
+        }),
+      ]);
+    expect(relayServer.wss.clients.size).toBe(0);
     prs.write(["6512f0c4e1a2b3c4d5e6f701"]);
     expect(target.resyncCount).toBe(0);
     expect(target.notified).toEqual([]);

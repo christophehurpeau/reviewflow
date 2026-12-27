@@ -54,4 +54,5 @@ export const createStoreRelayServer = ({
       hasInternalApiSecret(request.headers.authorization, secret)
         ? RELAY_READER
         : null,
+    { requireAuthenticatedUser: true },
   );
