@@ -35,15 +35,34 @@ const bucketPrs = (
     .flatMap((group) => group.buckets)
     .find((bucket) => bucket.key === bucketKey)?.prs ?? [];
 
-const listKeyOf = (list: BoardList | null): string =>
-  list === null ? "" : JSON.stringify(list);
+/**
+ * The pull requests around `current` in the list it was opened from, `live`
+ * being what that list holds now. The pull requests that left the list while it
+ * was watched (reviewed, merged) keep their place, so previous and next walk
+ * the list as it was when the review started. `listKey` identifies the list
+ * and its filters: another one starts over; null without a list.
+ */
+export const useListNavigation = (
+  listKey: string | null,
+  live: readonly PullRequestRef[],
+  current: PullRequestRef,
+): BoardListNavigation | null => {
+  const [trail, setTrail] = useState({ listKey, refs: noRefs });
+  const refs = mergeListTrail(
+    trail.listKey === listKey ? trail.refs : noRefs,
+    live,
+  );
+  if (trail.listKey !== listKey || !areSameRefLists(trail.refs, refs)) {
+    setTrail({ listKey, refs });
+  }
+
+  if (listKey === null) return null;
+  return { ...listNeighbors(refs, current), total: refs.length };
+};
 
 /**
- * The pull requests around `current` in the board list it was opened from,
- * kept current by the board's data source. The pull requests that left the
- * list while it was watched (reviewed, merged) keep their place, so previous
- * and next walk the list as it was when the review started. Reads through the
- * {@link BoardDataSource} of its provider; null without a list.
+ * {@link useListNavigation} over a board list, kept current by the
+ * {@link BoardDataSource} of its provider.
  */
 export const useBoardListNavigation = (
   list: BoardList | null,
@@ -56,8 +75,6 @@ export const useBoardListNavigation = (
     account: list?.filters.account ?? null,
     enabled: closedList,
   });
-  const listKey = listKeyOf(list);
-  const [trail, setTrail] = useState({ listKey, refs: noRefs });
 
   const livePrs = closedList
     ? (closed.value?.prs ?? [])
@@ -65,16 +82,12 @@ export const useBoardListNavigation = (
   const live = livePrs
     .filter((pr) => list !== null && matchesBoardFilters(pr, list.filters))
     .map(({ ownerRepo, number }) => ({ ownerRepo, number }));
-  const refs = mergeListTrail(
-    trail.listKey === listKey ? trail.refs : noRefs,
-    live,
-  );
-  if (trail.listKey !== listKey || !areSameRefLists(trail.refs, refs)) {
-    setTrail({ listKey, refs });
-  }
 
-  if (list === null) return null;
-  return { ...listNeighbors(refs, current), total: refs.length };
+  return useListNavigation(
+    list === null ? null : JSON.stringify(list),
+    live,
+    current,
+  );
 };
 
 const refLabel = ({ ownerRepo, number }: PullRequestRef): string =>
@@ -85,7 +98,7 @@ export interface PullRequestListNavigationProps {
   onNavigate: (ref: PullRequestRef) => void;
 }
 
-/** Previous and next buttons over the list of {@link useBoardListNavigation}, with the position in it. */
+/** Previous and next buttons over the list of {@link useListNavigation}, with the position in it. */
 export function PullRequestListNavigation({
   navigation: { previous, next, position, total },
   onNavigate,

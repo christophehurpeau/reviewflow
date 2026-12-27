@@ -1,4 +1,5 @@
 import type {
+  MyPrsList,
   OrgSummary,
   PrBucket,
   PrFilters,
@@ -56,9 +57,9 @@ interface PrsScreenProps {
   onSelectAccountLogin: (accountLogin: string | undefined) => void;
   onStateChange: (state: PrStateFilter) => void;
   onFiltersChange: (filters: PrFilters) => void;
-  onSelectPr: (pr: PrSummary) => void;
+  onSelectPr: (pr: PrSummary, bucket: MyPrsList) => void;
   /** must reject on failure: the row's button renders the message itself */
-  onStartReview: (pr: PrSummary) => Promise<void>;
+  onStartReview: (pr: PrSummary, bucket: MyPrsList) => Promise<void>;
   /** must reject on failure: the row's button renders the message itself */
   onEnableAutoMerge: (
     pr: PrSummary,
@@ -79,7 +80,7 @@ interface PrsClosedListProps {
   pending: boolean;
   filters: PrFilters;
   currentUserLogin: string | undefined;
-  onSelectPr: (pr: PrSummary) => void;
+  onSelectPr: (pr: PrSummary, bucket: MyPrsList) => void;
 }
 
 function PrsClosedRows({

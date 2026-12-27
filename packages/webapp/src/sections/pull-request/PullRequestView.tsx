@@ -4,6 +4,7 @@ import {
   PullRequestDataSourceProvider,
   PullRequestScreen,
   createExpiringDraftStore,
+  revealTopOf,
 } from "@reviewflow/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
@@ -27,6 +28,16 @@ const createDraftStore = (): DraftStore | undefined => {
   }
 };
 
+/**
+ * The shell scrolls, not the screen: the next pull request of a list would
+ * open where the last one was scrolled to.
+ */
+const openAtTop = (screen: unknown): void => {
+  if (typeof HTMLElement !== "undefined" && screen instanceof HTMLElement) {
+    revealTopOf(screen, 0);
+  }
+};
+
 interface PullRequestViewProps extends PullRequestRef {
   /** absent: the screen's first tab */
   tab: PullRequestTab | undefined;
@@ -34,6 +45,7 @@ interface PullRequestViewProps extends PullRequestRef {
   openCommit: string | null;
   onOpenCommitChange: (oid: string | null) => void;
   headerStart: ReactNode;
+  headerEnd?: ReactNode;
 }
 
 type PullRequestDetailScreenProps = Omit<
@@ -69,7 +81,7 @@ export function PullRequestDetailScreen({
     <QueryClientProvider client={client}>
       <PullRequestDataSourceProvider value={dataSource}>
         {/* wide enough for a split diff beside its file list */}
-        <View className="mx-auto w-full max-w-[1800px]">
+        <View ref={openAtTop} className="mx-auto w-full max-w-[1800px]">
           <PullRequestScreen {...props} draftStore={draftStore} />
         </View>
       </PullRequestDataSourceProvider>

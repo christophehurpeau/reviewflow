@@ -64,8 +64,9 @@ export default function StartReviewPage(): ReactNode {
         const { pr } = loadedTarget;
         const place = me.data?.openPullRequestsIn ?? defaultOpenPullRequestsIn;
         // replaced rather than pushed: going back lands before this page
-        if (place === "webapp") router.replace(pullRequestHref(pr, "review"));
-        else {
+        if (place === "webapp") {
+          router.replace(pullRequestHref(pr, { tab: "review" }));
+        } else {
           globalThis.location.replace(
             externalPullRequestUrl(place, pr, "review"),
           );

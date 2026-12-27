@@ -1,4 +1,5 @@
 import type { PullRequestsService } from "@reviewflow/modules";
+import { PullRequestListNavigation, useListNavigation } from "@reviewflow/ui";
 import type { PullRequestTab } from "@reviewflow/ui";
 import type { Meta, StoryObj } from "@storybook/react-native";
 import { ScreenScrollView } from "alouette";
@@ -237,5 +238,72 @@ export const AnswerLostStory: Story = {
     await waitFor(() =>
       expect(getPartAfterLoss.mock.calls.length).toBeGreaterThan(reads),
     );
+  },
+};
+
+const openedList = [fixtures.number, fixtures.number + 1].map((number) => ({
+  ownerRepo: fixtures.ownerRepo,
+  number,
+}));
+
+function ListCase(): ReactNode {
+  const [current, setCurrent] = useState(openedList[0]!);
+  // oxlint-disable-next-line react/hook-use-state -- created once, never replaced
+  const [client] = useState(createQueryClient);
+  // oxlint-disable-next-line react/hook-use-state -- created once, never replaced
+  const [operations] = useState(createOperations);
+  const navigation = useListNavigation(
+    "requested-reviews",
+    openedList,
+    current,
+  );
+  return (
+    <ScreenScrollView className="bg-screen">
+      <PullRequestDetailScreen
+        key={current.number}
+        client={client}
+        operations={operations}
+        userLogin="ada"
+        useIsReady={useAlwaysReady}
+        ownerRepo={current.ownerRepo}
+        number={current.number}
+        tab="timeline"
+        openCommit={null}
+        headerStart={null}
+        headerEnd={
+          navigation === null ? null : (
+            <PullRequestListNavigation
+              navigation={navigation}
+              onNavigate={setCurrent}
+            />
+          )
+        }
+        onTabChange={() => {}}
+        onOpenCommitChange={() => {}}
+      />
+    </ScreenScrollView>
+  );
+}
+
+/** The next pull request opens at its top, whatever was read of this one. */
+export const OpenedFromListStory: Story = {
+  name: "PullRequestDetailScreen Opened from a list",
+  render: () => <ListCase />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const comment = await canvas.findByRole("button", { name: "Comment" });
+    comment.scrollIntoView();
+    const position = canvas.getAllByText("1 / 2")[0]!;
+    await expect(position.getBoundingClientRect().top).toBeLessThan(0);
+
+    const [next] = canvas.getAllByRole("button", {
+      name: /^Next pull request/,
+    });
+    // not `userEvent`, which scrolls to what it presses
+    next!.click();
+    const nextPosition = await canvas.findByText("2 / 2");
+    await expect(
+      nextPosition.getBoundingClientRect().top,
+    ).toBeGreaterThanOrEqual(0);
   },
 };

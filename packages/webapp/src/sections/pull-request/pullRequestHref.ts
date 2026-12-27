@@ -1,14 +1,18 @@
-import type { PrHeading } from "@reviewflow/modules";
+import type { PrHeading, PrList } from "@reviewflow/modules";
+import { toPrListParams } from "@reviewflow/modules";
 import type { PullRequestTab } from "@reviewflow/ui";
 
-/** The webapp's page of a pull request; without `tab`, the one it opens on. */
+/**
+ * The webapp's page of a pull request; without `tab`, the one it opens on.
+ * `list` is the one its previous and next buttons walk.
+ */
 export const pullRequestHref = (
   {
     orgLogin,
     repoName,
     number,
   }: Pick<PrHeading, "number" | "orgLogin" | "repoName">,
-  tab?: PullRequestTab,
+  { tab, list }: { tab?: PullRequestTab; list?: PrList } = {},
 ) =>
   ({
     pathname: "/pr/[owner]/[repo]/[number]",
@@ -17,5 +21,6 @@ export const pullRequestHref = (
       repo: repoName,
       number: String(number),
       ...(tab === undefined ? {} : { tab }),
+      ...(list === undefined ? {} : toPrListParams(list)),
     },
   }) as const;

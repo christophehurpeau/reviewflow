@@ -1,4 +1,8 @@
-import type { PrSummary, ReviewRequestVerb } from "@reviewflow/modules";
+import type {
+  MyPrsList,
+  PrSummary,
+  ReviewRequestVerb,
+} from "@reviewflow/modules";
 import { HeldListItem, PressableListItem, Text, View } from "alouette";
 import type { Accent, SVGIconElement } from "alouette";
 import type { ReactNode } from "react";
@@ -31,7 +35,7 @@ interface PrBucketSectionProps {
   showReRequests?: boolean;
   reviewRequestVerb?: ReviewRequestVerb;
   currentUserLogin?: string;
-  onSelectPr: (pr: PrSummary) => void;
+  onSelectPr: (pr: PrSummary, bucket: MyPrsList) => void;
   /** the section's own control on each row, if it has one */
   renderAction?: (pr: PrSummary) => ReactNode;
   /** the entries' placement is their day: splits the rows under a heading per day, in their order */
@@ -92,7 +96,7 @@ export function PrBucketSection({
   if (!isBucketSectionShown(prs, pending, entries)) return null;
 
   const renderRow = (entry: PrBucketEntry): ReactNode => {
-    const { pr } = entry.item;
+    const { pr, bucket } = entry.item;
     return (
       <HeldListItem key={entry.key} entry={entry}>
         <PressableListItem
@@ -101,7 +105,7 @@ export function PrBucketSection({
           aria-label={`Open ${pr.orgLogin}/${pr.repoName}#${pr.number} ${pr.title}`}
           actions={renderAction?.(pr)}
           onPress={() => {
-            onSelectPr(pr);
+            onSelectPr(pr, bucket);
           }}
         >
           <PrRow

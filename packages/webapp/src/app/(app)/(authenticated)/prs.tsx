@@ -1,4 +1,9 @@
-import type { PrFilters, PrStateFilter } from "@reviewflow/modules";
+import type {
+  MyPrsList,
+  PrFilters,
+  PrList,
+  PrStateFilter,
+} from "@reviewflow/modules";
 import {
   parsePrFilters,
   parsePrStateFilter,
@@ -90,6 +95,12 @@ export default function PrsPage(): ReactNode {
     });
   };
 
+  const listOf = (bucket: MyPrsList): PrList => ({
+    bucket,
+    accountLogin: selectedAccount?.login,
+    filters,
+  });
+
   return (
     <PrsScreen
       me={me}
@@ -123,10 +134,14 @@ export default function PrsPage(): ReactNode {
           ...toPrFilterParams(state, nextFilters),
         });
       }}
-      onSelectPr={openPullRequest}
-      onStartReview={(pr) =>
-        startReviewAndOpen(pr, () =>
-          prsService.operations.startReview({ prId: pr._id }),
+      onSelectPr={(pr, bucket) => {
+        openPullRequest(pr, listOf(bucket));
+      }}
+      onStartReview={(pr, bucket) =>
+        startReviewAndOpen(
+          pr,
+          () => prsService.operations.startReview({ prId: pr._id }),
+          listOf(bucket),
         )
       }
       onEnableAutoMerge={async (pr, { withSkipCi }) => {

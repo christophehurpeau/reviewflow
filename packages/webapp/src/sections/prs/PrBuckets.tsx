@@ -1,4 +1,9 @@
-import type { PrBucket, PrFilters, PrSummary } from "@reviewflow/modules";
+import type {
+  MyPrsList,
+  PrBucket,
+  PrFilters,
+  PrSummary,
+} from "@reviewflow/modules";
 import { prBucketGroupTitles, prBucketsInOrder } from "@reviewflow/modules";
 import { useHeldList } from "alouette";
 import { BarricadeRegularIcon } from "alouette-icons/phosphor-icons/Barricade";
@@ -33,9 +38,9 @@ interface PrBucketsProps {
   pending: boolean;
   filters: PrFilters;
   currentUserLogin: string | undefined;
-  onSelectPr: (pr: PrSummary) => void;
+  onSelectPr: (pr: PrSummary, bucket: MyPrsList) => void;
   /** must reject on failure: the row's button renders the message itself */
-  onStartReview: (pr: PrSummary) => Promise<void>;
+  onStartReview: (pr: PrSummary, bucket: MyPrsList) => Promise<void>;
   /** must reject on failure: the row's button renders the message itself */
   onEnableAutoMerge: (
     pr: PrSummary,
@@ -123,7 +128,9 @@ export function PrBuckets({
             reviewRequestVerb="requested"
             currentUserLogin={currentUserLogin}
             renderAction={(pr) => (
-              <StartReviewButton onStartReview={() => onStartReview(pr)} />
+              <StartReviewButton
+                onStartReview={() => onStartReview(pr, "requested-reviews")}
+              />
             )}
             onSelectPr={onSelectPr}
           />

@@ -108,7 +108,7 @@ export type { PullRequestCollapse } from "./components/pull-request-diff-collaps
 export { usePullRequestCollapse } from "./components/pull-request-diff-collapse.ts";
 export { diffFontFamily } from "./components/branch-diff/diff-font.ts";
 export { linkInRow } from "./components/link-in-row.ts";
-export { scrollParentOf } from "./components/scroll-parent.ts";
+export { revealTopOf, scrollParentOf } from "./components/scroll-parent.ts";
 export { MarkdownText } from "./components/markdown-text.tsx";
 export type {
   MarkdownElementContext,

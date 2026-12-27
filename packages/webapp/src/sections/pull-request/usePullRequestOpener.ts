@@ -2,7 +2,11 @@ import {
   defaultOpenPullRequestsIn,
   externalPullRequestUrl,
 } from "@reviewflow/modules";
-import type { PullRequestAddress, UserSummary } from "@reviewflow/modules";
+import type {
+  PrList,
+  PullRequestAddress,
+  UserSummary,
+} from "@reviewflow/modules";
 import { useRouter } from "expo-router";
 import { pullRequestHref } from "./pullRequestHref.ts";
 import { forgetPullRequest } from "./pullRequestQueries.ts";
@@ -12,11 +16,13 @@ const openInNewTab = (url: string): void => {
 };
 
 export interface PullRequestOpener {
-  openPullRequest: (pr: PullRequestAddress) => void;
+  /** `list` is where it was opened from, for the page to offer the next ones */
+  openPullRequest: (pr: PullRequestAddress, list?: PrList) => void;
   /** rejects when `startReview` does */
   startReviewAndOpen: (
     pr: PullRequestAddress,
     startReview: () => Promise<unknown>,
+    list?: PrList,
   ) => Promise<void>;
 }
 
@@ -28,11 +34,11 @@ export const usePullRequestOpener = (
   const place = me?.openPullRequestsIn ?? defaultOpenPullRequestsIn;
 
   return {
-    openPullRequest: (pr) => {
-      if (place === "webapp") router.push(pullRequestHref(pr));
+    openPullRequest: (pr, list) => {
+      if (place === "webapp") router.push(pullRequestHref(pr, { list }));
       else openInNewTab(externalPullRequestUrl(place, pr));
     },
-    startReviewAndOpen: async (pr, startReview) => {
+    startReviewAndOpen: async (pr, startReview, list) => {
       // before awaiting: a browser only opens a tab during the press
       if (place !== "webapp") {
         openInNewTab(externalPullRequestUrl(place, pr, "review"));
@@ -43,7 +49,9 @@ export const usePullRequestOpener = (
         number: pr.number,
       });
       // a refusal is shown on the row, so the page opens only once started
-      if (place === "webapp") router.push(pullRequestHref(pr, "review"));
+      if (place === "webapp") {
+        router.push(pullRequestHref(pr, { tab: "review", list }));
+      }
     },
   };
 };

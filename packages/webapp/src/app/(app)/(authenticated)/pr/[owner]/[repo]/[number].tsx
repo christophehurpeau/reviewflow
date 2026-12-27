@@ -1,4 +1,6 @@
-import { isPullRequestTab } from "@reviewflow/ui";
+import { parsePrListParams, toPrsScreenParams } from "@reviewflow/modules";
+import type { PullRequestRef } from "@reviewflow/sdk";
+import { PullRequestListNavigation, isPullRequestTab } from "@reviewflow/ui";
 import type { PullRequestTab } from "@reviewflow/ui";
 import { ErrorMessage, IconButton } from "alouette";
 import { ArrowLeftRegularIcon } from "alouette-icons/phosphor-icons/ArrowLeft";
@@ -6,6 +8,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { Screen } from "#/components/screen.tsx";
 import { PullRequestView } from "#/sections/pull-request/PullRequestView.tsx";
+import { usePrListNavigation } from "#/sections/pull-request/usePrListNavigation.ts";
 
 export default function PullRequestPage(): ReactNode {
   const router = useRouter();
@@ -15,16 +18,28 @@ export default function PullRequestPage(): ReactNode {
     number: string;
     tab?: string;
     commit?: string;
+    list?: string;
   }>();
   const number = /^[1-9]\d{0,14}$/.test(params.number)
     ? Number(params.number)
     : null;
   const tab = isPullRequestTab(params.tab) ? params.tab : undefined;
   const commit = params.commit || null;
+  const ownerRepo = `${params.owner}/${params.repo}`;
+  const list = parsePrListParams(params);
+  const navigation = usePrListNavigation(number === null ? null : list, {
+    ownerRepo,
+    number: number ?? 0,
+  });
 
   const goBack = (): void => {
     if (router.canGoBack()) router.back();
-    else router.replace("/prs");
+    else {
+      router.replace({
+        pathname: "/prs",
+        params: list === null ? {} : toPrsScreenParams(list),
+      });
+    }
   };
 
   // the url is the state; `setParams` is no history entry, so back leaves the
@@ -36,6 +51,19 @@ export default function PullRequestPage(): ReactNode {
     router.setParams({ tab: next.tab, commit: next.commit ?? undefined });
   };
 
+  // a sibling of the list, not a history entry: back returns to the list. Not
+  // `replace`, which mounts the page anew and forgets who left the list.
+  const openSibling = (ref: PullRequestRef): void => {
+    const [owner, repo] = ref.ownerRepo.split("/") as [string, string];
+    router.setParams({
+      owner,
+      repo,
+      number: String(ref.number),
+      tab: undefined,
+      commit: undefined,
+    });
+  };
+
   if (number === null) {
     return (
       <Screen title="Pull request" onBack={goBack}>
@@ -44,7 +72,6 @@ export default function PullRequestPage(): ReactNode {
     );
   }
 
-  const ownerRepo = `${params.owner}/${params.repo}`;
   return (
     <PullRequestView
       key={`${ownerRepo}#${String(number)}`}
@@ -60,6 +87,14 @@ export default function PullRequestPage(): ReactNode {
           aria-label="Back"
           onPress={goBack}
         />
+      }
+      headerEnd={
+        navigation === null ? null : (
+          <PullRequestListNavigation
+            navigation={navigation}
+            onNavigate={openSibling}
+          />
+        )
       }
       onTabChange={(nextTab) => {
         setParams({ tab: nextTab, commit: null });
