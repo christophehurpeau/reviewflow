@@ -44,7 +44,7 @@
     "prepack": "node scripts/packApp.ts",
     "start": "pnpm run clean:build && REVIEWFLOW_APP_DEV=1 rollup --config rollup.config.mjs --watch",
     "test": "pnpm run --dir '../..' test -- 'packages/app'",
-    "tsc": "tsc"
+    "tsc": "tsrs"
   },
   "dependencies": {
     "@reviewflow/sdk": "workspace:*",
@@ -53,7 +53,7 @@
   "devDependencies": {
     "@pob/rollup-esbuild": "13.0.0",
     "@types/node": "24.12.4",
-    "@typescript/native": "npm:typescript@7.1.2",
+    "tsrs": "7.1.0",
     "typescript": "npm:@typescript/typescript6@6.0.2"
   },
   "engines": {
