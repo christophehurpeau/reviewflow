@@ -150,7 +150,7 @@ reviewflow never merges a pull request, nor turns on GitHub's auto-merge.
 
 **Wait for the approval of some accounts**. Type: account[], optional.
 
-Automerge waits for the approval of one of these accounts, requested as reviewers. Their own pull requests need none. Without this option, anyone's approval does.
+Automerge waits for the approval of one of these accounts, requested as reviewers. Their own pull requests need none. A push of any other account asks for it again; on their own pull request, pushing over it is enough. Without this option, anyone's approval does.
 
 ### `autoMergeRenovateWithSkipCi`
 

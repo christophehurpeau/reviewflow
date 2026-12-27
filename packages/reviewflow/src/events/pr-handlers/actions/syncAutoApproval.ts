@@ -1,4 +1,8 @@
-import type { ApproveOnLabel, TeamRef } from "@reviewflow/modules";
+import type {
+  ApproveOnLabel,
+  AutoApproveLabel,
+  TeamRef,
+} from "@reviewflow/modules";
 import type { AppContext } from "../../../context/AppContext.ts";
 import type {
   EventsWithRepository,
@@ -35,6 +39,10 @@ import {
 } from "./utils/autoApproveLabelChanges.ts";
 import { readHeadRefActivities } from "./utils/readHeadRefActivities.ts";
 import { readPullRequestCommits } from "./utils/readPullRequestCommits.ts";
+import {
+  hashAutoApproveLabelOption,
+  readAutoApprovedHeadSha,
+} from "./utils/restrictedApprobation.ts";
 
 type PullRequestCommits =
   RestEndpointMethodTypes["pulls"]["listCommits"]["response"]["data"];
@@ -229,20 +237,32 @@ interface PersistAutoApprovedHeadShaParams {
   appContext: AppContext;
   reviewflowPrContext: ReviewflowPrContext;
   autoApprovedHeadSha: string | undefined;
+  autoApproveLabel: AutoApproveLabel;
 }
 
 const persistAutoApprovedHeadSha = async ({
   appContext,
   reviewflowPrContext: { reviewflowPr },
   autoApprovedHeadSha,
+  autoApproveLabel,
 }: PersistAutoApprovedHeadShaParams): Promise<void> => {
-  if (reviewflowPr.autoApprovedHeadSha === autoApprovedHeadSha) return;
+  const autoApprovedOption =
+    autoApprovedHeadSha === undefined
+      ? undefined
+      : hashAutoApproveLabelOption(autoApproveLabel);
+  if (
+    reviewflowPr.autoApprovedHeadSha === autoApprovedHeadSha &&
+    reviewflowPr.autoApprovedOption === autoApprovedOption
+  ) {
+    return;
+  }
   reviewflowPr.autoApprovedHeadSha = autoApprovedHeadSha;
+  reviewflowPr.autoApprovedOption = autoApprovedOption;
   await appContext.mongoStores.prs.partialUpdateOne(
     reviewflowPr,
     autoApprovedHeadSha === undefined
-      ? { $unset: { autoApprovedHeadSha: true } }
-      : { $set: { autoApprovedHeadSha } },
+      ? { $unset: { autoApprovedHeadSha: true, autoApprovedOption: true } }
+      : { $set: { autoApprovedHeadSha, autoApprovedOption } },
   );
 };
 
@@ -388,7 +408,10 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
   const autoApproveLabelIneligibilityReason = await (async () => {
     if (!isAutoApproveLabelChecked) return undefined;
     if (
-      reviewflowPrContext.reviewflowPr.autoApprovedHeadSha === headSha &&
+      readAutoApprovedHeadSha(
+        reviewflowPrContext.reviewflowPr,
+        autoApproveLabel,
+      ) === headSha &&
       isTargetingDefaultBranch(pullRequest.base)
     ) {
       return null;
@@ -400,22 +423,28 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
     });
   })();
 
+  // these rules trust the pushes of this bot, merges of reviewed code
+  const otherBaseReason = reviewflowPrContext.reviewflowPr.hasMergedOtherBase
+    ? "another branch than the default one was merged into this pull request"
+    : null;
   const commitAuthorsTeamsIneligibilityReason = hasRestrictedApproveOnLabel
-    ? await readRestrictedRulesIneligibilityReason({
+    ? (otherBaseReason ??
+      (await readRestrictedRulesIneligibilityReason({
         context,
         pullRequest,
         repoContext,
         commits,
         rules: restrictedRules,
-      })
+      })))
     : null;
   const botPullRequestIneligibilityReason = isBotPullRequestChecked
-    ? await readBotPullRequestIneligibilityReason({
+    ? (otherBaseReason ??
+      (await readBotPullRequestIneligibilityReason({
         context,
         pullRequest,
         repoContext,
         commits,
-      })
+      })))
     : null;
 
   const awaitingHumanReviewReason = getAwaitingHumanReviewReason({
@@ -447,6 +476,7 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
     await persistAutoApprovedHeadSha({
       appContext,
       reviewflowPrContext,
+      autoApproveLabel,
       autoApprovedHeadSha:
         autoApproveLabelIneligibilityReason === null ? headSha : undefined,
     });
@@ -458,21 +488,26 @@ export const syncAutoApproval = async <Name extends EventsWithRepository>({
       pullRequest,
       reason: awaitingHumanReviewReason!,
     });
-    return isDismissed ? event : null;
+    if (isDismissed) return event;
+    if (botState !== "APPROVED") return null;
   }
 
+  // on the commit checked above: github would attach it to a newer head
   if (event === "APPROVE") {
     await context.octokit.rest.pulls.createReview(
-      context.pullRequest({ event: "APPROVE" }),
+      context.pullRequest({ event: "APPROVE", commit_id: headSha }),
     );
-  } else if (event === "REQUEST_CHANGES") {
-    await context.octokit.rest.pulls.createReview(
-      context.pullRequest({
-        event: "REQUEST_CHANGES",
-        body: createAwaitingHumanReviewBody(awaitingHumanReviewReason!),
-      }),
-    );
+    return event;
   }
+  if (event === null) return null;
 
-  return event;
+  // also when its approval could not be dismissed: it must not count any more
+  await context.octokit.rest.pulls.createReview(
+    context.pullRequest({
+      event: "REQUEST_CHANGES",
+      commit_id: headSha,
+      body: createAwaitingHumanReviewBody(awaitingHumanReviewReason!),
+    }),
+  );
+  return "REQUEST_CHANGES";
 };

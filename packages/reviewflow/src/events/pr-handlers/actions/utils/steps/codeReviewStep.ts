@@ -3,6 +3,8 @@ import hasLabelInPR from "../labels/hasLabelInPR.ts";
 import {
   checkIsAutoApprovedForHead,
   checkIsMissingRestrictedApprobation,
+  readAutoApprovedHeadSha,
+  toApprovals,
 } from "../restrictedApprobation.ts";
 import type { BaseStepState, CalcStepOptions } from "./BaseStepState";
 
@@ -45,11 +47,11 @@ export function calcCodeReviewStep({
   const hasApprovals = approvals.length > 0;
 
   const approvedLogins = approvals.map((approval) => approval.login);
-  const approverIds = approvals.map((approval) => approval.id);
   const isMissingRestrictedApprobation = checkIsMissingRestrictedApprobation({
     restrictAutoMergeTo: repoContext.options.restrictAutoMergeTo,
     authorId: pullRequest.user ? Number(pullRequest.user.id) : undefined,
-    approverIds,
+    approvals: toApprovals(reviewflowPrContext.reviewflowPr.reviews),
+    lastPushes: reviewflowPrContext.reviewflowPr.lastPushes,
     isAutoApprovedForHead: checkIsAutoApprovedForHead({
       hasAutoApproveLabelConfig:
         repoContext.options.autoApproveLabel !== undefined,
@@ -58,7 +60,10 @@ export function calcCodeReviewStep({
         repoContext.labels["review/auto-approve"],
       ),
       isTargetingDefaultBranch: isTargetingDefaultBranch(pullRequest.base),
-      autoApprovedHeadSha: reviewflowPrContext.reviewflowPr.autoApprovedHeadSha,
+      autoApprovedHeadSha: readAutoApprovedHeadSha(
+        reviewflowPrContext.reviewflowPr,
+        repoContext.options.autoApproveLabel,
+      ),
       headSha: pullRequest.head.sha,
       approvedLogins,
     }),

@@ -5,12 +5,14 @@ import type { RepoContext } from "../../../context/repoContext.ts";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData.ts";
 import type { ReviewflowPrContext } from "../utils/createPullRequestContext.ts";
 import { syncAutoApproval } from "./syncAutoApproval.ts";
+import { hashAutoApproveLabelOption } from "./utils/restrictedApprobation.ts";
 
 const botUser = { id: 1, login: "reviewflow-dev[bot]", type: "Bot" };
 const renovateUser = { id: 2, login: "renovate[bot]", type: "Bot" };
 const humanUser = { id: 3, login: "human", type: "User" };
 const suffixBotUser = { id: 8, login: "human-bot", type: "User" };
 const githubActionsUser = { id: 7, login: "github-actions[bot]", type: "Bot" };
+const autoApproveOption = { authors: [renovateUser] };
 const autoApproveLabel = { id: 10, name: ":white_check_mark: bot approval" };
 
 interface FakeReview {
@@ -114,14 +116,17 @@ const createPullRequest = (labelNames: string[], user = renovateUser) =>
     requested_teams: [],
   }) as unknown as PullRequestWithDecentData;
 
-const createPersistence = (autoApprovedHeadSha?: string) => {
+const createPersistence = (
+  autoApprovedHeadSha?: string,
+  autoApprovedOption?: string,
+) => {
   const partialUpdateOne = vi.fn();
   return {
     appContext: {
       mongoStores: { prs: { partialUpdateOne } },
     } as unknown as AppContext,
     reviewflowPrContext: {
-      reviewflowPr: { autoApprovedHeadSha },
+      reviewflowPr: { autoApprovedHeadSha, autoApprovedOption },
     } as unknown as ReviewflowPrContext,
     partialUpdateOne,
   };
@@ -147,6 +152,7 @@ describe("syncAutoApproval", () => {
     ).resolves.toBe("REQUEST_CHANGES");
     expect(createReview).toHaveBeenCalledWith({
       event: "REQUEST_CHANGES",
+      commit_id: "head",
       body: "Waiting for another human review: the `risk: low` label was removed.",
     });
   });
@@ -207,6 +213,38 @@ describe("syncAutoApproval", () => {
       }),
     ).resolves.toBe(null);
     expect(context.log.error).toHaveBeenCalled();
+  });
+
+  test("requests changes when github refuses to dismiss its approval", async () => {
+    const { context, createReview, dismissReview } = createContext(
+      [
+        { id: 21, user: botUser, state: "APPROVED" },
+        {
+          id: 22,
+          user: humanUser,
+          state: "APPROVED",
+          author_association: "MEMBER",
+        },
+      ],
+      [],
+    );
+    dismissReview.mockRejectedValue(
+      Object.assign(new Error("Forbidden"), { status: 403 }),
+    );
+    await expect(
+      syncAutoApproval({
+        pullRequest: createPullRequest([]),
+        context,
+        ...createPersistence(),
+        repoContext,
+      }),
+    ).resolves.toBe("REQUEST_CHANGES");
+    expect(createReview).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "REQUEST_CHANGES",
+        commit_id: "head",
+      }),
+    );
   });
 
   test("keeps waiting when a member without write access approves", async () => {
@@ -281,6 +319,7 @@ describe("syncAutoApproval", () => {
     ).resolves.toBe("REQUEST_CHANGES");
     expect(createReview).toHaveBeenCalledWith({
       event: "REQUEST_CHANGES",
+      commit_id: "head",
       body: "Waiting for another human review: commits not made by a bot were pushed.",
     });
   });
@@ -329,7 +368,10 @@ describe("syncAutoApproval", () => {
           canStartApproving: true,
         }),
       ).resolves.toBe("APPROVE");
-      expect(createReview).toHaveBeenCalledWith({ event: "APPROVE" });
+      expect(createReview).toHaveBeenCalledWith({
+        event: "APPROVE",
+        commit_id: "head",
+      });
     });
 
     describe("with a rule per team", () => {
@@ -367,7 +409,10 @@ describe("syncAutoApproval", () => {
             canStartApproving: true,
           }),
         ).resolves.toBe("APPROVE");
-        expect(createReview).toHaveBeenCalledWith({ event: "APPROVE" });
+        expect(createReview).toHaveBeenCalledWith({
+          event: "APPROVE",
+          commit_id: "head",
+        });
       });
 
       test("does not mix the teams of two rules", async () => {
@@ -386,6 +431,7 @@ describe("syncAutoApproval", () => {
         ).resolves.toBe("REQUEST_CHANGES");
         expect(createReview).toHaveBeenCalledWith({
           event: "REQUEST_CHANGES",
+          commit_id: "head",
           body: "Waiting for another human review: commits not made by a member of the `devs` team were pushed.",
         });
       });
@@ -457,6 +503,7 @@ describe("syncAutoApproval", () => {
       ).resolves.toBe("REQUEST_CHANGES");
       expect(createReview).toHaveBeenCalledWith({
         event: "REQUEST_CHANGES",
+        commit_id: "head",
         body: "Waiting for another human review: commits not made by a member of the `devs` or `ops` team were pushed.",
       });
     });
@@ -480,6 +527,7 @@ describe("syncAutoApproval", () => {
       ).resolves.toBe("REQUEST_CHANGES");
       expect(createReview).toHaveBeenCalledWith({
         event: "REQUEST_CHANGES",
+        commit_id: "head",
         body: "Waiting for another human review: the branch was pushed by someone other than a member of the `devs` or `ops` team.",
       });
     });
@@ -647,6 +695,7 @@ describe("syncAutoApproval", () => {
       ).resolves.toBe("REQUEST_CHANGES");
       expect(createReview).toHaveBeenCalledWith({
         event: "REQUEST_CHANGES",
+        commit_id: "head",
         body: `Waiting for another human review: ${reason}.`,
       });
     },
@@ -657,7 +706,7 @@ describe("syncAutoApproval", () => {
       ...repoContext,
       options: {
         ...defaultAccountOptions,
-        autoApproveLabel: { authors: [renovateUser] },
+        autoApproveLabel: autoApproveOption,
       },
     } as unknown as RepoContext;
 
@@ -802,14 +851,22 @@ describe("syncAutoApproval", () => {
           canStartApproving: true,
         }),
       ).resolves.toBe("APPROVE");
-      expect(createReview).toHaveBeenCalledWith({ event: "APPROVE" });
+      expect(createReview).toHaveBeenCalledWith({
+        event: "APPROVE",
+        commit_id: "head",
+      });
       expect(listActivities).toHaveBeenCalledWith({
         ref: "refs/heads/renovate/vitest",
         per_page: 100,
       });
       expect(persistence.partialUpdateOne).toHaveBeenCalledWith(
         persistence.reviewflowPrContext.reviewflowPr,
-        { $set: { autoApprovedHeadSha: "head" } },
+        {
+          $set: {
+            autoApprovedHeadSha: "head",
+            autoApprovedOption: hashAutoApproveLabelOption(autoApproveOption),
+          },
+        },
       );
     });
 
@@ -821,7 +878,10 @@ describe("syncAutoApproval", () => {
         syncAutoApproval({
           pullRequest: createRenovatePullRequest(),
           context,
-          ...createPersistence("head"),
+          ...createPersistence(
+            "head",
+            hashAutoApproveLabelOption(autoApproveOption),
+          ),
           repoContext: repoContextWithConfig,
         }),
       ).resolves.toBe(null);
@@ -915,11 +975,12 @@ describe("syncAutoApproval", () => {
       ).resolves.toBe("REQUEST_CHANGES");
       expect(createReview).toHaveBeenCalledWith({
         event: "REQUEST_CHANGES",
+        commit_id: "head",
         body: `Waiting for another human review: ${reason}.`,
       });
       expect(persistence.partialUpdateOne).toHaveBeenCalledWith(
         persistence.reviewflowPrContext.reviewflowPr,
-        { $unset: { autoApprovedHeadSha: true } },
+        { $unset: { autoApprovedHeadSha: true, autoApprovedOption: true } },
       );
     });
 
@@ -936,11 +997,12 @@ describe("syncAutoApproval", () => {
       ).resolves.toBe("REQUEST_CHANGES");
       expect(createReview).toHaveBeenCalledWith({
         event: "REQUEST_CHANGES",
+        commit_id: "head",
         body: "Waiting for another human review: the pull request does not target the default branch.",
       });
       expect(persistence.partialUpdateOne).toHaveBeenCalledWith(
         persistence.reviewflowPrContext.reviewflowPr,
-        { $unset: { autoApprovedHeadSha: true } },
+        { $unset: { autoApprovedHeadSha: true, autoApprovedOption: true } },
       );
     });
 
@@ -966,6 +1028,7 @@ describe("syncAutoApproval", () => {
       ).resolves.toBe("REQUEST_CHANGES");
       expect(createReview).toHaveBeenCalledWith({
         event: "REQUEST_CHANGES",
+        commit_id: "head",
         body: "Waiting for another human review: the branch was pushed by someone other than `renovate[bot]`.",
       });
     });

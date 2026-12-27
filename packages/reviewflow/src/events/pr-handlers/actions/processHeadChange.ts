@@ -3,6 +3,7 @@ import type {
   EventsWithRepository,
   RepoContext,
 } from "../../../context/repoContext.ts";
+import { checkIfIsThisBot } from "../../../utils/github/isBotUser.ts";
 import { getChecksAndStatusesForPullRequest } from "../../../utils/github/pullRequest/checksAndStatuses.ts";
 import type { ProbotEvent } from "../../probot-types.ts";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData.ts";
@@ -17,6 +18,7 @@ import { syncAutoApproval } from "./syncAutoApproval.ts";
 import { syncAutoApprovalReviewRequests } from "./syncAutoApprovalReviewRequests.ts";
 import { tryToAutomerge } from "./tryToAutomerge.ts";
 import { updateStatusCheckFromStepsState } from "./updateStatusCheckFromStepsState.ts";
+import { recordPush } from "./utils/pushes.ts";
 import { calcStepsState } from "./utils/steps/calcStepsState.ts";
 
 interface ProcessHeadChangeOptions<EventName extends EventsWithRepository> {
@@ -76,6 +78,19 @@ export const processHeadChange = async <
       "processHeadChange: the head moved again, leaving it to the newer one",
     );
     return;
+  }
+
+  if (push.type === "unhandled-push" || !checkIfIsThisBot(push.author)) {
+    await recordPush({
+      appContext,
+      reviewflowPr: reviewflowPrContext.reviewflowPr,
+      push: {
+        ...(push.type === "push"
+          ? { userId: push.author.id, at: new Date(pullRequest.updated_at) }
+          : { userId: null, at: new Date() }),
+        ...(previousSha && { previousSha }),
+      },
+    });
   }
 
   if (updatedPr.mergeable === null) {

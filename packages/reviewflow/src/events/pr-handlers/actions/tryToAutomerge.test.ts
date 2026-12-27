@@ -13,6 +13,7 @@ import {
   tryToAutomerge,
   tryToAutomergeFromReschedule,
 } from "./tryToAutomerge.ts";
+import { hashAutoApproveLabelOption } from "./utils/restrictedApprobation.ts";
 import type { StepsState } from "./utils/steps/calcStepsState.ts";
 
 const createGraphQLError = (
@@ -1232,8 +1233,12 @@ describe("tryToAutomerge with the merge by setting", (): void => {
         });
         const reviewflowPrContextApprovedForHead =
           createMergeByReviewflowPrContext({ approved: [reviewflowBot] });
-        reviewflowPrContextApprovedForHead.reviewflowPr.autoApprovedHeadSha =
-          headSha;
+        Object.assign(reviewflowPrContextApprovedForHead.reviewflowPr, {
+          autoApprovedHeadSha: headSha,
+          autoApprovedOption: hashAutoApproveLabelOption(
+            repoContext.options.autoApproveLabel!,
+          ),
+        });
         const pullRequest = {
           ...createPullRequest([autoMergeLabel, autoApproveLabel]),
           user: createBotPullRequest().user,

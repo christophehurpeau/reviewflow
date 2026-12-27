@@ -328,9 +328,14 @@ export interface ReviewflowPr extends MongoBaseModel {
    * later events retrying the merge are sent by someone else. Absent when no
    * automerge is requested, and on a pull request labeled before this field
    * was written: reviewflow then merges in its own name. Only the id decides,
-   * the login is for display.
+   * the login is for display. `baseRef` is the base branch it was requested
+   * for: reviewflow merges in no other one.
    */
-  autoMergeRequestedBy?: { id: User["_id"]; login: User["login"] };
+  autoMergeRequestedBy?: {
+    id: User["_id"];
+    login: User["login"];
+    baseRef?: string;
+  };
   /**
    * The squash commit message reviewflow expects, for a client enabling
    * auto-merge in the user's name: it cannot compute it without the pull
@@ -344,12 +349,30 @@ export interface ReviewflowPr extends MongoBaseModel {
    * `restrictAutoMergeTo` for this commit only. Absent while it does not hold.
    */
   autoApprovedHeadSha?: string;
+  /** the `autoApproveLabel` option `autoApprovedHeadSha` was checked under, hashed */
+  autoApprovedOption?: string;
   /**
    * The last head commit the bot checked on the auto-approve label under the
    * `autoApproveLabel` option, whatever it decided. Absent until it checked
    * one: its decision is pending, so the review requests wait for it.
    */
   autoApproveLabelCheckedHeadSha?: string;
+  /**
+   * The last push of each account to the head branch, those of reviewflow left
+   * out: what `restrictAutoMergeTo` accepted before a push of someone else no
+   * longer holds. `userId` is `null` for a push found before its event, or
+   * whose event was lost; `previousSha` is the head it replaced.
+   */
+  lastPushes?: {
+    userId: User["_id"] | null;
+    at: Date;
+    previousSha?: string;
+  }[];
+  /**
+   * Reviewflow merged another branch than the default one in the head branch:
+   * its pushes no longer tell that the code was already reviewed.
+   */
+  hasMergedOtherBase?: boolean;
   /**
    * The authors of the pull request's commits other than its own, credited in
    * the squash commit. Absent until the bot reads the commits.

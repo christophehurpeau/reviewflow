@@ -1,3 +1,4 @@
+import type { ReviewflowPr } from "@reviewflow/core";
 import type {
   EventsWithRepository,
   RepoContext,
@@ -6,17 +7,30 @@ import { ExcludesFalsy } from "../../../utils/Excludes.ts";
 import { getReviewsState } from "../../../utils/github/pullRequest/reviews.ts";
 import type { ProbotEvent } from "../../probot-types";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData";
-import { getRestrictedReviewersToRequest } from "./utils/restrictedApprobation.ts";
+import {
+  checkIsMissingRestrictedApprobation,
+  getRestrictedReviewersToRequest,
+} from "./utils/restrictedApprobation.ts";
+
+interface RequestRestrictedApprovalReviewersOptions<
+  Name extends EventsWithRepository,
+> {
+  pullRequest: PullRequestWithDecentData;
+  context: ProbotEvent<Name>;
+  repoContext: RepoContext;
+  reviewflowPr: ReviewflowPr;
+}
 
 // asking github for the review makes the wait visible in the review step and in the pull
 // request itself, instead of automerge silently waiting for an approbation nobody asked for
 export const requestRestrictedApprovalReviewers = async <
   Name extends EventsWithRepository,
->(
-  pullRequest: PullRequestWithDecentData,
-  context: ProbotEvent<Name>,
-  repoContext: RepoContext,
-): Promise<void> => {
+>({
+  pullRequest,
+  context,
+  repoContext,
+  reviewflowPr,
+}: RequestRestrictedApprovalReviewersOptions<Name>): Promise<void> => {
   const reviewers = getRestrictedReviewersToRequest({
     restrictAutoMergeTo: repoContext.options.restrictAutoMergeTo,
     authorId: pullRequest.user ? Number(pullRequest.user.id) : undefined,
@@ -29,13 +43,23 @@ export const requestRestrictedApprovalReviewers = async <
   if (reviewers.length === 0) return;
 
   // requesting a review from someone who already approved dismisses that approbation, so
-  // reviewflowPr reviews being outdated must not lead to asking again
+  // reviewflowPr reviews being outdated must not lead to asking again, unless
+  // someone else pushed since
   const { reviewersWithState } = await getReviewsState(context, pullRequest);
   const reviewersToRequest = reviewers
     .filter(
       ({ id }) =>
         !reviewersWithState.some(
-          (reviewer) => reviewer.id === id && reviewer.state === "APPROVED",
+          (reviewer) =>
+            reviewer.id === id &&
+            reviewer.state === "APPROVED" &&
+            !checkIsMissingRestrictedApprobation({
+              restrictAutoMergeTo: repoContext.options.restrictAutoMergeTo,
+              authorId: undefined,
+              approvals: [{ userId: id, at: reviewer.review?.endedAt }],
+              lastPushes: reviewflowPr.lastPushes,
+              isAutoApprovedForHead: false,
+            }),
         ),
     )
     .map(({ login }) => login);

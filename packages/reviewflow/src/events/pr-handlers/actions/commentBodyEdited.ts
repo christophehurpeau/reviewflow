@@ -106,11 +106,12 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
           shouldHaveLabel: actions.includes("updateBranch") ? true : null,
           label: updateBranchLabel,
           onAdd: async () => {
-            await updateBranch(
+            await updateBranch({
               pullRequest,
               context,
-              context.payload.sender!.login,
-            );
+              ...persistLabels,
+              requester: context.payload.sender!,
+            });
             if (updateBranchLabel) {
               await removeLabel(
                 context,

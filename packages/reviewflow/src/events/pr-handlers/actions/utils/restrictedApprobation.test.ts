@@ -3,6 +3,8 @@ import {
   checkIsAutoApprovedForHead,
   checkIsMissingRestrictedApprobation,
   getRestrictedReviewersToRequest,
+  hashAutoApproveLabelOption,
+  readAutoApprovedHeadSha,
 } from "./restrictedApprobation.ts";
 
 const chris = { id: 302_891, login: "christophehurpeau" };
@@ -17,7 +19,8 @@ describe("checkIsMissingRestrictedApprobation", () => {
       checkIsMissingRestrictedApprobation({
         restrictAutoMergeTo: [chris],
         authorId: renovateId,
-        approverIds: [reviewflowBotId],
+        approvals: [{ userId: reviewflowBotId, at: undefined }],
+        lastPushes: undefined,
         isAutoApprovedForHead: true,
       }),
     ).toBe(false);
@@ -28,7 +31,8 @@ describe("checkIsMissingRestrictedApprobation", () => {
       checkIsMissingRestrictedApprobation({
         restrictAutoMergeTo: undefined,
         authorId: renovateId,
-        approverIds: [],
+        approvals: [],
+        lastPushes: undefined,
         isAutoApprovedForHead: false,
       }),
     ).toBe(false);
@@ -39,7 +43,8 @@ describe("checkIsMissingRestrictedApprobation", () => {
       checkIsMissingRestrictedApprobation({
         restrictAutoMergeTo: [chris],
         authorId: renovateId,
-        approverIds: [reviewflowBotId],
+        approvals: [{ userId: reviewflowBotId, at: undefined }],
+        lastPushes: undefined,
         isAutoApprovedForHead: false,
       }),
     ).toBe(true);
@@ -50,7 +55,8 @@ describe("checkIsMissingRestrictedApprobation", () => {
       checkIsMissingRestrictedApprobation({
         restrictAutoMergeTo: [chris],
         authorId: renovateId,
-        approverIds: [],
+        approvals: [],
+        lastPushes: undefined,
         isAutoApprovedForHead: false,
       }),
     ).toBe(true);
@@ -61,7 +67,11 @@ describe("checkIsMissingRestrictedApprobation", () => {
       checkIsMissingRestrictedApprobation({
         restrictAutoMergeTo: [chris, other],
         authorId: renovateId,
-        approverIds: [reviewflowBotId, chris.id],
+        approvals: [
+          { userId: reviewflowBotId, at: undefined },
+          { userId: chris.id, at: undefined },
+        ],
+        lastPushes: undefined,
         isAutoApprovedForHead: false,
       }),
     ).toBe(false);
@@ -72,7 +82,8 @@ describe("checkIsMissingRestrictedApprobation", () => {
       checkIsMissingRestrictedApprobation({
         restrictAutoMergeTo: [chris],
         authorId: renovateId,
-        approverIds: [99],
+        approvals: [{ userId: 99, at: undefined }],
+        lastPushes: undefined,
         isAutoApprovedForHead: false,
       }),
     ).toBe(true);
@@ -83,10 +94,85 @@ describe("checkIsMissingRestrictedApprobation", () => {
       checkIsMissingRestrictedApprobation({
         restrictAutoMergeTo: [chris],
         authorId: chris.id,
-        approverIds: [],
+        approvals: [],
+        lastPushes: undefined,
         isAutoApprovedForHead: false,
       }),
     ).toBe(false);
+  });
+});
+
+describe("an approbation given before a push", () => {
+  const before = new Date("2026-12-01T10:00:00Z");
+  const pushedAt = new Date("2026-12-01T11:00:00Z");
+  const after = new Date("2026-12-01T12:00:00Z");
+  const options = {
+    restrictAutoMergeTo: [chris, third],
+    authorId: renovateId,
+    approvals: [{ userId: chris.id, at: before }],
+    isAutoApprovedForHead: false,
+  };
+
+  test.each([
+    ["ends with a push of someone else", other.id, true],
+    ["ends with a push whose author is unknown", null, true],
+    ["holds after a push of a restricted account", third.id, false],
+  ])("%s", (_, userId, expected) => {
+    expect(
+      checkIsMissingRestrictedApprobation({
+        ...options,
+        lastPushes: [{ userId, at: pushedAt }],
+      }),
+    ).toBe(expected);
+  });
+
+  test("is replaced by an approval of the new code", () => {
+    expect(
+      checkIsMissingRestrictedApprobation({
+        ...options,
+        approvals: [{ userId: chris.id, at: after }],
+        lastPushes: [{ userId: other.id, at: pushedAt }],
+      }),
+    ).toBe(false);
+  });
+
+  test("of a restricted author holds again once they pushed over it", () => {
+    const authored = { ...options, authorId: chris.id, approvals: [] };
+    const otherPush = { userId: other.id, at: pushedAt };
+    expect(
+      checkIsMissingRestrictedApprobation({
+        ...authored,
+        lastPushes: [otherPush],
+      }),
+    ).toBe(true);
+    expect(
+      checkIsMissingRestrictedApprobation({
+        ...authored,
+        lastPushes: [otherPush, { userId: chris.id, at: after }],
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("readAutoApprovedHeadSha", () => {
+  const option = { authors: [other, chris], allowedFiles: ["package.json"] };
+  const stored = {
+    autoApprovedHeadSha: "abc",
+    autoApprovedOption: hashAutoApproveLabelOption(option),
+  };
+
+  test("is read under the option it was checked under, whatever its order", () => {
+    expect(
+      readAutoApprovedHeadSha(stored, { ...option, authors: [chris, other] }),
+    ).toBe("abc");
+  });
+
+  test.each([
+    ["an author was removed", { ...option, authors: [chris] }],
+    ["the files changed", { ...option, allowedFiles: ["yarn.lock"] }],
+    ["the option was removed", undefined],
+  ])("is none once %s", (_, changed) => {
+    expect(readAutoApprovedHeadSha(stored, changed)).toBe(undefined);
   });
 });
 

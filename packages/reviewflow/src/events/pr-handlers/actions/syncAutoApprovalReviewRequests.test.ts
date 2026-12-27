@@ -7,6 +7,7 @@ import type { PullRequestWithDecentData } from "../utils/PullRequestData.ts";
 import type { ReviewflowPrContext } from "../utils/createPullRequestContext.ts";
 import { createEmptyReviews } from "../utils/groupReviewsWithState.ts";
 import { syncAutoApprovalReviewRequests } from "./syncAutoApprovalReviewRequests.ts";
+import { hashAutoApproveLabelOption } from "./utils/restrictedApprobation.ts";
 
 const headSha = "b8f2e0a6b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8";
 const chris = { id: 302_891, login: "christophehurpeau" };
@@ -66,6 +67,7 @@ const sync = ({
         approved: isAutoApprovedForHead ? [reviewflowBot] : [],
       },
       autoApprovedHeadSha: isAutoApprovedForHead ? headSha : undefined,
+      autoApprovedOption: hashAutoApproveLabelOption({ authors: [renovate] }),
       autoApproveLabelCheckedHeadSha: isAutoApproveLabelChecked
         ? headSha
         : undefined,

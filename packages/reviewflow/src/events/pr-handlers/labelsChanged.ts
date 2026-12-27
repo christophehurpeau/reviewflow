@@ -3,6 +3,7 @@ import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext.ts";
 import type { LabelResponse } from "../../context/initRepoLabels.ts";
 import { toLabelResponse } from "../../context/initRepoLabels.ts";
+import { readHasWriteAccess } from "../../utils/github/pullRequest/countedApprovals.ts";
 import type { ProbotEvent } from "../probot-types.ts";
 import { disableGithubAutoMerge } from "./actions/enableGithubAutoMerge.ts";
 import { syncAutoApproval } from "./actions/syncAutoApproval.ts";
@@ -13,6 +14,7 @@ import { updatePrCommentBodyOptions } from "./actions/updatePrCommentBody.ts";
 import { updateStatusCheckFromStepsState } from "./actions/updateStatusCheckFromStepsState.ts";
 import { isApproveOnLabel } from "./actions/utils/autoApproveLabel.ts";
 import { getSquashCoAuthors } from "./actions/utils/commitCoAuthors.ts";
+import { createCommentOrLog } from "./actions/utils/createCommentOrLog.ts";
 import hasLabelInPR from "./actions/utils/labels/hasLabelInPR.ts";
 import { updateReviewflowPrLabels } from "./actions/utils/labels/reviewflowPrLabels.ts";
 import {
@@ -239,6 +241,44 @@ export default function labelsChanged(
         return;
       }
 
+      const isMergeLabel = [
+        updateBranchLabel,
+        autoMergeLabel,
+        autoMergeSkipCiLabel,
+        bypassProgressLabel,
+      ].some((mergeLabel) => mergeLabel?.id === label.id);
+      if (
+        isMergeLabel &&
+        context.payload.action === "labeled" &&
+        !(await readHasWriteAccess(context, context.payload.sender.login))
+      ) {
+        const labels = await removeLabel(
+          context,
+          pullRequest,
+          label,
+          persistLabels,
+        );
+        // another event may have counted the label meanwhile
+        await updateStatusCheckFromStepsState(
+          calcStepsState({
+            repoContext,
+            pullRequest: updatedPr,
+            reviewflowPrContext,
+          }),
+          updatedPr,
+          context,
+          repoContext,
+          appContext,
+          reviewflowPrContext,
+          labels,
+        );
+        await createCommentOrLog(context, {
+          pullRequestNumber: pullRequest.number,
+          body: `@${context.payload.sender.login} The label \`${label.name}\` was removed: adding it takes write access to this repository.`,
+        });
+        return;
+      }
+
       if (repoContext.protectedLabelIds.includes(label.id)) {
         if (context.payload.action === "labeled") {
           await removeLabel(context, pullRequest, label, persistLabels);
@@ -338,7 +378,12 @@ export default function labelsChanged(
 
       if (label.id === updateBranchLabel?.id) {
         if (context.payload.action === "labeled") {
-          await updateBranch(updatedPr, context, context.payload.sender.login);
+          await updateBranch({
+            pullRequest: updatedPr,
+            context,
+            ...persistLabels,
+            requester: context.payload.sender,
+          });
           await removeLabel(context, pullRequest, label, persistLabels);
         }
       }

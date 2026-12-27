@@ -45,6 +45,10 @@ test("leaves automerge unchecked and removes its label when it is refused", asyn
     .get("/repos/reviewflow/reviewflow-test/pulls/54")
     .reply(200, pullRequest)
     .get(
+      `/repos/reviewflow/reviewflow-test/collaborators/${payload.sender.login}/permission`,
+    )
+    .reply(200, { permission: "write" })
+    .get(
       `/repos/reviewflow/reviewflow-test/commits/${pullRequest.head.sha}/check-runs?per_page=100`,
     )
     .reply(200, { check_runs: [] })
@@ -76,5 +80,57 @@ test("leaves automerge unchecked and removes its label when it is refused", asyn
 
   expect(writtenBodies.at(-1)).toContain("- [ ] <!-- reviewflow-autoMerge -->");
   // the label is removed
+  expect(scope.pendingMocks()).toEqual([]);
+});
+
+test("removes the automerge label added without write access", async (): Promise<void> => {
+  const probot = await initializeProbotApp();
+  mockAccessToken();
+  mockLabels();
+
+  const { payload } = pullRequestReadyForReview;
+  const pullRequest = { ...payload.pull_request, labels: [automergeLabel] };
+  const comments: string[] = [];
+
+  const scope = nock("https://api.github.com")
+    .get("/repos/reviewflow/reviewflow-test/issues/comments/1?issue_number=54")
+    .reply(200, { id: 1, body: "### Options:\n### Actions:\n" })
+    .get("/repos/reviewflow/reviewflow-test/pulls/54")
+    .reply(200, pullRequest)
+    .get(
+      `/repos/reviewflow/reviewflow-test/collaborators/${payload.sender.login}/permission`,
+    )
+    .reply(200, { permission: "read" })
+    .delete(
+      `/repos/reviewflow/reviewflow-test/issues/54/labels/${encodeURIComponent(automergeLabel.name)}`,
+    )
+    .reply(200, [])
+    .get(
+      `/repos/reviewflow/reviewflow-test/commits/${pullRequest.head.sha}/check-runs?per_page=100`,
+    )
+    .reply(200, { check_runs: [] })
+    .post(`/repos/reviewflow/reviewflow-test/statuses/${pullRequest.head.sha}`)
+    .reply(200)
+    .post(
+      "/repos/reviewflow/reviewflow-test/issues/54/comments",
+      ({ body }: { body: string }) => {
+        comments.push(body);
+        return true;
+      },
+    )
+    .reply(200);
+
+  await probot.receive({
+    id: "1",
+    name: "pull_request",
+    payload: {
+      ...payload,
+      action: "labeled",
+      label: automergeLabel,
+      pull_request: pullRequest,
+    } as any,
+  });
+
+  expect(comments).toEqual([expect.stringContaining("write access")]);
   expect(scope.pendingMocks()).toEqual([]);
 });

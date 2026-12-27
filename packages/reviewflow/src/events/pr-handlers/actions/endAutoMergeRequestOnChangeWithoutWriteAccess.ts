@@ -14,6 +14,7 @@ import { setAutoMergeRequestedBy } from "./utils/mergeBy.ts";
 import { removeLabel } from "./utils/syncLabel.ts";
 
 interface ChangeAuthor {
+  id: number;
   login: string;
   type?: string;
 }

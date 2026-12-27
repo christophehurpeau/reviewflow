@@ -1,3 +1,4 @@
+import type { ReviewflowPr } from "@reviewflow/core";
 import type { UserRef } from "@reviewflow/modules";
 import type {
   EventsWithRepository,
@@ -20,6 +21,8 @@ import {
   checkIsAutoApprovedForHead,
   checkIsMissingRestrictedApprobation,
   getRestrictedReviewersToRequest,
+  readAutoApprovedHeadSha,
+  toApprovals,
 } from "./utils/restrictedApprobation.ts";
 
 const getAuthorId = (
@@ -53,14 +56,14 @@ interface GetAwaitedReviewersParams {
   repoContext: RepoContext;
   pullRequest: PullRequestWithDecentData;
   requestedReviewerIds: number[];
-  approverIds: number[];
+  reviewflowPr: ReviewflowPr;
 }
 
 const getAwaitedReviewers = ({
   repoContext,
   pullRequest,
   requestedReviewerIds,
-  approverIds,
+  reviewflowPr,
 }: GetAwaitedReviewersParams): UserRef[] => {
   const { restrictAutoMergeTo, autoReviewers } = repoContext.options;
   const authorId = getAuthorId(pullRequest);
@@ -68,7 +71,8 @@ const getAwaitedReviewers = ({
   const restrictedReviewers = checkIsMissingRestrictedApprobation({
     restrictAutoMergeTo,
     authorId,
-    approverIds,
+    approvals: toApprovals(reviewflowPr.reviews),
+    lastPushes: reviewflowPr.lastPushes,
     isAutoApprovedForHead: false,
   })
     ? getRestrictedReviewersToRequest({
@@ -147,7 +151,10 @@ export const syncAutoApprovalReviewRequests = async <
       hasAutoApproveLabelConfig: true,
       hasAutoApproveLabel,
       isTargetingDefaultBranch: isTargetingDefaultBranch(pullRequest.base),
-      autoApprovedHeadSha: reviewflowPr.autoApprovedHeadSha,
+      autoApprovedHeadSha: readAutoApprovedHeadSha(
+        reviewflowPr,
+        repoContext.options.autoApproveLabel,
+      ),
       headSha: pullRequest.head.sha,
       approvedLogins: approved.map(({ login }) => login),
     }),
@@ -167,7 +174,7 @@ export const syncAutoApprovalReviewRequests = async <
       repoContext,
       pullRequest,
       requestedReviewerIds,
-      approverIds,
+      reviewflowPr,
     }),
     approverIds,
   });

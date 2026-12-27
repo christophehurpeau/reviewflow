@@ -38,6 +38,8 @@ import {
 import {
   checkIsAutoApprovedForHead,
   checkIsMissingRestrictedApprobation,
+  readAutoApprovedHeadSha,
+  toApprovals,
 } from "./utils/restrictedApprobation.ts";
 import { calcCodeReviewStep } from "./utils/steps/codeReviewStep.ts";
 
@@ -265,12 +267,12 @@ export const mergeOrEnableGithubAutoMerge = async <
   }
   const { approved } = reviewflowPrContext.reviewflowPr.reviews;
   const approvedLogins = approved.map((approval) => approval.login);
-  const approverIds = approved.map((approval) => approval.id);
   if (
     checkIsMissingRestrictedApprobation({
       restrictAutoMergeTo: repoContext.options.restrictAutoMergeTo,
       authorId: pullRequest.user ? Number(pullRequest.user.id) : undefined,
-      approverIds,
+      approvals: toApprovals(reviewflowPrContext.reviewflowPr.reviews),
+      lastPushes: reviewflowPrContext.reviewflowPr.lastPushes,
       isAutoApprovedForHead: checkIsAutoApprovedForHead({
         hasAutoApproveLabelConfig:
           repoContext.options.autoApproveLabel !== undefined,
@@ -279,19 +281,22 @@ export const mergeOrEnableGithubAutoMerge = async <
           repoContext.labels["review/auto-approve"],
         ),
         isTargetingDefaultBranch: isTargetingDefaultBranch(pullRequest.base),
-        autoApprovedHeadSha:
-          reviewflowPrContext.reviewflowPr.autoApprovedHeadSha,
+        autoApprovedHeadSha: readAutoApprovedHeadSha(
+          reviewflowPrContext.reviewflowPr,
+          repoContext.options.autoApproveLabel,
+        ),
         headSha: pullRequest.head.sha,
         approvedLogins,
       }),
     })
   ) {
     if (!checkIsAutoApproveLabelPullRequest(repoContext, pullRequest)) {
-      await requestRestrictedApprovalReviewers(
+      await requestRestrictedApprovalReviewers({
         pullRequest,
         context,
         repoContext,
-      );
+        reviewflowPr: reviewflowPrContext.reviewflowPr,
+      });
     }
 
     return {

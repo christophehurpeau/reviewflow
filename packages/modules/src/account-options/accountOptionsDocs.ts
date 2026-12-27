@@ -114,7 +114,7 @@ export const createAccountOptionsDocs = (
     restrictAutoMergeTo: {
       title: "Wait for the approval of some accounts",
       description:
-        "Automerge waits for the approval of one of these accounts, requested as reviewers. Their own pull requests need none. Without this option, anyone's approval does.",
+        "Automerge waits for the approval of one of these accounts, requested as reviewers. Their own pull requests need none. A push of any other account asks for it again; on their own pull request, pushing over it is enough. Without this option, anyone's approval does.",
     },
     autoMergeRenovateWithSkipCi: {
       title: "Skip the CI of renovate's automerge",
