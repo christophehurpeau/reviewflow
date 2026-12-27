@@ -47,7 +47,9 @@ import {
   requireAccount,
   requireAccounts,
   requireAuthenticatedUser,
+  requireOrgMember,
 } from "./requireAuth.ts";
+import { canSeeTeam } from "./visibleTeams.ts";
 
 /** `prs` is written at every check, comment and review: see `createThrottledRunner` */
 const defaultSettleMs = 1000;
@@ -220,7 +222,10 @@ const resolveScope = async (
     _id: teamId,
     "org.id": accountId,
   });
-  if (!team) throw new ResourcesServerError("NOT_FOUND", "Unknown team");
+  const membership = await requireOrgMember(mongoStores, accountId, user);
+  if (!team || !(await canSeeTeam(team, membership))) {
+    throw new ResourcesServerError("NOT_FOUND", "Unknown team");
+  }
 
   const members = await mongoStores.orgMembers.findAll({
     "org.id": accountId,

@@ -75,6 +75,7 @@ const createStores = (isPaidEnabled = true): Stores => {
                 _id: "1_42",
                 org: { id: 1, login: "reviewflow" },
                 user: { id: 42 },
+                teams: [{ id: 5, name: "core", slug: "core" }],
               }
             : null,
         ),
@@ -406,14 +407,48 @@ describe("queryMyOrgs", () => {
 describe("queryOrgTeams", () => {
   const withOrgTeams = (mongoStores: MongoStores) => {
     const createTeamsQuery = vi.fn(fakeQuery);
+    const findHiddenTeam = vi.fn((): Promise<{ _id: number } | undefined> =>
+      Promise.resolve(undefined),
+    );
     return {
       mongoStores: {
         ...mongoStores,
-        orgTeams: { createQueryCollection: createTeamsQuery },
+        orgTeams: {
+          createQueryCollection: createTeamsQuery,
+          findOne: findHiddenTeam,
+        },
       } as unknown as MongoStores,
       createTeamsQuery,
+      findHiddenTeam,
     };
   };
+
+  const criteriaOfMember = {
+    "org.id": 1,
+    $or: [{ privacy: "closed" }, { _id: { $in: [5] } }],
+  };
+
+  it.each([
+    ["an owner", "admin", { "org.id": 1 }],
+    ["a member outside of it", "member", criteriaOfMember],
+  ])("lists a secret team as visible to %s", async (_, role, criteria) => {
+    const { mongoStores, createTeamsQuery, findHiddenTeam } = withOrgTeams(
+      createStores().mongoStores,
+    );
+    findHiddenTeam.mockResolvedValue({ _id: 9 });
+    vi.mocked(callBotApiForJson).mockResolvedValue({ role });
+
+    await fetchQuery(
+      createOrgsService({ mongoStores }, scopes).queries.queryOrgTeams(
+        { orgId: 1 },
+        loggedInUser,
+      ),
+    );
+
+    expect(createTeamsQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ criteria }),
+    );
+  });
 
   it("lists the org's teams to a member, by id, name and slug", async () => {
     const { mongoStores, createTeamsQuery } = withOrgTeams(
@@ -428,8 +463,9 @@ describe("queryOrgTeams", () => {
     );
 
     expect(createTeamsQuery).toHaveBeenCalledWith(
-      expect.objectContaining({ criteria: { "org.id": 1 } }),
+      expect.objectContaining({ criteria: criteriaOfMember }),
     );
+    expect(callBotApiForJson).not.toHaveBeenCalled();
     const { transformer } = (
       createTeamsQuery.mock.calls[0] as unknown as [
         { transformer: (team: unknown) => unknown },

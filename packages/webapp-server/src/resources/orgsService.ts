@@ -35,6 +35,7 @@ import {
   toScopeOrUndefined,
 } from "./scopedQuery.ts";
 import { createSyncGate } from "./syncGate.ts";
+import { readVisibleTeamsCriteria } from "./visibleTeams.ts";
 
 const buildSlackStatus = (
   org: Org,
@@ -161,10 +162,14 @@ export const createOrgsService = (
     },
 
     queryOrgTeams: async ({ orgId }, loggedInUser) => {
-      await requireOrgMember(mongoStores, orgId, loggedInUser);
+      const membership = await requireOrgMember(
+        mongoStores,
+        orgId,
+        loggedInUser,
+      );
 
       return mongoStores.orgTeams.createQueryCollection({
-        criteria: { "org.id": orgId },
+        criteria: await readVisibleTeamsCriteria(mongoStores, membership),
         sort: { name: 1 },
         transformer: ({ _id, name, slug }): OrgTeamOption => ({
           _id,

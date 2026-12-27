@@ -60,6 +60,7 @@ const orgTeam = (id: number, orgId: number): OrgTeam => ({
   name: `team-${id}`,
   slug: `team-${id}`,
   description: null,
+  privacy: "closed",
   created: now,
   updated: now,
 });
