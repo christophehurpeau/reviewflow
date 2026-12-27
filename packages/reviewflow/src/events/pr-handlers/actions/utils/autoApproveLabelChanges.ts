@@ -1,6 +1,7 @@
 import { matchesGlob } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { UserRef } from "@reviewflow/modules";
+import { runWithTimeout } from "../../../../utils/runWithTimeout.ts";
 
 export const DEFAULT_AUTO_APPROVE_LABEL_ALLOWED_FILES = [
   "**/package.json",
@@ -145,21 +146,40 @@ export interface ChangedFile {
   previousFilename?: string;
 }
 
-export const getFilesIneligibilityReason = (
+const findNotAllowedPath = (
   files: ChangedFile[],
   allowedFiles: string[],
-): string | null => {
+): string | undefined => {
   for (const { filename, previousFilename } of files) {
     for (const path of [filename, previousFilename]) {
       if (
         path !== undefined &&
         !allowedFiles.some((pattern) => matchesGlob(path, pattern))
       ) {
-        return `\`${path}\` is not among the files allowed to change`;
+        return path;
       }
     }
   }
-  return null;
+  return undefined;
+};
+
+const MATCH_FILES_TIMEOUT_MS = 500;
+
+/** a glob of the account's options can backtrack or expand without end */
+export const getFilesIneligibilityReason = (
+  files: ChangedFile[],
+  allowedFiles: string[],
+): string | null => {
+  const result = runWithTimeout(
+    () => findNotAllowedPath(files, allowedFiles),
+    MATCH_FILES_TIMEOUT_MS,
+  );
+  if (result.timedOut) {
+    return "the patterns of the files allowed to change take too long to match";
+  }
+  return result.value === undefined
+    ? null
+    : `\`${result.value}\` is not among the files allowed to change`;
 };
 
 const asDependencies = (value: unknown): Record<string, unknown> =>

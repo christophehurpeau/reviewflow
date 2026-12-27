@@ -41,6 +41,15 @@ describe("getFilesIneligibilityReason", () => {
       ),
     ).toBe("`scripts/x.json` is not among the files allowed to change");
   });
+
+  test.each([
+    ["backtracks", "a".repeat(200), `${"*a".repeat(10)}*b`],
+    ["expands", "x", "{a,b}".repeat(25)],
+  ])("gives up on a pattern that %s without end", (_, filename, pattern) => {
+    expect(getFilesIneligibilityReason([{ filename }], [pattern])).toBe(
+      "the patterns of the files allowed to change take too long to match",
+    );
+  });
 });
 
 describe("getCommitsIneligibilityReason", () => {
