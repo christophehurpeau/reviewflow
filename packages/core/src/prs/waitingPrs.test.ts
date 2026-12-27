@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { TestMongoStores } from "../tests/testMongoStores.ts";
 import { createTestMongoStores } from "../tests/testMongoStores.ts";
 import type { FindWaitingPrsOptions } from "./waitingPrs.ts";
-import { findWaitingPrs } from "./waitingPrs.ts";
+import { findWaitingPrs, readWaitingPrs } from "./waitingPrs.ts";
 
 const org = 1;
 const api = 10;
@@ -41,7 +41,7 @@ describe("findWaitingPrs", () => {
       scope: { accountIds: [org] },
       ...options,
     });
-    return prs.map(({ pr }) => pr.number);
+    return prs.map(({ _id }) => Number(_id.slice("pr-".length)));
   };
 
   beforeAll(async () => {
@@ -54,6 +54,38 @@ describe("findWaitingPrs", () => {
 
   afterAll(async () => {
     await stores.dispose();
+  });
+
+  it("finds only what tells who may read them", async () => {
+    await insertPr(1, "2026-12-08T09:00:00Z", {
+      account: { id: org, login: "reviewflow", type: "Organization" },
+      repo: { id: api, name: "api", emoji: "" },
+      checks: ["large"],
+    });
+
+    const prs = await findWaitingPrs({
+      mongoStores: stores,
+      params: { includeBots: false },
+      scope: { accountIds: [org] },
+    });
+
+    expect(prs).toEqual([
+      {
+        _id: "pr-1",
+        account: { id: org, login: "reviewflow" },
+        repo: { id: api, name: "api" },
+      },
+    ]);
+  });
+
+  it("reads the whole of some, in the order asked", async () => {
+    await insertPr(1, "2026-12-08T09:00:00Z");
+    await insertPr(2, "2026-12-01T09:00:00Z");
+    await insertPr(3, "2026-12-02T09:00:00Z");
+
+    const prs = await readWaitingPrs(stores, ["pr-2", "pr-gone", "pr-1"]);
+
+    expect(prs.map(({ pr }) => pr.number)).toEqual([2, 1]);
   });
 
   it("finds the longest waiting first", async () => {

@@ -8,6 +8,7 @@ import {
   readPrStats,
   readReviewLoad,
   readStatsAccounts,
+  readWaitingPrs,
   toPrCycleTimes,
   toPrReviewResults,
   toPrSummary,
@@ -322,6 +323,7 @@ export interface StatsServiceDependencies {
   readMergedPrs?: typeof readMergedPrFacts;
   readLoad?: typeof readReviewLoad;
   findWaiting?: typeof findWaitingPrs;
+  readWaiting?: typeof readWaitingPrs;
   readReadableRepositoryIds?: ReadReadableRepositoryIds;
   now?: () => Date;
   settleMs?: number;
@@ -337,6 +339,7 @@ export const createStatsService = (
     readMergedPrs = readMergedPrFacts,
     readLoad = readReviewLoad,
     findWaiting = findWaitingPrs,
+    readWaiting = readWaitingPrs,
     readReadableRepositoryIds = createReadableRepositories(),
     now = () => new Date(),
     settleMs = defaultSettleMs,
@@ -583,7 +586,10 @@ export const createStatsService = (
                 const readable = readableIds
                   ? waiting.filter(({ repo }) => readableIds.has(repo.id))
                   : waiting;
-                const listed = readable.slice(0, maxWaitingPrs);
+                const listed = await readWaiting(
+                  mongoStores,
+                  readable.slice(0, maxWaitingPrs).map(({ _id }) => _id),
+                );
                 const [accountsOptions, measureDelay] = await Promise.all([
                   readPrAccountsOptions(mongoStores, [...scope.accountIds]),
                   readDelayMeasure({

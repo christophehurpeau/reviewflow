@@ -26,6 +26,7 @@ type ReadStats = NonNullable<StatsServiceDependencies["readStats"]>;
 type ReadMergedPrs = NonNullable<StatsServiceDependencies["readMergedPrs"]>;
 type ReadLoad = NonNullable<StatsServiceDependencies["readLoad"]>;
 type FindWaiting = NonNullable<StatsServiceDependencies["findWaiting"]>;
+type ReadWaiting = NonNullable<StatsServiceDependencies["readWaiting"]>;
 type ReadReadableRepositoryIds = NonNullable<
   StatsServiceDependencies["readReadableRepositoryIds"]
 >;
@@ -114,7 +115,7 @@ interface HarnessData {
   points: PrStatsPoint[];
   /** what the merged pull requests would be read as */
   mergedPrs: MergedPrFacts[];
-  waitingPrs: Awaited<ReturnType<FindWaiting>>;
+  waitingPrs: Awaited<ReturnType<ReadWaiting>>;
   /** the public holidays option of the accounts having one */
   publicHolidays: Map<number, string>;
 }
@@ -223,6 +224,9 @@ const createHarness = (): Harness => {
   const findWaiting = vi.fn<FindWaiting>(() =>
     Promise.resolve(data.waitingPrs),
   );
+  const readWaiting = vi.fn<ReadWaiting>((stores, ids) =>
+    Promise.resolve(data.waitingPrs.filter(({ _id }) => ids.includes(_id))),
+  );
   const readReadableRepositoryIds = vi.fn<ReadReadableRepositoryIds>(
     (reader, repositories) =>
       Promise.resolve(new Set(repositories.map(({ id }) => id))),
@@ -286,6 +290,7 @@ const createHarness = (): Harness => {
       readMergedPrs,
       readLoad,
       findWaiting,
+      readWaiting,
       readReadableRepositoryIds,
       now: () => now,
       settleMs,
@@ -1110,7 +1115,7 @@ describe("the other queries", () => {
       id: string,
       repoId: number,
       readyAt: string,
-    ): Awaited<ReturnType<FindWaiting>>[number] =>
+    ): Awaited<ReturnType<ReadWaiting>>[number] =>
       ({
         ...prOf(org, id),
         repo: { id: repoId, name: `repo-${repoId}` },
@@ -1119,7 +1124,7 @@ describe("the other queries", () => {
         isDraft: false,
         isClosed: false,
         flowDates: { readyAt: new Date(readyAt) },
-      }) as unknown as Awaited<ReturnType<FindWaiting>>[number];
+      }) as unknown as Awaited<ReturnType<ReadWaiting>>[number];
 
     const readWaiting = async (
       harness: Harness,
