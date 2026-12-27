@@ -22,6 +22,7 @@ import {
 import type { ExternalOpenLinkBehavior } from "alouette";
 import { Fragment } from "react";
 import type { ReactNode } from "react";
+import { isWebUrl } from "./is-web-url.ts";
 
 /** matches what ExternalLinkText does on its own */
 const openLinkBehavior: ExternalOpenLinkBehavior = {
@@ -138,15 +139,19 @@ export function PrRow({
           {links.map((link) => (
             <Fragment key={link.name}>
               {metaSeparator}
-              <ExternalLinkText
-                size="sm"
-                href={link.url}
-                text={link.label}
-                // the whole row opens the pull request, so the link must keep the press
-                onPress={(event) => {
-                  event.stopPropagation();
-                }}
-              />
+              {isWebUrl(link.url) ? (
+                <ExternalLinkText
+                  size="sm"
+                  href={link.url}
+                  text={link.label}
+                  // the whole row opens the pull request, so the link must keep the press
+                  onPress={(event) => {
+                    event.stopPropagation();
+                  }}
+                />
+              ) : (
+                <Text className="text-xs text-muted">{link.label}</Text>
+              )}
             </Fragment>
           ))}
 
