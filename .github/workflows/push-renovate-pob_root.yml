@@ -7,17 +7,19 @@ on:
       - "renovate/pob-root-**"
       - "renovate/major-pob-root"
 
-# the commit is pushed with PUSH_DEPLOY_KEY: the GITHUB_TOKEN only reads
+# the commit is pushed with PUSH_DEPLOY_KEY, so that it triggers the CI: the GITHUB_TOKEN only reads
 permissions:
   contents: read
 
 jobs:
-  run-install-and-commit-modified-files:
+  update:
     runs-on: ubuntu-latest
+    outputs:
+      modified: ${{ steps.changes.outputs.modified }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ssh-key: ${{ secrets.PUSH_DEPLOY_KEY }}
+          persist-credentials: false
 
       - name: Install pnpm
         uses: pnpm/action-setup@v6
@@ -36,25 +38,52 @@ jobs:
         run: pnpm exec pob-root-postinstall
 
       - name: Run pob update
-        run: pnpm dlx pob update --force
+        run: pnpm dlx "pob@$POB_VERSION" update --force
         env:
+          # renovate: datasource=npm depName=pob
+          POB_VERSION: "42.2.0"
           YARN_ENABLE_IMMUTABLE_INSTALLS: false
 
-      - name: Check for added or modified files
-        id: git-check-modified
-        run: if [[ -z $(git status -s) ]]; then echo "modified=false" >> $GITHUB_OUTPUT ; else echo "modified=true" >> $GITHUB_OUTPUT ; fi
-
       - name: Build
-        if: steps.git-check-modified.outputs.modified == 'true'
-        run: pnpm run build
+        run: if [[ -n "$(git status --short)" ]]; then pnpm run build; fi
 
-      - name: Commit report
-        if: steps.git-check-modified.outputs.modified == 'true'
+      - name: Collect the changes
+        id: changes
         run: |
-          git add .
+          git add --all
+          if git diff --cached --quiet; then
+            echo "modified=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --cached --binary > "$RUNNER_TEMP/changes.patch"
+            echo "modified=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: steps.changes.outputs.modified == 'true'
+        with:
+          name: changes
+          path: ${{ runner.temp }}/changes.patch
+          retention-days: 1
+
+  # no code of the repository nor of its dependencies runs beside the key
+  push:
+    needs: update
+    if: needs.update.outputs.modified == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ssh-key: ${{ secrets.PUSH_DEPLOY_KEY }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: changes
+          path: ${{ runner.temp }}
+
+      - name: Commit and push
+        run: |
+          git apply --index "$RUNNER_TEMP/changes.patch"
           git -c user.name="Christophe Hurpeau" \
             -c user.email="christophehurpeau@users.noreply.github.com" \
             commit -m "chore: update pob root" --author="github-actions[bot] <github-actions[bot]@users.noreply.github.com>"
           git push --no-verify
-        env:
-          YARN_ENABLE_IMMUTABLE_INSTALLS: false
