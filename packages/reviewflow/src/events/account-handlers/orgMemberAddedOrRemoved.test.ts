@@ -12,7 +12,7 @@ import type { ProbotEvent } from "../probot-types.ts";
 nock.disableNetConnect();
 
 // an account whose config maps a GitHub team to a config team
-const organization = { id: 82_395_650, login: "Elax-Energie" };
+const organization = { id: 82_395_650, login: "reviewflow" };
 const dev = { id: 10, login: "dev" };
 
 const devMember: OrgMember = {

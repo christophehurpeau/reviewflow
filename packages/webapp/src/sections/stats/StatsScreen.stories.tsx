@@ -50,9 +50,9 @@ const teams = [
 const buildRepository = (_id: number, name: string) => ({
   _id,
   name,
-  fullName: `elax/${name}`,
+  fullName: `reviewflow/${name}`,
   emoji: "",
-  accountLogin: "elax",
+  accountLogin: "reviewflow",
   archived: false,
 });
 
@@ -79,8 +79,8 @@ const meta = {
   },
   args: {
     me: loaded(me),
-    orgs: loaded([buildOrg(2, "elax"), buildOrg(3, "reviewflow")]),
-    accountLogin: "elax",
+    orgs: loaded([buildOrg(2, "reviewflow"), buildOrg(3, "octo-org")]),
+    accountLogin: "reviewflow",
     filters: defaultPrStatsFilters,
     display: defaultPrStatsDisplay,
     teams: loaded(teams),

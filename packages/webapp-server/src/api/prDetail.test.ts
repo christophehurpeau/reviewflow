@@ -27,7 +27,7 @@ const createToken = (_id: string): PersonalToken => ({
 
 const pr = {
   _id: "pr-id",
-  account: { id: 1, login: "elax", type: "Organization" },
+  account: { id: 1, login: "octo-org", type: "Organization" },
   repo: { id: 20, name: "api" },
   pr: { number: 412 },
   baseRef: "main",
@@ -56,7 +56,7 @@ interface CreateAppOptions {
   orgMergeBy?: MergeBy;
 }
 
-/** member of org 1 (allows tokens) and org 2 (does not); repo 20 is elax/api */
+/** member of org 1 (allows tokens) and org 2 (does not); repo 20 is octo-org/api */
 const createApp = (
   tokenId: string,
   { storedPr = pr, mergeBy, memberMergeBy, orgMergeBy }: CreateAppOptions = {},
@@ -68,12 +68,12 @@ const createApp = (
     };
     const matches =
       accountId === 1 &&
-      new RegExp(fullName.$regex, fullName.$options).test("elax/api");
+      new RegExp(fullName.$regex, fullName.$options).test("octo-org/api");
     return Promise.resolve(
       matches
         ? {
             _id: 20,
-            fullName: "elax/api",
+            fullName: "octo-org/api",
             settings: {
               defaultBranch: "main",
               defaultBranchProtectionRules: {
@@ -103,12 +103,12 @@ const createApp = (
     orgMembers: {
       findAll: () =>
         Promise.resolve([
-          { org: { id: 1, login: "elax" }, teams: [] },
+          { org: { id: 1, login: "octo-org" }, teams: [] },
           { org: { id: 2, login: "reviewflow" }, teams: [] },
         ]),
       findOne: () =>
         Promise.resolve({
-          org: { id: 1, login: "elax" },
+          org: { id: 1, login: "octo-org" },
           teams: [],
           mergeBy: memberMergeBy,
         }),
@@ -122,7 +122,7 @@ const createApp = (
         Promise.resolve([
           {
             _id: 1,
-            login: "elax",
+            login: "octo-org",
             config: { allowPersonalTokens: true },
             paidFeatures: { enabled: true },
           },
@@ -131,7 +131,7 @@ const createApp = (
       findByKey: () =>
         Promise.resolve({
           _id: 1,
-          login: "elax",
+          login: "octo-org",
           config: { mergeBy: orgMergeBy },
         }),
     },
@@ -159,12 +159,12 @@ describe("GET /api/pr/v1/:owner/:repo/:number", () => {
   it("returns the pull request detail for the reader", async () => {
     const { app, prsFindOne } = createApp("t-pr-ok");
 
-    const response = await getPr(app, "elax/api/412");
+    const response = await getPr(app, "octo-org/api/412");
 
     expect(response.status).toBe(200);
     expect(JSON.parse(response.body)).toMatchObject({
       _id: "pr-id",
-      ownerRepo: "elax/api",
+      ownerRepo: "octo-org/api",
       number: 412,
       state: "open",
       myBuckets: ["requested-reviews"],
@@ -194,7 +194,7 @@ describe("GET /api/pr/v1/:owner/:repo/:number", () => {
       mergeBy: "self",
     });
 
-    const response = await getPr(app, "elax/api/412");
+    const response = await getPr(app, "octo-org/api/412");
 
     expect(JSON.parse(response.body)).toMatchObject({
       autoMergeCommitMessage: {
@@ -216,8 +216,8 @@ describe("GET /api/pr/v1/:owner/:repo/:number", () => {
     });
 
     const [orgDefault, memberChoice] = await Promise.all([
-      getPr(withOrgDefault.app, "elax/api/412"),
-      getPr(withMemberChoice.app, "elax/api/412"),
+      getPr(withOrgDefault.app, "octo-org/api/412"),
+      getPr(withMemberChoice.app, "octo-org/api/412"),
     ]);
 
     expect(JSON.parse(orgDefault.body)).toMatchObject({ mergeBy: "self" });
@@ -229,21 +229,23 @@ describe("GET /api/pr/v1/:owner/:repo/:number", () => {
   it("matches the owner and the repository case-insensitively", async () => {
     const { app } = createApp("t-pr-case");
 
-    const response = await getPr(app, "ELAX/Api/412");
+    const response = await getPr(app, "OCTO-ORG/Api/412");
 
     expect(response.status).toBe(200);
-    expect(JSON.parse(response.body)).toMatchObject({ ownerRepo: "elax/api" });
+    expect(JSON.parse(response.body)).toMatchObject({
+      ownerRepo: "octo-org/api",
+    });
   });
 
   it("answers 404 for an unknown pull request, repository or number", async () => {
     const { app } = createApp("t-pr-404");
 
     for (const path of [
-      "elax/api/999",
-      "elax/nope/412",
-      "elax/api/0",
-      "elax/api/abc",
-      "elax/api/1e3",
+      "octo-org/api/999",
+      "octo-org/nope/412",
+      "octo-org/api/0",
+      "octo-org/api/abc",
+      "octo-org/api/1e3",
     ]) {
       const response = await getPr(app, path);
       expect(response.status, path).toBe(404);
@@ -285,7 +287,7 @@ describe("GET /api/pr/v1/:owner/:repo/:number", () => {
 
     const response = await callApp(app, {
       method: "GET",
-      url: "/api/pr/v1/elax/api/412",
+      url: "/api/pr/v1/octo-org/api/412",
     });
 
     expect(response.status).toBe(401);

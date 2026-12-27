@@ -32,7 +32,7 @@ const createPr = (
 ): ReviewflowPr =>
   ({
     _id: `pr-${repoId}-${number}`,
-    account: { id: 1, login: "elax", type: "Organization" },
+    account: { id: 1, login: "octo-org", type: "Organization" },
     repo: { id: repoId, name: "api" },
     pr: { number },
     commentId: 1,
@@ -56,15 +56,18 @@ const createPr = (
   }) as unknown as ReviewflowPr;
 
 /**
- * Org 1 (elax, installed, allows tokens) owns repositories 20 `api`, 21
+ * Org 1 (octo-org, installed, allows tokens) owns repositories 20 `api`, 21
  * `legacy` (documents without `headRef`), 22 `reviewflow-test` (ignored); org
  * 2 (reviewflow) does not allow tokens; the user's own account has no installation.
  */
 const createApp = (tokenId: string, prs: ReviewflowPr[]) => {
   const repositories: Record<string, { _id: number; fullName: string }> = {
-    "1/elax/api": { _id: 20, fullName: "elax/api" },
-    "1/elax/legacy": { _id: 21, fullName: "elax/legacy" },
-    "1/elax/reviewflow-test": { _id: 22, fullName: "elax/reviewflow-test" },
+    "1/octo-org/api": { _id: 20, fullName: "octo-org/api" },
+    "1/octo-org/legacy": { _id: 21, fullName: "octo-org/legacy" },
+    "1/octo-org/reviewflow-test": {
+      _id: 22,
+      fullName: "octo-org/reviewflow-test",
+    },
     "42/christophehurpeau/tool": {
       _id: 30,
       fullName: "christophehurpeau/tool",
@@ -107,7 +110,7 @@ const createApp = (tokenId: string, prs: ReviewflowPr[]) => {
     orgMembers: {
       findAll: () =>
         Promise.resolve([
-          { org: { id: 1, login: "elax" }, teams: [] },
+          { org: { id: 1, login: "octo-org" }, teams: [] },
           { org: { id: 2, login: "reviewflow" }, teams: [] },
         ]),
     },
@@ -116,7 +119,7 @@ const createApp = (tokenId: string, prs: ReviewflowPr[]) => {
         Promise.resolve([
           {
             _id: 1,
-            login: "elax",
+            login: "octo-org",
             config: { allowPersonalTokens: true },
             paidFeatures: { enabled: true },
           },
@@ -165,16 +168,16 @@ const lookup = async (
 describe("POST /api/prs-lookup/v1", () => {
   it("answers in the order of the targets, the newest pull request of the head branch", async () => {
     const { app } = createApp("t-lk-ok", [
-      createPr(10, "feat/a", "elax/api"),
-      createPr(12, "feat/a", "elax/api"),
-      createPr(11, "feat/a", "elax/api"),
-      createPr(13, "feat/b", "elax/api"),
+      createPr(10, "feat/a", "octo-org/api"),
+      createPr(12, "feat/a", "octo-org/api"),
+      createPr(11, "feat/a", "octo-org/api"),
+      createPr(13, "feat/b", "octo-org/api"),
     ]);
 
     const { response, json } = await lookup(app, [
-      { ownerRepo: "ELAX/api", headRef: "feat/b" },
-      { ownerRepo: "elax/api", headRef: "feat/a" },
-      { ownerRepo: "elax/api", headRef: "feat/none" },
+      { ownerRepo: "OCTO-ORG/api", headRef: "feat/b" },
+      { ownerRepo: "octo-org/api", headRef: "feat/a" },
+      { ownerRepo: "octo-org/api", headRef: "feat/none" },
       { ownerRepo: "reviewflow/api", headRef: "feat/a" },
     ]);
 
@@ -182,7 +185,7 @@ describe("POST /api/prs-lookup/v1", () => {
     expect(json.results).toHaveLength(4);
     expect(json.results[0]).toMatchObject({
       found: true,
-      pr: { number: 13, ownerRepo: "elax/api" },
+      pr: { number: 13, ownerRepo: "octo-org/api" },
     });
     expect(json.results[1]).toMatchObject({ found: true, pr: { number: 12 } });
     expect(
@@ -196,13 +199,13 @@ describe("POST /api/prs-lookup/v1", () => {
   it("matches the head repository: a fork branch of the same name is not the repository's", async () => {
     const { app } = createApp("t-lk-fork", [
       createPr(20, "main", "someone/api"),
-      createPr(15, "main", "elax/api"),
+      createPr(15, "main", "octo-org/api"),
       createPr(30, "main", null),
       createPr(31, "main", undefined),
     ]);
 
     const { json } = await lookup(app, [
-      { ownerRepo: "elax/api", headRef: "main" },
+      { ownerRepo: "octo-org/api", headRef: "main" },
     ]);
 
     expect(json.results[0]).toMatchObject({ found: true, pr: { number: 15 } });
@@ -214,7 +217,7 @@ describe("POST /api/prs-lookup/v1", () => {
     ]);
 
     const { json } = await lookup(app, [
-      { ownerRepo: "elax/api", headRef: "main" },
+      { ownerRepo: "octo-org/api", headRef: "main" },
     ]);
 
     expect(json.results[0]).toEqual({ found: false, reason: "noPr" });
@@ -226,8 +229,8 @@ describe("POST /api/prs-lookup/v1", () => {
     const { app } = createApp("t-lk-untracked", []);
 
     const { json } = await lookup(app, [
-      { ownerRepo: "elax/nope", headRef: "a" },
-      { ownerRepo: "elax/reviewflow-test", headRef: "a" },
+      { ownerRepo: "octo-org/nope", headRef: "a" },
+      { ownerRepo: "octo-org/reviewflow-test", headRef: "a" },
       { ownerRepo: "christophehurpeau/tool", headRef: "a" },
       { ownerRepo: "no-slash", headRef: "a" },
     ]);
@@ -244,12 +247,12 @@ describe("POST /api/prs-lookup/v1", () => {
   it("answers notTracked, not noPr, while the repository has documents without headRef (D10)", async () => {
     const { app } = createApp("t-lk-d10", [
       createPr(1, undefined, undefined, 21),
-      createPr(2, "feat/a", "elax/api", 20),
+      createPr(2, "feat/a", "octo-org/api", 20),
     ]);
 
     const { json } = await lookup(app, [
-      { ownerRepo: "elax/legacy", headRef: "feat/x" },
-      { ownerRepo: "elax/api", headRef: "feat/x" },
+      { ownerRepo: "octo-org/legacy", headRef: "feat/x" },
+      { ownerRepo: "octo-org/api", headRef: "feat/x" },
     ]);
 
     expect(json.results).toEqual([
@@ -262,10 +265,10 @@ describe("POST /api/prs-lookup/v1", () => {
     const { app, repositoriesFindOne, prsFindOne } = createApp("t-lk-once", []);
 
     await lookup(app, [
-      { ownerRepo: "elax/legacy", headRef: "a" },
-      { ownerRepo: "ELAX/legacy", headRef: "b" },
-      { ownerRepo: "elax/legacy", headRef: "c" },
-      { ownerRepo: "elax/api", headRef: "a" },
+      { ownerRepo: "octo-org/legacy", headRef: "a" },
+      { ownerRepo: "OCTO-ORG/legacy", headRef: "b" },
+      { ownerRepo: "octo-org/legacy", headRef: "c" },
+      { ownerRepo: "octo-org/api", headRef: "a" },
     ]);
 
     expect(repositoriesFindOne).toHaveBeenCalledTimes(2);

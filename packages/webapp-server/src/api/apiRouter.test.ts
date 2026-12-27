@@ -38,7 +38,7 @@ const createApp = (stored: PersonalToken | undefined): Harness => {
   const orgMembersFindAll = vi.fn(() =>
     Promise.resolve([
       {
-        org: { id: 1, login: "elax" },
+        org: { id: 1, login: "octo-org" },
         teams: [{ id: 7, name: "Squad Apps", slug: "squad-apps" }],
       },
       { org: { id: 2, login: "reviewflow" }, teams: [] },
@@ -53,7 +53,7 @@ const createApp = (stored: PersonalToken | undefined): Harness => {
         Promise.resolve([
           {
             _id: 1,
-            login: "elax",
+            login: "octo-org",
             config: { allowPersonalTokens: true },
             paidFeatures: { enabled: true },
           },
@@ -190,7 +190,7 @@ describe("GET /api/me/v1", () => {
         { id: 42, login: "christophehurpeau", type: "User", teams: [] },
         {
           id: 1,
-          login: "elax",
+          login: "octo-org",
           type: "Organization",
           teams: [{ id: 7, slug: "squad-apps", name: "Squad Apps" }],
         },

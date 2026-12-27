@@ -196,7 +196,7 @@ describe("prStatsFiltersForAccount", () => {
   };
 
   it("forgets the team and the repositories of the account left", () => {
-    expect(prStatsFiltersForAccount(filters, "elax")).toEqual({
+    expect(prStatsFiltersForAccount(filters, "reviewflow")).toEqual({
       scope: "me",
       repos: [],
       granularity: "day",
@@ -208,7 +208,8 @@ describe("prStatsFiltersForAccount", () => {
 
   it("keeps everyone's pull requests from an account to another", () => {
     expect(
-      prStatsFiltersForAccount({ ...filters, scope: "account" }, "elax").scope,
+      prStatsFiltersForAccount({ ...filters, scope: "account" }, "reviewflow")
+        .scope,
     ).toBe("account");
   });
 

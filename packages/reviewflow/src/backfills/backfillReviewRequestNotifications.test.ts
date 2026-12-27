@@ -4,8 +4,8 @@ import { createTestMongoStores } from "@reviewflow/core/tests";
 import { createEmptyReviews } from "../events/pr-handlers/utils/groupReviewsWithState.ts";
 import { backfillReviewRequestNotifications } from "./backfillReviewRequestNotifications.ts";
 
-const account = { id: 1, login: "acme", type: "Organization" as const };
-const org = { id: 1, login: "acme" };
+const account = { id: 1, login: "reviewflow", type: "Organization" as const };
+const org = { id: 1, login: "reviewflow" };
 const web = { id: 100, name: "web", slug: "web" };
 const jane = { id: 10, login: "jane", type: "User" };
 const openedAt = new Date("2026-12-01T10:00:00Z");

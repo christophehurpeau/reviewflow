@@ -166,7 +166,7 @@ describe("buildPrBucketQuery", () => {
       teamReviewRequested,
       reviewedBefore,
     }: PrState): PrDocument => ({
-      account: { id: 1, login: "elax", type: "Organization" },
+      account: { id: 1, login: "reviewflow", type: "Organization" },
       isClosed: false,
       isDraft: false,
       reviews: {

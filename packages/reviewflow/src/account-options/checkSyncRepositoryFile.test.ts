@@ -57,8 +57,8 @@ beforeEach(async () => {
   ]);
   await stores.repositories.insertOne({
     _id: repositoryId,
-    account: { id: accountId, login: "acme", type: "Organization" },
-    fullName: "acme/settings",
+    account: { id: accountId, login: "reviewflow", type: "Organization" },
+    fullName: "reviewflow/settings",
     emoji: "",
     settings: { defaultBranch: "main" },
   });
@@ -111,7 +111,7 @@ const createGithub = ({
         private: isPrivate,
         archived: isArchived,
         default_branch: "main",
-        owner: { id: accountId, login: "acme" },
+        owner: { id: accountId, login: "reviewflow" },
       },
     }),
   );
@@ -152,7 +152,7 @@ describe("checkSyncRepositoryFile", () => {
     await check(octokit);
 
     expect(getContent).toHaveBeenCalledWith({
-      owner: "acme",
+      owner: "reviewflow",
       repo: "settings",
       path: "reviewflow.json",
       ref: "main",
@@ -235,7 +235,7 @@ describe("checkSyncRepositoryFile", () => {
     expect(getContent).not.toHaveBeenCalled();
     const document = await storedDocument();
     expect(document?.repositorySync?.disabled).toEqual({
-      reason: "acme/settings is public",
+      reason: "reviewflow/settings is public",
       at: expect.any(Date),
     });
     expect(document?.repositorySync?.divergence).toBeUndefined();
@@ -250,7 +250,7 @@ describe("checkSyncRepositoryFile", () => {
     expect(getContent).not.toHaveBeenCalled();
     const document = await storedDocument();
     expect(document?.repositorySync?.disabled).toEqual({
-      reason: "acme/settings is archived",
+      reason: "reviewflow/settings is archived",
       at: expect.any(Date),
     });
   });

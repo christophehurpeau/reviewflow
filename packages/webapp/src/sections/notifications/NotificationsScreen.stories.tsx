@@ -37,8 +37,8 @@ const meta = {
     pending: false,
     filter: "todo",
     accounts: [
-      { id: 1, login: "elax" },
-      { id: 2, login: "acme" },
+      { id: 1, login: "reviewflow" },
+      { id: 2, login: "globex" },
     ],
     selectedAccountLogin: undefined,
     type: undefined,
@@ -108,7 +108,7 @@ export const EmptyStory: StoryObj<typeof NotificationsScreen> = {
 
 export const NoMatchStory: StoryObj<typeof NotificationsScreen> = {
   name: "NotificationsScreen No match",
-  args: { selectedAccountLogin: "acme", type: "team-review" },
+  args: { selectedAccountLogin: "globex", type: "team-review" },
   render: (args) => (
     <NotificationsScreen
       {...args}
@@ -123,7 +123,7 @@ export const NoMatchStory: StoryObj<typeof NotificationsScreen> = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("No match")).toBeVisible();
-    await expect(canvas.getByText("acme")).toBeVisible();
+    await expect(canvas.getByText("globex")).toBeVisible();
     await expect(canvas.getByText("Your team's review")).toBeVisible();
   },
 };

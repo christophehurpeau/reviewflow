@@ -101,26 +101,26 @@ beforeEach(async () => {
   ]);
   const account = {
     id: accountId,
-    login: "acme",
+    login: "reviewflow",
     type: "Organization" as const,
   };
   await stores.repositories.insertOne({
     _id: repositoryId,
     account,
-    fullName: "acme/settings",
+    fullName: "reviewflow/settings",
     emoji: "",
     settings: { defaultBranch: "main" },
   });
   await stores.repositories.insertOne({
     _id: aquastatsId,
     account,
-    fullName: "acme/aquastats",
+    fullName: "reviewflow/aquastats",
     emoji: "",
     settings: { defaultBranch: "main" },
   });
   await stores.orgTeams.insertOne({
     _id: devsTeamId,
-    org: { id: accountId, login: "acme" },
+    org: { id: accountId, login: "reviewflow" },
     name: "devs",
     slug: "devs",
     description: null,
@@ -272,10 +272,10 @@ const createPush = (
   repository: {
     id: repositoryId,
     name: "settings",
-    full_name: "acme/settings",
+    full_name: "reviewflow/settings",
     private: true,
     default_branch: "main",
-    owner: { id: accountId, login: "acme" },
+    owner: { id: accountId, login: "reviewflow" },
     ...repository,
   },
 });
@@ -316,12 +316,12 @@ describe("handleSyncRepositoryPush", () => {
     await receivePush(octokit);
 
     expect(compareCommitsWithBasehead).toHaveBeenCalledWith({
-      owner: "acme",
+      owner: "reviewflow",
       repo: "settings",
       basehead: "before...after",
     });
     expect(getMembershipForUser).toHaveBeenCalledWith({
-      org: "acme",
+      org: "reviewflow",
       username: "owner",
     });
     const document = await storedDocument();
@@ -354,7 +354,9 @@ describe("handleSyncRepositoryPush", () => {
 
     await receivePush(
       octokit,
-      createPush({ sender: { id: accountId, login: "acme", type: "User" } }),
+      createPush({
+        sender: { id: accountId, login: "reviewflow", type: "User" },
+      }),
     );
 
     expect(getMembershipForUser).not.toHaveBeenCalled();
@@ -369,7 +371,7 @@ describe("handleSyncRepositoryPush", () => {
     await receivePush(octokit, createPush({ sender: member }));
 
     await expectDivergence(
-      "member pushed reviewflow.json without being an owner of acme",
+      "member pushed reviewflow.json without being an owner of reviewflow",
     );
     await expectOptionsKept();
   });
@@ -386,7 +388,7 @@ describe("handleSyncRepositoryPush", () => {
       await receivePush(octokit, createPush({ sender: member }));
 
       await expectDivergence(
-        "member pushed reviewflow.json without being an owner of acme",
+        "member pushed reviewflow.json without being an owner of reviewflow",
       );
       await expectOptionsKept();
     },
@@ -402,7 +404,7 @@ describe("handleSyncRepositoryPush", () => {
     );
 
     await expectDivergence(
-      "owner pushed reviewflow.json without being an owner of acme",
+      "owner pushed reviewflow.json without being an owner of reviewflow",
     );
     await expectOptionsKept();
   });
@@ -599,7 +601,7 @@ describe("handleSyncRepositoryPush", () => {
     async (_, file, reason) => {
       const account = {
         id: accountId,
-        login: "acme",
+        login: "reviewflow",
         type: "Organization" as const,
       };
       for (const [id, name] of [
@@ -609,7 +611,7 @@ describe("handleSyncRepositoryPush", () => {
         await stores.repositories.insertOne({
           _id: id,
           account,
-          fullName: `acme/${name}`,
+          fullName: `reviewflow/${name}`,
           emoji: "",
           settings: { defaultBranch: "main" },
           archived: true,
@@ -818,7 +820,7 @@ describe("handleSyncRepositoryPush", () => {
       { owner: { id: 2, login: "other" }, full_name: "other/settings" },
       "other/settings no longer belongs to the account",
     ],
-    ["public", { private: false }, "acme/settings is public"],
+    ["public", { private: false }, "reviewflow/settings is public"],
   ])("disables the sync of a repository %s", async (_, repository, reason) => {
     await stores.accountOptions.insertOne(syncedDocument());
     const { octokit, compareCommitsWithBasehead } = createGithub();
@@ -845,13 +847,13 @@ describe("disableSyncsWithRepository", () => {
 
     await disableSyncsWithRepository(stores, {
       repositoryId,
-      reason: "acme/settings was transferred to another account",
+      reason: "reviewflow/settings was transferred to another account",
       keptAccountId: 2,
     });
 
     const stored = await storedDocument();
     expect(stored?.repositorySync?.disabled).toEqual({
-      reason: "acme/settings was transferred to another account",
+      reason: "reviewflow/settings was transferred to another account",
       at: expect.any(Date),
     });
     const kept = await stores.accountOptions.findByKey(2);
@@ -864,7 +866,7 @@ describe("disableSyncsWithRepository", () => {
 
     await disableSyncsWithRepository(stores, {
       repositoryId,
-      reason: "acme/settings was made public",
+      reason: "reviewflow/settings was made public",
     });
 
     const stored = await storedDocument();

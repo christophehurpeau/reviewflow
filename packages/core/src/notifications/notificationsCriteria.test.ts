@@ -26,7 +26,7 @@ describe("buildNotificationsCriteria", () => {
       _id,
       type: "review-requested",
       category: "pr-review",
-      account: { id: 1, login: "acme", type: "Organization" },
+      account: { id: 1, login: "reviewflow", type: "Organization" },
       repo: { id: 2, name: "api" },
       pr: { number: 3, title: "feat: ship it" },
       recipient: { id: userId, login: "jane" },

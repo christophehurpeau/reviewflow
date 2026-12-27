@@ -8,7 +8,7 @@ const onSetEnabled = fn(() => Promise.resolve());
 
 const enabledOrg: AdminAccountSummary = {
   _id: 1,
-  login: "elax",
+  login: "octo-org",
   type: "Organization",
   knownSince: new Date("2026-03-04T09:00:00Z"),
   paidEnabled: true,

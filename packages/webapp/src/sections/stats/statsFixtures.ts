@@ -181,14 +181,14 @@ const buildWaitingPr = (number: number, waitDays: number): WaitingPr => {
   const readyAt = new Date(today.getTime() - waitDays * dayMs);
   return {
     _id: `pr-${number}`,
-    orgLogin: "elax",
+    orgLogin: "reviewflow",
     repoName: number % 2 === 0 ? "api" : "web",
     number,
     title:
       number % 2 === 0
         ? "feat(api): read the invoices of a customer by page"
         : "fix: keep the filters when the screen is rotated",
-    url: `https://github.com/elax/api/pull/${number}`,
+    url: `https://github.com/reviewflow/api/pull/${number}`,
     headRef: "feat/branch",
     isDraft: false,
     checks: {

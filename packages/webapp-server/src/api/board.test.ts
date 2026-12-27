@@ -29,7 +29,7 @@ const createToken = (_id: string): PersonalToken => ({
 const createPr = (number: number): ReviewflowPr =>
   ({
     _id: `pr-${number}`,
-    account: { id: 1, login: "elax", type: "Organization" },
+    account: { id: 1, login: "octo-org", type: "Organization" },
     repo: { id: 20, name: "api" },
     pr: { number },
     commentId: 1,
@@ -112,7 +112,7 @@ const createApp = (tokenId: string, requestedTotal = 2) => {
     orgMembers: {
       findAll: () =>
         Promise.resolve([
-          { org: { id: 1, login: "elax" }, teams: [] },
+          { org: { id: 1, login: "octo-org" }, teams: [] },
           { org: { id: 2, login: "reviewflow" }, teams: [] },
         ]),
     },
@@ -125,7 +125,7 @@ const createApp = (tokenId: string, requestedTotal = 2) => {
         Promise.resolve([
           {
             _id: 1,
-            login: "elax",
+            login: "octo-org",
             config: { allowPersonalTokens: true },
             paidFeatures: { enabled: true },
           },
@@ -174,7 +174,7 @@ describe("GET /api/closed-prs/v1", () => {
   it("narrows to one account, refusing one the token cannot read", async () => {
     const { app, calls } = createApp("t-closed-account");
 
-    await get(app, "/api/closed-prs/v1?account=elax");
+    await get(app, "/api/closed-prs/v1?account=octo-org");
     expect(calls[0]!.criteria["account.id"]).toEqual({ $in: [1] });
 
     const forbidden = await get(app, "/api/closed-prs/v1?account=reviewflow");
@@ -257,7 +257,7 @@ describe("GET /api/board/v1", () => {
   it("scopes the board to one account, case-insensitively", async () => {
     const { app, counts } = createApp("t-board-one");
 
-    const response = await get(app, "/api/board/v1?account=ELAX");
+    const response = await get(app, "/api/board/v1?account=OCTO-ORG");
 
     expect(response.status).toBe(200);
     expect(counts).toEqual(
@@ -269,7 +269,7 @@ describe("GET /api/board/v1", () => {
   it("uses the bucket criteria and sort of the webapp board", async () => {
     const { app, calls } = createApp("t-board-shared");
 
-    await get(app, "/api/board/v1?account=elax");
+    await get(app, "/api/board/v1?account=octo-org");
 
     const expected = buildPrBucketQuery("drafts", {
       userId: 42,
@@ -375,7 +375,7 @@ describe("GET /api/board-bucket/v1", () => {
   it("scopes to `account` and answers 403 for one the token cannot read", async () => {
     const { app } = createApp("t-bucket-account");
 
-    const ok = await get(app, bucketUrl("bucket=drafts&account=elax"));
+    const ok = await get(app, bucketUrl("bucket=drafts&account=octo-org"));
     const forbidden = await get(
       app,
       bucketUrl("bucket=drafts&account=reviewflow"),

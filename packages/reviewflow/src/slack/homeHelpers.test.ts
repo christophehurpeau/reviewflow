@@ -133,8 +133,8 @@ describe("homeHelpers", () => {
             type: "success",
             inBody: true,
             title: "✓ Notion ticket: GEN-1234",
-            summary: "[GEN-1234](https://www.notion.so/elaxenergie/GEN-1234)",
-            url: "https://www.notion.so/elaxenergie/GEN-1234",
+            summary: "[GEN-1234](https://www.notion.so/reviewflow/GEN-1234)",
+            url: "https://www.notion.so/reviewflow/GEN-1234",
           },
         },
         {
@@ -166,7 +166,7 @@ describe("homeHelpers", () => {
         [
           {
             "text": {
-              "text": "<https://github.com/org/repo/pull/1|repo#1> · <https://www.notion.so/elaxenergie/GEN-1234|GEN-1234> · *<https://github.com/org/repo/pull/1|Fix flaky worker retry loop>* · <https://github.com/org/repo/pull/1/files|5 files (+120 −8)>",
+              "text": "<https://github.com/org/repo/pull/1|repo#1> · <https://www.notion.so/reviewflow/GEN-1234|GEN-1234> · *<https://github.com/org/repo/pull/1|Fix flaky worker retry loop>* · <https://github.com/org/repo/pull/1/files|5 files (+120 −8)>",
               "type": "mrkdwn",
             },
             "type": "section",

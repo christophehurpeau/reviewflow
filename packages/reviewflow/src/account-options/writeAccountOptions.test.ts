@@ -62,8 +62,8 @@ beforeEach(async () => {
   ]);
   await stores.repositories.insertOne({
     _id: repositoryId,
-    account: { id: accountId, login: "acme", type: "Organization" },
-    fullName: "acme/settings",
+    account: { id: accountId, login: "reviewflow", type: "Organization" },
+    fullName: "reviewflow/settings",
     emoji: "",
     settings: { defaultBranch: "main" },
   });
@@ -171,7 +171,7 @@ const createGithub = ({
             private: true,
             archived: false,
             default_branch: "main",
-            owner: { id: accountId, login: "acme" },
+            owner: { id: accountId, login: "reviewflow" },
             ...repository,
           },
         }),
@@ -273,7 +273,7 @@ describe("saveAccountOptions", () => {
   it("syncs the repositories of the account with the labels it changed", async () => {
     await stores.orgs.insertOne({
       _id: accountId,
-      login: "acme",
+      login: "reviewflow",
       installationId: 7,
       status: "active",
     } as any);
@@ -293,7 +293,10 @@ describe("saveAccountOptions", () => {
   });
 
   it("stores the options without committing when the sync is disabled", async () => {
-    const disabled = { reason: "acme/settings is public", at: new Date() };
+    const disabled = {
+      reason: "reviewflow/settings is public",
+      at: new Date(),
+    };
     await stores.accountOptions.insertOne(syncedDocument({ disabled }));
     const { octokit, createOrUpdateFileContents } = createGithub();
 
@@ -319,7 +322,7 @@ describe("saveAccountOptions", () => {
     await save(octokit);
 
     expect(createOrUpdateFileContents).toHaveBeenCalledWith({
-      owner: "acme",
+      owner: "reviewflow",
       repo: "settings",
       path: "reviewflow.json",
       message: "chore: update reviewflow options",
@@ -371,7 +374,7 @@ describe("saveAccountOptions", () => {
 
       await expect(saving).rejects.toMatchObject({
         status: 409,
-        message: `GitHub refused to commit acme/settings: ${message}`,
+        message: `GitHub refused to commit reviewflow/settings: ${message}`,
       });
       const document = await storedDocument();
       expect(document?.options).toEqual(previousOptions);
@@ -500,17 +503,17 @@ describe("saveAccountOptions", () => {
       { owner: { id: 2, login: "other" } },
       "other/settings no longer belongs to the account",
     ],
-    ["made public", { private: false }, "acme/settings is public"],
-    ["archived", { archived: true }, "acme/settings is archived"],
+    ["made public", { private: false }, "reviewflow/settings is public"],
+    ["archived", { archived: true }, "reviewflow/settings is archived"],
     [
       "deleted or out of the installation",
       null,
-      "acme/settings no longer exists or reviewflow cannot access it",
+      "reviewflow/settings no longer exists or reviewflow cannot access it",
     ],
     [
       "replaced by another repository of the same name",
       { id: 101 },
-      "acme/settings no longer exists or reviewflow cannot access it",
+      "reviewflow/settings no longer exists or reviewflow cannot access it",
     ],
   ])(
     "disables the sync and refuses the save when the repository was %s",
@@ -590,7 +593,7 @@ describe("enableRepositorySync", () => {
     await stores.accountOptions.insertOne({
       ...syncedDocument({
         divergence: { reason: "invalid file", at: new Date() },
-        disabled: { reason: "acme/settings is public", at: new Date() },
+        disabled: { reason: "reviewflow/settings is public", at: new Date() },
       }),
       options: newOptions,
     });
@@ -646,8 +649,8 @@ describe("enableRepositorySync", () => {
         branch: "main",
         content: Buffer.from(
           renderSyncRepositoryReadme({
-            accountLogin: "acme",
-            optionsUrl: accountOptionsUrl("Organization", "acme"),
+            accountLogin: "reviewflow",
+            optionsUrl: accountOptionsUrl("Organization", "reviewflow"),
           }),
         ).toString("base64"),
       }),
@@ -787,8 +790,8 @@ describe("enableRepositorySync", () => {
   });
 
   it.each([
-    ["public", { private: false }, "acme/settings is public"],
-    ["archived", { archived: true }, "acme/settings is archived"],
+    ["public", { private: false }, "reviewflow/settings is public"],
+    ["archived", { archived: true }, "reviewflow/settings is archived"],
     [
       "owned by another account on GitHub",
       { owner: { id: 2, login: "other" } },
@@ -817,7 +820,7 @@ describe("enableRepositorySync", () => {
     await expect(enable(octokit)).rejects.toMatchObject({
       status: 409,
       message:
-        "GitHub refused to commit acme/settings: Repository rule violations found",
+        "GitHub refused to commit reviewflow/settings: Repository rule violations found",
     });
     const stored = await storedDocument();
     expect(stored?.repositorySync).toBeUndefined();
@@ -937,7 +940,7 @@ describe("overwriteSyncRepository", () => {
 
     await expect(overwrite(octokit)).rejects.toMatchObject({
       status: 409,
-      message: "reviewflow.json is not a file in acme/settings",
+      message: "reviewflow.json is not a file in reviewflow/settings",
     });
     expect(createOrUpdateFileContents).not.toHaveBeenCalled();
   });
@@ -955,7 +958,7 @@ describe("overwriteSyncRepository", () => {
   it("refuses a disabled sync", async () => {
     await stores.accountOptions.insertOne(
       syncedDocument({
-        disabled: { reason: "acme/settings is public", at: new Date() },
+        disabled: { reason: "reviewflow/settings is public", at: new Date() },
       }),
     );
     const { octokit, createOrUpdateFileContents } = createGithub();

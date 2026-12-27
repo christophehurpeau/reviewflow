@@ -28,11 +28,11 @@ const createToken = (_id: string): PersonalToken => ({
 interface Flags {
   /** the user's own account */
   user?: boolean;
-  /** elax allows tokens, reviewflow does not, globex allows them */
-  elax?: boolean;
+  /** octo-org allows tokens, reviewflow does not, globex allows them */
+  octoOrg?: boolean;
   reviewflow?: boolean;
   globex?: boolean;
-  elaxStatus?: Org["status"];
+  octoOrgStatus?: Org["status"];
 }
 
 const paid = (isEnabled: boolean | undefined) =>
@@ -40,10 +40,10 @@ const paid = (isEnabled: boolean | undefined) =>
 
 const createStores = ({
   user,
-  elax,
+  octoOrg,
   reviewflow,
   globex,
-  elaxStatus,
+  octoOrgStatus,
 }: Flags): MongoStores =>
   ({
     personalTokens: {
@@ -54,7 +54,7 @@ const createStores = ({
     orgMembers: {
       findAll: () =>
         Promise.resolve([
-          { org: { id: 1, login: "elax" }, teams: [] },
+          { org: { id: 1, login: "octo-org" }, teams: [] },
           { org: { id: 2, login: "reviewflow" }, teams: [] },
           { org: { id: 3, login: "globex" }, teams: [] },
         ]),
@@ -64,10 +64,10 @@ const createStores = ({
         Promise.resolve([
           {
             _id: 1,
-            login: "elax",
+            login: "octo-org",
             config: { allowPersonalTokens: true },
-            status: elaxStatus,
-            ...paid(elax),
+            status: octoOrgStatus,
+            ...paid(octoOrg),
           },
           { _id: 2, login: "reviewflow", config: {}, ...paid(reviewflow) },
           {
@@ -82,7 +82,7 @@ const createStores = ({
     },
     users: { findByKey: () => Promise.resolve({ _id: 42, ...paid(user) }) },
     repositories: {
-      findOne: () => Promise.resolve({ _id: 20, fullName: "elax/api" }),
+      findOne: () => Promise.resolve({ _id: 20, fullName: "octo-org/api" }),
     },
   }) as unknown as MongoStores;
 
@@ -109,7 +109,7 @@ describe("resolveTokenAccounts", () => {
   });
 
   it("reads an org the admin enabled and its owners allow", async () => {
-    expect(await loginsOf({ elax: true }, "t-org")).toEqual(["elax"]);
+    expect(await loginsOf({ octoOrg: true }, "t-org")).toEqual(["octo-org"]);
   });
 
   it("does not read an org enabled but not allowed by its owners", async () => {
@@ -117,9 +117,9 @@ describe("resolveTokenAccounts", () => {
   });
 
   it("reads the enabled accounts only", async () => {
-    expect(await loginsOf({ user: true, elax: true }, "t-mixed")).toEqual([
+    expect(await loginsOf({ user: true, octoOrg: true }, "t-mixed")).toEqual([
       "jane-doe",
-      "elax",
+      "octo-org",
     ]);
     expect(await loginsOf({ user: true, globex: false }, "t-off")).toEqual([
       "jane-doe",
@@ -128,9 +128,9 @@ describe("resolveTokenAccounts", () => {
 
   it.each(["suspended", "deleted"] as const)(
     "does not read an org whose installation is %s",
-    async (elaxStatus) => {
+    async (octoOrgStatus) => {
       expect(
-        await loginsOf({ elax: true, elaxStatus }, `t-${elaxStatus}`),
+        await loginsOf({ octoOrg: true, octoOrgStatus }, `t-${octoOrgStatus}`),
       ).toEqual([]);
     },
   );
@@ -139,7 +139,7 @@ describe("resolveTokenAccounts", () => {
 describe("the board", () => {
   it("spans the enabled accounts only", async () => {
     const accounts = await resolveBoardAccounts(
-      createStores({ user: true, elax: true, reviewflow: true }),
+      createStores({ user: true, octoOrg: true, reviewflow: true }),
       auth("t-board-mixed"),
       undefined,
     );
@@ -151,7 +151,7 @@ describe("the board", () => {
       resolveBoardAccounts(
         createStores({ user: true }),
         auth("t-board-forbidden"),
-        "elax",
+        "octo-org",
       ),
     ).rejects.toMatchObject({ code: "forbidden" });
   });
@@ -163,7 +163,7 @@ describe("resolveRepository", () => {
       await resolveRepository(
         createStores({ user: true }),
         auth("t-repo-off"),
-        "elax",
+        "octo-org",
         "api",
       ),
     ).toEqual({ status: "forbidden" });
@@ -172,9 +172,9 @@ describe("resolveRepository", () => {
   it("resolves the repository of an enabled org", async () => {
     expect(
       await resolveRepository(
-        createStores({ elax: true }),
+        createStores({ octoOrg: true }),
         auth("t-repo-on"),
-        "elax",
+        "octo-org",
         "api",
       ),
     ).toMatchObject({ status: "ok" });
@@ -232,7 +232,7 @@ describe("the api routes", () => {
   });
 
   it("answers 403 on /pr/v1 for an org that is not enabled", async () => {
-    const { status } = await call({}, "pr", "GET", "/api/pr/v1/elax/api/1");
+    const { status } = await call({}, "pr", "GET", "/api/pr/v1/octo-org/api/1");
     expect(status).toBe(403);
   });
 
@@ -242,7 +242,9 @@ describe("the api routes", () => {
       "lookup",
       "POST",
       "/api/prs-lookup/v1",
-      JSON.stringify({ targets: [{ ownerRepo: "elax/api", headRef: "feat" }] }),
+      JSON.stringify({
+        targets: [{ ownerRepo: "octo-org/api", headRef: "feat" }],
+      }),
     );
     expect(status).toBe(200);
     expect(JSON.parse(body).results[0]).toMatchObject({

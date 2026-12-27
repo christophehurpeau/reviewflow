@@ -13,11 +13,11 @@ export const buildPr = (
   creatorLogin = "frank",
 ): PrSummary => ({
   _id: `pr-${number}`,
-  orgLogin: "elax",
+  orgLogin: "reviewflow",
   repoName: "reviewflow",
   number,
   title,
-  url: `https://github.com/elax/reviewflow/pull/${number}`,
+  url: `https://github.com/reviewflow/reviewflow/pull/${number}`,
   headRef: `feat/${number}`,
   isDraft: false,
   checks: { conclusion: "passed", runningCount: 0, failedNames: [] },

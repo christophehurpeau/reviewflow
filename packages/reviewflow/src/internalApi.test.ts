@@ -852,7 +852,7 @@ describe("account options", () => {
       vi.mocked(saveAccountOptions).mockRejectedValueOnce(
         new AccountOptionsWriteRefusalError(
           409,
-          "GitHub refused to commit acme/settings: Repository rule violations found",
+          "GitHub refused to commit reviewflow/settings: Repository rule violations found",
         ),
       );
       const { app } = createApp({ org });
@@ -867,7 +867,7 @@ describe("account options", () => {
         status: 409,
         body: {
           error:
-            "GitHub refused to commit acme/settings: Repository rule violations found",
+            "GitHub refused to commit reviewflow/settings: Repository rule violations found",
         },
       });
     });

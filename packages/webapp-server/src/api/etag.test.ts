@@ -27,12 +27,12 @@ const createToken = (_id: string, userId: number): PersonalToken => ({
 const createPr = (title: string): ReviewflowPr =>
   ({
     _id: "pr-412",
-    account: { id: 1, login: "elax", type: "Organization" },
+    account: { id: 1, login: "reviewflow", type: "Organization" },
     repo: { id: 20, name: "api" },
     pr: { number: 412 },
     commentId: 1,
     headRef: "feat/etag",
-    headRepoFullName: "elax/api",
+    headRepoFullName: "reviewflow/api",
     title,
     isDraft: false,
     isClosed: false,
@@ -71,16 +71,16 @@ const createApp = (
     },
     orgMembers: {
       findAll: () =>
-        Promise.resolve([{ org: { id: 1, login: "elax" }, teams: [] }]),
+        Promise.resolve([{ org: { id: 1, login: "reviewflow" }, teams: [] }]),
       findOne: () =>
-        Promise.resolve({ org: { id: 1, login: "elax" }, teams: [] }),
+        Promise.resolve({ org: { id: 1, login: "reviewflow" }, teams: [] }),
     },
     orgs: {
       findAll: () =>
         Promise.resolve([
           {
             _id: 1,
-            login: "elax",
+            login: "reviewflow",
             config: { allowPersonalTokens: true },
             paidFeatures: { enabled: true },
           },
@@ -92,7 +92,7 @@ const createApp = (
         Promise.resolve({ _id: userId, paidFeatures: { enabled: true } }),
     },
     repositories: {
-      findOne: () => Promise.resolve({ _id: 20, fullName: "elax/api" }),
+      findOne: () => Promise.resolve({ _id: 20, fullName: "reviewflow/api" }),
     },
     prs: {
       findOne: (criteria: Record<string, unknown>) =>
@@ -122,7 +122,7 @@ const createApp = (
 };
 
 const lookupBody = JSON.stringify({
-  targets: [{ ownerRepo: "elax/api", headRef: "feat/etag" }],
+  targets: [{ ownerRepo: "reviewflow/api", headRef: "feat/etag" }],
 });
 
 const call = (
@@ -148,7 +148,7 @@ const call = (
   });
 
 const conditionalEndpoints = [
-  "/api/pr/v1/elax/api/412",
+  "/api/pr/v1/reviewflow/api/412",
   "/api/board/v1",
   "/api/board-bucket/v1?bucket=requested-reviews",
 ];
@@ -210,12 +210,12 @@ describe("ETag depends on the caller", () => {
     const requested = await call(
       createApp("t-etag-user-42", 42, state),
       "GET",
-      "/api/pr/v1/elax/api/412",
+      "/api/pr/v1/reviewflow/api/412",
     );
     const other = await call(
       createApp("t-etag-user-43", 43, state),
       "GET",
-      "/api/pr/v1/elax/api/412",
+      "/api/pr/v1/reviewflow/api/412",
     );
 
     expect(requested.headers.etag).not.toBe(other.headers.etag);
@@ -246,17 +246,12 @@ describe("errors", () => {
     const { headers } = await call(app, "GET", "/api/board/v1");
     const matching = { "if-none-match": String(headers.etag) };
 
-    const notFound = await call(app, "GET", "/api/pr/v1/elax/api/999", {
+    const notFound = await call(app, "GET", "/api/pr/v1/reviewflow/api/999", {
       "if-none-match": "*",
     });
-    const forbidden = await call(
-      app,
-      "GET",
-      "/api/board/v1?account=reviewflow",
-      {
-        "if-none-match": "*",
-      },
-    );
+    const forbidden = await call(app, "GET", "/api/board/v1?account=octo-org", {
+      "if-none-match": "*",
+    });
     const badRequest = await call(
       app,
       "GET",

@@ -279,8 +279,8 @@ describe("toPrSummary status links", () => {
             type: "success",
             inBody: true,
             title: "✓ Notion ticket: GEN-1234",
-            summary: "[GEN-1234](https://www.notion.so/elaxenergie/GEN-1234)",
-            url: "https://www.notion.so/elaxenergie/GEN-1234",
+            summary: "[GEN-1234](https://www.notion.so/reviewflow/GEN-1234)",
+            url: "https://www.notion.so/reviewflow/GEN-1234",
           },
         },
       ],
@@ -290,7 +290,7 @@ describe("toPrSummary status links", () => {
       {
         name: "notion-ticket",
         label: "GEN-1234",
-        url: "https://www.notion.so/elaxenergie/GEN-1234",
+        url: "https://www.notion.so/reviewflow/GEN-1234",
         type: "success",
       },
     ]);

@@ -60,46 +60,50 @@ const storedUserLogin = async (id: number): Promise<string | undefined> => {
   return user?.login;
 };
 
-const renamedOrg = { id: 1, login: "acme-renamed", type: "Organization" };
-const newOrgWithFreedLogin = { id: 2, login: "acme", type: "Organization" };
+const renamedOrg = { id: 1, login: "reviewflow-renamed", type: "Organization" };
+const newOrgWithFreedLogin = {
+  id: 2,
+  login: "reviewflow",
+  type: "Organization",
+};
 
 describe("releaseStaleLogin", () => {
   test("moves the stored account still holding the login to an impossible login", async () => {
-    await storeOrg(1, "acme");
+    await storeOrg(1, "reviewflow");
 
     await releaseStaleLogin(stores.orgs, newOrgWithFreedLogin);
-    await storeOrg(2, "acme");
+    await storeOrg(2, "reviewflow");
 
-    expect(await storedOrgLogin(1)).toBe("acme~stale-1");
-    expect(await storedOrgLogin(2)).toBe("acme");
+    expect(await storedOrgLogin(1)).toBe("reviewflow~stale-1");
+    expect(await storedOrgLogin(2)).toBe("reviewflow");
   });
 
   test("leaves the account itself alone", async () => {
-    await storeOrg(2, "acme");
+    await storeOrg(2, "reviewflow");
 
     await releaseStaleLogin(stores.orgs, newOrgWithFreedLogin);
 
-    expect(await storedOrgLogin(2)).toBe("acme");
+    expect(await storedOrgLogin(2)).toBe("reviewflow");
   });
 });
 
 describe("syncAccountLogin", () => {
   test("stores the login of a renamed account", async () => {
-    await storeOrg(1, "acme");
+    await storeOrg(1, "reviewflow");
 
     await syncAccountLogin(stores, renamedOrg);
 
-    expect(await storedOrgLogin(1)).toBe("acme-renamed");
+    expect(await storedOrgLogin(1)).toBe("reviewflow-renamed");
   });
 
   test("takes its new login back from a stale holder", async () => {
-    await storeOrg(1, "acme");
-    await storeOrg(3, "acme-renamed");
+    await storeOrg(1, "reviewflow");
+    await storeOrg(3, "reviewflow-renamed");
 
     await syncAccountLogin(stores, renamedOrg);
 
-    expect(await storedOrgLogin(1)).toBe("acme-renamed");
-    expect(await storedOrgLogin(3)).toBe("acme-renamed~stale-3");
+    expect(await storedOrgLogin(1)).toBe("reviewflow-renamed");
+    expect(await storedOrgLogin(3)).toBe("reviewflow-renamed~stale-3");
   });
 
   test("updates the users collection for a user account", async () => {
@@ -112,11 +116,11 @@ describe("syncAccountLogin", () => {
 });
 
 describe("syncAccountLogin embeds", () => {
-  const acme = { id: 1, login: "acme", type: "Organization" };
+  const reviewflow = { id: 1, login: "reviewflow", type: "Organization" };
   const other = { id: 9, login: "other", type: "Organization" };
 
   const insertAccountDocuments = async (
-    account: typeof acme,
+    account: typeof reviewflow,
     offset: number,
   ): Promise<void> => {
     const { db } = stores;
@@ -163,35 +167,35 @@ describe("syncAccountLogin embeds", () => {
     stores.db.collection(collection).findOne({ _id: id as never });
 
   test("rewrites the login embedded by the documents of the renamed account only", async () => {
-    await storeOrg(1, "acme");
-    await insertAccountDocuments(acme, 100);
+    await storeOrg(1, "reviewflow");
+    await insertAccountDocuments(reviewflow, 100);
     await insertAccountDocuments(other, 900);
 
     await syncAccountLogin(stores, renamedOrg);
 
     expect(await findOne("repositories", 101)).toMatchObject({
-      account: { id: 1, login: "acme-renamed" },
-      fullName: "acme-renamed/app",
+      account: { id: 1, login: "reviewflow-renamed" },
+      fullName: "reviewflow-renamed/app",
     });
     expect(await findOne("labels", 102)).toMatchObject({
-      account: { login: "acme-renamed" },
+      account: { login: "reviewflow-renamed" },
     });
     expect(await findOne("prs", "own-100")).toMatchObject({
-      account: { login: "acme-renamed" },
-      headRepoFullName: "acme-renamed/app",
+      account: { login: "reviewflow-renamed" },
+      headRepoFullName: "reviewflow-renamed/app",
     });
     expect(await findOne("prs", "fork-100")).toMatchObject({
-      account: { login: "acme-renamed" },
+      account: { login: "reviewflow-renamed" },
       headRepoFullName: "someone/app",
     });
     expect(await findOne("slackSentMessages", "message-100")).toMatchObject({
-      account: { login: "acme-renamed" },
+      account: { login: "reviewflow-renamed" },
     });
     expect(await findOne("orgTeams", 103)).toMatchObject({
-      org: { login: "acme-renamed" },
+      org: { login: "reviewflow-renamed" },
     });
     expect(await findOne("orgMembers", "1_7")).toMatchObject({
-      org: { login: "acme-renamed" },
+      org: { login: "reviewflow-renamed" },
       user: { login: "dev" },
     });
 
@@ -210,12 +214,12 @@ describe("syncAccountLogin embeds", () => {
 
   test("rewrites the member login of a renamed user account", async () => {
     await stores.users.insertOne({ _id: 7, login: "dev", type: "User" });
-    await insertAccountDocuments(acme, 100);
+    await insertAccountDocuments(reviewflow, 100);
 
     await syncAccountLogin(stores, { id: 7, login: "dev2", type: "User" });
 
     expect(await findOne("orgMembers", "1_7")).toMatchObject({
-      org: { login: "acme" },
+      org: { login: "reviewflow" },
       user: { login: "dev2" },
     });
   });

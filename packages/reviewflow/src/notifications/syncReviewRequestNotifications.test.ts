@@ -29,7 +29,7 @@ const api = { id: 101, name: "api" };
 const openPullRequest: ReviewRequestsPullRequest = {
   number: 30,
   title: "feat: ship it",
-  html_url: "https://github.com/acme/api/pull/30",
+  html_url: "https://github.com/reviewflow/api/pull/30",
   user: author,
   draft: false,
   closed_at: null,
@@ -66,9 +66,9 @@ describe("syncReviewRequestNotifications", () => {
     syncReviewRequestNotifications({
       appContext: { mongoStores: stores } as unknown as AppContext,
       repoContext: {
-        accountEmbed: { id: 5, login: "acme", type: "Organization" },
+        accountEmbed: { id: 5, login: "reviewflow", type: "Organization" },
         repoEmbed: { id: 6, name: "api" },
-        repoFullName: "acme/api",
+        repoFullName: "reviewflow/api",
         getMembersForTeams: ([teamId]: number[]) =>
           Promise.resolve(teamMembers.get(teamId!) ?? []),
         slack,

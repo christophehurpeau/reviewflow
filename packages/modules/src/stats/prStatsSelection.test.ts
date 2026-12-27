@@ -36,11 +36,11 @@ describe("buildPrStatsAccounts", () => {
     expect(
       buildPrStatsAccounts(
         { _id: 1, login: "ada", installed: true, paidEnabled: false },
-        [org(2, "elax")],
+        [org(2, "octo-org")],
       ),
     ).toEqual([
       { id: 1, login: "ada", paidEnabled: false, isOrg: false },
-      { id: 2, login: "elax", paidEnabled: true, isOrg: true },
+      { id: 2, login: "octo-org", paidEnabled: true, isOrg: true },
     ]);
   });
 
@@ -48,28 +48,28 @@ describe("buildPrStatsAccounts", () => {
     expect(
       buildPrStatsAccounts(
         { _id: 1, login: "ada", installed: false, paidEnabled: true },
-        [org(2, "elax")],
+        [org(2, "octo-org")],
       ).map(({ login }) => login),
-    ).toEqual(["elax"]);
+    ).toEqual(["octo-org"]);
     expect(buildPrStatsAccounts(undefined, [])).toEqual([]);
   });
 });
 
 describe("getPrStatsReach", () => {
-  const elax = account(2, "elax");
+  const octoOrg = account(2, "octo-org");
   const reviewflow = account(3, "reviewflow", { paidEnabled: false });
   const ada = account(1, "ada", { isOrg: false, paidEnabled: false });
 
   it("reads the account selected when it is enabled", () => {
-    expect(getPrStatsReach([ada, elax, reviewflow], "elax")).toEqual({
-      account: elax,
+    expect(getPrStatsReach([ada, octoOrg, reviewflow], "octo-org")).toEqual({
+      account: octoOrg,
       enabled: true,
       notEnabledLogins: [],
     });
   });
 
   it("does not read a selected account that is not enabled", () => {
-    expect(getPrStatsReach([ada, elax, reviewflow], "reviewflow")).toEqual({
+    expect(getPrStatsReach([ada, octoOrg, reviewflow], "reviewflow")).toEqual({
       account: reviewflow,
       enabled: false,
       notEnabledLogins: ["reviewflow"],
@@ -77,7 +77,7 @@ describe("getPrStatsReach", () => {
   });
 
   it("counts the enabled accounts and names the others when none is selected", () => {
-    expect(getPrStatsReach([ada, elax, reviewflow], undefined)).toEqual({
+    expect(getPrStatsReach([ada, octoOrg, reviewflow], undefined)).toEqual({
       account: undefined,
       enabled: true,
       notEnabledLogins: ["ada", "reviewflow"],
@@ -93,11 +93,13 @@ describe("getPrStatsReach", () => {
   });
 
   it("drops a login the user has no account for", () => {
-    expect(getPrStatsReach([elax, reviewflow], "gone").account).toBe(undefined);
+    expect(getPrStatsReach([octoOrg, reviewflow], "gone").account).toBe(
+      undefined,
+    );
   });
 
   it("selects an only account, whatever the login asked", () => {
-    expect(getPrStatsReach([elax], undefined).account).toBe(elax);
+    expect(getPrStatsReach([octoOrg], undefined).account).toBe(octoOrg);
     expect(getPrStatsReach([reviewflow], "gone")).toEqual({
       account: reviewflow,
       enabled: false,
@@ -115,7 +117,7 @@ describe("getPrStatsReach", () => {
 });
 
 describe("resolvePrStatsQuery", () => {
-  const elax = account(2, "elax");
+  const octoOrg = account(2, "octo-org");
   const teams = [
     { _id: 10, name: "Frontend", slug: "frontend" },
     { _id: 11, name: "Backend", slug: "backend" },
@@ -156,7 +158,7 @@ describe("resolvePrStatsQuery", () => {
   it("names the team and the repositories by id", () => {
     expect(
       resolvePrStatsQuery({
-        account: elax,
+        account: octoOrg,
         filters: { ...teamFilters, repos: ["web", "api"] },
         teams,
         repositories,
@@ -179,7 +181,7 @@ describe("resolvePrStatsQuery", () => {
 
   it("asks for every repository when none is selected", () => {
     const { params } = resolvePrStatsQuery({
-      account: elax,
+      account: octoOrg,
       filters: { ...defaultPrStatsFilters, scope: "account" },
       teams,
       repositories,
@@ -196,7 +198,7 @@ describe("resolvePrStatsQuery", () => {
 
   it("waits for the teams before reading a team", () => {
     const resolved = resolvePrStatsQuery({
-      account: elax,
+      account: octoOrg,
       filters: teamFilters,
       teams: undefined,
       repositories,
@@ -209,7 +211,7 @@ describe("resolvePrStatsQuery", () => {
   it("waits for the repositories before reading some of them", () => {
     expect(
       resolvePrStatsQuery({
-        account: elax,
+        account: octoOrg,
         filters: { ...defaultPrStatsFilters, repos: ["api"] },
         teams,
         repositories: undefined,
@@ -221,7 +223,7 @@ describe("resolvePrStatsQuery", () => {
   it("waits for neither when the filters name none", () => {
     expect(
       resolvePrStatsQuery({
-        account: elax,
+        account: octoOrg,
         filters: defaultPrStatsFilters,
         teams: undefined,
         repositories: undefined,
@@ -238,7 +240,7 @@ describe("resolvePrStatsQuery", () => {
 
   it("falls back to the user's own pull requests for a team the org does not have", () => {
     const resolved = resolvePrStatsQuery({
-      account: elax,
+      account: octoOrg,
       filters: { ...teamFilters, team: "gone" },
       teams,
       repositories,
@@ -266,7 +268,7 @@ describe("resolvePrStatsQuery", () => {
 
   it("drops a repository the account does not have", () => {
     const resolved = resolvePrStatsQuery({
-      account: elax,
+      account: octoOrg,
       filters: { ...defaultPrStatsFilters, repos: ["gone", "web"] },
       teams,
       repositories,
@@ -278,7 +280,7 @@ describe("resolvePrStatsQuery", () => {
 
   it("reads every repository rather than none when all those named are gone", () => {
     const resolved = resolvePrStatsQuery({
-      account: elax,
+      account: octoOrg,
       filters: { ...defaultPrStatsFilters, repos: ["gone"] },
       teams,
       repositories,
@@ -291,7 +293,7 @@ describe("resolvePrStatsQuery", () => {
   it("keeps the bots asked for, whatever the scope", () => {
     expect(
       resolvePrStatsQuery({
-        account: elax,
+        account: octoOrg,
         filters: { ...defaultPrStatsFilters, includeBots: true },
         teams,
         repositories,
@@ -302,7 +304,7 @@ describe("resolvePrStatsQuery", () => {
 
   it("starts where the range and the granularity say", () => {
     const perDay = resolvePrStatsQuery({
-      account: elax,
+      account: octoOrg,
       filters: { ...defaultPrStatsFilters, granularity: "day", range: "30d" },
       teams,
       repositories,
@@ -315,7 +317,7 @@ describe("resolvePrStatsQuery", () => {
     });
 
     const overAYear = resolvePrStatsQuery({
-      account: elax,
+      account: octoOrg,
       filters: { ...defaultPrStatsFilters, range: "12m" },
       teams,
       repositories,

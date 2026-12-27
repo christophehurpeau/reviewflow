@@ -3,7 +3,7 @@ import type { PullRequestRef } from "@reviewflow/sdk";
 import { areSameRefLists, listNeighbors, mergeListTrail } from "./listTrail.ts";
 
 const pr = (number: number): PullRequestRef => ({
-  ownerRepo: "acme/app",
+  ownerRepo: "reviewflow/app",
   number,
 });
 
@@ -40,7 +40,7 @@ describe("mergeListTrail", () => {
 
   test("matches the repository whatever its case", () => {
     expect(
-      mergeListTrail([{ ownerRepo: "Acme/App", number: 1 }], [pr(1)]),
+      mergeListTrail([{ ownerRepo: "Reviewflow/App", number: 1 }], [pr(1)]),
     ).toEqual([pr(1)]);
   });
 });

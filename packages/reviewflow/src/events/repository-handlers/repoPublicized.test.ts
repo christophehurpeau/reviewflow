@@ -10,9 +10,9 @@ const publicizedPayload = {
   repository: {
     id: 42,
     name: "settings",
-    full_name: "acme/settings",
+    full_name: "reviewflow/settings",
     private: false,
-    owner: { id: 1, login: "acme", type: "Organization" },
+    owner: { id: 1, login: "reviewflow", type: "Organization" },
   },
   installation: { id: 1 },
 } as unknown as ProbotEvent<"repository.publicized">["payload"];
@@ -59,7 +59,7 @@ describe("repository publicized", (): void => {
       {
         $set: {
           "repositorySync.disabled": {
-            reason: "acme/settings was made public",
+            reason: "reviewflow/settings was made public",
             at: expect.any(Date),
           },
         },

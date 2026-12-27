@@ -5,7 +5,7 @@ const ada = { id: 1, accessToken: "ada-token" };
 const bob = { id: 2, accessToken: "bob-token" };
 const repository = (id: number) => ({
   id,
-  owner: "elax",
+  owner: "reviewflow",
   name: `repo-${id}`,
 });
 
@@ -40,7 +40,7 @@ describe("createReadableRepositories", () => {
     expect(askGithub).toHaveBeenCalledExactlyOnceWith(
       "ada-token",
       expect.stringContaining(
-        'r11: repository(owner: "elax", name: "repo-11")',
+        'r11: repository(owner: "reviewflow", name: "repo-11")',
       ),
     );
   });

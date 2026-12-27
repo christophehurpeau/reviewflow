@@ -10,7 +10,11 @@ import {
 
 const accountId = 10;
 const installationId = 7;
-const account = { id: accountId, login: "acme", type: "Organization" as const };
+const account = {
+  id: accountId,
+  login: "reviewflow",
+  type: "Organization" as const,
+};
 
 const otherLabels: AccountLabels = {
   roles: {},
@@ -24,7 +28,7 @@ const insertRepository = (id: number, archived?: boolean) =>
   stores.repositories.insertOne({
     _id: id,
     account,
-    fullName: `acme/repo-${id}`,
+    fullName: `reviewflow/repo-${id}`,
     emoji: "",
     settings: { defaultBranch: "main" },
     ...(archived === undefined ? {} : { archived }),
@@ -47,7 +51,7 @@ beforeEach(async () => {
   ]);
   await stores.orgs.insertOne({
     _id: accountId,
-    login: "acme",
+    login: "reviewflow",
     installationId,
     status: "active",
   } as any);

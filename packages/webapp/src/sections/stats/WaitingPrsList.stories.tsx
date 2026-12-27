@@ -39,7 +39,7 @@ export const PreviewStory: StoryObj<typeof WaitingPrsList> = {
 
     await step("a row opens its pull request", async () => {
       await userEvent.click(
-        canvas.getByRole("listitem", { name: /elax\/api#412/ }),
+        canvas.getByRole("listitem", { name: /reviewflow\/api#412/ }),
       );
       await expect(args.onSelectPr).toHaveBeenCalledWith(
         expect.objectContaining({ number: 412 }),

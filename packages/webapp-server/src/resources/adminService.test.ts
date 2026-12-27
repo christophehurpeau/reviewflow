@@ -169,16 +169,20 @@ describe("the admin service as an admin", () => {
     )[0];
 
     expect(
-      transformer({ _id: 1, login: "elax", created: new Date(0) }),
+      transformer({ _id: 1, login: "reviewflow", created: new Date(0) }),
     ).toEqual({
       _id: 1,
-      login: "elax",
+      login: "reviewflow",
       type: "Organization",
       knownSince: new Date(0),
       paidEnabled: false,
     });
     expect(
-      transformer({ _id: 1, login: "elax", paidFeatures: { enabled: true } }),
+      transformer({
+        _id: 1,
+        login: "reviewflow",
+        paidFeatures: { enabled: true },
+      }),
     ).toMatchObject({ paidEnabled: true });
   });
 

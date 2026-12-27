@@ -8,7 +8,7 @@ export const buildNotification = (
 ): NotificationSummary => ({
   _id: `notification-${number}`,
   status: "todo",
-  orgLogin: "elax",
+  orgLogin: "reviewflow",
   repoName: "reviewflow",
   number,
   title: "Fix flaky worker retry loop",

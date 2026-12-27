@@ -182,11 +182,11 @@ const expectNotice = async (canvas: Canvas, label: string): Promise<void> => {
 };
 
 const rowName = (number: number): RegExp =>
-  new RegExp(`^Open elax/reviewflow#${number} `);
+  new RegExp(`^Open reviewflow/reviewflow#${number} `);
 
 const rowTops = (canvas: Canvas): number[] =>
   canvas
-    .getAllByRole("listitem", { name: /^Open elax\/reviewflow#/ })
+    .getAllByRole("listitem", { name: /^Open reviewflow\/reviewflow#/ })
     .map((row: HTMLElement) => Math.round(row.getBoundingClientRect().top));
 
 export const HeldStory: StoryObj<typeof PrBuckets> = {

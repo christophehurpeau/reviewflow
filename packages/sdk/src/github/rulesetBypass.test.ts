@@ -60,7 +60,7 @@ describe("rulesetsHoldingMerge", () => {
 });
 
 describe("canBypassRulesets", () => {
-  const repo = { owner: "acme", name: "app" };
+  const repo = { owner: "reviewflow", name: "app" };
 
   const transportAnswering = (bypassById: Record<string, string>) => {
     const text = vi.fn<GitHubTransport["text"]>(({ path }) => {
@@ -95,7 +95,7 @@ describe("canBypassRulesets", () => {
     await canBypassRulesets(transport, repo, [1]);
     expect(text).toHaveBeenCalledTimes(1);
     expect(text).toHaveBeenCalledWith({
-      path: "repos/acme/app/rulesets/1",
+      path: "repos/reviewflow/app/rulesets/1",
       accept: "application/vnd.github+json",
     });
 

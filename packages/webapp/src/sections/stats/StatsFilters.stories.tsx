@@ -8,9 +8,9 @@ import { expect, fn, userEvent, within } from "storybook/test";
 import { Story } from "#storybook/Story.tsx";
 import { StatsFilters } from "./StatsFilters.tsx";
 
-const elax: PrStatsAccount = {
+const reviewflow: PrStatsAccount = {
   id: 2,
-  login: "elax",
+  login: "reviewflow",
   paidEnabled: true,
   isOrg: true,
 };
@@ -32,8 +32,8 @@ const meta = {
     componentSubtitle: "What the stats count: over when, for whom, and where",
   },
   args: {
-    accounts: [ada, elax],
-    account: elax,
+    accounts: [ada, reviewflow],
+    account: reviewflow,
     enabled: true,
     filters: defaultPrStatsFilters,
     display: defaultPrStatsDisplay,
@@ -140,7 +140,7 @@ export const VariantsStory: StoryObj<typeof StatsFilters> = {
         />
       </Story.Section>
       <Story.Section title="an only account: no account filter">
-        <StatsFilters {...args} accounts={[elax]} />
+        <StatsFilters {...args} accounts={[reviewflow]} />
       </Story.Section>
       <Story.Section title="the user's own account: no team">
         <StatsFilters {...args} account={ada} teams={[]} />
@@ -222,7 +222,7 @@ export const VariantsStory: StoryObj<typeof StatsFilters> = {
         <StatsFilters {...args} enabled={false} />
       </Story.Section>
       <Story.Section title="an only account, not enabled: nothing">
-        <StatsFilters {...args} accounts={[elax]} enabled={false} />
+        <StatsFilters {...args} accounts={[reviewflow]} enabled={false} />
       </Story.Section>
     </Story>
   ),

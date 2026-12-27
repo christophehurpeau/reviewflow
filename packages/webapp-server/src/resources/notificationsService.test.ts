@@ -22,12 +22,16 @@ const createStores = (feedSettings?: Record<string, boolean>) => {
       findOne: (criteria: Record<string, number>) =>
         Promise.resolve(
           criteria["org.id"] === 1
-            ? { org: { id: 1, login: "acme" }, user: { id: 42 }, teams: [] }
+            ? {
+                org: { id: 1, login: "reviewflow" },
+                user: { id: 42 },
+                teams: [],
+              }
             : undefined,
         ),
       findAll: () =>
         Promise.resolve([
-          { org: { id: 1, login: "acme" }, user: { id: 42 }, teams: [] },
+          { org: { id: 1, login: "reviewflow" }, user: { id: 42 }, teams: [] },
         ]),
     },
     orgs: {
@@ -149,7 +153,7 @@ describe("queryMyNotifications", () => {
     expect(
       transformer({
         _id: "id",
-        account: { id: 1, login: "acme" },
+        account: { id: 1, login: "reviewflow" },
         repo: { id: 2, name: "api" },
         pr: { id: "pr-id", number: 3, title: "feat: ship it" },
         recipient: { id: 42, login: "jane" },
@@ -162,7 +166,7 @@ describe("queryMyNotifications", () => {
     ).toEqual({
       _id: "id",
       status: "todo",
-      orgLogin: "acme",
+      orgLogin: "reviewflow",
       repoName: "api",
       number: 3,
       title: "feat: ship it",

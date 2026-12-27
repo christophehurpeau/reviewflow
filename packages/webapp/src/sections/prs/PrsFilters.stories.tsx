@@ -7,11 +7,11 @@ import { PrsFilters } from "#/sections/prs/PrsFilters.tsx";
 import { Story } from "#storybook/Story.tsx";
 
 const accounts = [
-  { id: 1, login: "elax" },
+  { id: 1, login: "octo-org" },
   { id: 2, login: "reviewflow" },
 ];
 const options = {
-  repos: ["reviewflow/api", "elax/reviewflow"],
+  repos: ["reviewflow/api", "octo-org/reviewflow"],
   authors: ["ada", "frank"],
   labels: [":green_heart: checks/fail", "cleanup"],
 };

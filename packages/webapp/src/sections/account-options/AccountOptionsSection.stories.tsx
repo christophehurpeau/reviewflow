@@ -477,7 +477,7 @@ export const TitleTicketRequiredStory: StoryObj<typeof meta> = {
     );
     await userEvent.type(
       await within(dialog).findByLabelText("URL"),
-      "https://linear.app/acme/issue/{{key}",
+      "https://linear.app/reviewflow/issue/{{key}",
     );
     await save(dialog);
     await expectClosed(prLintCard);
@@ -489,7 +489,9 @@ export const TitleTicketRequiredStory: StoryObj<typeof meta> = {
         noun: "ticket",
         exampleKey: "ENG-0",
         noTicketMarkers: ["[no ticket]"],
-        links: [{ keyPrefix: "", url: "https://linear.app/acme/issue/{key}" }],
+        links: [
+          { keyPrefix: "", url: "https://linear.app/reviewflow/issue/{key}" },
+        ],
         excludedRepositories: [],
       },
     });

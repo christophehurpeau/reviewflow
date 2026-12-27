@@ -7,7 +7,7 @@ import type { CheckoutFileEditorProps } from "./checkout-files.tsx";
 import { CheckoutFileEditor } from "./checkout-files.tsx";
 
 const config =
-  '{\n  "repos": {\n    "acme/api": "/home/ada/api"\n  },\n  "port": 8085\n}\n';
+  '{\n  "repos": {\n    "reviewflow/api": "/home/ada/api"\n  },\n  "port": 8085\n}\n';
 const outside = config.replace("8085", "9000");
 const readme =
   "# Notes\n\nA [link](https://example.com), `code` and **bold**.\n\n> [!WARNING]\n> Read this first.\n\n```ts\nconst answer = 42;\n```\n";

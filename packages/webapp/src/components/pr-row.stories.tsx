@@ -11,11 +11,11 @@ const portrait = (color: string): string =>
 
 const basePr: PrSummary = {
   _id: "pr-412",
-  orgLogin: "elax",
+  orgLogin: "reviewflow",
   repoName: "reviewflow",
   number: 412,
   title: "Fix flaky worker retry loop",
-  url: "https://github.com/elax/reviewflow/pull/412",
+  url: "https://github.com/reviewflow/reviewflow/pull/412",
   isDraft: false,
   checks: { conclusion: "passed", runningCount: 0, failedNames: [] },
   lintFailed: false,
@@ -332,7 +332,7 @@ export const VariantsStory: StoryObj<typeof PrRow> = {
               {
                 name: "notion-ticket",
                 label: "GEN-1234",
-                url: "https://www.notion.so/elaxenergie/GEN-1234",
+                url: "https://www.notion.so/reviewflow/GEN-1234",
                 type: "success",
               },
             ],
@@ -347,7 +347,7 @@ export const VariantsStory: StoryObj<typeof PrRow> = {
               {
                 name: "notion-ticket",
                 label: "GEN-1234",
-                url: "https://www.notion.so/elaxenergie/GEN-1234",
+                url: "https://www.notion.so/reviewflow/GEN-1234",
                 type: "success",
               },
               {
@@ -381,7 +381,7 @@ export const VariantsStory: StoryObj<typeof PrRow> = {
               {
                 name: "notion-ticket",
                 label: "GEN-1234",
-                url: "https://www.notion.so/elaxenergie/GEN-1234",
+                url: "https://www.notion.so/reviewflow/GEN-1234",
                 type: "success",
               },
             ],
