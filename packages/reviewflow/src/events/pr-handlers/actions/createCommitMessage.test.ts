@@ -101,7 +101,7 @@ describe(createCommitMessage.name, () => {
     });
 
     expect(body).toBe(
-      "BREAKING CHANGE: drop node 20 \n\nCo-authored-by: Pair <pair@example.com>",
+      "BREAKING CHANGE: drop node 20\n\nCo-authored-by: Pair <pair@example.com>",
     );
   });
 

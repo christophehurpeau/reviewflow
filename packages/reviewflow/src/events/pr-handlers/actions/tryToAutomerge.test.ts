@@ -896,7 +896,7 @@ describe("tryToAutomerge with the merge by setting", (): void => {
       expect(createComment).toHaveBeenCalledWith(
         expect.objectContaining({
           body: expect.stringContaining(
-            "Commit body:\n```\nBREAKING CHANGE: drop node 20 \n```",
+            "Commit body:\n```\nBREAKING CHANGE: drop node 20\n```",
           ),
         }),
       );

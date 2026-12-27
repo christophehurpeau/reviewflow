@@ -115,7 +115,7 @@ describe("updatePrIfNeeded", () => {
       $set: {
         autoMergeCommitMessage: {
           title: "feat: a [skip ci] (#30)",
-          body: "BREAKING CHANGE: drop node 20 ",
+          body: "BREAKING CHANGE: drop node 20",
         },
       },
     });

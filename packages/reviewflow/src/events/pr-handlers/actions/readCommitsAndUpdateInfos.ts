@@ -17,6 +17,7 @@ import {
 } from "./utils/commitCoAuthors.ts";
 import type { ParsedCommit } from "./utils/commitMessages.ts";
 import { parseCommitMessage } from "./utils/commitMessages.ts";
+import { formatCommitNote } from "./utils/commitNotes.ts";
 import { checkIfIsHuman } from "./utils/mergeBy.ts";
 import { readPullRequestCommits } from "./utils/readPullRequestCommits.ts";
 import syncLabel from "./utils/syncLabel.ts";
@@ -92,11 +93,8 @@ export const readCommitsAndUpdateInfos = async <
       ? ""
       : `Breaking Changes:\n${breakingChangesCommits
           .flatMap(({ commit, breakingChangesNotes }) =>
-            breakingChangesNotes.map(
-              // one line per note, so that a note cannot start a heading
-              // or an option line of the comment
-              (note) =>
-                `- ${note.text.trim().replaceAll(/\s+/g, " ")} (${commit.sha})`,
+            breakingChangesNotes.map((note) =>
+              formatCommitNote(note.text, commit.sha),
             ),
           )
           .join("\n")}`,
