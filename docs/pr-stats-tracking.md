@@ -173,7 +173,9 @@ stops at 90 days, and 7 days are per day only. Bars are plain views, no chart de
 
 Two views of the same result:
 
-- **Merged** (L3): pull requests merged per period, by merge date.
+- **Merged** (L3): pull requests merged per period, by merge date. Across
+  accounts, each bar is stacked by account: up to 4 have their color, the
+  smallest ones are then stacked together.
 - **Opened** (L4): pull requests opened per period, by opening date, each bar
   stacked by outcome; the outcome filter shows or hides merged, closed and
   still open.

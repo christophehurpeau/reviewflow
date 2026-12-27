@@ -46,6 +46,10 @@ export const weeksOver12Months: PrStatsPeriods = {
 const isWeekend = (day: Date): boolean =>
   day.getUTCDay() === 0 || day.getUTCDay() === 6;
 
+/** the accounts the merged pull requests are split between */
+const reviewflowId = 2;
+const octoOrgId = 3;
+
 /** as many points as periods, the counts following a fixed wave: nobody merges on a weekend */
 export const buildPoints = (
   { granularity, from, to }: PrStatsPeriods,
@@ -63,9 +67,15 @@ export const buildPoints = (
     const merged =
       granularity === "day" && isWeekend(start) ? 0 : Math.round(wave * scale);
     if (merged > 0) {
+      const inFirst = Math.ceil(merged * 0.6);
+      const mergedByAccount: Record<number, number> = {
+        [reviewflowId]: inFirst,
+      };
+      if (merged > inFirst) mergedByAccount[octoOrgId] = merged - inFirst;
       points.push({
         start: toUtcDayString(start),
         merged,
+        mergedByAccount,
         closed: index % 3,
         opened: { merged, closed: index % 3, open: index % 4 },
       });

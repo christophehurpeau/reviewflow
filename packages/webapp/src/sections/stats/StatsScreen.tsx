@@ -3,6 +3,7 @@ import type {
   OrgTeamOption,
   PrCycleTimes,
   PrReviewResults,
+  PrStatsAccount,
   PrStatsCountDisplay,
   PrStatsDisplay,
   PrStatsFilters,
@@ -142,11 +143,13 @@ const getEmptyTitle = ({ view, outcomes }: PrStatsCountDisplay): string => {
 interface StatsChartProps {
   stats: StatsRead<PrStatsResource>;
   display: PrStatsCountDisplay;
+  countedAccounts: readonly PrStatsAccount[];
 }
 
 function StatsChart({
   stats: { resource, periods },
   display,
+  countedAccounts,
 }: StatsChartProps): ReactNode {
   const series =
     resource.fetched && periods
@@ -157,6 +160,8 @@ function StatsChart({
     <PrStatsChart
       series={series}
       outcomes={getPrStatsShownOutcomes(display)}
+      // the bars of the opened view are already split, by outcome
+      accounts={display.view === "merged" ? countedAccounts : undefined}
       granularity={periods?.granularity ?? "week"}
       totalLabel={formatPrStatsTotalLabel(display)}
       emptyTitle={getEmptyTitle(display)}
@@ -230,12 +235,15 @@ function StatsReviewLoad({
 interface StatsViewProps extends Pick<StatsScreenProps, "now" | "onSelectPr"> {
   reads: StatsReads;
   display: PrStatsDisplay;
+  /** those the pull requests counted are from */
+  countedAccounts: readonly PrStatsAccount[];
   currentUserLogin: string | undefined;
 }
 
 function StatsView({
   reads,
   display: { view, outcomes },
+  countedAccounts,
   now,
   currentUserLogin,
   onSelectPr,
@@ -264,7 +272,13 @@ function StatsView({
     case "merged":
     case "opened":
     default:
-      return <StatsChart stats={reads.stats} display={{ view, outcomes }} />;
+      return (
+        <StatsChart
+          stats={reads.stats}
+          display={{ view, outcomes }}
+          countedAccounts={countedAccounts}
+        />
+      );
   }
 }
 
@@ -380,6 +394,11 @@ export function StatsScreen({
                     <StatsView
                       reads={reads}
                       display={display}
+                      countedAccounts={
+                        account
+                          ? [account]
+                          : accounts.filter(({ paidEnabled }) => paidEnabled)
+                      }
                       now={now}
                       currentUserLogin={user?.login}
                       onSelectPr={onSelectPr}

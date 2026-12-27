@@ -44,6 +44,8 @@ export interface PrStatsPoint {
   start: string;
   /** by merge date */
   merged: number;
+  /** what `merged` adds up, by account id; one that merged nothing is absent */
+  mergedByAccount: Record<number, number>;
   /** closed without being merged, by closing date */
   closed: number;
   /** by opening date, whatever became of them since */

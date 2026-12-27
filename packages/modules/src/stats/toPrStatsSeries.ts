@@ -13,6 +13,8 @@ export interface PrStatsSeriesPoint {
   total: number;
   /** what `total` adds up; 0 for an outcome the view does not show */
   outcomes: Record<PrOutcome, number>;
+  /** what `total` adds up in the `merged` view, by account id; empty in the `opened` one */
+  accounts: Record<number, number>;
 }
 
 export interface ToPrStatsSeriesOptions extends PrStatsPeriodsRange {
@@ -50,11 +52,13 @@ export const toPrStatsSeries = (
   const pointsByStart = new Map(points.map((point) => [point.start, point]));
 
   return listPrStatsPeriodStarts(range).map((start) => {
-    const shown = selectOutcomes(pointsByStart.get(start), view, outcomes);
+    const point = pointsByStart.get(start);
+    const shown = selectOutcomes(point, view, outcomes);
     return {
       start,
       total: shown.merged + shown.closed + shown.open,
       outcomes: shown,
+      accounts: view === "merged" ? (point?.mergedByAccount ?? {}) : {},
     };
   });
 };

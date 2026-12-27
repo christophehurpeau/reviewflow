@@ -1,4 +1,4 @@
-import type { PrOutcome } from "@reviewflow/modules";
+import type { PrOutcome, PrStatsAccount } from "@reviewflow/modules";
 import { toPrStatsSeries } from "@reviewflow/modules";
 import type { Meta, StoryObj } from "@storybook/react-native";
 import { expect, userEvent, within } from "storybook/test";
@@ -13,6 +13,33 @@ import {
 } from "./statsFixtures.ts";
 
 const weeklySeries = buildMergedSeries(weeksOver90Days);
+
+const buildAccount = (id: number, login: string): PrStatsAccount => ({
+  id,
+  login,
+  paidEnabled: true,
+  isOrg: true,
+});
+const reviewflow = buildAccount(2, "reviewflow");
+const octoOrg = buildAccount(3, "octo-org");
+
+/** six accounts, each merging less than the one before */
+const manyAccounts = [
+  reviewflow,
+  octoOrg,
+  buildAccount(4, "octo-tools"),
+  buildAccount(5, "octo-docs"),
+  buildAccount(6, "octo-labs"),
+  buildAccount(7, "octo-archive"),
+];
+const manyAccountsSeries = toPrStatsSeries(
+  buildPoints(weeksOver90Days).map((point) => ({
+    ...point,
+    merged: 21,
+    mergedByAccount: { 2: 6, 3: 5, 4: 4, 5: 3, 6: 2, 7: 1 },
+  })),
+  { view: "merged", outcomes: ["merged"], ...weeksOver90Days },
+);
 
 const buildOpenedSeries = (outcomes: PrOutcome[]) =>
   toPrStatsSeries(buildPoints(weeksOver90Days), {
@@ -78,6 +105,19 @@ export const VariantsStory: StoryObj<typeof PrStatsChart> = {
       await expect(within(card).getByText("19")).toBeVisible();
     });
 
+    await step("a bar split by account names its total and each", async () => {
+      const split = canvas.getByRole("img", {
+        name: "93 pull requests merged over 14 weeks, since week of Sep 7, 2026 (UTC): 62 in reviewflow, 31 in octo-org",
+      });
+      const [, secondBar] = within(split).getAllByTestId("pr-stats-bar");
+      await userEvent.hover(secondBar!);
+      await expect(
+        await within(canvasElement.ownerDocument.body).findByText(
+          "9 merged: 6 in reviewflow, 3 in octo-org, week of Sep 14, 2026",
+        ),
+      ).toBeVisible();
+    });
+
     await step("a stacked bar names each of its counts on hover", async () => {
       const [, secondBar] = within(stacked).getAllByTestId("pr-stats-bar");
       await userEvent.hover(secondBar!);
@@ -111,6 +151,7 @@ export const VariantsStory: StoryObj<typeof PrStatsChart> = {
               {
                 start: "2026-11-02",
                 merged: 1,
+                mergedByAccount: { 2: 1 },
                 closed: 0,
                 opened: { merged: 1, closed: 0, open: 0 },
               },
@@ -129,6 +170,16 @@ export const VariantsStory: StoryObj<typeof PrStatsChart> = {
         <PrStatsChart
           {...args}
           series={buildMergedSeries(weeksOver90Days, 2400)}
+        />
+      </Story.Section>
+      <Story.Section title="merged across accounts, stacked by account">
+        <PrStatsChart {...args} accounts={[reviewflow, octoOrg]} />
+      </Story.Section>
+      <Story.Section title="merged across six accounts: the smallest ones together">
+        <PrStatsChart
+          {...args}
+          accounts={manyAccounts}
+          series={manyAccountsSeries}
         />
       </Story.Section>
       <Story.Section title="opened, stacked by outcome">

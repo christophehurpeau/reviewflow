@@ -42,6 +42,7 @@ export * from "./stats/prSizes.ts";
 export * from "./stats/prStatsChart.ts";
 export * from "./stats/prStatsDisplay.ts";
 export * from "./stats/prStatsFilters.ts";
+export * from "./stats/prStatsAccountStacks.ts";
 export * from "./stats/prStatsRange.ts";
 export * from "./stats/prStatsSelection.ts";
 export * from "./stats/reviewLoad.ts";

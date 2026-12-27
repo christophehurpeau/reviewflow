@@ -80,6 +80,8 @@ const point = (
 ): PrStatsPoint => ({
   start,
   merged: 0,
+  // every pull request is of `org` unless a test says otherwise
+  mergedByAccount: overrides.merged ? { [org]: overrides.merged } : {},
   closed: 0,
   ...overrides,
   opened: { merged: 0, closed: 0, open: 0, ...overrides.opened },
@@ -126,9 +128,13 @@ describe("toPrStatsPoints", () => {
     expect(
       toPrStatsPoints({
         ended: [
-          { _id: { period: week2, isMerged: true }, count: 3 },
-          { _id: { period: week2, isMerged: false }, count: 1 },
-          { _id: { period: week2 }, count: 2 },
+          { _id: { period: week2, isMerged: true, accountId: org }, count: 2 },
+          {
+            _id: { period: week2, isMerged: true, accountId: otherOrg },
+            count: 1,
+          },
+          { _id: { period: week2, isMerged: false, accountId: org }, count: 1 },
+          { _id: { period: week2, accountId: org }, count: 2 },
         ],
         opened: [
           {
@@ -142,6 +148,7 @@ describe("toPrStatsPoints", () => {
       point("2026-11-30", { opened: { merged: 5, closed: 0, open: 0 } }),
       point("2026-12-07", {
         merged: 3,
+        mergedByAccount: { [org]: 2, [otherOrg]: 1 },
         closed: 3,
         opened: { merged: 0, closed: 0, open: 4 },
       }),
@@ -240,6 +247,28 @@ describe("readPrStats on a real mongod", () => {
       await read(perWeek, { accountIds: [org, otherOrg], creatorIds: [alice] }),
     ).toEqual([
       point("2026-12-07", { opened: { merged: 0, closed: 0, open: 2 } }),
+    ]);
+  });
+
+  it("splits the merged ones by account", async () => {
+    const createdAt = "2026-12-07T09:00:00Z";
+    const closedAt = "2026-12-08T09:00:00Z";
+    await insertPrs([
+      { createdAt, closedAt },
+      { account: otherOrg, createdAt, closedAt },
+      { account: otherOrg, createdAt, closedAt },
+      { account: otherOrg, createdAt, closedAt, isMerged: false },
+    ]);
+
+    expect(
+      await read(perWeek, { accountIds: [org, otherOrg], creatorIds: [alice] }),
+    ).toEqual([
+      point("2026-12-07", {
+        merged: 3,
+        mergedByAccount: { [org]: 1, [otherOrg]: 2 },
+        closed: 1,
+        opened: { merged: 3, closed: 1, open: 0 },
+      }),
     ]);
   });
 

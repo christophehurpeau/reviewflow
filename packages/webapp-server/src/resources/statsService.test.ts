@@ -75,6 +75,7 @@ const prOf = (accountId: number, id = `pr-${accountId}`): ReviewflowPr =>
 const point = (start: string, merged: number): PrStatsPoint => ({
   start,
   merged,
+  mergedByAccount: { [org]: merged },
   closed: 0,
   opened: { merged: 0, closed: 0, open: 0 },
 });

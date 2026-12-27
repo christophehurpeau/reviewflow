@@ -1,9 +1,16 @@
 import type {
   PrOutcome,
+  PrStatsAccount,
+  PrStatsAccountStack,
   PrStatsGranularity,
   PrStatsSeriesPoint,
 } from "@reviewflow/modules";
-import { formatPrStatsPeriod, getPrStatsAxisTicks } from "@reviewflow/modules";
+import {
+  countPrStatsAccountStack,
+  formatPrStatsPeriod,
+  getPrStatsAxisTicks,
+  toPrStatsAccountStacks,
+} from "@reviewflow/modules";
 import { Box, EmptyState, Text, View } from "alouette";
 import { ChartBarRegularIcon } from "alouette-icons/phosphor-icons/ChartBar";
 import type { ReactNode } from "react";
@@ -39,75 +46,105 @@ const outcomeFills: Record<PrOutcome, string> = {
   open: "bg-chart-open",
 };
 
-const formatOutcomeCounts = (
-  counts: Record<PrOutcome, number>,
-  outcomes: readonly PrOutcome[],
-): string =>
-  outcomes
-    .map((outcome) => `${formatCount(counts[outcome])} ${outcome}`)
-    .join(", ");
+/** by slot, in the order `build-theme.ts` declares them */
+const accountFills = [
+  "bg-chart-account-1",
+  "bg-chart-account-2",
+  "bg-chart-account-3",
+  "bg-chart-account-4",
+];
+const otherAccountsFill = "bg-chart-other";
 
-const sumOutcomes = (
-  series: readonly PrStatsSeriesPoint[],
-): Record<PrOutcome, number> => ({
-  merged: series.reduce((total, point) => total + point.outcomes.merged, 0),
-  closed: series.reduce((total, point) => total + point.outcomes.closed, 0),
-  open: series.reduce((total, point) => total + point.outcomes.open, 0),
+/** what each bar has a segment of */
+interface PrStatsStack {
+  key: string;
+  /** what a count is of, after it: "merged", "in reviewflow" */
+  label: string;
+  fill: string;
+  countOf: (point: PrStatsSeriesPoint) => number;
+}
+
+const toOutcomeStack = (outcome: PrOutcome): PrStatsStack => ({
+  key: outcome,
+  label: outcome,
+  fill: outcomeFills[outcome],
+  countOf: (point) => point.outcomes[outcome],
 });
 
-const toBar = (
-  { start, total, outcomes: counts }: PrStatsSeriesPoint,
-  outcomes: readonly PrOutcome[],
-): StatsPlotBar => ({
-  start,
-  value: total,
-  segments: outcomes
-    .filter((outcome) => counts[outcome] > 0)
-    .map((outcome) => ({
-      key: outcome,
-      fill: outcomeFills[outcome],
-      weight: counts[outcome],
-    })),
-  description: formatOutcomeCounts(counts, outcomes),
+const toAccountStack = (stack: PrStatsAccountStack): PrStatsStack => ({
+  key: stack.login ?? "",
+  label: `in ${stack.login ?? "other accounts"}`,
+  fill:
+    (stack.slot === undefined ? undefined : accountFills[stack.slot]) ??
+    otherAccountsFill,
+  countOf: (point) => countPrStatsAccountStack(point, stack),
 });
 
-interface PrStatsLegendItemProps {
-  outcome: PrOutcome;
+interface PrStatsStackCount {
+  stack: PrStatsStack;
   count: number;
 }
 
+const formatStackCounts = (counts: readonly PrStatsStackCount[]): string =>
+  counts
+    .map(({ stack, count }) => `${formatCount(count)} ${stack.label}`)
+    .join(", ");
+
+interface ToBarOptions {
+  stacks: readonly PrStatsStack[];
+  /** the stacks split what was merged, which the bar then names first */
+  byAccount: boolean;
+}
+
+const toBar = (
+  point: PrStatsSeriesPoint,
+  { stacks, byAccount }: ToBarOptions,
+): StatsPlotBar => {
+  const counts = stacks.map((stack) => ({
+    stack,
+    count: stack.countOf(point),
+  }));
+  const counted = counts.filter(({ count }) => count > 0);
+  const merged = `${formatCount(point.total)} merged`;
+  const mergedByAccount =
+    counted.length > 0 ? `${merged}: ${formatStackCounts(counted)}` : merged;
+
+  return {
+    start: point.start,
+    value: point.total,
+    segments: counted.map(({ stack: { key, fill }, count }) => ({
+      key,
+      fill,
+      weight: count,
+    })),
+    description: byAccount ? mergedByAccount : formatStackCounts(counts),
+  };
+};
+
 function PrStatsLegendItem({
-  outcome,
+  stack: { label, fill },
   count,
-}: PrStatsLegendItemProps): ReactNode {
+}: PrStatsStackCount): ReactNode {
   return (
     <View className="flex-row items-center gap-xs">
-      <View className={`size-[10px] rounded-[2px] ${outcomeFills[outcome]}`} />
+      <View className={`size-[10px] rounded-[2px] ${fill}`} />
       <Text className="text-sm text-muted">
         <Text className="font-body-bold text-sharp">{formatCount(count)}</Text>
-        {` ${outcome}`}
+        {` ${label}`}
       </Text>
     </View>
   );
 }
 
 interface PrStatsLegendProps {
-  outcomes: readonly PrOutcome[];
-  counts: Record<PrOutcome, number>;
+  counts: readonly PrStatsStackCount[];
 }
 
-/** A single series needs none: the total's label already names it. */
-function PrStatsLegend({ outcomes, counts }: PrStatsLegendProps): ReactNode {
-  if (outcomes.length < 2) return null;
-
+function PrStatsLegend({ counts }: PrStatsLegendProps): ReactNode {
   return (
     <View className="flex-row flex-wrap gap-x-m gap-y-xxs">
-      {outcomes.map((outcome) => (
-        <PrStatsLegendItem
-          key={outcome}
-          outcome={outcome}
-          count={counts[outcome]}
-        />
+      {counts.map(({ stack, count }) => (
+        <PrStatsLegendItem key={stack.key} stack={stack} count={count} />
       ))}
     </View>
   );
@@ -125,6 +162,7 @@ function PrStatsChartSkeleton(): ReactNode {
 interface PrStatsCardProps {
   series: readonly PrStatsSeriesPoint[];
   outcomes: readonly PrOutcome[];
+  accounts?: readonly PrStatsAccount[];
   granularity: PrStatsGranularity;
   totalLabel: string;
   emptyTitle: string;
@@ -133,6 +171,7 @@ interface PrStatsCardProps {
 function PrStatsCard({
   series,
   outcomes,
+  accounts = [],
   granularity,
   totalLabel,
   emptyTitle,
@@ -144,9 +183,18 @@ function PrStatsCard({
     return <EmptyState icon={<ChartBarRegularIcon />} title={emptyTitle} />;
   }
 
-  const counts = sumOutcomes(series);
-  const breakdown =
-    outcomes.length > 1 ? `: ${formatOutcomeCounts(counts, outcomes)}` : "";
+  const accountStacks = toPrStatsAccountStacks(accounts, series);
+  const byAccount = accountStacks.length > 0;
+  const stacks = byAccount
+    ? accountStacks.map(toAccountStack)
+    : outcomes.map(toOutcomeStack);
+  const counts = stacks.map((stack) => ({
+    stack,
+    count: series.reduce((sum, point) => sum + stack.countOf(point), 0),
+  }));
+  // a single outcome is what the total's label names, a single account is not
+  const hasBreakdown = byAccount || stacks.length > 1;
+  const breakdown = hasBreakdown ? `: ${formatStackCounts(counts)}` : "";
 
   return (
     <Box className="surface surface-sm gap-m md:surface-md">
@@ -157,10 +205,10 @@ function PrStatsCard({
           </Text>
           <Text className="text-muted">{totalLabel}</Text>
         </View>
-        <PrStatsLegend outcomes={outcomes} counts={counts} />
+        {hasBreakdown ? <PrStatsLegend counts={counts} /> : null}
       </View>
       <StatsPlot
-        bars={series.map((point) => toBar(point, outcomes))}
+        bars={series.map((point) => toBar(point, { stacks, byAccount }))}
         ticks={toCountTicks(Math.max(...series.map((point) => point.total)))}
         granularity={granularity}
         summary={`${formatCount(total)} ${totalLabel} over ${series.length} ${granularity}s, since ${formatPrStatsPeriod(firstPeriod, granularity)} (UTC)${breakdown}`}
@@ -178,6 +226,11 @@ interface PrStatsChartProps {
    * `toPrStatsSeries` was given, or `merged` alone in its `merged` view.
    */
   outcomes: readonly PrOutcome[];
+  /**
+   * The accounts a series of merged pull requests spans, in the order they are
+   * stacked in place of the outcomes. Fewer than two: nothing to split by.
+   */
+  accounts?: readonly PrStatsAccount[];
   granularity: PrStatsGranularity;
   /** what the total counts, after it: "pull requests merged" */
   totalLabel: string;

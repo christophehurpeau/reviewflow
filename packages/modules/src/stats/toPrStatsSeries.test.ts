@@ -9,6 +9,7 @@ const createPoint = (
 ): PrStatsPoint => ({
   start,
   merged: 0,
+  mergedByAccount: {},
   closed: 0,
   opened: { merged: 0, closed: 0, open: 0 },
   ...overrides,
@@ -51,7 +52,12 @@ describe("toPrStatsSeries", () => {
 
   it("puts a period nothing happened in at zero", () => {
     const series = toPrStatsSeries(
-      [createPoint("2026-12-07", { merged: 4 })],
+      [
+        createPoint("2026-12-07", {
+          merged: 4,
+          mergedByAccount: { 1: 3, 2: 1 },
+        }),
+      ],
       perWeek,
     );
 
@@ -60,16 +66,19 @@ describe("toPrStatsSeries", () => {
         start: "2026-11-23",
         total: 0,
         outcomes: { merged: 0, closed: 0, open: 0 },
+        accounts: {},
       },
       {
         start: "2026-11-30",
         total: 0,
         outcomes: { merged: 0, closed: 0, open: 0 },
+        accounts: {},
       },
       {
         start: "2026-12-07",
         total: 4,
         outcomes: { merged: 4, closed: 0, open: 0 },
+        accounts: { 1: 3, 2: 1 },
       },
     ]);
   });
@@ -90,6 +99,7 @@ describe("toPrStatsSeries", () => {
       start: "2026-12-07",
       total: 2,
       outcomes: { merged: 2, closed: 0, open: 0 },
+      accounts: {},
     });
   });
 
@@ -98,6 +108,7 @@ describe("toPrStatsSeries", () => {
       [
         createPoint("2026-12-07", {
           merged: 2,
+          mergedByAccount: { 1: 2 },
           opened: { merged: 7, closed: 1, open: 3 },
         }),
       ],
@@ -112,6 +123,7 @@ describe("toPrStatsSeries", () => {
       start: "2026-12-07",
       total: 11,
       outcomes: { merged: 7, closed: 1, open: 3 },
+      accounts: {},
     });
   });
 
@@ -134,6 +146,7 @@ describe("toPrStatsSeries", () => {
       start: "2026-12-07",
       total: 4,
       outcomes: { merged: 0, closed: 1, open: 3 },
+      accounts: {},
     });
   });
 

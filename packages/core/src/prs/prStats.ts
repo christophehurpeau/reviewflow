@@ -19,7 +19,7 @@ import {
 import { getRawPrsCollection } from "./prsCollection.ts";
 
 export interface PrStatsPipelines {
-  /** closed pull requests, by ending period and `isMerged` */
+  /** closed pull requests, by ending period, `isMerged` and account */
   ended: PrStatsPipeline;
   /** every pull request, by opening period, `isClosed` and `isMerged` */
   opened: PrStatsPipeline;
@@ -39,7 +39,11 @@ export const buildPrStatsPipelines = (
         { $match: { ...scopeMatch, ...ended.match } },
         {
           $group: {
-            _id: { period: ended.period, isMerged: "$isMerged" },
+            _id: {
+              period: ended.period,
+              isMerged: "$isMerged",
+              accountId: "$account.id",
+            },
             count: { $sum: 1 },
           },
         },
@@ -81,14 +85,19 @@ export interface PrStatsGroupRow {
   count: number;
 }
 
+export interface PrStatsEndedRow extends PrStatsGroupRow {
+  _id: PrStatsGroupRow["_id"] & { accountId: number };
+}
+
 export interface PrStatsGroupRows {
-  ended: readonly PrStatsGroupRow[];
+  ended: readonly PrStatsEndedRow[];
   opened: readonly PrStatsGroupRow[];
 }
 
 const createEmptyPoint = (start: string): PrStatsPoint => ({
   start,
   merged: 0,
+  mergedByAccount: {},
   closed: 0,
   opened: { merged: 0, closed: 0, open: 0 },
 });
@@ -107,7 +116,15 @@ export const toPrStatsPoints = ({
   };
 
   for (const { _id, count } of ended) {
-    pointOf(_id.period)[_id.isMerged === true ? "merged" : "closed"] += count;
+    const point = pointOf(_id.period);
+    if (_id.isMerged === true) {
+      const { accountId } = _id;
+      point.merged += count;
+      point.mergedByAccount[accountId] =
+        (point.mergedByAccount[accountId] ?? 0) + count;
+    } else {
+      point.closed += count;
+    }
   }
   for (const { _id, count } of opened) {
     pointOf(_id.period).opened[toPrOutcome(_id)] += count;
@@ -139,7 +156,7 @@ export const readPrStats = async ({
   const prs = await getRawPrsCollection(mongoStores);
   const pipelines = buildPrStatsPipelines(params, scope);
   const [ended, opened] = await Promise.all([
-    runPrStatsPipeline<PrStatsGroupRow>(prs, pipelines.ended),
+    runPrStatsPipeline<PrStatsEndedRow>(prs, pipelines.ended),
     runPrStatsPipeline<PrStatsGroupRow>(prs, pipelines.opened),
   ]);
   return toPrStatsPoints({ ended, opened });

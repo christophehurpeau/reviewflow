@@ -18,6 +18,14 @@ const githubPalette = {
   warning: { type: "brightAccent", hue: 52, hueHi: 99 },
 } satisfies Partial<Record<AccentName, PaletteSpec>>;
 
+// Hues only the chart marks need: no accent of the palette is one.
+const chartHues = {
+  teal: { type: "accent", hue: 170, hueHi: 170 },
+  pink: { type: "accent", hue: 350, hueHi: 350 },
+} satisfies Record<string, PaletteSpec>;
+
+const chartScales = { ...githubPalette, ...chartHues };
+
 // The fill of a chart mark: per pull request outcome, `review` for the reviews
 // made, and `other` for what is only there to be compared with. A step of an accent's
 // light scale, kept in dark mode. alouette's tokens are inks and grounds, none
@@ -28,13 +36,20 @@ const githubPalette = {
 // closed sit right at that separation's target: validate again after changing
 // a hue above or a step here. Review and other only stand side by side in the
 // bar of the spread: well apart, but other is under 3:1 on the light surface,
-// so its legend writes the shares.
+// so its legend writes the shares. The accounts are told apart by the four
+// `account` fills, in that order: they pass the same checks, all pairs, since an
+// account without anything merged leaves any two of the others touching. A fifth
+// hue does not: the accounts left are stacked together, as other.
 const chartFills = {
   merged: { accent: "brand", step: 8 },
   closed: { accent: "danger", step: 7 },
   open: { accent: "info", step: 7 },
   review: { accent: "warning", step: 8 },
   other: { accent: "grayscale", step: 6 },
+  "account-1": { accent: "info", step: 7 },
+  "account-2": { accent: "warning", step: 8 },
+  "account-3": { accent: "teal", step: 8 },
+  "account-4": { accent: "pink", step: 7 },
 } as const;
 
 writeTheme({ outDir: "src", overrides: githubPalette });
@@ -58,7 +73,7 @@ writeFileSync(
 @theme {
 ${Object.entries(chartFills)
   .map(([mark, { accent, step }]) => {
-    const fill = createColorScale(githubPalette[accent], "light")[step];
+    const fill = createColorScale(chartScales[accent], "light")[step];
     return `  --color-chart-${mark}: ${fill.toLowerCase()};`;
   })
   .join("\n")}

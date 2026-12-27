@@ -120,6 +120,12 @@ export const VariantsStory: StoryObj<typeof StatsFilters> = {
       expect.objectContaining({ scope: "team", includeBots: false }),
     );
 
+    const authors = canvas.getAllByRole("button", {
+      name: "Authors: My pull requests",
+    });
+    await expect(authors[0]).toBeDisabled();
+    await expect(authors[1]).toBeEnabled();
+
     const [everyOutcome] = canvas.getAllByRole("checkbox", {
       name: "Closed",
     });
@@ -131,7 +137,7 @@ export const VariantsStory: StoryObj<typeof StatsFilters> = {
   },
   render: (args) => (
     <Story>
-      <Story.Section title="no account selected: neither team nor repository">
+      <Story.Section title="no account selected: only the user's own, no repository">
         <StatsFilters
           {...args}
           account={undefined}

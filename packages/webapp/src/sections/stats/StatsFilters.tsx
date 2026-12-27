@@ -138,6 +138,8 @@ interface StatsScopeFilterProps {
   view: PrStatsView;
   filters: PrStatsFilters;
   teams: readonly OrgTeamOption[];
+  /** why nobody else can be chosen */
+  disabledReason: string | undefined;
   onFiltersChange: (filters: PrStatsFilters) => void;
 }
 
@@ -145,6 +147,7 @@ function StatsScopeFilter({
   view,
   filters,
   teams,
+  disabledReason,
   onFiltersChange,
 }: StatsScopeFilterProps): ReactNode {
   const { label, mine } = view === "load" ? reviewerLabels : authorLabels;
@@ -166,6 +169,7 @@ function StatsScopeFilter({
           value={selectedLabel}
           placeholder={everyoneLabel}
           icon={<UsersRegularIcon />}
+          disabledReason={disabledReason}
         />
       )}
     >
@@ -430,22 +434,23 @@ export function StatsFilters({
           />
         ) : null}
         {accountFilter}
+        <StatsScopeFilter
+          view={view}
+          filters={filters}
+          teams={teams}
+          disabledReason={
+            account ? undefined : "Select an account to see a team or everyone"
+          }
+          onFiltersChange={onFiltersChange}
+        />
         {account ? (
-          <>
-            <StatsScopeFilter
-              view={view}
-              filters={filters}
-              teams={teams}
-              onFiltersChange={onFiltersChange}
-            />
-            <StatsRepositoriesFilter
-              repositories={repositories}
-              selected={filters.repos}
-              onSelectedChange={(repos) => {
-                onFiltersChange({ ...filters, repos });
-              }}
-            />
-          </>
+          <StatsRepositoriesFilter
+            repositories={repositories}
+            selected={filters.repos}
+            onSelectedChange={(repos) => {
+              onFiltersChange({ ...filters, repos });
+            }}
+          />
         ) : null}
         {canBeOfBots ? (
           <StatsBotsFilter
