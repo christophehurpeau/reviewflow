@@ -158,7 +158,7 @@ describe("pairGithubHtml", () => {
     ]);
   });
 
-  it("drops the tags opened past 100 deep and keeps their text", () => {
+  it("drops the tags opened past 100 deep, the paragraph included, and keeps their text", () => {
     const paragraph = first(pair(`x ${"<span>a".repeat(5000)}`).children);
     if (paragraph.type !== "paragraph") throw new Error("not a paragraph");
     let depth = 0;
@@ -171,10 +171,10 @@ describe("pairGithubHtml", () => {
       depth++;
       children = last.children;
     }
-    expect(depth).toBe(100);
+    expect(depth).toBe(99);
     expect(
       children.map((node) => (node.type === "text" ? node.value : "")).join(""),
-    ).toBe("a".repeat(4901));
+    ).toBe("a".repeat(4902));
   });
 
   it("still pairs a tag that follows a leading comment", () => {
@@ -213,5 +213,38 @@ describe("pairGithubHtml", () => {
         { type: "element", tag: "div", children: [{ type: "paragraph" }] },
       ]);
     });
+  });
+});
+
+describe("a body crafted to nest without bound", () => {
+  const depthOf = (nodes: readonly GhBlockNode[]): number => {
+    let depth = 0;
+    let level: readonly GhBlockNode[] = nodes;
+    while (level.length > 0) {
+      depth += 1;
+      level = level.flatMap((node): readonly GhBlockNode[] => {
+        if (node.type === "list") {
+          return node.items.flatMap(({ children }) => children);
+        }
+        return "children" in node ? node.children : [];
+      });
+    }
+    return depth;
+  };
+
+  it("counts the open tags of the blocks around", () => {
+    const body = Array.from(
+      { length: 40 },
+      (_, index) =>
+        `${"> ".repeat(index)}${"<div>".repeat(90)}\n${"> ".repeat(index + 1)}`,
+    ).join("\n");
+
+    expect(depthOf(pair(body).children)).toBeLessThan(250);
+  });
+
+  it("stops parsing what follows a comment once deep", () => {
+    const body = `${"<!-- a --> > ".repeat(3000)}end`;
+
+    expect(depthOf(pair(body).children)).toBeLessThan(250);
   });
 });

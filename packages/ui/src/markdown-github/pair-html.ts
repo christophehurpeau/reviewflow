@@ -165,13 +165,22 @@ const trimEdges = (children: GhBlockNode[]): void => {
 /**
  * The open tags are replayed into a new parser for every html node of the run,
  * so a body of thousands of unclosed tags would cost the square of their count
- * and render as a tree too deep to walk. A tag opened past this depth is
- * dropped, its content kept in the deepest element.
+ * and render as a tree too deep to walk. A tag opened past this depth of the
+ * document is dropped, its content kept in the deepest element.
  */
-const maxOpenTags = 100;
+const maxDepth = 100;
+
+interface BuilderPlace {
+  options: PairHtmlOptions;
+  /** how deep in the document the run of siblings is */
+  depth: number;
+}
 
 /** A stack of open tags over one run of siblings. */
-const createBuilder = (blockContext: boolean, options: PairHtmlOptions) => {
+const createBuilder = (
+  blockContext: boolean,
+  { options, depth }: BuilderPlace,
+) => {
   const root: Frame = { tag: "", attrs: {}, children: [] };
   const stack: Frame[] = [root];
   const top = (): Frame => stack.at(-1) ?? root;
@@ -202,6 +211,8 @@ const createBuilder = (blockContext: boolean, options: PairHtmlOptions) => {
   };
 
   return {
+    /** the place of what is inside the node appended next */
+    inside: (): BuilderPlace => ({ options, depth: depth + stack.length }),
     append: (node: GhBlockNode): void => {
       top().children.push(node);
     },
@@ -214,7 +225,7 @@ const createBuilder = (blockContext: boolean, options: PairHtmlOptions) => {
         if (token.kind === "text") {
           addText(token.value);
         } else if (token.kind === "open") {
-          if (stack.length > maxOpenTags) return;
+          if (depth + stack.length > maxDepth) return;
           stack.push({ tag: token.tag, attrs: token.attrs, children: [] });
         } else {
           // A stray close has no open tag to match and is ignored; one that
@@ -234,14 +245,13 @@ const createBuilder = (blockContext: boolean, options: PairHtmlOptions) => {
 interface PairContext {
   taskCount: number;
   tasks: TaskSignature[];
-  options: PairHtmlOptions;
 }
 
 const pairInlines = (
   nodes: InlineNode[],
-  options: PairHtmlOptions,
+  place: BuilderPlace,
 ): GhInlineNode[] => {
-  const builder = createBuilder(false, options);
+  const builder = createBuilder(false, place);
 
   nodes.forEach((node) => {
     switch (node.type) {
@@ -253,7 +263,7 @@ const pairInlines = (
       case "strike":
         builder.append({
           type: node.type,
-          children: pairInlines(node.children, options),
+          children: pairInlines(node.children, builder.inside()),
         });
         break;
       case "link":
@@ -261,7 +271,7 @@ const pairInlines = (
           type: "link",
           href: node.href,
           title: node.title,
-          children: pairInlines(node.children, options),
+          children: pairInlines(node.children, builder.inside()),
         });
         break;
       case "text":
@@ -283,12 +293,9 @@ const pairInlines = (
   return builder.finish() as GhInlineNode[];
 };
 
-const pairCell = (
-  cell: TableCellNode,
-  options: PairHtmlOptions,
-): GhTableCell => ({
+const pairCell = (cell: TableCellNode, place: BuilderPlace): GhTableCell => ({
   type: "tableCell",
-  children: pairInlines(cell.children, options),
+  children: pairInlines(cell.children, place),
 });
 
 const withoutLeadingComments = (nodes: BlockNode[]): BlockNode[] =>
@@ -305,11 +312,14 @@ const withoutLeadingComments = (nodes: BlockNode[]): BlockNode[] =>
 const pairBlocks = (
   nodes: BlockNode[],
   context: PairContext,
+  place: BuilderPlace,
 ): GhBlockNode[] => {
-  const { options } = context;
-  const builder = createBuilder(true, options);
+  const builder = createBuilder(true, place);
+  // what follows a comment is parsed apart, where the parser's own limit of
+  // nested blocks starts again
+  const shown = place.depth > maxDepth ? nodes : withoutLeadingComments(nodes);
 
-  withoutLeadingComments(nodes).forEach((node) => {
+  shown.forEach((node) => {
     switch (node.type) {
       case "html":
         builder.html(node.value);
@@ -317,14 +327,14 @@ const pairBlocks = (
       case "paragraph":
         builder.append({
           type: "paragraph",
-          children: pairInlines(node.children, options),
+          children: pairInlines(node.children, builder.inside()),
         });
         break;
       case "heading":
         builder.append({
           type: "heading",
           depth: node.depth,
-          children: pairInlines(node.children, options),
+          children: pairInlines(node.children, builder.inside()),
         });
         break;
       case "code":
@@ -341,7 +351,7 @@ const pairBlocks = (
             type: "listItem",
             checked: item.checked,
             taskIndex,
-            children: pairBlocks(item.children, context),
+            children: pairBlocks(item.children, context, builder.inside()),
           };
         });
         builder.append({
@@ -355,7 +365,7 @@ const pairBlocks = (
       case "blockquote":
         builder.append({
           type: "blockquote",
-          children: pairBlocks(node.children, context),
+          children: pairBlocks(node.children, context, builder.inside()),
         });
         break;
       case "callout":
@@ -363,15 +373,15 @@ const pairBlocks = (
           type: "callout",
           kind: node.kind,
           title: node.title,
-          children: pairBlocks(node.children, context),
+          children: pairBlocks(node.children, context, builder.inside()),
         });
         break;
       case "table":
         builder.append({
           type: "table",
-          header: node.header.map((cell) => pairCell(cell, options)),
+          header: node.header.map((cell) => pairCell(cell, builder.inside())),
           rows: node.rows.map((row) =>
-            row.map((cell) => pairCell(cell, options)),
+            row.map((cell) => pairCell(cell, builder.inside())),
           ),
         });
         break;
@@ -389,7 +399,7 @@ export const pairGithubHtml = (
   nodes: BlockNode[],
   options: PairHtmlOptions = {},
 ): PairedDocument => {
-  const context: PairContext = { taskCount: 0, tasks: [], options };
-  const children = pairBlocks(nodes, context);
+  const context: PairContext = { taskCount: 0, tasks: [] };
+  const children = pairBlocks(nodes, context, { options, depth: 0 });
   return { children, taskCount: context.taskCount, tasks: context.tasks };
 };
