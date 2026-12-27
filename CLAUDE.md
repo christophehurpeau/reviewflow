@@ -36,6 +36,8 @@ The account options (`AccountOptions` in `modules`) are stored per account
 (`accountOptions` store), edited in the webapp by the account's owners, and
 optionally synced both ways with `reviewflow.json` in a private repository of
 the account. The bot is their only writer: there are no code configs any more.
+A save names the version it was edited from (`basedOn`) and is refused with a
+409 once the options changed since, from another form or the repository.
 Each option is documented once, in `modules`' `accountOptionsDocs.ts`: the
 webapp's labels and descriptions read it, and `pnpm --filter
 @reviewflow/modules run build:docs` generates from it
@@ -70,6 +72,11 @@ rather than through `gh`: its rate limit does not spend the user's GitHub
 quota, its data is synced from webhooks, and its endpoints can be extended for
 the app's needs ([docs/api.md](docs/api.md)). `gh` is for what reviewflow does
 not hold, or when no reviewflow token is set.
+
+The sources of a pull request are parsed in a process of their own
+(`createBindingsParser` in `sdk`), never on the server's thread nor in a worker
+thread: `oxc-parser` is native and recursive, and a file nested deep enough
+crashes the process it runs in.
 
 The webapp's pull request page (`/pr/<owner>/<repo>/<number>`) reads and edits
 GitHub through `webapp-server`'s `pullRequests` operations, with the signed-in
@@ -123,6 +130,9 @@ editing the pull request is the way to trigger that by hand. For example:
   Who pushed it is then unknown, so on a fork the automerge request ends as
   after a push without write access. A pull request with no `headSha` yet
   (met first by `edited`) has its head recorded there, without that ending.
+- base: `autoMergeRequestedBy.baseRef` is the base branch an automerge was
+  requested for. reviewflow merges into no other one: the request is made again
+  after a change of base.
 - reviews: what the stats read of them (`flowDates.firstReviewedAt` and
   `approvedAt`, `sentBackCount`, `reviews.reviewed`) is computed whole from
   GitHub's list of reviews at each review event, never from the one received.
@@ -136,7 +146,10 @@ editing the pull request is the way to trigger that by hand. For example:
   so its stored org members may include people removed meanwhile. Readers
   refuse an org whose `status` is `suspended` or `deleted`
   (`isOrgInstallationActive`); `created` and `unsuspend` resync the members,
-  and so does the next event whose installation id is not the stored one.
+  and so does the next event whose installation id is not the stored one. An
+  account is synced under `lockAccount`, with an installation GitHub says is
+  its own (`readInstallationAccount`): another one reads only what is public,
+  which would empty its members and teams.
 
 ## Stats
 
