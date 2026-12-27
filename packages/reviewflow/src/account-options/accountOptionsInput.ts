@@ -118,17 +118,26 @@ const lookUpId = async (
   return account;
 };
 
-const resolveAuthors = (
-  octokit: AuthorsOctokit,
-  authors: UserRefInFile[],
-): Promise<UserRef[]> =>
-  Promise.all(
-    authors.map(({ id, login }) =>
+type ResolveAuthors = (authors: UserRefInFile[]) => Promise<UserRef[]>;
+
+/** an account named by several options is read once */
+const createResolveAuthors = (octokit: AuthorsOctokit): ResolveAuthors => {
+  const accounts = new Map<number | string, Promise<UserRef>>();
+
+  const resolveAuthor = ({ id, login }: UserRefInFile): Promise<UserRef> => {
+    const key = id ?? login.toLowerCase();
+    const known = accounts.get(key);
+    if (known) return known;
+    const account =
       id === undefined
         ? lookUpLogin(octokit, login)
-        : lookUpId(octokit, { id, login }),
-    ),
-  );
+        : lookUpId(octokit, { id, login });
+    accounts.set(key, account);
+    return account;
+  };
+
+  return (authors) => Promise.all(authors.map(resolveAuthor));
+};
 
 /**
  * Repositories and teams come with their id, checked by the webapp server
@@ -140,6 +149,7 @@ export const resolveAccountOptionsInput = async (
   octokit: AuthorsOctokit,
   input: AccountOptionsInputFile,
 ): Promise<AccountOptions> => {
+  const resolveAuthors = createResolveAuthors(octokit);
   const options: AccountOptions = {
     autoAssignToCreator: input.autoAssignToCreator,
     cleanTitle: input.cleanTitle,
@@ -152,7 +162,7 @@ export const resolveAccountOptionsInput = async (
     labels: input.labels,
     prDefaultOptions: input.prDefaultOptions,
     ignoredRepositories: input.ignoredRepositories,
-    autoReviewers: await resolveAuthors(octokit, input.autoReviewers),
+    autoReviewers: await resolveAuthors(input.autoReviewers),
     disableAutoMerge: input.disableAutoMerge,
     autoMergeRenovateWithSkipCi: input.autoMergeRenovateWithSkipCi,
     disableBypassMergeFor: input.disableBypassMergeFor,
@@ -160,11 +170,8 @@ export const resolveAccountOptionsInput = async (
     onlyEnforceProgressWhenAutomergeEnabled:
       input.onlyEnforceProgressWhenAutomergeEnabled,
     experimentalFeatures: input.experimentalFeatures,
-    botUsers: await resolveAuthors(octokit, input.botUsers),
-    trustedApprovalApps: await resolveAuthors(
-      octokit,
-      input.trustedApprovalApps,
-    ),
+    botUsers: await resolveAuthors(input.botUsers),
+    trustedApprovalApps: await resolveAuthors(input.trustedApprovalApps),
     defaultDmSettings: input.defaultDmSettings,
     requireDescription: input.requireDescription,
     suggestBranchName: input.suggestBranchName,
@@ -176,7 +183,6 @@ export const resolveAccountOptionsInput = async (
   if (input.publicHolidays) options.publicHolidays = input.publicHolidays;
   if (input.restrictAutoMergeTo) {
     options.restrictAutoMergeTo = await resolveAuthors(
-      octokit,
       input.restrictAutoMergeTo,
     );
   }
@@ -190,7 +196,7 @@ export const resolveAccountOptionsInput = async (
   if (input.autoApproveLabel) {
     const { authors, allowedFiles } = input.autoApproveLabel;
     options.autoApproveLabel = {
-      authors: await resolveAuthors(octokit, authors),
+      authors: await resolveAuthors(authors),
     };
     if (allowedFiles) options.autoApproveLabel.allowedFiles = allowedFiles;
   }
