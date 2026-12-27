@@ -113,6 +113,12 @@ describe("commitlintParse", () => {
 });
 
 describe("parseCommitMessage", () => {
+  test("reads quickly a message with a long run of spaces", async () => {
+    const start = performance.now();
+    await parseCommitMessage(`revert: x${" ".repeat(300_000)}y`);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   test("valid message", async () => {
     expect(await parseCommitMessage("docs: add readme")).toMatchInlineSnapshot(`
       {

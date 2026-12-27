@@ -29,10 +29,23 @@ export const commitlintParse = ((commitlintParseModule.default as any)
 export const commitlintLint = ((commitlintLintModule.default as any).default ||
   commitlintLintModule.default) as typeof commitlintLintModule.default;
 
+const COMMIT_MESSAGE_MAX_LENGTH = 10_000;
+
+/** its pattern backtracks on a long run of spaces, and nothing reads it */
+const parserWithoutRevert = {
+  ...conventionalCommitsConfig.parser,
+  revertPattern: null,
+} as unknown as typeof conventionalCommitsConfig.parser;
+
+/** GitHub does not limit the length of a message: what exceeds is not read */
 export const parseCommitMessage = (
   message: string,
 ): ReturnType<typeof commitlintParse> => {
-  return commitlintParse(message, undefined, conventionalCommitsConfig.parser);
+  return commitlintParse(
+    message.slice(0, COMMIT_MESSAGE_MAX_LENGTH),
+    undefined,
+    parserWithoutRevert,
+  );
 };
 
 export const lintCommitMessage = (
