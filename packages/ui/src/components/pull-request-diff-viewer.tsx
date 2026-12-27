@@ -18,7 +18,7 @@ import type {
   PullRequestRef,
   PullRequestThread,
 } from "@reviewflow/sdk";
-import { pluralOf } from "@reviewflow/sdk";
+import { patchBlocks, pathOfBlock, pluralOf } from "@reviewflow/sdk";
 import {
   AccentScope,
   Badge,
@@ -101,6 +101,22 @@ import { revealTopOf } from "./scroll-parent.ts";
 export type DiffStyle = "split" | "unified";
 
 const fileKeyOf = (file: FileDiffMetadata): string => file.name;
+
+/**
+ * The parser trims names, which would give `a.ts` and `a.ts ` the same one:
+ * they are read from the patch's headers instead.
+ */
+const parseFiles = (patch: string): FileDiffMetadata[] => {
+  const files = parsePatchFiles(patch).flatMap((parsed) => parsed.files);
+  const paths = patchBlocks(patch).map(pathOfBlock);
+  if (paths.length !== files.length) return files;
+  return files.map((file, index) => {
+    const path = paths[index];
+    return path?.trim() === file.name && path !== file.name
+      ? { ...file, name: path }
+      : file;
+  });
+};
 
 interface FileReview {
   viewed: PullRequestFileViewed;
@@ -890,13 +906,13 @@ const orderFiles = (
   groups: DiffGroup[],
   readingOrder: DiffReadingOrderResponse,
 ): FileGroup[] => {
-  const byName = new Map(files.map((file) => [file.name, file]));
+  // a file replaced by one of another type is two files of the patch
+  const byName = Map.groupBy(files, ({ name }) => name);
   const placed = new Set<string>();
   const take = (path: string): FileDiffMetadata[] => {
-    const file = byName.get(path);
-    if (file === undefined || placed.has(path)) return [];
+    if (placed.has(path)) return [];
     placed.add(path);
-    return [file];
+    return byName.get(path) ?? [];
   };
   const ordered: FileGroup[] = readingOrder.groups.map(
     ({ name, files: paths }) => ({
@@ -954,12 +970,12 @@ function FileGroups({ groups, renderFile }: FileGroupsProps): ReactNode {
             </View>
             <View className="gap-m">
               {group.items.map(({ file, entry, attached }) => (
-                <View key={fileKeyOf(file)} className="gap-xs">
+                <View key={`${file.type} ${file.name}`} className="gap-xs">
                   {renderFile(file, { entry, attached: false })}
                   {attached.length === 0 ? null : (
                     <View className="ml-l gap-xs">
                       {attached.map((test) => (
-                        <View key={fileKeyOf(test)}>
+                        <View key={`${test.type} ${test.name}`}>
                           {renderFile(test, { entry: false, attached: true })}
                         </View>
                       ))}
@@ -1147,7 +1163,9 @@ function ReviewedFiles({
       : () => {
           onCommitComposerChange(null);
         };
-  const [optimistic, setOptimistic] = useState<Record<string, boolean>>({});
+  const [optimistic, setOptimistic] = useState<ReadonlyMap<string, boolean>>(
+    new Map(),
+  );
 
   const threads = review.threads ?? [];
   const viewedOf = new Map(
@@ -1190,12 +1208,13 @@ function ReviewedFiles({
 
   const markViewed = (path: string, viewed: boolean): void => {
     collapse.set(path, viewed);
-    setOptimistic((previous) => ({ ...previous, [path]: viewed }));
+    setOptimistic((previous) => new Map(previous).set(path, viewed));
     review
       .onViewed(path, viewed)
       .then(() => {
         setOptimistic((previous) => {
-          const { [path]: _settled, ...rest } = previous;
+          const rest = new Map(previous);
+          rest.delete(path);
           return rest;
         });
       })
@@ -1226,7 +1245,7 @@ function ReviewedFiles({
           const anchoring = anchoringOf(path);
           const ofPullRequest = anchoring !== "commit";
           const rightOnly = isRightOnly(path);
-          const pressed = optimistic[path];
+          const pressed = optimistic.get(path);
           const viewed = ofPullRequest
             ? viewedStateOf(pressed, viewedOf.get(path))
             : "unviewed";
@@ -1369,10 +1388,7 @@ function PullRequestDiffViewer({
   commitComposer,
   onCommitComposerChange,
 }: PullRequestDiffViewerProps): ReactNode {
-  const files = useMemo(
-    () => parsePatchFiles(patch).flatMap((parsed) => parsed.files),
-    [patch],
-  );
+  const files = useMemo(() => parseFiles(patch), [patch]);
   const fileGroups = useMemo(
     () =>
       readingOrder === null
@@ -1488,10 +1504,7 @@ function DiffViewer({
   loadFiles,
   path,
 }: DiffViewerProps): ReactNode {
-  const files = useMemo(
-    () => parsePatchFiles(patch).flatMap((parsed) => parsed.files),
-    [patch],
-  );
+  const files = useMemo(() => parseFiles(patch), [patch]);
   const fileGroups = useMemo(() => groupFiles(files, groups), [files, groups]);
   const shownFile = path === undefined ? undefined : fileOfPath(files, path);
   return (

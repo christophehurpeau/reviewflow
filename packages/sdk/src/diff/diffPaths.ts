@@ -15,9 +15,10 @@ const unquoteGitPath = (quoted: string): string => {
   const bytes: number[] = [];
   const encoder = new TextEncoder();
   for (let index = 1; index < quoted.length - 1; index++) {
-    const char = quoted[index]!;
+    const char = String.fromCodePoint(quoted.codePointAt(index)!);
     if (char !== "\\") {
       bytes.push(...encoder.encode(char));
+      index += char.length - 1;
       continue;
     }
     const next = quoted[index + 1] ?? "";
@@ -48,31 +49,64 @@ const headerName = (raw: string, prefix: string): string | null => {
 };
 
 /**
+ * The blocks of a unified diff, one per file, each from its `diff --git` line.
+ * Lines end at `\n` only, as git writes them: a carriage return or a U+2028 in
+ * a file's content starts none.
+ */
+export const patchBlocks = (patch: string): string[] =>
+  patch
+    .split(/(?<=^|\n)(?=diff --git )/u)
+    .filter((block) => block.startsWith("diff --git "));
+
+/** The lines git writes about the file, before its first hunk. */
+export const blockHeaderLines = (block: string): string[] => {
+  const firstHunk = block.indexOf("\n@@");
+  return (firstHunk === -1 ? block : block.slice(0, firstHunk)).split("\n");
+};
+
+const valueOfLine = (lines: readonly string[], prefix: string): string | null =>
+  lines.find((line) => line.startsWith(prefix))?.slice(prefix.length) ?? null;
+
+/** `a/<path> b/<path>`, which a path holding ` b/` leaves no other way to split */
+const samePathOf = (names: string): string | null => {
+  const half = (names.length - 1) / 2;
+  if (!Number.isInteger(half) || names[half] !== " ") return null;
+  const before = headerName(names.slice(0, half), "a/");
+  const after = headerName(names.slice(half + 1), "b/");
+  return before === after ? after : null;
+};
+
+/**
  * The file a block of a unified diff names after the change: `+++ b/…`, or
  * `--- a/…` for a deletion, or the header's second half for a binary file or a
  * pure rename, which carry no `+++` line.
  */
 export const pathOfBlock = (block: string): string | null => {
-  const added = /^\+\+\+ (.*)$/m.exec(block)?.[1];
-  const addedName = added === undefined ? null : headerName(added, "b/");
+  const lines = blockHeaderLines(block);
+  const added = valueOfLine(lines, "+++ ");
+  const addedName = added === null ? null : headerName(added, "b/");
   if (addedName !== null) return addedName;
-  const removed = /^--- (.*)$/m.exec(block)?.[1];
-  const removedName = removed === undefined ? null : headerName(removed, "a/");
+  const removed = valueOfLine(lines, "--- ");
+  const removedName = removed === null ? null : headerName(removed, "a/");
   if (removedName !== null) return removedName;
-  const renamed = /^rename to (.*)$/m.exec(block)?.[1];
-  if (renamed !== undefined) return unquoted(renamed);
-  const header = block.split("\n", 1)[0] ?? "";
-  const quotedSeparator = header.lastIndexOf(' "b/');
+  const renamed = valueOfLine(lines, "rename to ");
+  if (renamed !== null) return unquoted(renamed);
+  const names = valueOfLine(lines, "diff --git ") ?? "";
+  const samePath = samePathOf(names);
+  if (samePath !== null) return samePath;
+  const quotedSeparator = names.lastIndexOf(' "b/');
   if (quotedSeparator !== -1) {
-    return headerName(header.slice(quotedSeparator + 1), "b/");
+    return headerName(names.slice(quotedSeparator + 1), "b/");
   }
-  const separator = header.lastIndexOf(" b/");
-  return separator === -1 ? null : header.slice(separator + 3);
+  const separator = names.lastIndexOf(" b/");
+  return separator === -1 ? null : names.slice(separator + 3);
 };
 
-export const diffPaths = (patch: string): string[] =>
-  patch
-    .split(/^diff --git /m)
-    .slice(1)
-    .map(pathOfBlock)
-    .filter((path) => path !== null);
+/** Each path once: a file changed into a symlink has two blocks. */
+export const diffPaths = (patch: string): string[] => [
+  ...new Set(
+    patchBlocks(patch)
+      .map(pathOfBlock)
+      .filter((path) => path !== null),
+  ),
+];

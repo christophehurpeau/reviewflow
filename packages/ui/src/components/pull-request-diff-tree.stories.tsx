@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-native";
 import { View } from "alouette";
 import type { ReactNode } from "react";
-import { fn } from "storybook/test";
+import { expect, fn } from "storybook/test";
 import { Story } from "../stories/Story.tsx";
 import type { DiffTreeFile } from "./pull-request-diff-tree-files.ts";
 import PullRequestDiffTree from "./pull-request-diff-tree.tsx";
@@ -115,4 +115,19 @@ export const VariantsStory: StoryObj<typeof PullRequestDiffTree> = {
       </Story.Section>
     </Story>
   ),
+};
+
+export const FileReplacedByFolderStory: StoryObj<typeof PullRequestDiffTree> = {
+  name: "PullRequestDiffTree File replaced by a folder",
+  args: {
+    files: [
+      { path: "bin/cli", status: "deleted" },
+      { path: "bin/cli/index.ts", status: "added" },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("button", { name: "bin/cli/index.ts, added" }),
+    ).toBeVisible();
+  },
 };

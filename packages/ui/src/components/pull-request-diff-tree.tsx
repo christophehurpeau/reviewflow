@@ -13,13 +13,17 @@ import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { DiffTheme } from "./branch-diff/diff-themes.ts";
 import { diffThemeNames } from "./branch-diff/diff-themes.ts";
+import { ChangedFilesList } from "./changed-files-list.tsx";
 import {
   goToFileShortcutLabel,
   isGoToFileShortcut,
 } from "./go-to-file-shortcut.ts";
 import { omissionLabel } from "./omitted-files.tsx";
 import type { DiffTreeFile } from "./pull-request-diff-tree-files.ts";
-import { isOmittedFile } from "./pull-request-diff-tree-files.ts";
+import {
+  hasFileAsFolder,
+  isOmittedFile,
+} from "./pull-request-diff-tree-files.ts";
 
 export interface PullRequestDiffTreeProps {
   files: readonly DiffTreeFile[];
@@ -157,6 +161,11 @@ const useThemeGitColors = (themeName: string): CustomProperties => {
   return resolved?.themeName === themeName ? resolved.colors : {};
 };
 
+/** The tree refuses a path given twice. */
+const uniquePathsOf = (files: readonly DiffTreeFile[]): string[] => [
+  ...new Set(files.map(({ path }) => path)),
+];
+
 const gitStatusOf = (
   files: readonly DiffTreeFile[],
   listingStatuses: Readonly<Record<string, GitStatus>> | undefined,
@@ -272,7 +281,7 @@ const openSearch = (model: FileTreeModel): void => {
  * it changes. The row decorations have no setter: they
  * read the latest data from a ref, and resetting the git status repaints them.
  */
-function PullRequestDiffTree({
+function FilesTree({
   files,
   viewedPaths: viewedList,
   theme,
@@ -284,7 +293,7 @@ function PullRequestDiffTree({
 }: PullRequestDiffTreeProps): ReactNode {
   const mode = useCurrentMode();
   const gitColors = useThemeGitColors(diffThemeNames(theme)[mode]);
-  const paths = files.map(({ path }) => path);
+  const paths = uniquePathsOf(files);
   const pathsKey = paths.join("\n");
   const repaintKey = [
     ...files.map(
@@ -376,7 +385,7 @@ function PullRequestDiffTree({
     const current = latest.current.files;
     if (appliedPathsKey.current !== pathsKey) {
       appliedPathsKey.current = pathsKey;
-      model.resetPaths(current.map(({ path }) => path));
+      model.resetPaths(uniquePathsOf(current));
     }
     model.setGitStatus(gitStatusOf(current, latest.current.listingStatuses));
     // a reset may drop the selected row: it is selected again once it is back
@@ -417,6 +426,21 @@ function PullRequestDiffTree({
       </CapturedAccent>
     </CapturedAccent>
   );
+}
+
+/** The flat list for the paths the tree refuses. */
+function PullRequestDiffTree(props: PullRequestDiffTreeProps): ReactNode {
+  const { files, selectedPath, onFilePress } = props;
+  if (hasFileAsFolder(files.map(({ path }) => path))) {
+    return (
+      <ChangedFilesList
+        files={files}
+        selectedPath={selectedPath ?? null}
+        onSelect={onFilePress}
+      />
+    );
+  }
+  return <FilesTree {...props} />;
 }
 
 export default PullRequestDiffTree;

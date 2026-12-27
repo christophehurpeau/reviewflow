@@ -1,4 +1,4 @@
-import { pathOfBlock } from "./diffPaths.ts";
+import { patchBlocks, pathOfBlock } from "./diffPaths.ts";
 
 /**
  * A walkthrough reads a pull request as a narrative rather than in file
@@ -164,9 +164,9 @@ const hunksOfBody = (path: string, lines: readonly string[]): PatchHunk[] => {
   return hunks;
 };
 
-const fileOfBlock = (block: string): PatchFile | null => {
-  const path = pathOfBlock(block);
-  if (path === null) return null;
+const fileOfBlock = (block: string): PatchFile => {
+  // a header naming no file is its own name: a block is shown, never dropped
+  const path = pathOfBlock(block) ?? block.split("\n", 1)[0]!;
   const lines = block.endsWith("\n")
     ? block.slice(0, -1).split("\n")
     : block.split("\n");
@@ -181,10 +181,7 @@ const fileOfBlock = (block: string): PatchFile | null => {
 
 /** The files of a unified diff, each with its hunks. */
 export const splitPatch = (patch: string): PatchFile[] =>
-  patch
-    .split(/^(?=diff --git )/mu)
-    .filter((block) => block.startsWith("diff --git "))
-    .flatMap((block) => fileOfBlock(block) ?? []);
+  patchBlocks(patch).map(fileOfBlock);
 
 const joinPatch = (files: readonly PatchFile[]): string =>
   files

@@ -371,3 +371,26 @@ describe("readStoredWalkthrough", () => {
     expect(readStoredWalkthrough({ version: 3 })).toBeNull();
   });
 });
+
+describe("a patch crafted to hide lines", () => {
+  const hidden = [
+    "diff --git a/a.ts b/a.ts",
+    "--- a/a.ts",
+    "+++ b/a.ts",
+    "@@ -1 +1,2 @@",
+    "-a",
+    "+b\u2028diff --git x",
+    "+evil",
+    "",
+  ].join("\n");
+
+  it("keeps the lines following a forged header", () => {
+    expect(patchOfPaths(hidden, ["a.ts"])).toBe(hidden);
+    expect(patchOutsideHunks(hidden, [])).toBe(hidden);
+  });
+
+  it("keeps a block whose header names no file", () => {
+    const unnamed = "diff --git x\n@@ -1 +1 @@\n-a\n+b\n";
+    expect(patchOutsideHunks(unnamed, [])).toBe(unnamed);
+  });
+});

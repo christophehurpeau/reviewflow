@@ -3,6 +3,7 @@ import {
   changedFilesOf,
   diffTreeFilesOf,
   fileStatusesOf,
+  hasFileAsFolder,
 } from "./pull-request-diff-tree-files.ts";
 
 const patch = [
@@ -138,5 +139,40 @@ describe("changedFilesOf", () => {
     };
 
     expect(changedFilesOf(diff)).toEqual(diffTreeFilesOf(diff));
+  });
+});
+
+describe("a header forged in a file's content", () => {
+  it.each(["\r", "\u2028", "\u2029"])("changes no status after %j", (end) => {
+    const forged = [
+      "diff --git a/a.ts b/a.ts",
+      "--- a/a.ts",
+      "+++ b/a.ts",
+      "@@ -1 +1 @@",
+      "-a",
+      `+b${end}deleted file mode 100644${end}diff --git a/b.ts b/b.ts${end}new file mode 1`,
+      "",
+    ].join("\n");
+
+    expect([...fileStatusesOf(forged)]).toEqual([["a.ts", "modified"]]);
+  });
+
+  it("counts a file replaced by a symlink as modified", () => {
+    const replaced = [
+      "diff --git a/a b/a",
+      "deleted file mode 100644",
+      "diff --git a/a b/a",
+      "new file mode 120000",
+      "",
+    ].join("\n");
+
+    expect([...fileStatusesOf(replaced)]).toEqual([["a", "modified"]]);
+  });
+});
+
+describe("hasFileAsFolder", () => {
+  it("finds a file that is the folder of another", () => {
+    expect(hasFileAsFolder(["src/a/b.ts", "src/a"])).toBe(true);
+    expect(hasFileAsFolder(["src/a.ts", "src/ab/c.ts"])).toBe(false);
   });
 });

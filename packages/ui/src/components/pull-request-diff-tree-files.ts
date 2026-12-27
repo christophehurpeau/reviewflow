@@ -4,6 +4,7 @@ import type {
   DiffOmittedReason,
   PullRequestDiffResponse,
 } from "@reviewflow/sdk";
+import { blockHeaderLines, patchBlocks, pathOfBlock } from "@reviewflow/sdk";
 import type { Accent } from "alouette";
 
 export type DiffTreeFileStatus = DiffFileStatus;
@@ -44,41 +45,44 @@ export const statusLetters: Record<DiffTreeFileStatus, string> = {
   deleted: "D",
 };
 
-const fileHeader = /^diff --git /mu;
-const samePathHeader = /^a\/(.+) b\/\1$/u;
-const renameTo = /^rename to (.+)$/mu;
-const newFile = /^new file mode /mu;
-const deletedFile = /^deleted file mode /mu;
-
 const statusOfBlock = (block: string): DiffTreeFileStatus => {
-  if (newFile.test(block)) return "added";
-  if (deletedFile.test(block)) return "deleted";
-  if (renameTo.test(block)) return "renamed";
+  const lines = blockHeaderLines(block);
+  const has = (prefix: string): boolean =>
+    lines.some((line) => line.startsWith(prefix));
+  if (has("new file mode ")) return "added";
+  if (has("deleted file mode ")) return "deleted";
+  if (has("rename to ")) return "renamed";
   return "modified";
 };
 
-const pathOfBlock = (block: string): string | undefined => {
-  const renamed = renameTo.exec(block)?.[1];
-  if (renamed !== undefined) return renamed;
-  const firstLine = block.slice(0, block.indexOf("\n"));
-  return samePathHeader.exec(firstLine)?.[1];
-};
-
-/** Read from the patch's git headers, keyed by the path after any rename. */
+/**
+ * Read from the patch's git headers, keyed by the path after any rename. Two
+ * blocks of one path are a file replaced by one of another type.
+ */
 export const fileStatusesOf = (
   patch: string,
-): ReadonlyMap<string, DiffTreeFileStatus> =>
-  new Map(
-    patch
-      .split(fileHeader)
-      .slice(1)
-      .flatMap((block) => {
-        const path = pathOfBlock(block);
-        return path === undefined
-          ? []
-          : [[path, statusOfBlock(block)] as const];
-      }),
+): ReadonlyMap<string, DiffTreeFileStatus> => {
+  const statuses = new Map<string, DiffTreeFileStatus>();
+  for (const block of patchBlocks(patch)) {
+    const path = pathOfBlock(block);
+    if (path === null) continue;
+    statuses.set(path, statuses.has(path) ? "modified" : statusOfBlock(block));
+  }
+  return statuses;
+};
+
+/**
+ * Whether a path is also the folder of another: a file replaced by a folder
+ * of its name.
+ */
+export const hasFileAsFolder = (paths: readonly string[]): boolean => {
+  const files = new Set(paths);
+  return paths.some((path) =>
+    [...path.matchAll(/\//g)].some(({ index }) =>
+      files.has(path.slice(0, index)),
+    ),
   );
+};
 
 /**
  * Every file of the range: the patch's, with their status, then the omitted

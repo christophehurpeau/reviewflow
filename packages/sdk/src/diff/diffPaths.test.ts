@@ -67,3 +67,48 @@ describe("diffPaths", () => {
     expect(diffPaths(patch)).toEqual(["café.txt", "tab\there.png", 'new"q.ts']);
   });
 });
+
+describe("diffPaths of a crafted patch", () => {
+  it.each(["\r", "\u2028", "\u2029"])(
+    "reads no file in a line holding %j",
+    (end) => {
+      const patch = [
+        "diff --git a/a.ts b/a.ts",
+        "--- a/a.ts",
+        "+++ b/a.ts",
+        "@@ -1 +1 @@",
+        "-a",
+        `+b${end}diff --git a/forged b/forged`,
+        "",
+      ].join("\n");
+
+      expect(diffPaths(patch)).toEqual(["a.ts"]);
+    },
+  );
+
+  it("decodes an emoji in a quoted name", () => {
+    const patch = [
+      String.raw`diff --git "a/\"🎉.ts" "b/\"🎉.ts"`,
+      "new file mode 100644",
+      "",
+    ].join("\n");
+
+    expect(diffPaths(patch)).toEqual(['"🎉.ts']);
+  });
+
+  it("splits a header whose path holds the separator", () => {
+    expect(
+      diffPaths(
+        "diff --git a/x b/y b/x b/y\nold mode 100644\nnew mode 100755\n",
+      ),
+    ).toEqual(["x b/y"]);
+  });
+
+  it("names once a file replaced by one of another type", () => {
+    expect(
+      diffPaths(
+        "diff --git a/a b/a\ndeleted file mode 100644\ndiff --git a/a b/a\nnew file mode 120000\n",
+      ),
+    ).toEqual(["a"]);
+  });
+});
