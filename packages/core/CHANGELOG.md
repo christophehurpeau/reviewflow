@@ -3,6 +3,33 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.3.0](https://github.com/christophehurpeau/reviewflow/compare/v8.2.0...v8.3.0) (2026-12-27)
+
+### Features
+
+* **deps:** update dependency @sentry/node to v11.29.0 ([#1370](https://github.com/christophehurpeau/reviewflow/issues/1370))
+* **deps:** update liwi to v16 and nightingale to v19
+* **deps:** update nightingale to v18.3.0 ([#1375](https://github.com/christophehurpeau/reviewflow/issues/1375))
+* **webapp:** filter the notifications by account and type
+
+### Bug Fixes
+
+* enable auto-merge from the list only on the head it shows
+* fail a check concluded neither success, neutral nor skipped
+* match name patterns in linear time
+* merge and approve only what the screen showed
+* **reviewflow:** bind approbations to the code they were given for
+* **reviewflow:** handle the refusals of requests nobody awaited
+* **reviewflow:** sync an account only with its own installation
+* **webapp-server:** limit what one user can ask of the server and of github
+
+### Performance Improvements
+
+* load only the listed pull requests waiting for a review
+
+Version bump for dependency: @reviewflow/modules
+
+
 ## [8.2.0](https://github.com/christophehurpeau/reviewflow/compare/v8.1.0...v8.2.0) (2026-12-26)
 
 ### Features
