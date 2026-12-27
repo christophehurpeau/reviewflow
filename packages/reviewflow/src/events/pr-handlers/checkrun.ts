@@ -1,3 +1,4 @@
+import { isPassedCheckConclusion } from "@reviewflow/core";
 import { Logger } from "nightingale-logger";
 import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext.ts";
@@ -53,14 +54,16 @@ export default function checkrun(app: Probot, appContext: AppContext): void {
         await repoContext.rescheduleOnChecksUpdated(context, pullRequest, {
           checkName: checkRun.name,
           hasFailed:
-            checkRun.conclusion === "failure" ||
-            checkRun.conclusion === "cancelled" ||
-            checkRun.conclusion === "timed_out",
+            checkRun.conclusion !== null &&
+            !isPassedCheckConclusion(checkRun.conclusion),
           pullRequestLabels: pullRequest.labels,
         });
       }
 
-      if (reviewflowPrContext?.reviewflowPr.headSha !== checkRun.head_sha) {
+      if (
+        checkRun.head_sha !== pullRequest.head.sha ||
+        reviewflowPrContext?.reviewflowPr.headSha !== checkRun.head_sha
+      ) {
         logger.info("head sha mismatch");
         return;
       }
