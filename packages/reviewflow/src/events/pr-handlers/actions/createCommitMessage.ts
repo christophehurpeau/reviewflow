@@ -4,11 +4,22 @@ import type { ParsedBody } from "./utils/body/parseBody";
 import { parseBody } from "./utils/body/parseBody.ts";
 import { formatCoAuthorTrailers } from "./utils/commitCoAuthors.ts";
 
+/** `- text (sha)`, as written by `readCommitsAndUpdateInfos` */
+const readCommitNote = (line: string): string => {
+  const shaStart = line.lastIndexOf("(");
+  const isNote =
+    line.startsWith("- ") &&
+    line.endsWith(")") &&
+    line.indexOf(")", shaStart) === line.length - 1;
+  return isNote && shaStart > 0 ? line.slice(2, shaStart) : line;
+};
+
 const formatCommitNotes = (commitNotes: string | undefined): string =>
   commitNotes
     ? commitNotes
-        // oxlint-disable-next-line regexp/no-super-linear-backtracking, regexp/no-misleading-capturing-group
-        .replace(/^- (.*)\s*\([^)]+\)$/gm, "$1")
+        .split("\n")
+        .map(readCommitNote)
+        .join("\n")
         .replace(/^Breaking Changes:\n/, "BREAKING CHANGE: ")
         .replace(/\n/g, "; ")
     : "";
