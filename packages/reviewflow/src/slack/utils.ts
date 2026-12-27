@@ -25,6 +25,9 @@ const ENCODED_LESS_THAN_PLACEHOLDER = encodeURI(LESS_THAN_PLACEHOLDER);
 // the named references are the only ones whose character includes `<`
 const LESS_THAN_IN_MARKDOWN = /<|&(?:lt|LT|nvlt|#0*60|#[xX]0*3[cC]);/g;
 
+/** parsing takes a time quadratic in the length */
+const MARKDOWN_MAX_LENGTH = 2000;
+
 /**
  * Slack reads any `<` as the start of a mention, `<!here>` or a link.
  * slackify-markdown copies raw html and code as is, keeps `<@U…>` and `<#C…>`
@@ -36,7 +39,9 @@ const LESS_THAN_IN_MARKDOWN = /<|&(?:lt|LT|nvlt|#0*60|#[xX]0*3[cC]);/g;
  */
 export const slackifyUntrustedMarkdown = (markdown: string): string =>
   slackifyMarkdown(
-    markdown.replace(LESS_THAN_IN_MARKDOWN, LESS_THAN_PLACEHOLDER),
+    markdown
+      .slice(0, MARKDOWN_MAX_LENGTH)
+      .replace(LESS_THAN_IN_MARKDOWN, LESS_THAN_PLACEHOLDER),
   )
     .replaceAll(ENCODED_LESS_THAN_PLACEHOLDER, "%3C")
     .replaceAll(LESS_THAN_PLACEHOLDER, "&lt;");
