@@ -18,6 +18,8 @@ minimumReleaseAgeExclude:
   - nightingale-logger
   - nightingale-levels
   - nightingale-types
+  - nightingale-sentry
+  - nightingale-app-console
   - extended-json
   - liwi-*
   - react-liwi
