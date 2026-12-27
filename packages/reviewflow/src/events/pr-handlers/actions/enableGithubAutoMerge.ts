@@ -28,6 +28,7 @@ import {
   formatCoAuthorTrailers,
   getSquashCoAuthors,
 } from "./utils/commitCoAuthors.ts";
+import { createCommentOrLog } from "./utils/createCommentOrLog.ts";
 import hasLabelInPR from "./utils/labels/hasLabelInPR.ts";
 import {
   checkIfIsHuman,
@@ -617,23 +618,19 @@ The pull request must be in a state where requirements have not yet been satisfi
 
     if (fromRescheduleTime) {
       if (triedToMerge) {
-        context.octokit.rest.issues.createComment(
-          context.repo({
-            issue_number: pullRequest.number,
-            body: `${
-              user?.login ? `@${user.login} ` : ""
-            }Could not automerge nor enable automerge`,
-          }),
-        );
+        await createCommentOrLog(context, {
+          pullRequestNumber: pullRequest.number,
+          body: `${
+            user?.login ? `@${user.login} ` : ""
+          }Could not automerge nor enable automerge`,
+        });
       } else {
-        context.octokit.rest.issues.createComment(
-          context.repo({
-            issue_number: pullRequest.number,
-            body: `${
-              user?.login ? `@${user.login} ` : ""
-            }Could not enable automerge`,
-          }),
-        );
+        await createCommentOrLog(context, {
+          pullRequestNumber: pullRequest.number,
+          body: `${
+            user?.login ? `@${user.login} ` : ""
+          }Could not enable automerge`,
+        });
       }
     } else {
       await repoContext.reschedule(
@@ -681,12 +678,10 @@ The pull request must be in a state where requirements have not yet been satisfi
       },
       "Could not disable automerge",
     );
-    context.octokit.rest.issues.createComment(
-      context.repo({
-        issue_number: pullRequest.number,
-        body: `${login ? `@${login} ` : ""}Could not disable automerge`,
-      }),
-    );
+    await createCommentOrLog(context, {
+      pullRequestNumber: pullRequest.number,
+      body: `${login ? `@${login} ` : ""}Could not disable automerge`,
+    });
     return false;
   }
 };

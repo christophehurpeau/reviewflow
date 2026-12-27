@@ -346,7 +346,6 @@ async function initRepoContext<T extends EventsWithRepository>(
     const { log } = rescheduleContext;
     const timeout = setTimeout(
       () => {
-        // oxlint-disable-next-line typescript/no-floating-promises
         lockPR({ log, eventName: "reschedule", prNumber: -1 }, () => {
           return lockPR(
             { log, eventName: "reschedule", prNumber: pr.number },
@@ -367,6 +366,8 @@ async function initRepoContext<T extends EventsWithRepository>(
               });
             },
           );
+        }).catch((error: unknown) => {
+          log.error({ err: error, prNumber: pr.number }, "reschedule failed");
         });
       },
       time === "long+timeout" ? 60_000 * 10 /* 10 min */ : 10_000 /* 10s */,

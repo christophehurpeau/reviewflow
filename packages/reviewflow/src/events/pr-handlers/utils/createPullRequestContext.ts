@@ -197,6 +197,22 @@ export const getReviewflowPrContext = async <T extends EventsWithRepository>(
     });
   }
 
+  const readCommentAndReviews = async (): Promise<
+    [
+      Awaited<ReturnType<typeof findReviewflowComment>>,
+      Awaited<ReturnType<typeof getReviewsState>>,
+    ]
+  > => {
+    const fullPullRequest =
+      "assignees" in pullRequest
+        ? pullRequest
+        : await fetchPr(context, pullRequest.number);
+    return Promise.all([
+      findReviewflowComment(pullRequest.number, context),
+      getReviewsState(context, fullPullRequest),
+    ]);
+  };
+
   const [comment, reviewsState] = existing
     ? await Promise.all([
         getReviewflowCommentById(
@@ -205,15 +221,7 @@ export const getReviewflowPrContext = async <T extends EventsWithRepository>(
           existing.commentId,
         ),
       ])
-    : await Promise.all([
-        findReviewflowComment(pullRequest.number, context),
-        getReviewsState(
-          context,
-          "assignees" in pullRequest
-            ? pullRequest
-            : await fetchPr(context, pullRequest.number),
-        ),
-      ]);
+    : await readCommentAndReviews();
 
   const countedApproverIds = reviewsState
     ? await readCountedApproverIds({ context, repoContext, reviewsState })

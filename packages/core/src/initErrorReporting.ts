@@ -5,7 +5,21 @@ import {
   init as sentryInit,
 } from "@sentry/node";
 import { ConsoleHandler, Level, configure } from "nightingale";
+import { Logger } from "nightingale-logger";
 import { SentryHandler } from "nightingale-sentry";
+
+const logger = new Logger("reviewflow:error-reporting");
+
+/**
+ * A process serves every account: a promise nobody awaits must not end it,
+ * node's default. Logged below the level sent to Sentry, which reports
+ * unhandled rejections itself.
+ */
+const keepProcessOnUnhandledRejection = (): void => {
+  process.on("unhandledRejection", (error: unknown) => {
+    logger.warn("Unhandled rejection", { error });
+  });
+};
 
 export interface InitErrorReportingOptions {
   service: string;
@@ -47,4 +61,5 @@ export const initErrorReporting = ({
   }
 
   configure(configs);
+  keepProcessOnUnhandledRejection();
 };

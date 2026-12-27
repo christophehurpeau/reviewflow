@@ -1,6 +1,7 @@
 import type { EmitterWebhookEventName } from "@octokit/webhooks";
 import type { ProbotEvent } from "../../probot-types";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData";
+import { createCommentOrLog } from "./utils/createCommentOrLog.ts";
 
 export const updateBranch = async <Name extends EmitterWebhookEventName>(
   pullRequest: PullRequestWithDecentData,
@@ -37,45 +38,37 @@ export const updateBranch = async <Name extends EmitterWebhookEventName>(
   );
 
   if (result.status === 204 || result.error?.status === 204) {
-    context.octokit.rest.issues.createComment(
-      context.repo({
-        issue_number: pullRequest.number,
-        body: `${
-          login ? `@${login} ` : ""
-        }Could not update branch: base already contains the head, nothing to merge.`,
-      }),
-    );
+    await createCommentOrLog(context, {
+      pullRequestNumber: pullRequest.number,
+      body: `${
+        login ? `@${login} ` : ""
+      }Could not update branch: base already contains the head, nothing to merge.`,
+    });
     return true;
   } else if (result.status === 409 || result.error?.status === 409) {
-    context.octokit.rest.issues.createComment(
-      context.repo({
-        issue_number: pullRequest.number,
-        body: `${
-          login ? `@${login} ` : ""
-        }Could not update branch: merge conflict. Please resolve manually.`,
-      }),
-    );
+    await createCommentOrLog(context, {
+      pullRequestNumber: pullRequest.number,
+      body: `${
+        login ? `@${login} ` : ""
+      }Could not update branch: merge conflict. Please resolve manually.`,
+    });
     return false;
   } else if (!result?.data?.sha) {
-    context.octokit.rest.issues.createComment(
-      context.repo({
-        issue_number: pullRequest.number,
-        body: `${login ? `@${login} ` : ""}Could not update branch ${
-          result?.error?.response?.data?.message ??
-          `(unknown error${
-            result?.error.status ? `, status = ${result.error.status}` : ""
-          })`
-        }.`,
-      }),
-    );
+    await createCommentOrLog(context, {
+      pullRequestNumber: pullRequest.number,
+      body: `${login ? `@${login} ` : ""}Could not update branch ${
+        result?.error?.response?.data?.message ??
+        `(unknown error${
+          result?.error.status ? `, status = ${result.error.status}` : ""
+        })`
+      }.`,
+    });
     return false;
   } else if (login) {
-    context.octokit.rest.issues.createComment(
-      context.repo({
-        issue_number: pullRequest.number,
-        body: `${login ? `@${login} ` : ""}Branch updated: ${result.data.sha}`,
-      }),
-    );
+    await createCommentOrLog(context, {
+      pullRequestNumber: pullRequest.number,
+      body: `${login ? `@${login} ` : ""}Branch updated: ${result.data.sha}`,
+    });
   }
   return true;
 };

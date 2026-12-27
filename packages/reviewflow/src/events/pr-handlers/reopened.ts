@@ -122,25 +122,27 @@ export default function reopened(app: Probot, appContext: AppContext): void {
         return `:recycle: ${senderMention} reopened ${ownerPart} ${prLink}\n> ${slackUtils.escapeText(pullRequest.title)}`;
       };
 
-      if (context.payload.sender.id !== owner!.id) {
-        repoContext.slack.postMessage("pr-lifecycle", owner!, {
-          text: createMessage({ isOwner: true }),
-        });
-      }
-
-      assigneesNotOwner!.map((assignee) => {
-        if (context.payload.sender.id === assignee!.id) return undefined;
-        return repoContext.slack.postMessage("pr-lifecycle", assignee!, {
-          text: createMessage({ isAssigned: true }),
-        });
-      });
-
-      followers.map((follower) => {
-        if (context.payload.sender.id === follower.id) return undefined;
-        return repoContext.slack.postMessage("pr-lifecycle-follow", follower, {
-          text: createMessage({}),
-        });
-      });
+      await Promise.all([
+        context.payload.sender.id === owner!.id
+          ? undefined
+          : repoContext.slack.postMessage("pr-lifecycle", owner!, {
+              text: createMessage({ isOwner: true }),
+            }),
+        ...assigneesNotOwner!.map((assignee) => {
+          if (context.payload.sender.id === assignee!.id) return undefined;
+          return repoContext.slack.postMessage("pr-lifecycle", assignee!, {
+            text: createMessage({ isAssigned: true }),
+          });
+        }),
+        ...followers.map((follower) => {
+          if (context.payload.sender.id === follower.id) return undefined;
+          return repoContext.slack.postMessage(
+            "pr-lifecycle-follow",
+            follower,
+            { text: createMessage({}) },
+          );
+        }),
+      ]);
     },
   );
 }

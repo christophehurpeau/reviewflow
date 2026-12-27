@@ -285,6 +285,10 @@ export const editOpenedPR = async <EventName extends EventsWithRepository>({
         }),
       ),
   ].filter(ExcludesFalsy);
+  const statusesUpdate = Promise.all(updateStatusesPromises);
+  // awaited below, after other requests: refused meanwhile, its rejection
+  // would be unhandled and stop the process
+  statusesUpdate.catch(() => {});
 
   const body = removeDeprecatedReviewflowInPrBody(pullRequest.body);
   const mergeableUpdate = getMergeableFromPullRequest(pullRequest);
@@ -396,8 +400,14 @@ export const editOpenedPR = async <EventName extends EventsWithRepository>({
       ? { $unset: closedAtUnset }
       : {};
 
+  const optionsContext = await readCommentOptionsContext(
+    repoContext,
+    pullRequest,
+  );
+
+  // nothing is awaited from here to their `Promise.all`, see `statusesUpdate`
   const promises: (Promise<unknown> | undefined)[] = [
-    Promise.all(updateStatusesPromises).then(() => {
+    statusesUpdate.then(() => {
       // only update reviewflowPr if all create successful
       return appContext.mongoStores.prs.partialUpdateOne(
         reviewflowPrContext.reviewflowPr,
@@ -471,10 +481,6 @@ export const editOpenedPR = async <EventName extends EventsWithRepository>({
     reviewflowPrContext.commentBody === defaultCommentBody;
 
   const repoLink = context.payload.repository.html_url;
-  const optionsContext = await readCommentOptionsContext(
-    repoContext,
-    pullRequest,
-  );
   const defaultOptions = calcDefaultOptions(repoContext, pullRequestLabels);
   const displayedInfos = pullRequest.closed_at
     ? filterClosedPullRequestInfos(commentBodyInfos)

@@ -102,21 +102,23 @@ export default function reviewDismissed(
         if (sender.login === reviewer.login) {
           const { owner, assigneesNotOwner } =
             getOwnersFromPullRequest(pullRequest);
-          [owner, ...assigneesNotOwner!]
-            .filter(ExcludesFalsy)
-            .forEach((ownerOrAssignee) => {
-              if (ownerOrAssignee.id === reviewer.id) return;
-              repoContext.slack.postMessage("pr-review", ownerOrAssignee, {
-                text: `:recycle: ${repoContext.slack.mention(
-                  reviewer.login,
-                )} dismissed their own review on ${slackUtils.createPrLink(
-                  pullRequest,
-                  repoContext,
-                )}`,
-              });
-            });
+          await Promise.all(
+            [owner, ...assigneesNotOwner!]
+              .filter(ExcludesFalsy)
+              .filter(({ id }) => id !== reviewer.id)
+              .map((ownerOrAssignee) =>
+                repoContext.slack.postMessage("pr-review", ownerOrAssignee, {
+                  text: `:recycle: ${repoContext.slack.mention(
+                    reviewer.login,
+                  )} dismissed their own review on ${slackUtils.createPrLink(
+                    pullRequest,
+                    repoContext,
+                  )}`,
+                }),
+              ),
+          );
         } else {
-          repoContext.slack.postMessage("pr-review", reviewer, {
+          await repoContext.slack.postMessage("pr-review", reviewer, {
             text: `:recycle: ${repoContext.slack.mention(
               sender.login,
             )} dismissed your review on ${slackUtils.createPrLink(
