@@ -15,6 +15,8 @@ import type {
 interface RunGithubBackfillOptions<Report extends RepositoryReport> {
   /** the file run, for its usage line */
   scriptName: string;
+  /** what a report is about, `repositories` unless set */
+  subjects?: string;
   backfill: (
     options: BackfillOptions<InstanceType<typeof ProbotOctokit>, Report>,
   ) => Promise<Report[]>;
@@ -32,9 +34,10 @@ const formatReport = ({
   return `${fullName}: ${shown}${error ? ` | STOPPED: ${error}` : ""}`;
 };
 
-/** A dry run unless `--write` is passed. Exits with 1 when a repository stopped before its end. */
+/** A dry run unless `--write` is passed. Exits with 1 when one of its subjects stopped before its end. */
 export const runGithubBackfill = async <Report extends RepositoryReport>({
   scriptName,
+  subjects = "repositories",
   backfill,
 }: RunGithubBackfillOptions<Report>): Promise<void> => {
   const args = argv.slice(2);
@@ -63,7 +66,7 @@ export const runGithubBackfill = async <Report extends RepositoryReport>({
 
     const stopped = reports.filter(({ error }) => error !== undefined).length;
     console.log(
-      `${reports.length} repositories read, ${stopped} stopped before their end.`,
+      `${reports.length} ${subjects} read, ${stopped} stopped before their end.`,
     );
     if (dryRun) console.log("Dry run: nothing written. Pass --write to write.");
     if (stopped > 0) process.exitCode = 1;
