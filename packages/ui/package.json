@@ -85,8 +85,8 @@
     "@pierre/theme": "2.1.0",
     "@storybook/react-native": "11.0.1",
     "@types/react": "19.3.3",
-    "alouette": "27.1.0",
-    "alouette-editor": "0.1.0",
+    "alouette": "27.4.0",
+    "alouette-editor": "0.4.0",
     "colorjs.io": "0.7.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -99,8 +99,8 @@
     "typescript": "npm:@typescript/typescript6@6.0.2"
   },
   "peerDependencies": {
-    "alouette": "^27.1.0",
-    "alouette-editor": "^0.1.0",
+    "alouette": "^27.4.0",
+    "alouette-editor": "^0.4.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "react-native": "*",
