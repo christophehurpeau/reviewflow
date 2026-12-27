@@ -4,7 +4,7 @@
 
 import "varlock/auto-load";
 import { argv, env, exit } from "node:process";
-import { createMongoConnection } from "@reviewflow/core";
+import { createMongoConnection, exitWithoutMongo } from "@reviewflow/core";
 import type { ProbotOctokit } from "probot";
 import { createProbot } from "probot";
 import type {
@@ -53,6 +53,7 @@ export const runGithubBackfill = async <Report extends RepositoryReport>({
   const probot = createProbot({ env: { ...env, LOG_LEVEL: "error" } });
   await probot.ready();
   const connection = createMongoConnection();
+  await exitWithoutMongo({ connection });
 
   try {
     const reports = await backfill({

@@ -21,6 +21,7 @@ import { argv, exit } from "node:process";
 import {
   createMongoConnection,
   createNotificationsStore,
+  exitWithoutMongo,
 } from "@reviewflow/core";
 import { backfillReviewRequestNotifications } from "../src/backfills/backfillReviewRequestNotifications.ts";
 
@@ -37,6 +38,7 @@ if (unknownArg) {
 const dryRun = !args.includes("--write");
 
 const connection = createMongoConnection();
+await exitWithoutMongo({ connection });
 
 try {
   const { pullRequests, notifications } =

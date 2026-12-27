@@ -2,6 +2,7 @@ import "varlock/auto-load";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  exitWithoutMongo,
   getRelayedStores,
   initErrorReporting,
   isStoreRelayDisabled,
@@ -55,6 +56,7 @@ if (!internalApiSecret) {
 }
 
 const mongoStores = mongoInit();
+await exitWithoutMongo(mongoStores);
 const resourcesContext: ResourcesContext = { mongoStores };
 // one budget for the webapp's subscriptions and the api's streams
 const subscriptionSlots = createSubscriptionSlots(readSubscriptionLimits());
