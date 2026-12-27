@@ -241,17 +241,20 @@ const createGithub = ({
   };
 };
 
-const save = (octokit: AccountOptionsOctokit, options = newOptions) =>
-  saveAccountOptions({
+const storedDocument = () => stores.accountOptions.findByKey(accountId);
+
+const save = async (octokit: AccountOptionsOctokit, options = newOptions) => {
+  const document = await storedDocument();
+  await saveAccountOptions({
     mongoStores: stores,
     octokit,
     accountId,
     accountType: "Organization",
     options,
+    basedOn: document?.changedBy.at.getTime() ?? null,
     changedBy,
   });
-
-const storedDocument = () => stores.accountOptions.findByKey(accountId);
+};
 
 describe("saveAccountOptions", () => {
   it("stores the options of an account without document", async () => {
@@ -268,6 +271,30 @@ describe("saveAccountOptions", () => {
     });
     expect(createOrUpdateFileContents).not.toHaveBeenCalled();
     expect(reloadAccountOptions).toHaveBeenCalledWith(accountId);
+  });
+
+  it.each([
+    ["older options", 1],
+    ["no options", null],
+  ])("refuses a save edited from %s", async (_, basedOn) => {
+    await stores.accountOptions.insertOne(unsyncedDocument());
+    const { octokit } = createGithub();
+
+    await expect(
+      saveAccountOptions({
+        mongoStores: stores,
+        octokit,
+        accountId,
+        accountType: "Organization",
+        options: newOptions,
+        basedOn,
+        changedBy,
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+
+    const document = await storedDocument();
+    expect(document?.options).toEqual(unsyncedDocument().options);
+    expect(reloadAccountOptions).not.toHaveBeenCalled();
   });
 
   it("syncs the repositories of the account with the labels it changed", async () => {

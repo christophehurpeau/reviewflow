@@ -802,6 +802,7 @@ describe("account options", () => {
 
       const response = await post(app, "", {
         accountId: 1,
+        basedOn: 1000,
         options: { cleanTitle: "yes", labels },
         changedBy,
       });
@@ -822,6 +823,7 @@ describe("account options", () => {
 
       const response = await post(app, "", {
         accountId: 1,
+        basedOn: 1000,
         options: { labels },
         changedBy,
       });
@@ -839,6 +841,7 @@ describe("account options", () => {
 
       const response = await post(app, "", {
         accountId: 1,
+        basedOn: 1000,
         options: { requiresReviewRequest: true, labels },
         changedBy,
       });
@@ -855,6 +858,7 @@ describe("account options", () => {
           requiresReviewRequest: true,
           labels,
         },
+        basedOn: 1000,
         changedBy: storedChangedBy,
       });
     });
@@ -864,6 +868,7 @@ describe("account options", () => {
 
       const response = await post(app, "", {
         accountId: 1,
+        basedOn: 1000,
         options: {},
         changedBy,
       });
@@ -874,11 +879,30 @@ describe("account options", () => {
       });
     });
 
+    it.each([undefined, "1000", 1.5])(
+      "refuses the invalid basedOn %s",
+      async (basedOn) => {
+        const { app } = createApp({ org });
+
+        const response = await post(app, "", {
+          accountId: 1,
+          basedOn,
+          options: { labels },
+          changedBy,
+        });
+
+        expect(response.status).toBe(400);
+        expect(response.body).toEqual({ error: "Invalid basedOn" });
+        expect(saveAccountOptions).not.toHaveBeenCalled();
+      },
+    );
+
     it("saves the options of a personal account", async () => {
       const { app, auth } = createApp({ user });
 
       const response = await post(app, "", {
         accountId: 5,
+        basedOn: null,
         options: { labels },
         changedBy,
       });
@@ -899,6 +923,7 @@ describe("account options", () => {
 
       const response = await post(app, "", {
         accountId: 1,
+        basedOn: 1000,
         options: {
           autoApproveLabel: { authors: [{ id: 404, login: "renovate[bot]" }] },
           labels,
@@ -927,6 +952,7 @@ describe("account options", () => {
 
       const response = await post(app, "", {
         accountId: 1,
+        basedOn: 1000,
         options: { labels },
         changedBy,
       });

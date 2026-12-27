@@ -2,7 +2,6 @@ import type {
   AccountLabels,
   AccountOptions,
   AccountOptionsChangedBySummary,
-  AccountOptionsInput,
   AccountOptionsSummary,
   ApproveOnLabel,
   MessageCategory,
@@ -50,7 +49,10 @@ import {
   PublicHolidaysField,
   formatPublicHolidays,
 } from "./PublicHolidaysField.tsx";
-import type { AccountOptionsFormValues } from "./accountOptionsForm.ts";
+import type {
+  AccountOptionsFormValues,
+  SaveAccountOptions,
+} from "./accountOptionsForm.ts";
 import {
   toAccountOptionsFormValues,
   toAccountOptionsInput,
@@ -301,7 +303,7 @@ interface OptionsCardProps {
   accountLogin: string;
   summary: AccountOptionsSummary;
   blockedText: string | undefined;
-  onSave: (options: AccountOptionsInput) => Promise<void>;
+  onSave: SaveAccountOptions;
   /** the fields of the card's editor, shown to the owners only */
   renderFields: (control: Control<AccountOptionsFormValues>) => ReactNode;
   /** the read-only value of the card */
@@ -337,7 +339,7 @@ function OptionsCard({
       submitLabel="Save"
       submitExpectedDurationMs={1000}
       submitErrorToMessage={submitErrorToMessage}
-      defaultValues={toAccountOptionsFormValues(summary.options)}
+      defaultValues={toAccountOptionsFormValues(summary)}
       render={({ control }) => (
         // pb: the modal's opaque sticky footer follows the body with no gap
         // and would cut the shadow of the last button (Add a rule)
@@ -355,6 +357,7 @@ function OptionsCard({
             storedOptions: summary.options,
             accountType: summary.accountType,
           }),
+          values.basedOn,
         )
       }
     >
@@ -372,7 +375,7 @@ export interface AccountOptionsSectionProps {
   teams: TeamRef[];
   /** to pick from, and to name the one picked; none while not read */
   publicHolidaysCountries: PublicHolidaysCountry[];
-  onSave: (options: AccountOptionsInput) => Promise<void>;
+  onSave: SaveAccountOptions;
 }
 
 /**

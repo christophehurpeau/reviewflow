@@ -25,6 +25,7 @@ import {
 } from "./accountOptionsFixtures.ts";
 
 const onSave = fn(() => Promise.resolve());
+const allOptionsBasedOn = allOptionsSummary.changedBy?.at.getTime();
 
 const meta = {
   component: AccountOptionsSection,
@@ -229,7 +230,10 @@ export const RoundTripStory: StoryObj<typeof meta> = {
     onSaveRoundTrip.mockClear();
     await save(await openEditor(canvasElement, approveOnLabelCard));
     await expectClosed(approveOnLabelCard);
-    await expect(onSaveRoundTrip).toHaveBeenCalledWith(allOrgOptions);
+    await expect(onSaveRoundTrip).toHaveBeenCalledWith(
+      allOrgOptions,
+      allOptionsBasedOn,
+    );
   },
 };
 
@@ -255,6 +259,7 @@ export const RuleRemovedStory: StoryObj<typeof meta> = {
     await expectClosed(approveOnLabelCard);
     await expect(onSaveRuleRemoved).toHaveBeenCalledWith(
       defaultsSummary.options,
+      null,
     );
   },
 };
@@ -305,10 +310,13 @@ export const ArchivedRepositoryStory: StoryObj<typeof meta> = {
     );
     await save(dialog);
     await expectClosed(titlesCard);
-    await expect(onSaveArchived).toHaveBeenCalledWith({
-      ...defaultsSummary.options,
-      lintPullRequestTitleWithConventionalCommit: [{ id: 1, name: "api" }],
-    });
+    await expect(onSaveArchived).toHaveBeenCalledWith(
+      {
+        ...defaultsSummary.options,
+        lintPullRequestTitleWithConventionalCommit: [{ id: 1, name: "api" }],
+      },
+      null,
+    );
   },
 };
 
@@ -326,7 +334,10 @@ export const LabelsRoundTripStory: StoryObj<typeof meta> = {
     onSaveLabelsRoundTrip.mockClear();
     await save(await openEditor(canvasElement, labelsCard));
     await expectClosed(labelsCard);
-    await expect(onSaveLabelsRoundTrip).toHaveBeenCalledWith(allOrgOptions);
+    await expect(onSaveLabelsRoundTrip).toHaveBeenCalledWith(
+      allOrgOptions,
+      allOptionsBasedOn,
+    );
   },
 };
 
@@ -351,16 +362,19 @@ export const LabelRoleEnabledStory: StoryObj<typeof meta> = {
     await expect(within(role).getByLabelText("Color")).toHaveValue("#1f6feb");
     await save(dialog);
     await expectClosed(labelsCard);
-    await expect(onSaveRoleEnabled).toHaveBeenCalledWith({
-      ...defaultsSummary.options,
-      labels: {
-        ...defaultsSummary.options.labels,
-        roles: {
-          ...defaultsSummary.options.labels.roles,
-          "merge/update-branch": { name: "update branch", color: "#1f6feb" },
+    await expect(onSaveRoleEnabled).toHaveBeenCalledWith(
+      {
+        ...defaultsSummary.options,
+        labels: {
+          ...defaultsSummary.options.labels,
+          roles: {
+            ...defaultsSummary.options.labels.roles,
+            "merge/update-branch": { name: "update branch", color: "#1f6feb" },
+          },
         },
       },
-    });
+      null,
+    );
   },
 };
 
@@ -384,13 +398,16 @@ export const CommentDefaultsChangedStory: StoryObj<typeof meta> = {
     );
     await save(dialog);
     await expectClosed(commentCard);
-    await expect(onSaveCommentDefaults).toHaveBeenCalledWith({
-      ...defaultsSummary.options,
-      prDefaultOptions: {
-        ...defaultsSummary.options.prDefaultOptions,
-        deleteAfterMerge: false,
+    await expect(onSaveCommentDefaults).toHaveBeenCalledWith(
+      {
+        ...defaultsSummary.options,
+        prDefaultOptions: {
+          ...defaultsSummary.options.prDefaultOptions,
+          deleteAfterMerge: false,
+        },
       },
-    });
+      null,
+    );
   },
 };
 
@@ -416,10 +433,13 @@ export const IgnoredRepositoryAddedStory: StoryObj<typeof meta> = {
     );
     await save(dialog);
     await expectClosed(repositoriesCard);
-    await expect(onSaveIgnoredRepository).toHaveBeenCalledWith({
-      ...allOrgOptions,
-      ignoredRepositories: ["infra-*", "devenv", "legacy-*"],
-    });
+    await expect(onSaveIgnoredRepository).toHaveBeenCalledWith(
+      {
+        ...allOrgOptions,
+        ignoredRepositories: ["infra-*", "devenv", "legacy-*"],
+      },
+      allOptionsBasedOn,
+    );
   },
 };
 
@@ -445,7 +465,10 @@ export const AutomergeRestrictionRemovedStory: StoryObj<typeof meta> = {
     await expectClosed(automergeCard);
     const { restrictAutoMergeTo: _restrictAutoMergeTo, ...expected } =
       allOrgOptions;
-    await expect(onSaveRestrictionRemoved).toHaveBeenCalledWith(expected);
+    await expect(onSaveRestrictionRemoved).toHaveBeenCalledWith(
+      expected,
+      allOptionsBasedOn,
+    );
   },
 };
 
@@ -481,19 +504,22 @@ export const TitleTicketRequiredStory: StoryObj<typeof meta> = {
     );
     await save(dialog);
     await expectClosed(prLintCard);
-    await expect(onSaveTitleTicket).toHaveBeenCalledWith({
-      ...defaultsSummary.options,
-      titleTicket: {
-        statusName: "ticket",
-        toolName: "Linear",
-        noun: "ticket",
-        exampleKey: "ENG-0",
-        noTicketMarkers: ["[no ticket]"],
-        links: [
-          { keyPrefix: "", url: "https://linear.app/reviewflow/issue/{key}" },
-        ],
-        excludedRepositories: [],
+    await expect(onSaveTitleTicket).toHaveBeenCalledWith(
+      {
+        ...defaultsSummary.options,
+        titleTicket: {
+          statusName: "ticket",
+          toolName: "Linear",
+          noun: "ticket",
+          exampleKey: "ENG-0",
+          noTicketMarkers: ["[no ticket]"],
+          links: [
+            { keyPrefix: "", url: "https://linear.app/reviewflow/issue/{key}" },
+          ],
+          excludedRepositories: [],
+        },
       },
-    });
+      null,
+    );
   },
 };

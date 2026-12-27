@@ -3,6 +3,7 @@ import type {
   AccountOptions,
   AccountOptionsAccountType,
   AccountOptionsInput,
+  AccountOptionsSummary,
   ApproveOnLabel,
   AuthorInput,
   ExperimentalFeatures,
@@ -67,6 +68,8 @@ export const emptyLabel: LabelFormValues = {
  * absent one: each is a choice of its own, so a save never widens it silently.
  */
 export interface AccountOptionsFormValues {
+  /** `SetAccountOptionsParams.basedOn`, as of the opening of the form */
+  basedOn: number | null;
   autoAssignToCreator: boolean;
   requiresReviewRequest: boolean;
   cleanTitle: CleanTitleChoice;
@@ -219,13 +222,18 @@ const fromLintTitleChoice = (
 const loginsOf = (users: UserRef[]): string[] =>
   users.map(({ login }) => login);
 
-export const toAccountOptionsFormValues = (
-  options: AccountOptions,
-): AccountOptionsFormValues => {
+export const toAccountOptionsFormValues = ({
+  options,
+  changedBy,
+}: Pick<
+  AccountOptionsSummary,
+  "changedBy" | "options"
+>): AccountOptionsFormValues => {
   const lint = options.lintPullRequestTitleWithConventionalCommit;
   const { approveOnLabel, autoApproveLabel } = options;
   const forcePushWarning = options.warnOnForcePushAfterReviewStarted;
   return {
+    basedOn: changedBy?.at.getTime() ?? null,
     autoAssignToCreator: options.autoAssignToCreator,
     requiresReviewRequest: options.requiresReviewRequest,
     cleanTitle: toCleanTitleChoice(options.cleanTitle),
@@ -330,6 +338,12 @@ const toTitleTicket = (ticket: TitleTicket): TitleTicket => ({
   })),
   excludedRepositories: trimAll(ticket.excludedRepositories),
 });
+
+/** `basedOn`: as of the opening of the form, see `SetAccountOptionsParams` */
+export type SaveAccountOptions = (
+  options: AccountOptionsInput,
+  basedOn: number | null,
+) => Promise<void>;
 
 interface ToAccountOptionsInputParams {
   values: AccountOptionsFormValues;

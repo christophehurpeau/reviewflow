@@ -85,6 +85,12 @@ export interface QueryAccountOptionsParams {
 export interface SetAccountOptionsParams {
   accountId: number;
   options: AccountOptionsInput;
+  /**
+   * `changedBy.at` of the summary the options were edited from, as a timestamp,
+   * `null` when none were stored: a write is refused with `CONFLICT` once
+   * someone else changed them.
+   */
+  basedOn: number | null;
 }
 
 export interface SetAccountOptionsRepositorySyncParams {

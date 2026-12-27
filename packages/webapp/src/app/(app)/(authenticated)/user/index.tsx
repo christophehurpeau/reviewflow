@@ -32,10 +32,11 @@ export default function UserConfigurationPage(): ReactNode {
         options: accountOptions,
         repositories,
         publicHolidaysCountries,
-        onSaveOptions: (options) =>
+        onSaveOptions: (options, basedOn) =>
           accountOptionsService.operations.setAccountOptions({
             accountId: user.id,
             options,
+            basedOn,
           }),
         onSetRepositorySync: (repositoryId) =>
           accountOptionsService.operations.setAccountOptionsRepositorySync({

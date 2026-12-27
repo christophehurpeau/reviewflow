@@ -30,6 +30,9 @@ import { readOrgMemberRole } from "./utils/github/readOrgMemberRole.ts";
  * octokit or the account contexts cached here goes through this router.
  */
 
+const isTimestamp = (value: unknown): value is number =>
+  Number.isSafeInteger(value);
+
 const readNumber = (value: unknown): number | undefined => {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
@@ -247,6 +250,11 @@ export default function internalApiRouter(
       res.status(400).json({ error: "Invalid accountId or changedBy" });
       return;
     }
+    const basedOn: unknown = req.body?.basedOn;
+    if (basedOn !== null && !isTimestamp(basedOn)) {
+      res.status(400).json({ error: "Invalid basedOn" });
+      return;
+    }
     const parsed = parseAccountOptionsInput(req.body?.options);
     if (!parsed.valid) {
       res.status(400).json({ error: `Invalid options: ${parsed.reason}` });
@@ -266,6 +274,7 @@ export default function internalApiRouter(
         accountId,
         accountType: account.type,
         options,
+        basedOn,
         changedBy,
       });
     });

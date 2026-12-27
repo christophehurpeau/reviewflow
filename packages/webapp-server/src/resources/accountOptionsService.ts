@@ -324,6 +324,13 @@ const validateOptionsInput = async (
   return input;
 };
 
+const requireBasedOn = (basedOn: unknown): number | null => {
+  if (basedOn === null || Number.isSafeInteger(basedOn)) {
+    return basedOn as number | null;
+  }
+  throw badRequest("Reload the page to change the options");
+};
+
 const requireRepositoryId = (repositoryId: unknown): number | null => {
   if (repositoryId === null) return null;
   if (
@@ -411,7 +418,10 @@ export const createAccountOptionsService = (
     },
 
     operations: {
-      setAccountOptions: async ({ accountId, options }, loggedInUser) => {
+      setAccountOptions: async (
+        { accountId, options, basedOn },
+        loggedInUser,
+      ) => {
         const { user, accountType } = await requireOptionsEditor(
           accountId,
           loggedInUser,
@@ -426,6 +436,7 @@ export const createAccountOptionsService = (
         await callBotApi("/account/options", {
           accountId,
           options: input,
+          basedOn: requireBasedOn(basedOn),
           changedBy: changedByOf(user),
         });
       },

@@ -1,5 +1,4 @@
 import type {
-  AccountOptionsInput,
   AccountOptionsSummary,
   OrgTeamOption,
   PublicHolidaysCountry,
@@ -15,6 +14,7 @@ import { ResourceView } from "#/components/resource-view.tsx";
 import { SkeletonSections } from "#/components/skeleton.tsx";
 import { AccountOptionsSection } from "./AccountOptionsSection.tsx";
 import { RepositorySyncSection } from "./RepositorySyncSection.tsx";
+import type { SaveAccountOptions } from "./accountOptionsForm.ts";
 import type { AccountRepository } from "./accountRepository.ts";
 import { toAccountRepositories } from "./accountRepository.ts";
 
@@ -55,7 +55,7 @@ export interface AccountOptionsSectionsProps {
     PublicHolidaysCountry[],
     Record<string, never>
   >;
-  onSaveOptions: (options: AccountOptionsInput) => Promise<void>;
+  onSaveOptions: SaveAccountOptions;
   onSetRepositorySync: (repositoryId: number | null) => Promise<void>;
   onOverwriteRepository: () => Promise<void>;
 }

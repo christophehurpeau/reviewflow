@@ -50,6 +50,8 @@ const refuseDivergence = (document: DocumentWithActiveSync): void => {
 export interface SaveAccountOptionsParams extends AccountOptionsWriteContext {
   accountType: AccountType;
   options: AccountOptions;
+  /** the `changedBy.at` the options were edited from, `null`: none were stored */
+  basedOn: number | null;
   changedBy: AccountOptionsChangedBy;
 }
 
@@ -59,6 +61,15 @@ export const saveAccountOptions = (
   withAccountOptionsLock(params.accountId, async () => {
     const { mongoStores, accountId, accountType, options, changedBy } = params;
     const document = await mongoStores.accountOptions.findByKey(accountId);
+
+    // every option is written: those someone else changed meanwhile would be
+    // restored without a word
+    if (params.basedOn !== (document?.changedBy.at.getTime() ?? null)) {
+      throw new AccountOptionsWriteRefusalError(
+        409,
+        "The options were changed since you opened them: close this form and open it again to start from the current ones",
+      );
+    }
 
     if (!document) {
       await mongoStores.accountOptions.insertOne({

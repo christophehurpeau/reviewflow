@@ -57,10 +57,11 @@ export default function OrgConfigurationPage(): ReactNode {
         repositories,
         teams,
         publicHolidaysCountries,
-        onSaveOptions: (options) =>
+        onSaveOptions: (options, basedOn) =>
           accountOptionsService.operations.setAccountOptions({
             accountId: org._id,
             options,
+            basedOn,
           }),
         onSetRepositorySync: (repositoryId) =>
           accountOptionsService.operations.setAccountOptionsRepositorySync({

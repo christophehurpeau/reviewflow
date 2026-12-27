@@ -339,7 +339,7 @@ describe("setAccountOptions", () => {
     input: unknown,
   ) =>
     createService(mongoStores).operations.setAccountOptions(
-      { accountId, options: input as AccountOptionsInput },
+      { accountId, options: input as AccountOptionsInput, basedOn: 1000 },
       loggedInUser,
     );
 
@@ -386,6 +386,7 @@ describe("setAccountOptions", () => {
             ],
             autoApproveLabel: { authors: [{ login: "renovate[bot]" }] },
           },
+          basedOn: 1000,
           changedBy: { id: loggedInUser.id, login: loggedInUser.login },
         },
       },
