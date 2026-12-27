@@ -43,7 +43,7 @@
   },
   "dependencies": {
     "@reviewflow/sdk": "workspace:*",
-    "liwi-mongo": "17.0.0",
+    "liwi-mongo": "17.0.1",
     "liwi-resources-client": "17.0.0"
   },
   "devDependencies": {
