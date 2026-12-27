@@ -321,6 +321,28 @@ describe("rate limits", () => {
     expect(findOne).toHaveBeenCalledTimes(1);
   });
 
+  it("serves a token valid lately to its reader while others fail", async () => {
+    const { app, findOne } = createApp(createToken("t-known"));
+    const request = (token: string) =>
+      callApp(app, {
+        method: "GET",
+        url: "/api/me/v1",
+        headers: { authorization: `Bearer ${token}` },
+      });
+    await request(plainToken);
+
+    findOne.mockResolvedValue(undefined);
+    for (let attempt = 0; attempt < 11; attempt++) {
+      await request(`rfp_wrong-${attempt}`);
+    }
+    findOne.mockResolvedValue(createToken("t-known"));
+
+    const unseen = await request("rfp_never-seen");
+    const known = await request(plainToken);
+    expect(unseen.status).toBe(429);
+    expect(known.status).toBe(200);
+  });
+
   it("counts a missing token as a failed attempt too", async () => {
     const { app } = createApp(undefined);
 

@@ -55,7 +55,7 @@ const createHarness = (overrides: Partial<ServeStreamOptions> = {}) => {
     personalTokens: {
       findOne: vi.fn(() => Promise.resolve({ _id: auth.token._id })),
     },
-    prs: { createQueryCollection, findByKey: () => Promise.resolve(undefined) },
+    prs: { createQueryCollection, findOne: () => Promise.resolve(undefined) },
   } as unknown as MongoStores;
   const slots = createSubscriptionSlots({ maxTotal: 10, maxPerUser: 10 });
   const openStreams = new Map<string, number>();
@@ -118,6 +118,39 @@ describe("serveStream", () => {
     expect(harness.createQueryCollection).not.toHaveBeenCalled();
   });
 
+  it("opens nothing for a reader gone while the options were read", async () => {
+    const harness = createHarness({
+      resolveAccounts: () => {
+        // resolved in the same turn, so the reader leaves during the next read
+        queueMicrotask(() => harness.res.destroy());
+        return Promise.resolve(accounts);
+      },
+    });
+    await harness.served;
+
+    expect(harness.slots.getCounts().total).toBe(0);
+    expect(harness.createQueryCollection).not.toHaveBeenCalled();
+  });
+
+  it("keeps the place of a reader until its connection closes", async () => {
+    const resolveAccounts = vi
+      .fn<() => Promise<PrBucketAccount[]>>()
+      .mockResolvedValueOnce(accounts)
+      .mockResolvedValue([]);
+    const harness = createHarness({ resolveAccounts, recheckIntervalMs: 5 });
+    await harness.served;
+
+    await vi.waitFor(() => {
+      expect(harness.res.writableEnded).toBe(true);
+    });
+    expect(harness.slots.getCounts().total).toBe(1);
+
+    harness.res.destroy();
+    await vi.waitFor(() => {
+      expect(harness.slots.getCounts().total).toBe(0);
+    });
+  });
+
   it("releases the slot and the token's count once the reader leaves", async () => {
     const harness = createHarness();
     await harness.served;
@@ -145,7 +178,10 @@ describe("serveStream", () => {
         'event: reset\ndata: {"reason":"error"}\n\n',
       );
     });
-    expect(harness.slots.getCounts().total).toBe(0);
+    expect(harness.res.destroyed).toBe(true);
+    await vi.waitFor(() => {
+      expect(harness.slots.getCounts().total).toBe(0);
+    });
   });
 
   it("keeps the stream open when the accounts cannot be read for a while", async () => {
@@ -176,7 +212,7 @@ describe("serveStream", () => {
     await vi.waitFor(() => {
       expect(harness.chunks.at(-1)).toBe("event: scopeChanged\ndata: {}\n\n");
     });
-    expect(harness.slots.getCounts().total).toBe(0);
+    harness.res.emit("close");
   });
 
   it("never runs two checks of the reader at once", async () => {

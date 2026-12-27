@@ -1,6 +1,6 @@
 import type { MongoStores, Repository } from "@reviewflow/core";
 
-const escapeRegExp = (value: string): string =>
+export const escapeRegExp = (value: string): string =>
   value.replaceAll(/[$()*+.?[\\\]^{|}]/g, String.raw`\$&`);
 
 /**

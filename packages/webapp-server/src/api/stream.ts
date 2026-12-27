@@ -230,6 +230,9 @@ export const maxStreamsPerToken = 2;
 /** a reader this far behind gets the scope again by reconnecting */
 export const streamMaxBufferedBytes = 1024 * 1024;
 
+/** for a reader to read the end of its stream */
+const closeGraceMs = 5000;
+
 export interface ServeStreamOptions {
   mongoStores: MongoStores;
   auth: ApiAuth;
@@ -286,7 +289,9 @@ export const serveStream = async (
 ): Promise<void> => {
   const tokenId = auth.token._id;
   const accounts = await resolveAccounts();
-  // gone during the await: its `close` was emitted before anything listened
+  const context: PrBucketContext = { userId: auth.user.id, accounts };
+  const toPrDetail = await createReaderToPrDetail(mongoStores, context);
+  // gone during the awaits: its `close` was emitted before anything listened
   if (res.destroyed) return;
 
   const tokenStreams = openStreams.get(tokenId) ?? 0;
@@ -323,8 +328,6 @@ export const serveStream = async (
     serverTime: new Date().toISOString(),
   });
 
-  const context: PrBucketContext = { userId: auth.user.id, accounts };
-  const toPrDetail = await createReaderToPrDetail(mongoStores, context);
   const closedSince =
     closedWithinDays > 0
       ? new Date(Date.now() - closedWithinDays * dayMs)
@@ -337,19 +340,36 @@ export const serveStream = async (
   let recheck: ReturnType<typeof setInterval> | undefined;
   let stream: QuerySubscription | undefined;
 
-  const close = (): void => {
-    if (isClosed) return;
+  const stop = (): void => {
     isClosed = true;
     clearInterval(heartbeat);
     clearInterval(recheck);
     stream?.stop();
+  };
+
+  // what the reader has not read yet stays in memory until the connection
+  // closes: its place is given back only then
+  const release = (): void => {
+    stop();
     slot.release();
     const remaining = (openStreams.get(tokenId) ?? 1) - 1;
     if (remaining === 0) openStreams.delete(tokenId);
     else openStreams.set(tokenId, remaining);
-    if (!res.writableEnded) res.end();
   };
-  res.on("close", close);
+  res.once("close", release);
+
+  const close = (): void => {
+    if (isClosed) return;
+    stop();
+    res.end();
+    const destroyTimeout = setTimeout(() => {
+      res.destroy();
+    }, closeGraceMs);
+    destroyTimeout.unref();
+    res.once("close", () => {
+      clearTimeout(destroyTimeout);
+    });
+  };
 
   const send = (event: StreamEvent): void => {
     if (res.writableEnded) return;
@@ -361,7 +381,8 @@ export const serveStream = async (
       res.write(
         formatStreamEvent({ event: "reset", data: { reason: "error" } }),
       );
-      close();
+      stop();
+      res.destroy();
     }
   };
 
@@ -371,7 +392,12 @@ export const serveStream = async (
       sort: { created: -1 },
       transformer: toPrDetail,
     }) as Query<PrDetail[], any>,
-    readPr: (id) => mongoStores.prs.findByKey(id),
+    // moved to an account the token does not read, it is removed as any other
+    readPr: (id) =>
+      mongoStores.prs.findOne({
+        _id: id,
+        "account.id": { $in: accounts.map(({ accountId }) => accountId) },
+      }),
     toPrDetail,
     send,
     end: close,

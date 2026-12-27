@@ -184,8 +184,9 @@ server and everything else to the webapp server. Both servers answer
 when mongo does not answer, for load balancer and container probes (through the
 proxy it reaches the webapp server). Set `TRUST_PROXY` on the webapp
 server to that proxy (`loopback` when it runs on the same host), so the read api
-records callers' ips rather than the proxy's, and signed-out websockets are
-limited per ip. The read api, for tools outside the
+records callers' ips rather than the proxy's, and failed api authentications and
+signed-out websockets are limited per caller: without it they all share the
+proxy's ip, and the server logs a warning. The read api, for tools outside the
 webapp, is authenticated by personal tokens: see [docs/api.md](docs/api.md). See
 [docs/deployment.md](docs/deployment.md).
 

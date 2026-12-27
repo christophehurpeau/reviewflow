@@ -31,6 +31,7 @@ import {
 } from "./resources/subscriptionLimits.ts";
 import { webappSecurityHeaders } from "./securityHeaders.ts";
 import { connectBotStoreRelay } from "./storeRelay.ts";
+import { warnOfUntrustedProxy } from "./warnOfUntrustedProxy.ts";
 
 initErrorReporting({ service: "webapp-server" });
 
@@ -73,6 +74,8 @@ const expressApp = Express();
 // own ip on its tokens
 if (process.env.TRUST_PROXY) {
   expressApp.set("trust proxy", process.env.TRUST_PROXY);
+} else {
+  expressApp.use(warnOfUntrustedProxy(logger));
 }
 
 expressApp.use(cookieParser());

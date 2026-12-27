@@ -63,7 +63,7 @@ const createApp = (
       findByKey: () =>
         Promise.resolve({ _id: 42, paidFeatures: { enabled: true } }),
     },
-    prs: { createQueryCollection, findByKey: () => Promise.resolve(undefined) },
+    prs: { createQueryCollection, findOne: () => Promise.resolve(undefined) },
   } as unknown as MongoStores;
 
   const app = express();

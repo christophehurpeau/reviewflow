@@ -1,7 +1,8 @@
-import type { MongoStores, ReviewflowPr } from "@reviewflow/core";
+import type { MongoStores, Repository, ReviewflowPr } from "@reviewflow/core";
 import { shouldIgnoreRepo } from "@reviewflow/core";
 import type { PrDetail } from "@reviewflow/modules";
 import { defaultAccountOptions } from "@reviewflow/modules";
+import { escapeRegExp } from "../findAccountRepository.ts";
 import { ApiError } from "./apiErrors.ts";
 import type { ApiAuth } from "./authenticatePersonalToken.ts";
 import { createReaderToPrDetail } from "./readerToPrDetail.ts";
@@ -67,8 +68,33 @@ const notFound = (
  * Newest = highest pull request number: numbers only grow in a repository,
  * whereas dates can be missing on old documents.
  */
-const newestFirst = (prs: ReviewflowPr[]): ReviewflowPr[] =>
-  prs.toSorted((a, b) => b.pr.number - a.pr.number).slice(0, maxPrsPerTarget);
+interface HeadBranch {
+  accountId: number;
+  repository: Pick<Repository, "_id" | "fullName">;
+  headRef: string;
+}
+
+const findNewestPrs = async (
+  mongoStores: MongoStores,
+  { accountId, repository, headRef }: HeadBranch,
+): Promise<ReviewflowPr[]> => {
+  const cursor = await mongoStores.prs.cursor(
+    {
+      "account.id": accountId,
+      "repo.id": repository._id,
+      headRef,
+      // a fork can push a branch with the same name: only the repository's own
+      // head branch counts, `null` (head repository deleted) never matches
+      headRepoFullName: {
+        $regex: `^${escapeRegExp(repository.fullName)}$`,
+        $options: "i",
+      },
+    },
+    { "pr.number": -1 },
+  );
+  await cursor.limit(maxPrsPerTarget);
+  return cursor.toArray();
+};
 
 /**
  * Pull requests of `ownerRepo` whose head branch is `headRef`, in the same
@@ -171,19 +197,11 @@ export const lookupPrs = async (
     if (lookup.kind === "result") return lookup.result;
 
     const { account, repository } = lookup.resolved;
-    const prs = await mongoStores.prs.findAll({
-      "account.id": account.id,
-      "repo.id": repository._id,
+    const [newest, ...older] = await findNewestPrs(mongoStores, {
+      accountId: account.id,
+      repository,
       headRef,
     });
-    // a fork can push a branch with the same name: only the repository's own
-    // head branch counts, `null` (head repository deleted) never matches
-    const ownBranch = prs.filter(
-      (pr) =>
-        pr.headRepoFullName?.toLowerCase() ===
-        repository.fullName.toLowerCase(),
-    );
-    const [newest, ...older] = newestFirst(ownBranch);
 
     if (!newest) {
       return notFound((await lookup.incomplete()) ? "notTracked" : "noPr");

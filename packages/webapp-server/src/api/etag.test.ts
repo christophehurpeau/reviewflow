@@ -97,7 +97,11 @@ const createApp = (
     prs: {
       findOne: (criteria: Record<string, unknown>) =>
         Promise.resolve(criteria["pr.number"] === 412 ? state.pr : null),
-      findAll: () => Promise.resolve([state.pr]),
+      cursor: () =>
+        Promise.resolve({
+          limit: () => Promise.resolve(),
+          toArray: () => Promise.resolve([state.pr]),
+        }),
       count: (criteria: Record<string, unknown>) =>
         Promise.resolve(isRequestedBy(criteria) ? 1 : 0),
       createQueryCollection: ({

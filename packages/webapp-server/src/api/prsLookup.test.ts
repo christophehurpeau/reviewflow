@@ -91,9 +91,28 @@ const createApp = (tokenId: string, prs: ReviewflowPr[]) => {
     (typeof criteria.headRef === "object"
       ? pr.headRef == null
       : pr.headRef === criteria.headRef);
-  const prsFindAll = vi.fn((criteria: Record<string, unknown>) =>
-    Promise.resolve(prs.filter((pr) => matches(pr, criteria))),
-  );
+  const prsCursor = vi.fn((criteria: Record<string, unknown>) => {
+    const { $regex, $options } = criteria.headRepoFullName as {
+      $regex: string;
+      $options: string;
+    };
+    const headRepository = new RegExp($regex, $options);
+    let found = prs
+      .filter(
+        (pr) =>
+          matches(pr, criteria) &&
+          pr.headRepoFullName != null &&
+          headRepository.test(pr.headRepoFullName),
+      )
+      .toSorted((a, b) => b.pr.number - a.pr.number);
+    return Promise.resolve({
+      limit: (count: number) => {
+        found = found.slice(0, count);
+        return Promise.resolve();
+      },
+      toArray: () => Promise.resolve(found),
+    });
+  });
   const prsFindOne = vi.fn((criteria: Record<string, unknown>) =>
     Promise.resolve(prs.find((pr) => matches(pr, criteria)) ?? null),
   );
@@ -133,7 +152,7 @@ const createApp = (tokenId: string, prs: ReviewflowPr[]) => {
         Promise.resolve({ _id: 42, paidFeatures: { enabled: true } }),
     },
     repositories: { findOne: repositoriesFindOne },
-    prs: { findAll: prsFindAll, findOne: prsFindOne },
+    prs: { cursor: prsCursor, findOne: prsFindOne },
   } as unknown as MongoStores;
 
   const app = express();
@@ -142,7 +161,7 @@ const createApp = (tokenId: string, prs: ReviewflowPr[]) => {
     apiRouter({ mongoStores }, { getRelayState: liveRelayState }),
   );
 
-  return { app, repositoriesFindOne, prsFindAll, prsFindOne };
+  return { app, repositoriesFindOne, prsCursor, prsFindOne };
 };
 
 const post = (app: express.Express, body: string, withToken = true) =>
@@ -276,12 +295,12 @@ describe("POST /api/prs-lookup/v1", () => {
   });
 
   it("looks nothing up for an owner the token cannot read", async () => {
-    const { app, repositoriesFindOne, prsFindAll } = createApp("t-lk-403", []);
+    const { app, repositoriesFindOne, prsCursor } = createApp("t-lk-403", []);
 
     await lookup(app, [{ ownerRepo: "reviewflow/api", headRef: "a" }]);
 
     expect(repositoriesFindOne).not.toHaveBeenCalled();
-    expect(prsFindAll).not.toHaveBeenCalled();
+    expect(prsCursor).not.toHaveBeenCalled();
   });
 
   it("accepts an empty list and exactly 200 targets", async () => {

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createHealthChecker, healthHttpStatus } from "@reviewflow/core";
 import type { Request, RequestHandler, Response } from "express";
 import express, { Router } from "express";
@@ -24,6 +25,7 @@ import {
   readClosedPrs,
   resolveBoardAccounts,
 } from "./board.ts";
+import { createExpiringKeys } from "./expiringKeys.ts";
 import type { GetRelayState } from "./health.ts";
 import { toHealthV1 } from "./health.ts";
 import { lookupPrs, parseLookupTargets } from "./prsLookup.ts";
@@ -43,6 +45,12 @@ const tokenLimits = { capacity: 60, refillPerSecond: 1 };
  */
 const failedAuthLimits = { capacity: 10, refillPerSecond: 10 / 60 };
 
+/**
+ * A token valid lately is looked up without an attempt: the failures of others
+ * behind the same ip, a proxy's for instance, do not refuse its reader.
+ */
+const knownTokenTtlMs = 60 * 60 * 1000;
+
 /** 200 targets of a repository and a branch name stay far below it */
 const lookupBodyLimit = "100kb";
 
@@ -60,6 +68,11 @@ const queryParam = (req: express.Request, name: string): string | undefined => {
   }
   return value;
 };
+
+const hashHeader = (header: string | undefined): string =>
+  createHash("sha256")
+    .update(header ?? "")
+    .digest("base64url");
 
 const isUnauthenticated = (error: unknown): boolean =>
   error instanceof ApiError && error.code === "unauthenticated";
@@ -90,6 +103,7 @@ export default function apiRouter(
   const openStreams = new Map<string, number>();
 
   const pendingAuths = new Map<string, Promise<ApiAuth>>();
+  const knownTokens = createExpiringKeys(knownTokenTtlMs);
 
   /**
    * Requests sent in parallel with the same token from the same ip, such as a
@@ -102,7 +116,9 @@ export default function apiRouter(
     const pending = pendingAuths.get(key);
     if (pending) return pending;
 
-    const blockedFor = failedAuthLimiter.consume(ip);
+    const tokenKey = hashHeader(req.headers.authorization);
+    const isKnown = knownTokens.has(tokenKey);
+    const blockedFor = isKnown ? undefined : failedAuthLimiter.consume(ip);
     if (blockedFor !== undefined) {
       return Promise.reject(rateLimitedError(blockedFor));
     }
@@ -110,11 +126,13 @@ export default function apiRouter(
     const lookup = authenticatePersonalToken(mongoStores, req)
       .then(
         (auth) => {
-          failedAuthLimiter.refund(ip);
+          if (!isKnown) failedAuthLimiter.refund(ip);
+          knownTokens.add(tokenKey);
           return auth;
         },
         (error: unknown) => {
-          if (!isUnauthenticated(error)) failedAuthLimiter.refund(ip);
+          if (isUnauthenticated(error)) knownTokens.delete(tokenKey);
+          else if (!isKnown) failedAuthLimiter.refund(ip);
           throw error;
         },
       )
