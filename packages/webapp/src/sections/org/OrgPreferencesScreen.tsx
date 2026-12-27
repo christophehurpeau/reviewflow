@@ -24,19 +24,16 @@ import { dmMessageLabels, feedMessageLabels } from "#/dm/dmMessageLabels.ts";
 import { MyOrgMergeBySection } from "./MyOrgMergeBySection.tsx";
 
 type DmSettingsResource = ResourceResult<
-  UserDmSettingsSummary | undefined,
+  UserDmSettingsSummary | null,
   QueryMyDmSettingsParams
 >;
 
 type MergeByPolicyResource = ResourceResult<
-  OrgMergeByPolicy | undefined,
+  OrgMergeByPolicy | null,
   QueryOrgMergeByPolicyParams
 >;
 
-type MeResource = ResourceResult<
-  UserSummary | undefined,
-  Record<string, never>
->;
+type MeResource = ResourceResult<UserSummary | null, Record<string, never>>;
 
 /** a revoked sign-in only needs renewing: the messages still reach the member */
 const canReceiveDirectMessages = (state: OrgSlackState): boolean =>
@@ -167,7 +164,7 @@ function MyMerges({
 
 interface OrgPreferencesScreenProps {
   orgLogin: string;
-  settings: ResourceResult<OrgSettings | undefined, QueryOrgSettingsParams>;
+  settings: ResourceResult<OrgSettings | null, QueryOrgSettingsParams>;
   dmSettings: DmSettingsResource;
   mergeByPolicy: MergeByPolicyResource;
   me: MeResource;

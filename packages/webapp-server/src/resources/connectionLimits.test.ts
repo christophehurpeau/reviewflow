@@ -4,15 +4,17 @@ import type { IncomingMessage, Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import Express from "express";
+import type { ServiceResource } from "liwi-resources-server";
 import { ResourcesServerService } from "liwi-resources-server";
 import type { ResourcesWebsocketServer } from "liwi-resources-websocket-server";
 import { createWsServer } from "liwi-resources-websocket-server";
+import { createComputedQuery } from "./computedQuery.ts";
 import type { ConnectionLimits } from "./connectionLimits.ts";
 import {
-  MAX_MESSAGE_BYTES,
   getConnectionLimits,
   getUpgradeIp,
   limitConnections,
+  messageLimits,
 } from "./connectionLimits.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 
@@ -35,6 +37,62 @@ const authenticateFromProtocol = (
   );
 };
 
+/** as many as the pull requests board opens */
+const boardSubscriptions = 9;
+
+const things: ServiceResource<any> = {
+  queries: {
+    queryThings: () =>
+      createComputedQuery<{ _id: string }>({
+        keyPath: "_id",
+        read: () => Promise.resolve([]),
+      }),
+  },
+  operations: { doThing: () => Promise.resolve("done") },
+};
+
+type Ack = [type: string, id: number, error: { code: string } | null];
+
+/** the error code of each answer, by message id; `null` is an accepted one */
+const sendAll = async (
+  socket: WebSocket,
+  messages: [type: string, id: number, payload: unknown][],
+): Promise<Map<number, string | null>> => {
+  const codes = new Map<number, string | null>();
+  const answered = new Promise<void>((resolve) => {
+    socket.addEventListener("message", (event) => {
+      const data = event.data as string;
+      if (!data.startsWith("[")) return;
+      const [type, id, error] = JSON.parse(data) as Ack;
+      if (type !== "ack") return;
+      codes.set(id, error?.code ?? null);
+      if (codes.size === messages.length) resolve();
+    });
+  });
+  messages.forEach((message) => {
+    socket.send(JSON.stringify(message));
+  });
+  await answered;
+  return codes;
+};
+
+const subscribeMessages = (
+  count: number,
+): [type: string, id: number, payload: unknown][] =>
+  Array.from({ length: count }, (_, index) => [
+    "fetchAndSubscribe",
+    index + 1,
+    {
+      resourceName: "things",
+      key: "queryThings",
+      params: {},
+      subscriptionId: index + 1,
+    },
+  ]);
+
+const countRefused = (codes: Map<number, string | null>): number =>
+  [...codes.values()].filter((code) => code !== null).length;
+
 describe("limitConnections", () => {
   let server: Server;
   let wsServer: ResourcesWebsocketServer;
@@ -45,13 +103,15 @@ describe("limitConnections", () => {
     wsServer = createWsServer(
       server,
       "/ws",
-      new ResourcesServerService({ serviceResources: new Map() }),
+      new ResourcesServerService({
+        serviceResources: new Map([["things", things]]),
+      }),
       limitConnections({
         authenticate: authenticateFromProtocol,
         getIp: () => "192.0.2.1",
         limits,
       }),
-      { maxPayload: MAX_MESSAGE_BYTES },
+      messageLimits,
     );
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
@@ -129,9 +189,56 @@ describe("limitConnections", () => {
       });
     });
 
-    socket.send("x".repeat(MAX_MESSAGE_BYTES + 1));
+    socket.send("x".repeat(messageLimits.maxPayload + 1));
 
     await expect(closed).resolves.toBe(1009);
+  });
+
+  const connectUser = async (): Promise<WebSocket> => {
+    await start({ maxPerUser: 1, maxAnonymous: 1, maxAnonymousPerIp: 1 });
+    const socket = await connect("user-1");
+    if (socket === "refused") throw new Error("Unexpected refusal");
+    return socket;
+  };
+
+  it("lets a client open the subscriptions of several boards at once", async () => {
+    const socket = await connectUser();
+
+    const codes = await sendAll(
+      socket,
+      subscribeMessages(5 * boardSubscriptions),
+    );
+
+    expect(countRefused(codes)).toBe(0);
+  });
+
+  it("refuses the subscriptions over the limit, and keeps the others", async () => {
+    const socket = await connectUser();
+
+    const codes = await sendAll(
+      socket,
+      subscribeMessages(messageLimits.maxSubscriptions + 1),
+    );
+
+    expect(countRefused(codes)).toBe(1);
+    expect([...codes.values()]).toContain("TOO_MANY_SUBSCRIPTIONS");
+  });
+
+  it("refuses the requests of a client asking in a loop", async () => {
+    const socket = await connectUser();
+    const { maxMessages } = messageLimits.rateLimit;
+
+    const codes = await sendAll(
+      socket,
+      Array.from({ length: maxMessages * 2 }, (_, index) => [
+        "do",
+        index + 1,
+        { resourceName: "things", operationKey: "doThing", params: {} },
+      ]),
+    );
+
+    expect(codes.get(maxMessages)).toBeNull();
+    expect(codes.get(maxMessages * 2)).toBe("TOO_MANY_REQUESTS");
   });
 });
 

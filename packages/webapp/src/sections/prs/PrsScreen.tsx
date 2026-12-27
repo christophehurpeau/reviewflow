@@ -45,7 +45,7 @@ import {
 const installUrl = `https://github.com/apps/${reviewflowName}/installations/new`;
 
 interface PrsScreenProps {
-  me: ResourceResult<UserSummary | undefined, Record<string, never>>;
+  me: ResourceResult<UserSummary | null, Record<string, never>>;
   orgs: ResourceResult<OrgSummary[], Record<string, never>>;
   selectedAccountLogin: string | undefined;
   prsByBucket: Record<PrBucket, PrBucketResource>;

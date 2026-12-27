@@ -6,9 +6,11 @@ import type {
 } from "@reviewflow/modules";
 import { ResourcesServerError } from "liwi-resources-server";
 import type { ServiceResource } from "liwi-resources-server";
+import { z } from "zod";
 import type { ResourcesContext } from "../ResourcesContext.ts";
 import { readAdminUserIds, requireAdmin } from "./adminAuth.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
+import { githubIdSchema } from "./paramsSchemas.ts";
 
 const installedCriteria = { installationId: { $gt: 0 } };
 
@@ -67,6 +69,15 @@ export const createAdminService = (
   { mongoStores }: ResourcesContext,
   adminUserIds: ReadonlySet<number> = readAdminUserIds(),
 ): ServiceResource<AdminService, AuthenticatedWsUser> => ({
+  paramsSchemas: {
+    operations: {
+      setAccountPaidEnabled: z.object({
+        accountId: githubIdSchema,
+        accountType: z.enum(["Organization", "User"]),
+        enabled: z.boolean(),
+      }),
+    },
+  },
   queries: {
     queryAdminOrgs: (params, loggedInUser) => {
       requireAdmin(adminUserIds, loggedInUser);

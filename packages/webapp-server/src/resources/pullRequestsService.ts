@@ -1,6 +1,10 @@
 import type { MongoStores, Repository } from "@reviewflow/core";
 import type { PullRequestsService } from "@reviewflow/modules";
-import type { GitHubTransport, PullRequestRef } from "@reviewflow/sdk";
+import type {
+  GitHubTransport,
+  PullRequestEdit,
+  PullRequestRef,
+} from "@reviewflow/sdk";
 import {
   editPullRequest,
   fetchPullRequestCandidates,
@@ -9,11 +13,13 @@ import {
   isPullRequestPart,
   isSha,
   parsePullRequestEdit,
+  pullRequestParts,
   readGitHubDiff,
   readPrDetail,
 } from "@reviewflow/sdk";
 import { ResourcesServerError } from "liwi-resources-server";
 import type { ServiceResource } from "liwi-resources-server";
+import { z } from "zod";
 import type { ResourcesContext } from "../ResourcesContext.ts";
 import { createRateLimiter } from "../api/rateLimiter.ts";
 import { findAccountRepository } from "../findAccountRepository.ts";
@@ -21,6 +27,7 @@ import { createUserTransport } from "../github/userTransport.ts";
 import type { ReadStoredPullRequestParams } from "../readStoredPullRequest.ts";
 import { readStoredPullRequest } from "../readStoredPullRequest.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
+import { parsedByHandler } from "./paramsSchemas.ts";
 import { requireAccounts, requireAuthenticatedUser } from "./requireAuth.ts";
 
 /**
@@ -28,6 +35,8 @@ import { requireAccounts, requireAuthenticatedUser } from "./requireAuth.ts";
  * user 5,000 an hour, so a client asking in a loop cannot spend them all.
  */
 const requestLimits = { capacity: 60, refillPerSecond: 1 };
+
+const refSchema = z.object({ ownerRepo: z.string(), number: z.int() });
 
 const badRequest = (message: string): ResourcesServerError =>
   new ResourcesServerError("BAD_REQUEST", message);
@@ -144,6 +153,16 @@ export const createPullRequestsService = ({
   };
 
   return {
+    paramsSchemas: {
+      operations: {
+        getReviewflowPr: refSchema,
+        getPart: refSchema.extend({ part: z.enum(pullRequestParts) }),
+        getCandidates: refSchema,
+        getRevisions: refSchema.extend({ subjectId: z.string() }),
+        getDiff: refSchema.extend({ head: z.string(), base: z.string() }),
+        edit: refSchema.extend({ edit: parsedByHandler<PullRequestEdit>() }),
+      },
+    },
     queries: {},
     operations: {
       getReviewflowPr: async (params, loggedInUser) => {

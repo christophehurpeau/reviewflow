@@ -42,7 +42,7 @@ function WithTeams({ teams, children }: WithTeamsProps): ReactNode {
 export interface AccountOptionsSectionsProps {
   accountLogin: string;
   options: ResourceResult<
-    AccountOptionsSummary | undefined,
+    AccountOptionsSummary | null,
     QueryAccountOptionsParams
   >;
   repositories: ResourceResult<

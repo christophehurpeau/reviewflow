@@ -10,7 +10,7 @@ export interface PrAccount {
  * account is one of them, and it has no org membership to be listed from.
  */
 export const buildPrAccounts = (
-  me: UserSummary | undefined,
+  me: UserSummary | null,
   orgs: OrgSummary[],
 ): PrAccount[] => [
   ...(me?.installed ? [{ id: me._id, login: me.login }] : []),

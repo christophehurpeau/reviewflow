@@ -37,6 +37,7 @@ import type {
 import { ResourcesServerError } from "liwi-resources-server";
 import type { ServiceResource } from "liwi-resources-server";
 import type { Query } from "liwi-store";
+import { z } from "zod";
 import type { ResourcesContext } from "../ResourcesContext.ts";
 import type { ReadReadableRepositoryIds } from "../github/readableRepositories.ts";
 import { createReadableRepositories } from "../github/readableRepositories.ts";
@@ -45,6 +46,7 @@ import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import { createKeyedQueue } from "./keyedQueue.ts";
 import type { MembershipScopes } from "./membershipScopes.ts";
 import type { PaidAccounts } from "./paidAccounts.ts";
+import { githubIdSchema } from "./paramsSchemas.ts";
 import {
   requireAccount,
   requireAccounts,
@@ -65,6 +67,19 @@ type PrStatsCreators =
   | { of: "everyone"; accountId: number }
   | { of: "me"; accountId: number | null }
   | { of: "team"; accountId: number; teamId: number };
+
+const scopeParamsSchema = z.object({
+  accountId: githubIdSchema.nullable(),
+  scope: z.enum(["account", "me", "team"]),
+  teamId: githubIdSchema.optional(),
+  repoIds: z.array(githubIdSchema).max(maxRepoIds).optional(),
+  includeBots: z.boolean(),
+});
+const statsParamsSchema = scopeParamsSchema.extend({
+  granularity: z.enum(granularities),
+  from: z.string(),
+});
+const workingDaysShape = { workingDaysOnly: z.boolean() };
 
 /* the params once checked: they come from the client, whatever their types say */
 
@@ -460,6 +475,16 @@ export const createStatsService = (
     });
 
   return {
+    paramsSchemas: {
+      queries: {
+        queryPrStats: statsParamsSchema,
+        queryPrCycleTimes: statsParamsSchema.extend(workingDaysShape),
+        queryPrReviewResults: statsParamsSchema,
+        queryReviewLoad: statsParamsSchema,
+        queryWaitingPrs: scopeParamsSchema.extend(workingDaysShape),
+        queryStatsCalendars: z.object({ accountId: githubIdSchema.nullable() }),
+      },
+    },
     queries: {
       queryPrStats: (params, loggedInUser) =>
         createStatsQuery({

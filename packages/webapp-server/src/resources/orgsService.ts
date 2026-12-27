@@ -4,6 +4,7 @@ import {
   defaultDmSettings,
   isMessageCategory,
   isNotificationTarget,
+  messageCategories,
   paidFeaturesContactEmail,
 } from "@reviewflow/modules";
 import type {
@@ -18,6 +19,7 @@ import type {
 } from "@reviewflow/modules";
 import type { ServiceResource } from "liwi-resources-server";
 import { ResourcesServerError } from "liwi-resources-server";
+import { z } from "zod";
 import type { ResourcesContext } from "../ResourcesContext.ts";
 import { callBotApi } from "../botApi.ts";
 import { setDmSetting, setTeamSilenced } from "../dm/updateUserDmSettings.ts";
@@ -25,6 +27,7 @@ import { orgAllowsPersonalTokens } from "../orgAllowsPersonalTokens.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import type { MembershipScopes } from "./membershipScopes.ts";
 import { requireMergeByOrNull } from "./mergeBy.ts";
+import { githubIdSchema, mergeBySchema } from "./paramsSchemas.ts";
 import {
   createNotOrgMemberError,
   isOrgOwner,
@@ -39,6 +42,10 @@ import {
 } from "./scopedQuery.ts";
 import { createSyncGate } from "./syncGate.ts";
 import { readVisibleTeamsCriteria } from "./visibleTeams.ts";
+
+const orgParamsSchema = z.object({ orgId: githubIdSchema });
+
+const targetSchema = z.enum(["feed", "slack"]);
 
 const buildSlackStatus = (
   org: Org,
@@ -85,6 +92,31 @@ export const createOrgsService = (
   scopes: MembershipScopes,
   syncGate = createSyncGate(),
 ): ServiceResource<OrgsService, AuthenticatedWsUser> => ({
+  paramsSchemas: {
+    queries: {
+      queryOrgSettings: z.object({ orgLogin: z.string() }),
+      queryMyDmSettings: orgParamsSchema,
+      queryOrgPersonalTokensPolicy: orgParamsSchema,
+      queryOrgMergeByPolicy: orgParamsSchema,
+      queryOrgTeams: orgParamsSchema,
+    },
+    operations: {
+      setDmSetting: orgParamsSchema.extend({
+        target: targetSchema,
+        key: z.enum(messageCategories),
+        value: z.boolean(),
+      }),
+      setTeamSilenced: orgParamsSchema.extend({
+        target: targetSchema,
+        teamId: githubIdSchema,
+        silenced: z.boolean(),
+      }),
+      forceSync: orgParamsSchema,
+      setAllowPersonalTokens: orgParamsSchema.extend({ allow: z.boolean() }),
+      setMyOrgMergeBy: orgParamsSchema.extend({ mergeBy: mergeBySchema }),
+      setOrgMergeBy: orgParamsSchema.extend({ mergeBy: mergeBySchema }),
+    },
+  },
   queries: {
     queryMyOrgs: (params, loggedInUser) => {
       const user = requireAuthenticatedUser(loggedInUser);

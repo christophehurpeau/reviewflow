@@ -1,16 +1,32 @@
 import type http from "node:http";
 import type { Express, Request } from "express";
+import type { CreateWsServerOptions } from "liwi-resources-websocket-server";
 import { Logger } from "nightingale-logger";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import { createSubscriptionSlots } from "./subscriptionLimits.ts";
 
 const logger = new Logger("reviewflow:webapp-server:connectionLimits");
 
-/**
- * The largest messages are pull request edits: GitHub refuses a body over
- * 65 536 characters, which leaves room for a review with many comments.
- */
-export const MAX_MESSAGE_BYTES = 1024 * 1024;
+/** of each connection, past which a request is refused or the socket closed */
+export const messageLimits = {
+  /**
+   * The largest messages are pull request edits: GitHub refuses a body over
+   * 65 536 characters, which leaves room for a review with many comments.
+   */
+  maxPayload: 1024 * 1024,
+  /**
+   * The largest page, the pull requests board, holds 9. Those `subscriptionLimits`
+   * turned into a single fetch count here too.
+   */
+  maxSubscriptions: 50,
+  /**
+   * A reconnection sends every subscription again, and opening a pull request
+   * takes under 10 operations: only a client asking in a loop goes past it.
+   */
+  rateLimit: { maxMessages: 200, intervalMs: 10_000 },
+  /** the largest answers are diffs, which GitHub refuses past 20,000 lines */
+  maxBufferedAmount: 16 * 1024 * 1024,
+} satisfies CreateWsServerOptions;
 
 /** each tab, and each editor window, holds one connection */
 const MAX_CONNECTIONS_PER_USER = 30;

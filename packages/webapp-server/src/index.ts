@@ -2,6 +2,7 @@ import "varlock/auto-load";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  exitWithoutMongo,
   getRelayedStores,
   initErrorReporting,
   isStoreRelayDisabled,
@@ -16,10 +17,10 @@ import apiRouter from "./api/apiRouter.ts";
 import appRouter from "./appRouter.ts";
 import { getBotInternalUrl } from "./botApi.ts";
 import {
-  MAX_MESSAGE_BYTES,
   getConnectionLimits,
   getUpgradeIp,
   limitConnections,
+  messageLimits,
 } from "./resources/connectionLimits.ts";
 import { closeEndedSessionSockets } from "./resources/endedSessionSockets.ts";
 import { getAuthenticatedUser } from "./resources/getAuthenticatedUser.ts";
@@ -55,6 +56,7 @@ if (!internalApiSecret) {
 }
 
 const mongoStores = mongoInit();
+await exitWithoutMongo(mongoStores);
 const resourcesContext: ResourcesContext = { mongoStores };
 // one budget for the webapp's subscriptions and the api's streams
 const subscriptionSlots = createSubscriptionSlots(readSubscriptionLimits());
@@ -123,7 +125,7 @@ const wsServer = createWsServer(
     limits: getConnectionLimits(),
   }),
   // the landing page asks who is signed in: anonymous connections are accepted
-  { maxPayload: MAX_MESSAGE_BYTES },
+  messageLimits,
 );
 
 const endedSessionSockets = closeEndedSessionSockets(wsServer.wss, mongoStores);

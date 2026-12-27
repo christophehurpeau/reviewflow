@@ -48,7 +48,7 @@
     "@slack/web-api": "8.10.0",
     "conventional-changelog-conventionalcommits": "10.4.3",
     "express": "5.3.0",
-    "liwi-mongo": "17.0.0",
+    "liwi-mongo": "17.0.1",
     "liwi-resources-server": "17.0.0",
     "liwi-resources-websocket-server": "17.0.0",
     "liwi-store": "17.0.0",

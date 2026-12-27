@@ -14,7 +14,7 @@ import { SkeletonBlock } from "#/components/skeleton.tsx";
 import { reviewflowName } from "#/reviewflowName.ts";
 
 interface PreferencesScreenProps {
-  me: ResourceResult<UserSummary | undefined, Record<string, never>>;
+  me: ResourceResult<UserSummary | null, Record<string, never>>;
   onBack: () => void;
   onSetMergeBy: (mergeBy: MergeBy | null) => Promise<void>;
   onSetOpenPullRequestsIn: (

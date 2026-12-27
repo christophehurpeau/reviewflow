@@ -1,14 +1,19 @@
 import { isPaidEnabled } from "@reviewflow/core";
 import type { MongoStores } from "@reviewflow/core";
-import { isOpenPullRequestsIn } from "@reviewflow/modules";
+import {
+  isOpenPullRequestsIn,
+  openPullRequestsInValues,
+} from "@reviewflow/modules";
 import type { UserSummary, UsersService } from "@reviewflow/modules";
 import { ResourcesServerError } from "liwi-resources-server";
 import type { ServiceResource } from "liwi-resources-server";
+import { z } from "zod";
 import type { ResourcesContext } from "../ResourcesContext.ts";
 import { callBotApi } from "../botApi.ts";
 import { isAdminUser, readAdminUserIds } from "./adminAuth.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import { requireMergeByOrNull } from "./mergeBy.ts";
+import { mergeBySchema } from "./paramsSchemas.ts";
 import { requireAuthenticatedUser } from "./requireAuth.ts";
 import { createSyncGate } from "./syncGate.ts";
 
@@ -38,6 +43,14 @@ export const createUsersService = (
   adminUserIds: ReadonlySet<number> = readAdminUserIds(),
   syncGate = createSyncGate(),
 ): ServiceResource<UsersService, AuthenticatedWsUser> => ({
+  paramsSchemas: {
+    operations: {
+      setMergeBy: z.object({ mergeBy: mergeBySchema }),
+      setOpenPullRequestsIn: z.object({
+        openPullRequestsIn: z.enum(openPullRequestsInValues),
+      }),
+    },
+  },
   queries: {
     queryMe: (params, loggedInUser) => {
       const user = requireAuthenticatedUser(loggedInUser);

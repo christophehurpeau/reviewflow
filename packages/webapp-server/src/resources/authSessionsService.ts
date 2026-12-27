@@ -5,6 +5,7 @@ import type {
 } from "@reviewflow/modules";
 import { ResourcesServerError } from "liwi-resources-server";
 import type { ServiceResource } from "liwi-resources-server";
+import { z } from "zod";
 import type { ResourcesContext } from "../ResourcesContext.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import { requireAuthenticatedUser } from "./requireAuth.ts";
@@ -31,6 +32,9 @@ export const createAuthSessionsService = ({
   AuthSessionsService,
   AuthenticatedWsUser
 > => ({
+  paramsSchemas: {
+    operations: { revokeAuthSession: z.object({ sessionId: z.string() }) },
+  },
   queries: {
     queryMyAuthSessions: (params, loggedInUser) => {
       const user = requireAuthenticatedUser(loggedInUser);

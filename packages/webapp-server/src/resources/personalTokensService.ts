@@ -9,11 +9,14 @@ import { ResourcesServerError } from "liwi-resources-server";
 import type { ServiceResource } from "liwi-resources-server";
 import type { Criteria } from "liwi-store";
 import { NotFoundError } from "liwi-store";
+import { z } from "zod";
 import type { ResourcesContext } from "../ResourcesContext.ts";
 import { generatePersonalToken } from "../auth/personalTokens.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import { createKeyedQueue } from "./keyedQueue.ts";
 import { requireAuthenticatedUser } from "./requireAuth.ts";
+
+const tokenParamsSchema = z.object({ tokenId: z.string() });
 
 const maxNameLength = 100;
 const maxActiveTokensPerUser = 20;
@@ -129,6 +132,14 @@ export const createPersonalTokensService = ({
   PersonalTokensService,
   AuthenticatedWsUser
 > => ({
+  paramsSchemas: {
+    operations: {
+      // its length is checked by `validateName`, whose refusal is shown to the user
+      createPersonalToken: z.object({ name: z.string() }),
+      regeneratePersonalToken: tokenParamsSchema,
+      revokePersonalToken: tokenParamsSchema,
+    },
+  },
   queries: {
     queryMyPersonalTokens: (params, loggedInUser) => {
       const user = requireAuthenticatedUser(loggedInUser);

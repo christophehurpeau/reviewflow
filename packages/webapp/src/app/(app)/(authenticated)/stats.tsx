@@ -105,7 +105,7 @@ const useStatsRead = <Item, Params extends QueryParams<Params>>(
 };
 
 interface StatsAccountPageProps {
-  me: ResourceResult<UserSummary | undefined, Record<string, never>>;
+  me: ResourceResult<UserSummary | null, Record<string, never>>;
   orgs: ResourceResult<OrgSummary[], Record<string, never>>;
   /** `undefined`: the accounts are not read yet */
   reach: PrStatsReach | undefined;

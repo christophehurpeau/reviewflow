@@ -8,6 +8,7 @@ export * from "./prLintOptionsMigration.ts";
 export type * from "./prLintTypes.ts";
 export * from "./buildPullRequestUrl.ts";
 export * from "./checksAndStatuses/getFailedOrWaitingChecksAndStatuses.ts";
+export * from "./exitWithoutMongo.ts";
 export * from "./health.ts";
 export * from "./initErrorReporting.ts";
 export type * from "./models/AccountInfo.ts";

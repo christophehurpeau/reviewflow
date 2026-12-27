@@ -17,7 +17,7 @@
 
 import "varlock/auto-load";
 import { argv, exit } from "node:process";
-import { createMongoConnection } from "@reviewflow/core";
+import { createMongoConnection, exitWithoutMongo } from "@reviewflow/core";
 import { backfillPrStatsWeeks } from "../src/backfills/backfillPrStatsWeeks.ts";
 
 const args = argv.slice(2);
@@ -31,6 +31,7 @@ if (unknownArg) {
 const dryRun = !args.includes("--write");
 
 const connection = createMongoConnection();
+await exitWithoutMongo({ connection });
 
 try {
   const { outdated, updated } = await backfillPrStatsWeeks({
