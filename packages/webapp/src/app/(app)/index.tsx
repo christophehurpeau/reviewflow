@@ -1,7 +1,8 @@
 import { webappErrorMessage } from "@reviewflow/modules";
+import { clearDrafts } from "@reviewflow/ui/drafts";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useResource } from "react-liwi";
 import { ReviewflowShell } from "#/components/app-shell.tsx";
 import { ResourceView } from "#/components/resource-view.tsx";
@@ -60,6 +61,15 @@ function SignedInRedirect(): ReactNode {
   );
 }
 
+const clearStoredDrafts = (): void => {
+  try {
+    const storage = globalThis.localStorage as Storage | undefined;
+    if (storage) clearDrafts(storage);
+  } catch {
+    // site data is blocked: no draft was kept
+  }
+};
+
 /**
  * The only route a signed out visitor may render: the oauth routes send their
  * outcome back here, as `error` (a `WebappErrorCode`) and `loggedOut` query
@@ -71,6 +81,11 @@ export default function HomePage(): ReactNode {
     error?: string;
     loggedOut?: string;
   }>();
+
+  const isSignedOut = user === null && loggedOut === "1";
+  useEffect(() => {
+    if (isSignedOut) clearStoredDrafts();
+  }, [isSignedOut]);
 
   if (user) return <SignedInRedirect />;
 

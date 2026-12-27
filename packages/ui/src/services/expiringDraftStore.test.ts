@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DraftStorage } from "./expiringDraftStore.ts";
-import { createExpiringDraftStore } from "./expiringDraftStore.ts";
+import { clearDrafts, createExpiringDraftStore } from "./expiringDraftStore.ts";
 
 const dayMs = 24 * 60 * 60 * 1000;
 
@@ -34,6 +34,31 @@ describe("createExpiringDraftStore", () => {
     expect(store.read("christophehurpeau/app#1:comment")).toBe(
       "half a sentence",
     );
+  });
+
+  it("keeps the drafts of its owner, and removes those of anyone else", () => {
+    const storage = createMemoryStorage({ other: "untouched" });
+    const create = (owner?: string) =>
+      createExpiringDraftStore({ storage, retentionDays: 7, owner });
+    create().write("org/app#1:comment", "without owner");
+    create("ada").write("org/app#1:comment", "from ada");
+    expect(create("ada").read("org/app#1:comment")).toBe("from ada");
+
+    expect(create("grace").read("org/app#1:comment")).toBeUndefined();
+
+    expect([...storage.entries.keys()]).toEqual(["other"]);
+  });
+
+  it("clears every draft, and nothing else", () => {
+    const storage = createMemoryStorage({ other: "untouched" });
+    createExpiringDraftStore({ storage, retentionDays: 7, owner: "ada" }).write(
+      "org/app#1:comment",
+      "text",
+    );
+
+    clearDrafts(storage);
+
+    expect([...storage.entries.keys()]).toEqual(["other"]);
   });
 
   it("reads nothing once removed", () => {

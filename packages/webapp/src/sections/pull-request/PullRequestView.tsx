@@ -19,10 +19,17 @@ import { createPullRequestDataSource } from "./pullRequestDataSource.ts";
 import { queryClient } from "./pullRequestQueries.ts";
 
 /** Undefined without localStorage: drafts then live as long as the screen. */
-const createDraftStore = (): DraftStore | undefined => {
+const createDraftStore = (userLogin: string): DraftStore | undefined => {
   try {
     const storage = globalThis.localStorage as Storage | undefined;
-    return storage && createExpiringDraftStore({ storage, retentionDays: 7 });
+    return (
+      storage &&
+      createExpiringDraftStore({
+        storage,
+        retentionDays: 7,
+        owner: userLogin,
+      })
+    );
   } catch {
     return undefined;
   }
@@ -75,7 +82,7 @@ export function PullRequestDetailScreen({
     [client, operations, userLogin, useIsReady],
   );
   // oxlint-disable-next-line react/hook-use-state -- created once, never replaced
-  const [draftStore] = useState(createDraftStore);
+  const [draftStore] = useState(() => createDraftStore(userLogin));
 
   return (
     <QueryClientProvider client={client}>

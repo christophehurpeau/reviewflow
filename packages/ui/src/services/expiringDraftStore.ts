@@ -31,9 +31,30 @@ const parse = (raw: string | null): StoredDraft | null => {
   }
 };
 
+const listDraftKeys = (storage: DraftStorage): string[] =>
+  Array.from({ length: storage.length }, (_, index) =>
+    storage.key(index),
+  ).filter((key) => key?.startsWith(prefix) === true) as string[];
+
+/** once signed out: nobody is left to restore them for */
+export const clearDrafts = (storage: DraftStorage): void => {
+  try {
+    listDraftKeys(storage).forEach((key) => {
+      storage.removeItem(key);
+    });
+  } catch {
+    // blocked site data: nothing was kept either
+  }
+};
+
 export interface ExpiringDraftStoreOptions {
   storage: DraftStorage;
   retentionDays: number;
+  /**
+   * The account writing, on a site several sign in to: the drafts of any other
+   * are removed, so they are neither restored nor left to read.
+   */
+  owner?: string;
   now?: () => number;
 }
 
@@ -47,18 +68,20 @@ export interface ExpiringDraftStoreOptions {
 export const createExpiringDraftStore = ({
   storage,
   retentionDays,
+  owner,
   now = Date.now,
 }: ExpiringDraftStoreOptions): DraftStore => {
   const isExpired = (draft: StoredDraft): boolean =>
     now() - draft.savedAt > retentionDays * dayMs;
 
+  const ownPrefix = owner === undefined ? prefix : `${prefix}${owner}:`;
+
   try {
-    const keys = Array.from({ length: storage.length }, (_, index) =>
-      storage.key(index),
-    ).filter((key) => key?.startsWith(prefix) === true) as string[];
-    for (const key of keys) {
+    for (const key of listDraftKeys(storage)) {
       const draft = parse(storage.getItem(key));
-      if (draft === null || isExpired(draft)) storage.removeItem(key);
+      if (!key.startsWith(ownPrefix) || draft === null || isExpired(draft)) {
+        storage.removeItem(key);
+      }
     }
   } catch {
     // nothing swept: each read still drops what expired
@@ -66,7 +89,7 @@ export const createExpiringDraftStore = ({
 
   const remove = (key: string): void => {
     try {
-      storage.removeItem(`${prefix}${key}`);
+      storage.removeItem(`${ownPrefix}${key}`);
     } catch {
       // already unreadable
     }
@@ -76,7 +99,7 @@ export const createExpiringDraftStore = ({
     retentionDays,
     read: (key) => {
       try {
-        const draft = parse(storage.getItem(`${prefix}${key}`));
+        const draft = parse(storage.getItem(`${ownPrefix}${key}`));
         if (draft === null) return undefined;
         if (isExpired(draft)) {
           remove(key);
@@ -90,7 +113,7 @@ export const createExpiringDraftStore = ({
     write: (key, value) => {
       try {
         storage.setItem(
-          `${prefix}${key}`,
+          `${ownPrefix}${key}`,
           JSON.stringify({ savedAt: now(), value } satisfies StoredDraft),
         );
       } catch {

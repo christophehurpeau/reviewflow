@@ -51,6 +51,10 @@
       "browser": "./src/components/branch-diff/diff-worker-pool.web.tsx",
       "default": "./src/components/branch-diff/diff-worker-pool.tsx"
     },
+    "./drafts": {
+      "types": "./src/services/expiringDraftStore.ts",
+      "default": "./src/services/expiringDraftStore.ts"
+    },
     "./editor-colors.css": "./src/editor-colors.css",
     "./palette": {
       "types": "./src/palette.ts",
