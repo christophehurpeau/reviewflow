@@ -94,10 +94,9 @@ const descriptionRule: ParsePRRule = {
 const idealBranchNameOf = (title: string, ticket?: TitleTicket): string => {
   let withoutMarker = title;
   for (const marker of ticket?.noTicketMarkers ?? []) {
-    withoutMarker = withoutMarker.replace(
-      new RegExp(String.raw`\s*${escapeRegExp(marker)}$`),
-      "",
-    );
+    if (withoutMarker.endsWith(marker)) {
+      withoutMarker = withoutMarker.slice(0, -marker.length).trimEnd();
+    }
   }
   return withoutMarker
     .replaceAll(/\s*(?:\(|\):|:)\s*/g, "/")

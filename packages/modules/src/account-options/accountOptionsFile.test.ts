@@ -737,6 +737,44 @@ describe("resolveAccountOptionsFile", () => {
   });
 });
 
+describe("the limits of the lists", () => {
+  test("a list of repositories may cover an organization", () => {
+    const ignoredRepositories = Array.from(
+      { length: 1000 },
+      (_, index) => `repository-${index}`,
+    );
+    expect(
+      parseAccountOptionsFile(JSON.stringify({ ignoredRepositories })).valid,
+    ).toBe(true);
+  });
+
+  test("a refusal names the list and its maximum", () => {
+    expect(
+      parseAccountOptionsFile(
+        JSON.stringify({
+          checksAllowedToFail: Array.from({ length: 101 }, () => "a"),
+        }),
+      ),
+    ).toEqual({
+      valid: false,
+      reason: "`checksAllowedToFail` must have at most 100 entries",
+    });
+  });
+
+  test("a glob going up a directory is refused", () => {
+    expect(
+      parseAccountOptionsFile(
+        JSON.stringify({
+          autoApproveLabel: { authors: [], allowedFiles: ["**/../a"] },
+        }),
+      ),
+    ).toEqual({
+      valid: false,
+      reason: "`autoApproveLabel.allowedFiles[0]` must not hold `..`",
+    });
+  });
+});
+
 describe("the schema of the file", () => {
   const ajv = new Ajv({ strict: true, allowUnionTypes: true });
   // VS Code's keyword, rendering the description as markdown
@@ -760,6 +798,24 @@ describe("the schema of the file", () => {
     ["a malformed color", { labels: { extra: [{ name: "a", color: "red" }] } }],
     ["an unknown label role", { labels: { roles: { unknown: {} } } }],
     ["an unknown message category", { defaultDmSettings: { unknown: true } }],
+    [
+      "too many patterns",
+      { checksAllowedToFail: Array.from({ length: 101 }, () => "a") },
+    ],
+    [
+      "too many labels to remove",
+      { labels: { toRemove: Array.from({ length: 101 }, () => "a") } },
+    ],
+    [
+      "too many repositories",
+      {
+        lintPullRequestTitleWithConventionalCommit: Array.from(
+          { length: 1001 },
+          () => ({ name: "a" }),
+        ),
+      },
+    ],
+    ["a too long pattern", { ignoredRepositories: ["a".repeat(201)] }],
   ])("refuses %s, as the parser does", (_, file) => {
     expect(parseAccountOptionsFile(JSON.stringify(file)).valid).toBe(false);
     expect(validate(file)).toBe(false);

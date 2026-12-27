@@ -62,8 +62,21 @@
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "\\S"
-      }
+        "pattern": "\\S",
+        "maxLength": 200
+      },
+      "maxItems": 100
+    },
+    "repositoryNamePatterns": {
+      "description": "`*` stands for any characters, none included: `infra-*` matches infra-api and infra-, not old-infra-api. A pattern without `*` matches that name only. Case does not matter.",
+      "markdownDescription": "`*` stands for any characters, none included: `infra-*` matches infra-api and infra-, not old-infra-api. A pattern without `*` matches that name only. Case does not matter.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S",
+        "maxLength": 200
+      },
+      "maxItems": 1000
     },
     "labelDefinition": {
       "type": "object",
@@ -127,7 +140,8 @@
           "type": "array",
           "items": {
             "$ref": "#/definitions/repositoryRef"
-          }
+          },
+          "maxItems": 1000
         }
       ],
       "default": false
@@ -144,6 +158,7 @@
       "description": "reviewflow approves a pull request of a rule's repositories as soon as anyone, its author included, adds one of the rule's labels, and requests changes once no rule holds anymore: whoever can add a label is trusted to approve. Each rule approves on its own: one holding is enough.",
       "markdownDescription": "reviewflow approves a pull request of a rule's repositories as soon as anyone, its author included, adds one of the rule's labels, and requests changes once no rule holds anymore: whoever can add a label is trusted to approve. Each rule approves on its own: one holding is enough.",
       "type": "array",
+      "maxItems": 100,
       "items": {
         "type": "object",
         "properties": {
@@ -155,7 +170,8 @@
             "items": {
               "type": "string",
               "pattern": "\\S"
-            }
+            },
+            "maxItems": 100
           },
           "repositories": {
             "title": "Repositories",
@@ -164,7 +180,8 @@
             "type": "array",
             "items": {
               "$ref": "#/definitions/repositoryRef"
-            }
+            },
+            "maxItems": 1000
           },
           "commitAuthorsTeams": {
             "title": "Only commits of members of some teams",
@@ -173,7 +190,8 @@
             "type": "array",
             "items": {
               "$ref": "#/definitions/teamRef"
-            }
+            },
+            "maxItems": 100
           },
           "slackChannelOnMerge": {
             "title": "Slack channel on merge",
@@ -200,7 +218,8 @@
           "type": "array",
           "items": {
             "$ref": "#/definitions/userRef"
-          }
+          },
+          "maxItems": 100
         },
         "allowedFiles": {
           "title": "Allowed files",
@@ -209,8 +228,10 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "\\S"
-          }
+            "pattern": "\\S",
+            "maxLength": 200
+          },
+          "maxItems": 100
         }
       },
       "required": ["authors"],
@@ -368,7 +389,8 @@
           "type": "array",
           "items": {
             "$ref": "#/definitions/labelDefinition"
-          }
+          },
+          "maxItems": 100
         },
         "toRemove": {
           "title": "Labels to remove",
@@ -378,7 +400,8 @@
           "items": {
             "type": "string",
             "pattern": "\\S"
-          }
+          },
+          "maxItems": 100
         }
       },
       "additionalProperties": false
@@ -419,7 +442,7 @@
       "markdownDescription": "reviewflow leaves the repositories with these names alone: no label, no status, no comment.",
       "allOf": [
         {
-          "$ref": "#/definitions/namePatterns"
+          "$ref": "#/definitions/repositoryNamePatterns"
         }
       ],
       "default": []
@@ -432,6 +455,7 @@
       "items": {
         "$ref": "#/definitions/userRef"
       },
+      "maxItems": 100,
       "default": []
     },
     "disableAutoMerge": {
@@ -448,7 +472,8 @@
       "type": "array",
       "items": {
         "$ref": "#/definitions/userRef"
-      }
+      },
+      "maxItems": 100
     },
     "autoMergeRenovateWithSkipCi": {
       "title": "Skip the CI of renovate's automerge",
@@ -463,7 +488,7 @@
       "markdownDescription": "The bypass progress label is removed as soon as it is added in the repositories with these names.",
       "allOf": [
         {
-          "$ref": "#/definitions/namePatterns"
+          "$ref": "#/definitions/repositoryNamePatterns"
         }
       ],
       "default": []
@@ -487,7 +512,7 @@
           "markdownDescription": "Name patterns. Absent: every repository.",
           "allOf": [
             {
-              "$ref": "#/definitions/namePatterns"
+              "$ref": "#/definitions/repositoryNamePatterns"
             }
           ]
         }
@@ -544,6 +569,7 @@
       "items": {
         "$ref": "#/definitions/userRef"
       },
+      "maxItems": 100,
       "default": []
     },
     "trustedApprovalApps": {
@@ -554,6 +580,7 @@
       "items": {
         "$ref": "#/definitions/userRef"
       },
+      "maxItems": 100,
       "default": []
     },
     "defaultDmSettings": {
@@ -714,14 +741,17 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "\\S"
-          }
+            "pattern": "\\S",
+            "maxLength": 200
+          },
+          "maxItems": 100
         },
         "links": {
           "title": "Links",
           "description": "The first link whose key prefix the key starts with is used; an empty prefix matches every key. `{key}` in the URL is replaced by the key. None: the ticket is not linked.",
           "markdownDescription": "The first link whose key prefix the key starts with is used; an empty prefix matches every key. `{key}` in the URL is replaced by the key. None: the ticket is not linked.",
           "type": "array",
+          "maxItems": 100,
           "items": {
             "type": "object",
             "properties": {
@@ -749,7 +779,7 @@
           "markdownDescription": "Name patterns of the repositories not checked.",
           "allOf": [
             {
-              "$ref": "#/definitions/namePatterns"
+              "$ref": "#/definitions/repositoryNamePatterns"
             }
           ]
         }

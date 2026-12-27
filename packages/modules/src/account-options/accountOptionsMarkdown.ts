@@ -1,4 +1,9 @@
 import { ACCOUNT_OPTIONS_FILE_PATH } from "./accountOptionsFile.ts";
+import {
+  MAX_LIST_ENTRIES,
+  MAX_PATTERN_LENGTH,
+  MAX_REPOSITORY_LIST_ENTRIES,
+} from "./accountOptionsLimits.ts";
 import type { JsonSchema } from "./accountOptionsSchema.ts";
 import {
   ACCOUNT_OPTIONS_SCHEMA_PATH,
@@ -10,6 +15,7 @@ const DEFINITION_LABELS: Record<string, string> = {
   teamRef: "team",
   userRef: "account",
   namePatterns: "name pattern[]",
+  repositoryNamePatterns: "name pattern[]",
   labelDefinition: "label",
 };
 
@@ -115,6 +121,7 @@ export const renderAccountOptionsMarkdown = (): string => {
     `The options of a GitHub account are edited by its owners in the reviewflow webapp, where each option shows the description below. They can be synced with \`${ACCOUNT_OPTIONS_FILE_PATH}\` at the root of a private repository of the account: saving the options in the webapp commits the file, and a push of an owner to the default branch applies it. A file that does not apply (invalid, or naming something the account does not have) blocks the saves in the webapp until a push fixes it or the webapp overwrites it.`,
     "",
     "- Every key is optional: a missing option takes its default. An unknown key or a wrong type makes the whole file invalid.",
+    `- A list holds at most ${MAX_LIST_ENTRIES} entries, ${MAX_REPOSITORY_LIST_ENTRIES} when it is about repositories, and a pattern at most ${MAX_PATTERN_LENGTH} characters.`,
     `- The file starts with \`"$schema"\`, the JSON Schema served by the webapp at \`${ACCOUNT_OPTIONS_SCHEMA_PATH}\`: editors validate and complete the file with it, and it carries these descriptions.`,
     "",
     "## Conventions",

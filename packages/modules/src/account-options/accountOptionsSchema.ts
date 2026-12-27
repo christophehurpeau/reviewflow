@@ -14,6 +14,11 @@ import {
 } from "./AccountOptions.ts";
 import type { OptionDoc } from "./accountOptionsDocs.ts";
 import { createAccountOptionsDocs } from "./accountOptionsDocs.ts";
+import {
+  MAX_LIST_ENTRIES,
+  MAX_PATTERN_LENGTH,
+  MAX_REPOSITORY_LIST_ENTRIES,
+} from "./accountOptionsLimits.ts";
 
 /** served by the webapp, at the root of its url */
 export const ACCOUNT_OPTIONS_SCHEMA_PATH = "/reviewflow.schema.json";
@@ -38,6 +43,7 @@ export interface JsonSchema {
   additionalProperties?: boolean;
   items?: JsonSchema;
   minItems?: number;
+  maxItems?: number;
   minimum?: number;
   minLength?: number;
   maxLength?: number;
@@ -72,6 +78,21 @@ const documentedRef = (doc: OptionDoc, name: string): JsonSchema =>
   documented(doc, { allOf: [ref(name)] });
 
 const nonEmptyString: JsonSchema = { type: "string", pattern: "\\S" };
+
+const pattern: JsonSchema = {
+  ...nonEmptyString,
+  maxLength: MAX_PATTERN_LENGTH,
+};
+
+const listOf = (
+  items: JsonSchema,
+  maxItems: number = MAX_LIST_ENTRIES,
+): JsonSchema => ({ type: "array", items, maxItems });
+
+const repositoryRefs = listOf(
+  ref("repositoryRef"),
+  MAX_REPOSITORY_LIST_ENTRIES,
+);
 
 const closedObject = (
   properties: Record<string, JsonSchema>,
@@ -126,10 +147,11 @@ export const createAccountOptionsSchema = (
           ["login"],
         ),
       ),
-      namePatterns: described(docs.namePattern, {
-        type: "array",
-        items: nonEmptyString,
-      }),
+      namePatterns: described(docs.namePattern, listOf(pattern)),
+      repositoryNamePatterns: described(
+        docs.namePattern,
+        listOf(pattern, MAX_REPOSITORY_LIST_ENTRIES),
+      ),
       labelDefinition: closedObject(
         {
           name: documented(docs.labelDefinition.name, {
@@ -162,10 +184,7 @@ export const createAccountOptionsSchema = (
       lintPullRequestTitleWithConventionalCommit: documented(
         options.lintPullRequestTitleWithConventionalCommit,
         {
-          oneOf: [
-            { type: "boolean" },
-            { type: "array", items: ref("repositoryRef") },
-          ],
+          oneOf: [{ type: "boolean" }, repositoryRefs],
           default:
             defaultAccountOptions.lintPullRequestTitleWithConventionalCommit,
         },
@@ -176,19 +195,20 @@ export const createAccountOptionsSchema = (
       ),
       approveOnLabel: documented(options.approveOnLabel, {
         type: "array",
+        maxItems: MAX_LIST_ENTRIES,
         items: closedObject(
           {
-            labelNames: documented(docs.approveOnLabel.labelNames, {
-              type: "array",
-              items: nonEmptyString,
-            }),
-            repositories: documented(docs.approveOnLabel.repositories, {
-              type: "array",
-              items: ref("repositoryRef"),
-            }),
+            labelNames: documented(
+              docs.approveOnLabel.labelNames,
+              listOf(nonEmptyString),
+            ),
+            repositories: documented(
+              docs.approveOnLabel.repositories,
+              repositoryRefs,
+            ),
             commitAuthorsTeams: documented(
               docs.approveOnLabel.commitAuthorsTeams,
-              { type: "array", items: ref("teamRef") },
+              listOf(ref("teamRef")),
             ),
             slackChannelOnMerge: documented(
               docs.approveOnLabel.slackChannelOnMerge,
@@ -202,14 +222,14 @@ export const createAccountOptionsSchema = (
         options.autoApproveLabel,
         closedObject(
           {
-            authors: documented(docs.autoApproveLabel.authors, {
-              type: "array",
-              items: ref("userRef"),
-            }),
-            allowedFiles: documented(docs.autoApproveLabel.allowedFiles, {
-              type: "array",
-              items: nonEmptyString,
-            }),
+            authors: documented(
+              docs.autoApproveLabel.authors,
+              listOf(ref("userRef")),
+            ),
+            allowedFiles: documented(
+              docs.autoApproveLabel.allowedFiles,
+              listOf(pattern),
+            ),
           },
           ["authors"],
         ),
@@ -228,14 +248,8 @@ export const createAccountOptionsSchema = (
               ),
             ),
           ),
-          extra: documented(docs.labels.extra, {
-            type: "array",
-            items: ref("labelDefinition"),
-          }),
-          toRemove: documented(docs.labels.toRemove, {
-            type: "array",
-            items: nonEmptyString,
-          }),
+          extra: documented(docs.labels.extra, listOf(ref("labelDefinition"))),
+          toRemove: documented(docs.labels.toRemove, listOf(nonEmptyString)),
         }),
       ),
       prDefaultOptions: documented(
@@ -256,28 +270,30 @@ export const createAccountOptionsSchema = (
         }),
       ),
       ignoredRepositories: {
-        ...documentedRef(options.ignoredRepositories, "namePatterns"),
+        ...documentedRef(options.ignoredRepositories, "repositoryNamePatterns"),
         default: [],
       },
       autoReviewers: documented(options.autoReviewers, {
-        type: "array",
-        items: ref("userRef"),
+        ...listOf(ref("userRef")),
         default: [],
       }),
       disableAutoMerge: booleanOption(
         options.disableAutoMerge,
         defaultAccountOptions.disableAutoMerge,
       ),
-      restrictAutoMergeTo: documented(options.restrictAutoMergeTo, {
-        type: "array",
-        items: ref("userRef"),
-      }),
+      restrictAutoMergeTo: documented(
+        options.restrictAutoMergeTo,
+        listOf(ref("userRef")),
+      ),
       autoMergeRenovateWithSkipCi: booleanOption(
         options.autoMergeRenovateWithSkipCi,
         defaultAccountOptions.autoMergeRenovateWithSkipCi,
       ),
       disableBypassMergeFor: {
-        ...documentedRef(options.disableBypassMergeFor, "namePatterns"),
+        ...documentedRef(
+          options.disableBypassMergeFor,
+          "repositoryNamePatterns",
+        ),
         default: [],
       },
       warnOnForcePushAfterReviewStarted: documented(
@@ -290,7 +306,7 @@ export const createAccountOptionsSchema = (
             ),
             repositories: documentedRef(
               docs.warnOnForcePushAfterReviewStarted.repositories,
-              "namePatterns",
+              "repositoryNamePatterns",
             ),
           },
           ["message"],
@@ -319,13 +335,11 @@ export const createAccountOptionsSchema = (
         }),
       ),
       botUsers: documented(options.botUsers, {
-        type: "array",
-        items: ref("userRef"),
+        ...listOf(ref("userRef")),
         default: [],
       }),
       trustedApprovalApps: documented(options.trustedApprovalApps, {
-        type: "array",
-        items: ref("userRef"),
+        ...listOf(ref("userRef")),
         default: [],
       }),
       defaultDmSettings: documented(
@@ -350,12 +364,13 @@ export const createAccountOptionsSchema = (
             toolName: documented(docs.titleTicket.toolName, nonEmptyString),
             noun: documented(docs.titleTicket.noun, nonEmptyString),
             exampleKey: documented(docs.titleTicket.exampleKey, nonEmptyString),
-            noTicketMarkers: documented(docs.titleTicket.noTicketMarkers, {
-              type: "array",
-              items: nonEmptyString,
-            }),
+            noTicketMarkers: documented(
+              docs.titleTicket.noTicketMarkers,
+              listOf(pattern),
+            ),
             links: documented(docs.titleTicket.links, {
               type: "array",
+              maxItems: MAX_LIST_ENTRIES,
               items: closedObject(
                 {
                   keyPrefix: documented(docs.ticketLink.keyPrefix, {
@@ -368,7 +383,7 @@ export const createAccountOptionsSchema = (
             }),
             excludedRepositories: documentedRef(
               docs.titleTicket.excludedRepositories,
-              "namePatterns",
+              "repositoryNamePatterns",
             ),
           },
           ["statusName", "toolName", "noun", "exampleKey"],

@@ -7,6 +7,7 @@ reviewflow is a GitHub App that drives pull requests from opening to merging: it
 The options of a GitHub account are edited by its owners in the reviewflow webapp, where each option shows the description below. They can be synced with `reviewflow.json` at the root of a private repository of the account: saving the options in the webapp commits the file, and a push of an owner to the default branch applies it. A file that does not apply (invalid, or naming something the account does not have) blocks the saves in the webapp until a push fixes it or the webapp overwrites it.
 
 - Every key is optional: a missing option takes its default. An unknown key or a wrong type makes the whole file invalid.
+- A list holds at most 100 entries, 1000 when it is about repositories, and a pattern at most 200 characters.
 - The file starts with `"$schema"`, the JSON Schema served by the webapp at `/reviewflow.schema.json`: editors validate and complete the file with it, and it carries these descriptions.
 
 ## Conventions

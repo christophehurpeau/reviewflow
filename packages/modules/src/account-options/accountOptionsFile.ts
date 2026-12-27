@@ -25,6 +25,11 @@ import {
   isPublicHolidaysFormat,
   isSlackChannelId,
 } from "./AccountOptions.ts";
+import {
+  MAX_LIST_ENTRIES,
+  MAX_PATTERN_LENGTH,
+  MAX_REPOSITORY_LIST_ENTRIES,
+} from "./accountOptionsLimits.ts";
 
 /** at the root of the account's sync repository */
 export const ACCOUNT_OPTIONS_FILE_PATH = "reviewflow.json";
@@ -164,9 +169,15 @@ const readArray = <T>(
   value: unknown,
   path: string,
   readItem: (item: unknown, itemPath: string) => T,
+  maxEntries: number = MAX_LIST_ENTRIES,
 ): T[] => {
   if (!Array.isArray(value)) {
     throw new InvalidFileError(`\`${path}\` must be an array`);
+  }
+  if (value.length > maxEntries) {
+    throw new InvalidFileError(
+      `\`${path}\` must have at most ${maxEntries} entries`,
+    );
   }
   return value.map((item, index) => readItem(item, `${path}[${index}]`));
 };
@@ -189,6 +200,12 @@ const readNamedRef = (item: unknown, path: string): RepositoryRefInFile => {
     name: readNonEmptyString(object.name, `${path}.name`),
   };
 };
+
+const readRepositoryRefs = (
+  value: unknown,
+  path: string,
+): RepositoryRefInFile[] =>
+  readArray(value, path, readNamedRef, MAX_REPOSITORY_LIST_ENTRIES);
 
 const readUserRef = (item: unknown, path: string): UserRefInFile => {
   const object = readObject(item, path, ["id", "login"]);
@@ -215,11 +232,27 @@ const readLintTitle = (
   path: string,
 ): AccountOptionsFile["lintPullRequestTitleWithConventionalCommit"] => {
   if (typeof value === "boolean") return value;
-  if (Array.isArray(value)) return readArray(value, path, readNamedRef);
+  if (Array.isArray(value)) return readRepositoryRefs(value, path);
   throw new InvalidFileError(
     `\`${path}\` must be true, false or a list of repositories`,
   );
 };
+
+const readPattern = (value: unknown, path: string): string => {
+  const pattern = readNonEmptyString(value, path);
+  if (pattern.length > MAX_PATTERN_LENGTH) {
+    throw new InvalidFileError(
+      `\`${path}\` must be at most ${MAX_PATTERN_LENGTH} characters`,
+    );
+  }
+  return pattern;
+};
+
+const readPatterns = (value: unknown, path: string): string[] =>
+  readArray(value, path, readPattern);
+
+const readRepositoryPatterns = (value: unknown, path: string): string[] =>
+  readArray(value, path, readPattern, MAX_REPOSITORY_LIST_ENTRIES);
 
 const readApproveOnLabelRule = (
   value: unknown,
@@ -237,10 +270,9 @@ const readApproveOnLabelRule = (
       `${path}.labelNames`,
       readNonEmptyString,
     ),
-    repositories: readArray(
+    repositories: readRepositoryRefs(
       object.repositories,
       `${path}.repositories`,
-      readNamedRef,
     ),
   };
   if (object.commitAuthorsTeams !== undefined) {
@@ -271,6 +303,14 @@ const readApproveOnLabel = (
     ? [readApproveOnLabelRule(value, path)]
     : readArray(value, path, readApproveOnLabelRule);
 
+const readAllowedFilePattern = (value: unknown, path: string): string => {
+  const pattern = readPattern(value, path);
+  if (pattern.split("/").includes("..")) {
+    throw new InvalidFileError(`\`${path}\` must not hold \`..\``);
+  }
+  return pattern;
+};
+
 const readAutoApproveLabel = (
   value: unknown,
   path: string,
@@ -282,7 +322,7 @@ const readAutoApproveLabel = (
     autoApproveLabel.allowedFiles = readArray(
       object.allowedFiles,
       `${path}.allowedFiles`,
-      readNonEmptyString,
+      readAllowedFilePattern,
     );
   }
   return autoApproveLabel;
@@ -372,9 +412,6 @@ const readPullRequestDefaultOptions = (
   };
 };
 
-const readPatterns = (value: unknown, path: string): string[] =>
-  readArray(value, path, readNonEmptyString);
-
 const readUserRefs = (value: unknown, path: string): UserRefInFile[] =>
   readArray(value, path, readUserRef);
 
@@ -387,7 +424,7 @@ const readForcePushWarning = (
     message: readNonEmptyString(object.message, `${path}.message`),
   };
   if (object.repositories !== undefined) {
-    warning.repositories = readPatterns(
+    warning.repositories = readRepositoryPatterns(
       object.repositories,
       `${path}.repositories`,
     );
@@ -470,7 +507,7 @@ const readTitleTicket = (value: unknown, path: string): TitleTicket => {
     excludedRepositories:
       object.excludedRepositories === undefined
         ? []
-        : readPatterns(
+        : readRepositoryPatterns(
             object.excludedRepositories,
             `${path}.excludedRepositories`,
           ),
@@ -560,7 +597,11 @@ const readAccountOptionsFile = (value: unknown): AccountOptionsFile => {
       readPullRequestDefaultOptions,
       { ...defaultAccountOptions.prDefaultOptions },
     ),
-    ignoredRepositories: readOr("ignoredRepositories", readPatterns, []),
+    ignoredRepositories: readOr(
+      "ignoredRepositories",
+      readRepositoryPatterns,
+      [],
+    ),
     autoReviewers: readOr("autoReviewers", readUserRefs, []),
     disableAutoMerge: readOr(
       "disableAutoMerge",
@@ -572,7 +613,11 @@ const readAccountOptionsFile = (value: unknown): AccountOptionsFile => {
       readBoolean,
       defaultAccountOptions.autoMergeRenovateWithSkipCi,
     ),
-    disableBypassMergeFor: readOr("disableBypassMergeFor", readPatterns, []),
+    disableBypassMergeFor: readOr(
+      "disableBypassMergeFor",
+      readRepositoryPatterns,
+      [],
+    ),
     checksAllowedToFail: readOr("checksAllowedToFail", readPatterns, []),
     onlyEnforceProgressWhenAutomergeEnabled: readOr(
       "onlyEnforceProgressWhenAutomergeEnabled",
@@ -832,8 +877,18 @@ export type ResolveAccountOptionsFileResult =
     }
   | { resolved: false; reason: string };
 
-const isSameName = (a: string, b: string): boolean =>
-  a.toLowerCase() === b.toLowerCase();
+interface RefLookup<Ref> {
+  byId: ReadonlyMap<number, Ref>;
+  byName: ReadonlyMap<string, Ref>;
+}
+
+const createRefLookup = <Ref extends { id: number }>(
+  refs: readonly Ref[],
+  nameOf: (ref: Ref) => string,
+): RefLookup<Ref> => ({
+  byId: new Map(refs.map((ref) => [ref.id, ref])),
+  byName: new Map(refs.map((ref) => [nameOf(ref).toLowerCase(), ref])),
+});
 
 /**
  * Turns the file into options: an entry with an id is matched by its id, its
@@ -850,13 +905,17 @@ export const resolveAccountOptionsFile = (
 ): ResolveAccountOptionsFileResult => {
   let hasResolvedNames = file.labels === undefined;
 
+  const repositories = createRefLookup(known.repositories, ({ name }) => name);
+  const teams = createRefLookup(known.teams, ({ name }) => name);
+  const users = createRefLookup(known.users, ({ login }) => login);
+
   const resolveNamed = <Ref extends RepositoryRef | TeamRef>(
     entry: WithOptionalId<Ref>,
-    knownRefs: Ref[],
+    knownRefs: RefLookup<Ref>,
     kind: string,
   ): Ref => {
     if (entry.id !== undefined) {
-      const byId = knownRefs.find(({ id }) => id === entry.id);
+      const byId = knownRefs.byId.get(entry.id);
       if (!byId) {
         throw new InvalidFileError(
           `${kind} ${entry.id} (\`${entry.name}\`) is not one of the account`,
@@ -864,7 +923,7 @@ export const resolveAccountOptionsFile = (
       }
       return byId;
     }
-    const byName = knownRefs.find(({ name }) => isSameName(name, entry.name));
+    const byName = knownRefs.byName.get(entry.name.toLowerCase());
     if (!byName) {
       throw new InvalidFileError(`no ${kind} is named \`${entry.name}\``);
     }
@@ -873,16 +932,16 @@ export const resolveAccountOptionsFile = (
   };
 
   const resolveRepository = (entry: RepositoryRefInFile): RepositoryRef => {
-    const { id, name } = resolveNamed(entry, known.repositories, "repository");
+    const { id, name } = resolveNamed(entry, repositories, "repository");
     return { id, name };
   };
   const resolveTeam = (entry: TeamRefInFile): TeamRef => {
-    const { id, name } = resolveNamed(entry, known.teams, "team");
+    const { id, name } = resolveNamed(entry, teams, "team");
     return { id, name };
   };
   const resolveUser = (entry: UserRefInFile): UserRef => {
     if (entry.id !== undefined) {
-      const byId = known.users.find(({ id }) => id === entry.id);
+      const byId = users.byId.get(entry.id);
       if (!byId) {
         throw new InvalidFileError(
           `no account has the id ${entry.id} (\`${entry.login}\`)`,
@@ -891,9 +950,7 @@ export const resolveAccountOptionsFile = (
       if (byId.login !== entry.login) hasResolvedNames = true;
       return { id: byId.id, login: byId.login };
     }
-    const byLogin = known.users.find(({ login }) =>
-      isSameName(login, entry.login),
-    );
+    const byLogin = users.byName.get(entry.login.toLowerCase());
     if (!byLogin) {
       throw new InvalidFileError(`no account has the login \`${entry.login}\``);
     }
