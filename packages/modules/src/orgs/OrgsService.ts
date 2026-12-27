@@ -63,20 +63,17 @@ export interface QueryOrgTeamsParams {
 export interface OrgsService {
   queries: {
     queryMyOrgs: ServiceQuery<OrgSummary[], Record<string, never>>;
-    queryOrgSettings: ServiceQuery<
-      OrgSettings | undefined,
-      QueryOrgSettingsParams
-    >;
+    queryOrgSettings: ServiceQuery<OrgSettings | null, QueryOrgSettingsParams>;
     queryMyDmSettings: ServiceQuery<
-      UserDmSettingsSummary | undefined,
+      UserDmSettingsSummary | null,
       QueryMyDmSettingsParams
     >;
     queryOrgPersonalTokensPolicy: ServiceQuery<
-      OrgPersonalTokensPolicy | undefined,
+      OrgPersonalTokensPolicy | null,
       QueryOrgPersonalTokensPolicyParams
     >;
     queryOrgMergeByPolicy: ServiceQuery<
-      OrgMergeByPolicy | undefined,
+      OrgMergeByPolicy | null,
       QueryOrgMergeByPolicyParams
     >;
     /** fetch only: the org teams are not relayed, a subscription fails */

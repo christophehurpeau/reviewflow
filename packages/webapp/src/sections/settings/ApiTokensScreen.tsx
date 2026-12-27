@@ -15,7 +15,7 @@ import { TokenReachList } from "./TokenReachList.tsx";
 
 interface ApiTokensScreenProps {
   userLogin: string;
-  me: ResourceResult<UserSummary | undefined, Record<string, never>>;
+  me: ResourceResult<UserSummary | null, Record<string, never>>;
   personalTokens: ResourceResult<PersonalTokenSummary[], Record<string, never>>;
   orgs: ResourceResult<OrgSummary[], Record<string, never>>;
   onBack: () => void;

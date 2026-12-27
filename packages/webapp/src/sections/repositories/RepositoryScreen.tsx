@@ -22,10 +22,7 @@ import { useRepositoryLabels } from "./useRepositoryLabels.ts";
 
 interface RepositoryScreenProps {
   repositoryName: string;
-  repository: ResourceResult<
-    RepositorySummary | undefined,
-    QueryRepositoryParams
-  >;
+  repository: ResourceResult<RepositorySummary | null, QueryRepositoryParams>;
   onBack: () => void;
   onSync: (repositoryId: number) => Promise<void>;
   loadLabels: LoadRepositoryLabels;

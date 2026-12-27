@@ -107,7 +107,7 @@ export interface StatsReads {
 }
 
 interface StatsScreenProps {
-  me: ResourceResult<UserSummary | undefined, Record<string, never>>;
+  me: ResourceResult<UserSummary | null, Record<string, never>>;
   orgs: ResourceResult<OrgSummary[], Record<string, never>>;
   /** as in the url: a login the user has no account for selects none */
   accountLogin: string | undefined;

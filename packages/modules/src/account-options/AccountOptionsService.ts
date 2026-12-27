@@ -125,7 +125,7 @@ export interface PublicHolidaysCountry {
 export interface AccountOptionsService {
   queries: {
     queryAccountOptions: ServiceQuery<
-      AccountOptionsSummary | undefined,
+      AccountOptionsSummary | null,
       QueryAccountOptionsParams
     >;
     /** the same for everyone, never changing while the server runs */

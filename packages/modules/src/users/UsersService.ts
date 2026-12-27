@@ -30,7 +30,7 @@ export interface SetOpenPullRequestsInParams {
 
 export interface UsersService {
   queries: {
-    queryMe: ServiceQuery<UserSummary | undefined, Record<string, never>>;
+    queryMe: ServiceQuery<UserSummary | null, Record<string, never>>;
   };
   operations: {
     getAuthenticatedUser: () => Promise<SessionUser>;

@@ -71,7 +71,7 @@ export type UserAccountOptionsProps = Omit<
 >;
 
 interface UserConfigurationScreenProps {
-  me: ResourceResult<UserSummary | undefined, Record<string, never>>;
+  me: ResourceResult<UserSummary | null, Record<string, never>>;
   accountOptions: UserAccountOptionsProps;
   onForceSync: () => Promise<void>;
 }

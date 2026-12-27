@@ -38,7 +38,7 @@ export interface RepositoriesService {
       QueryAccountRepositoriesParams
     >;
     queryRepository: ServiceQuery<
-      RepositorySummary | undefined,
+      RepositorySummary | null,
       QueryRepositoryParams
     >;
   };

@@ -17,7 +17,7 @@ export interface PrStatsAccount {
 }
 
 export const buildPrStatsAccounts = (
-  me: UserSummary | undefined,
+  me: UserSummary | null,
   orgs: readonly OrgSummary[],
 ): PrStatsAccount[] => [
   ...(me?.installed

@@ -28,7 +28,7 @@ export interface PullRequestOpener {
 
 /** Opens the pull requests where the user chose to, in their preferences. */
 export const usePullRequestOpener = (
-  me: UserSummary | undefined,
+  me: UserSummary | null | undefined,
 ): PullRequestOpener => {
   const router = useRouter();
   const place = me?.openPullRequestsIn ?? defaultOpenPullRequestsIn;

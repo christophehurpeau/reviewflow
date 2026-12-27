@@ -51,7 +51,7 @@ describe("buildPrStatsAccounts", () => {
         [org(2, "octo-org")],
       ).map(({ login }) => login),
     ).toEqual(["octo-org"]);
-    expect(buildPrStatsAccounts(undefined, [])).toEqual([]);
+    expect(buildPrStatsAccounts(null, [])).toEqual([]);
   });
 });
 

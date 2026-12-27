@@ -32,12 +32,12 @@ export type OrgAccountOptionsProps = Omit<
 >;
 
 type PersonalTokensPolicyResource = ResourceResult<
-  OrgPersonalTokensPolicy | undefined,
+  OrgPersonalTokensPolicy | null,
   QueryOrgPersonalTokensPolicyParams
 >;
 
 type MergeByPolicyResource = ResourceResult<
-  OrgMergeByPolicy | undefined,
+  OrgMergeByPolicy | null,
   QueryOrgMergeByPolicyParams
 >;
 
@@ -166,7 +166,7 @@ function OrgConfigurationContent({
 
 interface OrgConfigurationScreenProps {
   orgLogin: string;
-  settings: ResourceResult<OrgSettings | undefined, QueryOrgSettingsParams>;
+  settings: ResourceResult<OrgSettings | null, QueryOrgSettingsParams>;
   personalTokensPolicy: PersonalTokensPolicyResource;
   mergeByPolicy: MergeByPolicyResource;
   accountOptions: OrgAccountOptionsProps;
