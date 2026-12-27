@@ -48,7 +48,7 @@
   },
   "dependencies": {
     "@reviewflow/sdk": "workspace:*",
-    "nightingale-app-console": "18.2.0"
+    "nightingale-app-console": "18.3.0"
   },
   "devDependencies": {
     "@pob/rollup-esbuild": "13.0.0",
