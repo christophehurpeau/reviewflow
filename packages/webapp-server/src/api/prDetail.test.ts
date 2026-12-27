@@ -172,6 +172,7 @@ describe("GET /api/pr/v1/:owner/:repo/:number", () => {
       conversationResolutionRequired: true,
       automergeLabel: null,
       skipCiLabel: null,
+      approvalReleasesAutoMerge: true,
       autoMergeCommitMessage: null,
       mergeBy: null,
     });

@@ -606,6 +606,8 @@ export type PullRequestEdit =
       body: string;
       /** the head the review is about; GitHub refuses one that is not the PR's */
       commitId: string;
+      /** the base branch the reviewed diff was read against: a verdict is refused once it changed */
+      baseRef?: string;
       comments: PullRequestDraftComment[];
     }
   | {

@@ -17,6 +17,7 @@ import { InfoRegularIcon } from "alouette-icons/phosphor-icons/Info";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { useOptionalPullRequestDataSource } from "../dataSource.ts";
+import { useOptionalPullRequestReviewDraft } from "../services/PullRequestReviewDraftProvider.tsx";
 import { errorToMessage } from "../services/errorToMessage.ts";
 import type {
   AutoMergeOffer,
@@ -237,8 +238,7 @@ interface EnableAutoMergeButtonProps extends AutoMergeProps {
   onMergeAsAdmin: (() => void) | null;
 }
 
-/** Beside the blocked merge button: merge by itself once nothing blocks. */
-export function EnableAutoMergeButton({
+function EnableAutoMergeControl({
   pullRequest,
   onEdit,
   offer,
@@ -278,6 +278,30 @@ export function EnableAutoMergeButton({
       text="Enable auto-merge"
       onEdit={onEdit}
     />
+  );
+}
+
+export const headMovedText =
+  "New commits were pushed since the diff was shown.";
+
+/** Nothing confirms an auto-merge: what it would take in is said beside it. */
+function HeadMovedNotice({
+  pullRequest,
+}: Pick<AutoMergeProps, "pullRequest">): ReactNode {
+  const shown = useOptionalPullRequestReviewDraft()?.shas ?? null;
+  if (shown === null || shown.head === pullRequest.headSha) return null;
+  return <Text className="text-xs text-muted">{headMovedText}</Text>;
+}
+
+/** Beside the blocked merge button: merge by itself once nothing blocks. */
+export function EnableAutoMergeButton(
+  props: EnableAutoMergeButtonProps,
+): ReactNode {
+  return (
+    <>
+      <EnableAutoMergeControl {...props} />
+      <HeadMovedNotice pullRequest={props.pullRequest} />
+    </>
   );
 }
 
@@ -352,6 +376,9 @@ export function AutoMergeStatus({
           text="Enable in my name"
           onEdit={onEdit}
         />
+      ) : null}
+      {offer.kind === "requested" && offer.via !== null ? (
+        <HeadMovedNotice pullRequest={pullRequest} />
       ) : null}
       {cancelVia === null ? null : (
         <ActionButton

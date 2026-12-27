@@ -34,7 +34,20 @@ export interface PrAccountOptions {
   /** see `skipCiLabel` */
   skipCiLabel: string | null;
   checksAllowedToFail: string[];
+  /** the accounts whose approval an automerge waits for; null: anyone's */
+  autoMergeApproverIds: number[] | null;
 }
+
+/**
+ * Whether an approval of the user is one the account's automerge may wait for.
+ * GitHub knows nothing of `restrictAutoMergeTo`: an auto-merge set there on
+ * another approval would not wait for one of these accounts.
+ */
+export const approvalReleasesAutoMerge = (
+  { autoMergeApproverIds }: Pick<PrAccountOptions, "autoMergeApproverIds">,
+  userId: number,
+): boolean =>
+  autoMergeApproverIds === null || autoMergeApproverIds.includes(userId);
 
 export const toPrAccountOptions = (
   options: AccountOptions,
@@ -42,6 +55,8 @@ export const toPrAccountOptions = (
   automergeLabel: automergeLabel(options),
   skipCiLabel: skipCiLabel(options),
   checksAllowedToFail: options.checksAllowedToFail,
+  autoMergeApproverIds:
+    options.restrictAutoMergeTo?.map(({ id }) => id) ?? null,
 });
 
 export const defaultPrAccountOptions: PrAccountOptions = toPrAccountOptions(

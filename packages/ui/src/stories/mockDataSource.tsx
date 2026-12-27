@@ -2,6 +2,7 @@ import type {
   DiffReadingOrderResponse,
   PullRequestDetailResponse,
   PullRequestDiffResponse,
+  PullRequestEdit,
   PullRequestPartResponses,
   PullRequestSummary,
   ReviewflowPrResponse,
@@ -59,6 +60,8 @@ export interface MockDataSourceOptions {
   diffsByHead?: Record<string, PullRequestDiffResponse>;
   /** reviewflow's copy, as `useReviewflowPr` answers it; absent: no such hook */
   reviewflowPr?: ReviewflowPrResponse;
+  /** told of each edit sent; they all succeed */
+  onEdit?: (edit: PullRequestEdit) => void;
 }
 
 /** A data source over fixtures, no network: what every story renders against. */
@@ -73,6 +76,7 @@ export const createMockDataSource = ({
   impacts,
   diffsByHead = {},
   reviewflowPr,
+  onEdit,
 }: MockDataSourceOptions = {}): PullRequestDataSource => {
   const parts: PullRequestPartResponses = {
     detail,
@@ -132,9 +136,10 @@ export const createMockDataSource = ({
       ...impacts,
     }),
     readFileAtSha: () => Promise.resolve(""),
-    edit: fn((_ref, edit) =>
-      Promise.resolve({ edited: edit.kind, followUpError: null }),
-    ),
+    edit: fn((_ref, edit) => {
+      onEdit?.(edit);
+      return Promise.resolve({ edited: edit.kind, followUpError: null });
+    }),
     reload: fn(() => Promise.resolve()),
   };
 };

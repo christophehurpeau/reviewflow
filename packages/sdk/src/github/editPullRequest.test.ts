@@ -706,7 +706,11 @@ describe("editPullRequest", () => {
     state: "CLOSED" | "MERGED" | "OPEN" = "OPEN",
   ) => {
     ghGraphql.mockResolvedValue({
-      data: { repository: { pullRequest: { state, headRefOid } } },
+      data: {
+        repository: {
+          pullRequest: { state, headRefOid, baseRefName: "main" },
+        },
+      },
       errors: [],
     });
   };
@@ -803,6 +807,30 @@ describe("editPullRequest", () => {
     expect(ghRest).not.toHaveBeenCalled();
 
     expect(await review("comment")).toMatchObject([
+      { body: { event: "COMMENT" } },
+    ]);
+  });
+
+  it("refuses a verdict on a diff against another base branch, not a comment review", async () => {
+    headIs(sha);
+    const review = (event: "approve" | "comment", baseRef: string) =>
+      sent({
+        kind: "review",
+        event,
+        body: "x",
+        commitId: sha,
+        baseRef,
+        comments: [],
+      });
+
+    await expect(review("approve", "next")).rejects.toThrow(
+      /now merges into main instead of next/,
+    );
+    expect(ghRest).not.toHaveBeenCalled();
+    expect(await review("approve", "main")).toMatchObject([
+      { body: { event: "APPROVE" } },
+    ]);
+    expect(await review("comment", "next")).toMatchObject([
       { body: { event: "COMMENT" } },
     ]);
   });

@@ -1,8 +1,9 @@
+import type { PullRequestEdit } from "@reviewflow/sdk";
 import type { Meta, StoryObj } from "@storybook/react-native";
 import { Button, ScreenScrollView, Text, View } from "alouette";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import type { DraftStore } from "../services/PullRequestDraftsProvider.tsx";
 import * as fixtures from "../stories/fixtures.ts";
 import { MockDataSourceProvider } from "../stories/mockDataSource.tsx";
@@ -639,4 +640,99 @@ export const ReviewflowCopyWhileReadingStory: Story = {
       initialTab="review"
     />
   ),
+};
+
+const onMerge = fn<(edit: PullRequestEdit) => void>();
+
+/** a review started on a head the pull request has left */
+const draftsOnOlderHead: DraftStore = {
+  retentionDays: 14,
+  read: (key) =>
+    key.endsWith("review")
+      ? {
+          comments: [],
+          composer: null,
+          pinned: { head: "0".repeat(40), base: fixtures.baseSha },
+        }
+      : undefined,
+  write: () => {},
+  remove: () => {},
+};
+
+export const MergeAfterPushStory: Story = {
+  name: "PullRequestScreen Conversation, merge confirmed after a push",
+  render: () => (
+    <ScreenCase
+      initialTab="timeline"
+      draftStore={draftsOnOlderHead}
+      detail={{
+        ...fixtures.detail,
+        pullRequest: {
+          ...fixtures.detail.pullRequest,
+          mergeState: "clean",
+          mergeMethods: ["squash"],
+        },
+      }}
+      onEdit={onMerge}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    onMerge.mockClear();
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Squash and merge" }),
+    );
+    const dialog = within(
+      await page.findByRole("alertdialog", {
+        name: "Merge this pull request?",
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        dialog.getByText(/New commits were pushed since the diff was shown\./),
+      ).toBeVisible(),
+    );
+    await userEvent.click(
+      dialog.getByRole("button", { name: "Squash and merge" }),
+    );
+    await waitFor(() =>
+      expect(onMerge).toHaveBeenCalledWith({
+        kind: "merge",
+        method: "squash",
+        expectedHeadSha: fixtures.headSha,
+        commitMessage: fixtures.detail.pullRequest.mergeCommitMessages.squash,
+      }),
+    );
+  },
+};
+
+export const CommitSuggestionStory: Story = {
+  name: "PullRequestScreen Conversation, a suggestion about to be committed",
+  render: () => (
+    <ScreenCase
+      initialTab="timeline"
+      detail={{
+        ...fixtures.detail,
+        pullRequest: {
+          ...fixtures.detail.pullRequest,
+          viewerCanApplySuggestion: true,
+        },
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const [commit] = await canvas.findAllByRole("button", {
+      name: "Commit suggestion",
+    });
+    await userEvent.click(commit!);
+    const dialog = within(
+      await page.findByRole("alertdialog", { name: "Commit this suggestion?" }),
+    );
+    await waitFor(() =>
+      expect(dialog.getByText(/^const key = /)).toBeVisible(),
+    );
+  },
 };

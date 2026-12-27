@@ -228,21 +228,24 @@ export interface ApprovalAutoMergeParams {
   >;
   reviewflowPr: Pick<
     ReviewflowPrDetail,
-    "author" | "autoMergeCommitMessage" | "automergeLabel"
+    | "approvalReleasesAutoMerge"
+    | "author"
+    | "autoMergeCommitMessage"
+    | "automergeLabel"
   > | null;
 }
 
 /**
- * A GitHub App's login, and reviewflow's own `-bot` convention; a bot named
- * in the repository's reviewflow config is not recognised here.
+ * A GitHub App's login, which no account can take, unlike one ending in
+ * `-bot`; a bot named in the account's options is not recognised here.
  */
-const isBotLogin = (login: string): boolean =>
-  login.endsWith("[bot]") || login.endsWith("-bot");
+const isBotLogin = (login: string): boolean => login.endsWith("[bot]");
 
 /**
  * The commit message of the auto-merge an approval enables first, null when
  * it enables none. Only on a bot's pull request whose automerge reviewflow
- * holds back until a human approves: the approver decides, and enabling it
+ * holds back until a human approves, and only when the viewer's approval is one
+ * it waits for: GitHub would not. The approver decides, and enabling it
  * before the approval lands leaves the bot no window to merge in its own
  * name. A human's request stays theirs.
  */
@@ -253,6 +256,7 @@ export const approvalAutoMergeCommitMessage = ({
   if (reviewflowPr === null) return null;
   const { author, automergeLabel: label } = reviewflowPr;
   if (
+    reviewflowPr.approvalReleasesAutoMerge !== true ||
     author === null ||
     !isBotLogin(author) ||
     label === null ||

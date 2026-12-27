@@ -1,4 +1,5 @@
 import {
+  approvalReleasesAutoMerge,
   createToPrDetail,
   prAccountOptionsOf,
   readPrAccountsOptions,
@@ -48,10 +49,8 @@ export const readStoredPullRequest = async (
     { userId, accounts: [{ accountId: account.id, teams: account.teams }] },
     accountsOptions,
   )(pr);
-  const { automergeLabel, skipCiLabel } = prAccountOptionsOf(
-    accountsOptions,
-    account.id,
-  );
+  const accountOptions = prAccountOptionsOf(accountsOptions, account.id);
+  const { automergeLabel, skipCiLabel } = accountOptions;
   return {
     ...detail,
     conversationResolutionRequired: conversationResolutionRequired(
@@ -60,6 +59,10 @@ export const readStoredPullRequest = async (
     ),
     automergeLabel,
     skipCiLabel,
+    approvalReleasesAutoMerge: approvalReleasesAutoMerge(
+      accountOptions,
+      userId,
+    ),
     autoMergeCommitMessage: pr.autoMergeCommitMessage ?? null,
     mergeBy: mergeBy ?? null,
   };

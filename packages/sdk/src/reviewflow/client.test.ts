@@ -117,6 +117,7 @@ describe("readPrDetail", () => {
       conversationResolutionRequired: null,
       automergeLabel: null,
       skipCiLabel: null,
+      approvalReleasesAutoMerge: null,
       autoMergeCommitMessage: null,
       mergeBy: null,
       mergeable: "mergeable",
@@ -561,6 +562,7 @@ describe("createReviewflowClient", () => {
             conversationResolutionRequired: true,
             automergeLabel: ":vertical_traffic_light: automerge",
             skipCiLabel: ":vertical_traffic_light: skip-ci",
+            approvalReleasesAutoMerge: false,
           }),
         );
       }
@@ -579,6 +581,7 @@ describe("createReviewflowClient", () => {
       conversationResolutionRequired: true,
       automergeLabel: ":vertical_traffic_light: automerge",
       skipCiLabel: ":vertical_traffic_light: skip-ci",
+      approvalReleasesAutoMerge: false,
     });
     await expect(client(fetch).pr("other/app", 1)).resolves.toBeNull();
     await expect(client(fetch).pr("reviewflow/app", 2)).resolves.toBeNull();

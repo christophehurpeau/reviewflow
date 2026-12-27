@@ -130,6 +130,7 @@ function PullRequestBody({
       : {
           head: detail.pullRequest.headSha,
           base: detail.pullRequest.baseSha,
+          baseRef: detail.pullRequest.baseRef,
         };
 
   return (

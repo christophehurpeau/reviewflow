@@ -19,6 +19,7 @@ import {
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { useReviewflowPrRead } from "../dataSource.ts";
+import { useOptionalPullRequestReviewDraft } from "../services/PullRequestReviewDraftProvider.tsx";
 import { errorToMessage } from "../services/errorToMessage.ts";
 import { autoMergeOffer } from "./auto-merge-offer.ts";
 import { mergeBlockReason } from "./merge-blockers.ts";
@@ -26,6 +27,7 @@ import type { PullRequestActionProps } from "./pull-request-actions-review.tsx";
 import {
   AutoMergeStatus,
   EnableAutoMergeButton,
+  headMovedText,
 } from "./pull-request-auto-merge.tsx";
 
 const isMergeMethod = (value: string): value is PullRequestMergeMethod =>
@@ -149,21 +151,12 @@ const isCommittingMergeMethod = (
   method: PullRequestMergeMethod,
 ): method is PullRequestCommittingMergeMethod => method !== "rebase";
 
-interface CommitMessageDraft {
-  prefilled: PullRequestMergeCommitMessage;
-  draft: PullRequestMergeCommitMessage;
+/** What the confirmation shows, and so what is merged once confirmed. */
+interface MergeToConfirm {
+  headSha: string;
+  /** null: a rebase writes none */
+  commitMessage: PullRequestMergeCommitMessage | null;
 }
-
-const editedCommitMessage = (
-  commit: CommitMessageDraft | null,
-): PullRequestMergeCommitMessage | undefined => {
-  if (commit === null) return undefined;
-  const { prefilled, draft } = commit;
-  if (draft.title === prefilled.title && draft.body === prefilled.body) {
-    return undefined;
-  }
-  return draft;
-};
 
 interface MergeCommitMessageFieldsProps {
   value: PullRequestMergeCommitMessage;
@@ -214,9 +207,9 @@ function MergeCommitMessageFields({
 /**
  * The merge itself: a method among what the repository allows, behind a
  * confirmation. The button is an affordance read from a state that may be
- * stale; GitHub's refusal, with the head sha the screen saw, is the guard.
- * The confirmation shows the commit GitHub would write, sent only when edited
- * so that an untouched one stays GitHub's own. A blocked merge offers
+ * stale; GitHub's refusal, with the head sha of when the confirmation opened,
+ * is the guard. The confirmation shows the commit GitHub would write, and what
+ * it shows is what is sent. A blocked merge offers
  * auto-merge beside it, with merging anyway in its menu for an admin: the same
  * request, whose protections GitHub lifts by itself for who may bypass them.
  * An auto-merge set or asked for takes its place;
@@ -232,7 +225,8 @@ export function PullRequestMergeButton({
   const [confirming, setConfirming] = useState(false);
   /** kept while the dialog fades out */
   const [asAdmin, setAsAdmin] = useState(false);
-  const [commit, setCommit] = useState<CommitMessageDraft | null>(null);
+  const [toConfirm, setToConfirm] = useState<MergeToConfirm | null>(null);
+  const reviewDraft = useOptionalPullRequestReviewDraft();
   const reviewflowRead = useReviewflowPrRead(pullRequest);
   if (pullRequest.state !== "open") return null;
 
@@ -262,14 +256,23 @@ export function PullRequestMergeButton({
 
   const askToConfirm = (nextAsAdmin: boolean): void => {
     if (method === undefined) return;
-    const prefilled = isCommittingMergeMethod(method)
-      ? pullRequest.mergeCommitMessages[method]
-      : null;
-    setCommit(prefilled === null ? null : { prefilled, draft: prefilled });
+    setToConfirm({
+      headSha: pullRequest.headSha,
+      commitMessage: isCommittingMergeMethod(method)
+        ? pullRequest.mergeCommitMessages[method]
+        : null,
+    });
     setAsAdmin(nextAsAdmin);
     setConfirming(true);
   };
   const ConfirmDialog = asAdmin ? WarningAlertDialog : QuestionAlertDialog;
+  const commitMessage = toConfirm?.commitMessage ?? null;
+  const pushedSinceShown =
+    toConfirm !== null &&
+    reviewDraft?.shas != null &&
+    reviewDraft.shas.head !== toConfirm.headSha
+      ? ` ${headMovedText}`
+      : "";
   const destination = `#${String(pullRequest.number)} goes into ${pullRequest.baseRef} on GitHub, under your login`;
 
   return (
@@ -314,25 +317,27 @@ export function PullRequestMergeButton({
               ? `${mergeMethodLabel(method)} as admin`
               : mergeMethodLabel(method)
           }
-          confirmDisabled={commit !== null && commit.draft.title.trim() === ""}
+          confirmDisabled={
+            commitMessage !== null && commitMessage.title.trim() === ""
+          }
           errorToMessage={errorToMessage}
           content={
-            commit === null ? undefined : (
+            toConfirm === null || commitMessage === null ? undefined : (
               <MergeCommitMessageFields
-                value={commit.draft}
-                onChange={(draft) => {
-                  setCommit({ ...commit, draft });
+                value={commitMessage}
+                onChange={(edited) => {
+                  setToConfirm({ ...toConfirm, commitMessage: edited });
                 }}
               />
             )
           }
           onConfirm={async () => {
-            const commitMessage = editedCommitMessage(commit);
+            if (toConfirm === null) return;
             await onEdit({
               kind: "merge",
               method,
-              expectedHeadSha: pullRequest.headSha,
-              ...(commitMessage === undefined ? {} : { commitMessage }),
+              expectedHeadSha: toConfirm.headSha,
+              ...(commitMessage === null ? {} : { commitMessage }),
             });
             setConfirming(false);
           }}
@@ -341,8 +346,8 @@ export function PullRequestMergeButton({
           }}
         >
           {asAdmin
-            ? `${destination}, bypassing the branch protections.${blockReason === null ? "" : ` ${blockReason}`}`
-            : `${destination}.`}
+            ? `${destination}, bypassing the branch protections.${blockReason === null ? "" : ` ${blockReason}`}${pushedSinceShown}`
+            : `${destination}.${pushedSinceShown}`}
         </ConfirmDialog>
       )}
     </>

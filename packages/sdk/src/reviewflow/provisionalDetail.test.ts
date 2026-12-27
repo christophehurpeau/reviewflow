@@ -68,6 +68,7 @@ const pr = (
   conversationResolutionRequired: null,
   automergeLabel: null,
   skipCiLabel: null,
+  approvalReleasesAutoMerge: null,
   autoMergeCommitMessage: null,
   mergeBy: null,
   mergeable: "mergeable",

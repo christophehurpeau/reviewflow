@@ -433,6 +433,7 @@ describe("toPrSummary canEnableAutoMerge", () => {
         automergeLabel: label,
         skipCiLabel: null,
         checksAllowedToFail: [],
+        autoMergeApproverIds: null,
       }).canEnableAutoMerge,
     ).toBe(true);
   });
@@ -443,6 +444,7 @@ describe("toPrSummary canEnableAutoMerge", () => {
         automergeLabel: label,
         skipCiLabel: null,
         checksAllowedToFail: [],
+        autoMergeApproverIds: null,
       }).canEnableAutoMerge,
     ).toBe(false);
   });
@@ -458,6 +460,7 @@ describe("toPrSummary canEnableAutoMerge", () => {
           automergeLabel: label,
           skipCiLabel: null,
           checksAllowedToFail: [],
+          autoMergeApproverIds: null,
         }).canEnableAutoMerge,
       ).toBe(false);
     }
@@ -469,6 +472,7 @@ describe("toPrSummary canEnableAutoMerge", () => {
         automergeLabel: null,
         skipCiLabel: null,
         checksAllowedToFail: [],
+        autoMergeApproverIds: null,
       }).canEnableAutoMerge,
     ).toBe(false);
   });
@@ -484,6 +488,7 @@ describe("toPrSummary autoMergeSkipCi", () => {
       automergeLabel: ":soon: automerge",
       skipCiLabel: label,
       checksAllowedToFail: [],
+      autoMergeApproverIds: null,
     }).autoMergeSkipCi;
 
   it("is on once the label is on the pull request, available before", () => {

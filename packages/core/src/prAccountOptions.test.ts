@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { AccountOptions } from "@reviewflow/modules";
 import { defaultAccountOptions } from "@reviewflow/modules";
-import { automergeLabel, skipCiLabel } from "./prAccountOptions.ts";
+import {
+  approvalReleasesAutoMerge,
+  automergeLabel,
+  skipCiLabel,
+  toPrAccountOptions,
+} from "./prAccountOptions.ts";
 
 const options: AccountOptions = {
   ...defaultAccountOptions,
@@ -37,5 +42,22 @@ describe("skipCiLabel", () => {
   it("is null for labels without a skip-ci role, and once automerge is off", () => {
     expect(skipCiLabel(defaultAccountOptions)).toBeNull();
     expect(skipCiLabel({ ...options, disableAutoMerge: true })).toBeNull();
+  });
+});
+
+describe("approvalReleasesAutoMerge", () => {
+  it("counts anyone's approval without a restriction", () => {
+    expect(approvalReleasesAutoMerge(toPrAccountOptions(options), 7)).toBe(
+      true,
+    );
+  });
+
+  it("counts only the approvals of the listed accounts, by id", () => {
+    const restricted = toPrAccountOptions({
+      ...options,
+      restrictAutoMergeTo: [{ id: 7, login: "ada" }],
+    });
+    expect(approvalReleasesAutoMerge(restricted, 7)).toBe(true);
+    expect(approvalReleasesAutoMerge(restricted, 8)).toBe(false);
   });
 });

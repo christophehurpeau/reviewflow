@@ -25,6 +25,7 @@ import {
   useDraftText,
   usePullRequestDrafts,
 } from "../services/PullRequestDraftsProvider.tsx";
+import type { ReviewedRange } from "../services/PullRequestReviewDraftProvider.tsx";
 import { usePullRequestReviewDraft } from "../services/PullRequestReviewDraftProvider.tsx";
 import { errorToMessage } from "../services/errorToMessage.ts";
 import {
@@ -62,21 +63,41 @@ const submitBlocker = (
   return null;
 };
 
+/** What of the pull request left the range the diff shows. */
+type RangeMove = "base" | "head" | null;
+
+const rangeMoveOf = (
+  shown: ReviewedRange | null,
+  latest: ReviewedRange | null,
+): RangeMove => {
+  if (shown === null || latest === null) return null;
+  if (shown.head !== latest.head) return "head";
+  if (shown.baseRef !== undefined && shown.baseRef !== latest.baseRef) {
+    return "base";
+  }
+  return null;
+};
+
+const moveTexts: Record<Exclude<RangeMove, null>, string> = {
+  base: "The base branch was changed",
+  head: "New commits were pushed",
+};
+
 /** Why Approve cannot skip the dialog: what is pending goes with the review. */
 const quickApproveBlocker = ({
   stateRefusal,
-  headMoved,
+  moved,
   body,
   commentCount,
 }: {
   stateRefusal: string | null;
-  headMoved: boolean;
+  moved: RangeMove;
   body: string;
   commentCount: number;
 }): string | null => {
   if (stateRefusal !== null) return stateRefusal;
-  if (headMoved) {
-    return "New commits were pushed since this review started: approve from the latest changes.";
+  if (moved !== null) {
+    return `${moveTexts[moved]} since this review started: approve from the latest changes.`;
   }
   if (commentCount > 0 || body.trim() !== "") {
     return "Pending comments and the summary are sent from Review changes.";
@@ -86,32 +107,30 @@ const quickApproveBlocker = ({
 
 interface CommentOnlyReasonProps {
   stateRefusal: string | null;
-  headMoved: boolean;
+  moved: RangeMove;
   /** the diff shows a range the pull request has left, and can show the latest */
   following: boolean;
 }
 
 function CommentOnlyReason({
   stateRefusal,
-  headMoved,
+  moved,
   following,
 }: CommentOnlyReasonProps): ReactNode {
   if (stateRefusal !== null) {
     return <Text className="text-sm text-muted">{stateRefusal}</Text>;
   }
-  if (!headMoved) return null;
+  if (moved === null) return null;
   if (following) {
     return (
       <Text className="text-sm text-muted">
-        New commits were pushed since this diff was shown: this review can only
-        comment. Show the latest changes to approve or request changes.
+        {`${moveTexts[moved]} since this diff was shown: this review can only comment. Show the latest changes to approve or request changes.`}
       </Text>
     );
   }
   return (
     <Text className="text-sm text-muted">
-      New commits were pushed since this review started: it can only comment.
-      Approve or request changes once it is sent, on the latest version.
+      {`${moveTexts[moved]} since this review started: it can only comment. Approve or request changes once it is sent, on the latest version.`}
     </Text>
   );
 }
@@ -121,6 +140,8 @@ interface ReviewButtonGroupProps {
   accent: AccentOrNeutral;
   /** why Approve cannot be sent from the menu; null: it can */
   approveBlocker: string | null;
+  /** what the approval does besides approving */
+  approveEffect: string | undefined;
   onReview: () => void;
   onApprove: () => Promise<void>;
 }
@@ -129,6 +150,7 @@ function ReviewButtonGroup({
   label,
   accent,
   approveBlocker,
+  approveEffect,
   onReview,
   onApprove,
 }: ReviewButtonGroupProps): ReactNode {
@@ -146,7 +168,7 @@ function ReviewButtonGroup({
       <MenuItem
         label="Approve now"
         accent="success"
-        description={approveBlocker ?? undefined}
+        description={approveBlocker ?? approveEffect}
         disabled={approveBlocker !== null}
         onPress={() => {
           run(onApprove);
@@ -169,7 +191,7 @@ function verdictAccent(event: PullRequestReviewEvent): Accent | undefined {
  * Brand while comments are pending, so an unsent review is not forgotten; the
  * dialog takes the verdict's color. Never offered to the author,
  * whom GitHub lets comment but not review. A review
- * pinned to a head since replaced only comments: a verdict is given on the
+ * pinned to a head or a base branch since replaced only comments: a verdict is given on the
  * code as it stands, which the server checks too. So does a review of a
  * closed or merged pull request, as on GitHub's web ui. Approving a bot's pull
  * request waiting on reviewflow's automerge label enables GitHub's auto-merge
@@ -188,10 +210,9 @@ export function PullRequestReviewButton({
   const drafts = usePullRequestDrafts();
   const summary = useDraftText("review:body");
   const body = summary.text;
-  const headMoved =
-    shas !== null && latest !== null && shas.head !== latest.head;
+  const moved = rangeMoveOf(shas, latest);
   const stateRefusal = verdictRefusal(pullRequest.state);
-  const commentOnly = headMoved || stateRefusal !== null;
+  const commentOnly = moved !== null || stateRefusal !== null;
   const event = commentOnly ? "comment" : chosen;
   const blocker = submitBlocker(event, body, comments.length);
   const accent = verdictAccent(event);
@@ -204,7 +225,7 @@ export function PullRequestReviewButton({
     event === "approve" ? approvalCommitMessage : null;
   const approveBlocker = quickApproveBlocker({
     stateRefusal,
-    headMoved,
+    moved,
     body,
     commentCount: comments.length,
   });
@@ -224,6 +245,7 @@ export function PullRequestReviewButton({
     await onEdit({
       kind: "review",
       ...review,
+      ...(shas?.baseRef === undefined ? {} : { baseRef: shas.baseRef }),
       comments: comments.map(({ key: _key, ...comment }) => comment),
     });
   };
@@ -238,6 +260,11 @@ export function PullRequestReviewButton({
         }
         accent={comments.length === 0 ? "neutral" : "brand"}
         approveBlocker={approveBlocker}
+        approveEffect={
+          approvalCommitMessage === null
+            ? undefined
+            : "Enables GitHub's auto-merge in your name first"
+        }
         onReview={() => {
           setOpen(true);
         }}
@@ -311,7 +338,7 @@ export function PullRequestReviewButton({
           </RadioGroup>
           <CommentOnlyReason
             stateRefusal={stateRefusal}
-            headMoved={headMoved}
+            moved={moved}
             following={follow !== null}
           />
           {blocker === null ? null : (

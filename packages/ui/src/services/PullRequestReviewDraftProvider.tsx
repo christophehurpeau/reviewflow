@@ -10,6 +10,11 @@ export interface PendingComment extends PullRequestDraftComment {
   key: string;
 }
 
+export interface ReviewedRange extends PullRequestShas {
+  /** the base branch; absent from a review stored before it was kept */
+  baseRef?: string;
+}
+
 interface PullRequestReviewDraft {
   /** the comments that go with the next review, in the order they were written */
   comments: PendingComment[];
@@ -23,9 +28,9 @@ interface PullRequestReviewDraft {
   openComposer: (composer: Composer) => void;
   closeComposer: () => void;
   /** the range the diff shows and a review is sent on, null until known */
-  shas: PullRequestShas | null;
+  shas: ReviewedRange | null;
   /** the pull request's own range, which `shas` lags once a push landed */
-  latest: PullRequestShas | null;
+  latest: ReviewedRange | null;
   /** shows `latest`; null while a review is in progress */
   follow: (() => void) | null;
 }
@@ -34,7 +39,7 @@ const ReviewDraftContext = createContext<PullRequestReviewDraft | null>(null);
 
 interface PullRequestReviewDraftProviderProps {
   /** the pull request's range as last read */
-  latest: PullRequestShas | null;
+  latest: ReviewedRange | null;
   children: ReactNode;
 }
 
@@ -45,7 +50,7 @@ interface ReviewInProgress {
 
 /** What is kept of a review in progress between two visits. */
 interface StoredReview extends ReviewInProgress {
-  pinned: PullRequestShas;
+  pinned: ReviewedRange;
 }
 
 const storedReviewKey = "review";
@@ -87,7 +92,7 @@ export function PullRequestReviewDraftProvider({
   // one press can make two changes ("Start a review" adds, then closes the
   // composer): each builds on the one before, not on the last render
   const current = useRef(review);
-  const [pinned, setPinned] = useState<PullRequestShas | null>(
+  const [pinned, setPinned] = useState<ReviewedRange | null>(
     restored?.pinned ?? latest,
   );
   if (pinned === null && latest !== null) setPinned(latest);
@@ -167,8 +172,12 @@ export function PullRequestReviewDraftProvider({
   return <ReviewDraftContext value={draft}>{children}</ReviewDraftContext>;
 }
 
+/** null outside a provider: a host's side card, which shows no diff */
+export const useOptionalPullRequestReviewDraft =
+  (): PullRequestReviewDraft | null => use(ReviewDraftContext);
+
 export const usePullRequestReviewDraft = (): PullRequestReviewDraft => {
-  const draft = use(ReviewDraftContext);
+  const draft = useOptionalPullRequestReviewDraft();
   if (draft === null) {
     throw new Error(
       "usePullRequestReviewDraft needs a PullRequestReviewDraftProvider",

@@ -269,6 +269,7 @@ const botPullRequest: ApprovalAutoMergeParams["pullRequest"] = {
 };
 
 const botReviewflowPr: NonNullable<ApprovalAutoMergeParams["reviewflowPr"]> = {
+  approvalReleasesAutoMerge: true,
   author: "renovate[bot]",
   automergeLabel: label,
   autoMergeCommitMessage: commitMessage,
@@ -282,13 +283,19 @@ const botPr: ApprovalAutoMergeParams = {
 describe("approvalAutoMergeCommitMessage", () => {
   it("enables auto-merge before approving a bot's pull request waiting on reviewflow's label", () => {
     expect(approvalAutoMergeCommitMessage(botPr)).toEqual(commitMessage);
-    expect(
-      approvalAutoMergeCommitMessage({
-        ...botPr,
-        reviewflowPr: { ...botReviewflowPr, author: "release-bot" },
-      }),
-    ).toEqual(commitMessage);
   });
+
+  it.each([false, null])(
+    "enables nothing when the account waits for someone else's approval (%s)",
+    (approvalReleasesAutoMerge) => {
+      expect(
+        approvalAutoMergeCommitMessage({
+          ...botPr,
+          reviewflowPr: { ...botReviewflowPr, approvalReleasesAutoMerge },
+        }),
+      ).toBeNull();
+    },
+  );
 
   it("uses the title reviewflow expects before its bot wrote the message", () => {
     expect(
@@ -299,14 +306,17 @@ describe("approvalAutoMergeCommitMessage", () => {
     ).toEqual({ title: "chore(deps): update vitest (#12)", body: "" });
   });
 
-  it("leaves a human's request to them", () => {
-    expect(
-      approvalAutoMergeCommitMessage({
-        ...botPr,
-        reviewflowPr: { ...botReviewflowPr, author: "christophehurpeau" },
-      }),
-    ).toBeNull();
-  });
+  it.each(["christophehurpeau", "release-bot"])(
+    "leaves a request of %s to them",
+    (author) => {
+      expect(
+        approvalAutoMergeCommitMessage({
+          ...botPr,
+          reviewflowPr: { ...botReviewflowPr, author },
+        }),
+      ).toBeNull();
+    },
+  );
 
   it("enables nothing without the label, with an auto-merge already set, or what it needs", () => {
     const pullRequest = botPullRequest;

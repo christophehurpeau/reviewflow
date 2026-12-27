@@ -99,6 +99,9 @@ const parseReview = (
   const event = edit.event as PullRequestReviewEvent;
   if (typeof edit.body !== "string") return "a review body must be a string";
   if (!isSha(edit.commitId)) return "a review needs the head commit sha";
+  if (edit.baseRef !== undefined && typeof edit.baseRef !== "string") {
+    return "a review's base branch must be a string";
+  }
   if (!Array.isArray(edit.comments)) return "a review takes a comments array";
   const comments: PullRequestDraftComment[] = [];
   for (const raw of edit.comments) {
@@ -117,6 +120,7 @@ const parseReview = (
     event,
     body: edit.body,
     commitId: edit.commitId,
+    ...(edit.baseRef === undefined ? {} : { baseRef: edit.baseRef }),
     comments,
   };
 };
@@ -495,14 +499,15 @@ const lookupPullRequestId = async (
 };
 
 const pullRequestHeadQuery = `query PullRequestHead($owner: String!, $name: String!, $number: Int!) {
-  repository(owner: $owner, name: $name) { pullRequest(number: $number) { state headRefOid } }
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) { state headRefOid baseRefName } }
 }`;
 
 /**
  * GitHub takes a verdict on any commit of the pull request, so an approval
  * sent on a head since replaced would approve code the reviewer never saw. A
  * comment review stays possible: its comments are anchored on the commit they
- * were written on. The screen that sent it may also predate a close or a merge.
+ * were written on. Another base branch brings in changes the diff did not show.
+ * The screen that sent it may also predate a close or a merge.
  */
 const assertVerdictAllowed = async (
   transport: GitHubTransport,
@@ -511,11 +516,20 @@ const assertVerdictAllowed = async (
     name,
     number,
     commitId,
-  }: RepoRef & { number: number; commitId: string },
+    baseRef,
+  }: RepoRef & {
+    number: number;
+    commitId: string;
+    baseRef: string | undefined;
+  },
 ): Promise<void> => {
   const lookup = await transport.graphql<{
     repository: {
-      pullRequest: { state: GhPullRequestState; headRefOid: string } | null;
+      pullRequest: {
+        state: GhPullRequestState;
+        headRefOid: string;
+        baseRefName: string;
+      } | null;
     } | null;
   }>(pullRequestHeadQuery, { owner, name, number });
   const pullRequest = lookup.data?.repository?.pullRequest ?? null;
@@ -530,6 +544,11 @@ const assertVerdictAllowed = async (
   if (head !== commitId) {
     throw new Error(
       `the pull request moved on to ${head.slice(0, 7)} since ${commitId.slice(0, 7)}, the commit reviewed: only a comment review can be sent on it`,
+    );
+  }
+  if (baseRef !== undefined && baseRef !== pullRequest.baseRefName) {
+    throw new Error(
+      `the pull request now merges into ${pullRequest.baseRefName} instead of ${baseRef}, the base reviewed: only a comment review can be sent on it`,
     );
   }
 };
@@ -870,6 +889,7 @@ export const editPullRequest = async (
           ...split,
           number,
           commitId: edit.commitId,
+          baseRef: edit.baseRef,
         });
       }
       const review = await transport.rest<{ user: { login: string } | null }>({
