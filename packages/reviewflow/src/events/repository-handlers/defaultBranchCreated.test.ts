@@ -49,6 +49,7 @@ describe("default branch created", (): void => {
       payload: {
         ...payload,
         repository,
+        pusher: { name: "jane-doe" },
         installation: { id: fixturesInstallationId },
         commits: [],
       } as any,

@@ -18,7 +18,6 @@ import {
   userRefsInFile,
 } from "@reviewflow/modules";
 import type { LabelsSyncsMongoStores } from "../labels-sync/enqueueLabelsSyncs.ts";
-import { checkIfIsThisBot } from "../utils/github/isBotUser.ts";
 import { readOrgMemberRole } from "../utils/github/readOrgMemberRole.ts";
 import { AccountOptionsWriteRefusalError } from "./AccountOptionsWriteRefusalError.ts";
 import { withAccountOptionsLock } from "./accountOptionsLock.ts";
@@ -31,12 +30,15 @@ import {
 } from "./syncRepositoryGithub.ts";
 import type {
   OptionsFileAtCommit,
+  OptionsFileTouch,
   SyncRepositoryPushOctokit,
 } from "./syncRepositoryPushGithub.ts";
 import {
-  pushTouchesOptionsFile,
+  isOptionsFileChangedSince,
+  readAutoMergedPullRequestNumber,
   readDefaultBranchHeadSha,
   readOptionsFileAtCommit,
+  readOptionsFileTouch,
 } from "./syncRepositoryPushGithub.ts";
 import type {
   AccountOptionsWriteContext,
@@ -74,6 +76,8 @@ export interface SyncRepositoryPushEvent {
     owner: { id: number; login: string };
   };
   sender: PushSender | undefined;
+  /** who pushed: a login, or a deploy key while `sender` is who added it */
+  pusher: { name: string };
 }
 
 export interface PushLogger {
@@ -163,6 +167,45 @@ const isAccountOwner = async (
     userLogin: sender.login,
   });
   return role === "admin";
+};
+
+const isPushedBySender = (
+  { pusher }: SyncRepositoryPushEvent,
+  sender: PushSender,
+): boolean => pusher.name.toLowerCase() === sender.login.toLowerCase();
+
+interface AuthorshipParams {
+  sender: PushSender;
+  file: OptionsFileAtCommit;
+  touch: Exclude<OptionsFileTouch, "untouched">;
+}
+
+/** why the push does not show that an owner made this change of the file */
+const readAuthorshipRefusal = async (
+  context: AccountPushContext,
+  { sender, file, touch }: AuthorshipParams,
+): Promise<string | undefined> => {
+  const { octokit, push, repository } = context;
+  if (!isPushedBySender(push, sender)) {
+    return `${ACCOUNT_OPTIONS_FILE_PATH} was pushed by ${push.pusher.name}, not by ${sender.login}`;
+  }
+  if (
+    touch === "undetermined" &&
+    !(await isOptionsFileChangedSince(octokit, repository, {
+      before: push.before,
+      file,
+    }))
+  ) {
+    return `${ACCOUNT_OPTIONS_FILE_PATH} may have been changed before the push of ${sender.login}`;
+  }
+  const autoMergedNumber = await readAutoMergedPullRequestNumber(
+    octokit,
+    repository,
+    push.after,
+  );
+  return autoMergedNumber === undefined
+    ? undefined
+    : `${ACCOUNT_OPTIONS_FILE_PATH} was changed by #${autoMergedNumber}, merged by auto-merge`;
 };
 
 const lookUpLogin = async (
@@ -391,12 +434,8 @@ const applyPushToAccount = async (
       commitSha: push.after,
     });
 
-  if (!(await pushTouchesOptionsFile(octokit, repository, push))) return;
-
-  if (push.sender && checkIfIsThisBot(push.sender)) {
-    await settlePendingWrite(writeContext, document, repository);
-    return;
-  }
+  const touch = await readOptionsFileTouch(octokit, repository, push);
+  if (touch === "untouched") return;
 
   const file = await readOptionsFileAtCommit(octokit, repository, push.after);
   if (isFileStored(document, file)) {
@@ -418,6 +457,16 @@ const applyPushToAccount = async (
     await divergeAt(
       `${sender?.login ?? "an unknown account"} pushed ${ACCOUNT_OPTIONS_FILE_PATH} without being an owner of ${push.repository.owner.login}`,
     );
+    return;
+  }
+
+  const authorshipRefusal = await readAuthorshipRefusal(context, {
+    sender,
+    file,
+    touch,
+  });
+  if (authorshipRefusal) {
+    await divergeAt(authorshipRefusal);
     return;
   }
 
@@ -460,7 +509,7 @@ const applyPushToAccount = async (
 /**
  * A push to the default branch of a sync repository applies its
  * `reviewflow.json` to the options of the account the sync belongs to, when
- * one of its owners pushed it. Anything else that changes the file records a
+ * one of its owners pushed that change. Anything else that changes the file records a
  * divergence and keeps the stored options.
  */
 export const handleSyncRepositoryPush = async (

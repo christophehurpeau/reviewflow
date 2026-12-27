@@ -2,6 +2,7 @@ import type { EmitterWebhookEvent } from "@octokit/webhooks";
 import type { MongoStores, RepositoryImport } from "@reviewflow/core";
 import type { Probot } from "probot";
 import { Context } from "probot";
+import { checkSyncRepositoryFile } from "../account-options/checkSyncRepositoryFile.ts";
 import type { AppContext } from "../context/AppContext.ts";
 import { obtainRepoContext } from "../context/repoContext.ts";
 import { updateSlackHomeForPr } from "../events/pr-handlers/actions/utils/updateSlackHome.ts";
@@ -61,6 +62,15 @@ const createHandlers = (
     const repoContext = await obtainRepoContext(
       appContext,
       createRepositoryEvent(octokit, probot.log, job, repository),
+    );
+    // its pushes were not received while it was out of the installation
+    await checkSyncRepositoryFile(
+      {
+        mongoStores: appContext.mongoStores,
+        octokit,
+        accountId: job.account.id,
+      },
+      { onlyRepositoryId: job._id },
     );
     return { shouldIgnore: repoContext.shouldIgnore };
   },

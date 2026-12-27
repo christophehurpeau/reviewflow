@@ -144,6 +144,18 @@ describe("checkSyncRepositoryFile", () => {
     expect(get).not.toHaveBeenCalled();
   });
 
+  it("reads nothing when asked about a repository the account does not sync with", async () => {
+    await stores.accountOptions.insertOne(syncedDocument());
+    const { octokit, get } = createGithub({ fileBlobSha: "other-blob" });
+
+    await checkSyncRepositoryFile(
+      { mongoStores: stores, octokit, accountId },
+      { onlyRepositoryId: repositoryId + 1 },
+    );
+
+    expect(get).not.toHaveBeenCalled();
+  });
+
   it("records nothing when the file holds the stored blob", async () => {
     const syncedAt = new Date("2026-12-01T00:00:00Z");
     await stores.accountOptions.insertOne(syncedDocument({ syncedAt }));

@@ -1,5 +1,6 @@
 import { getEmojiFromRepoDescription } from "@reviewflow/core";
 import type { Probot } from "probot";
+import { checkSyncRepositoryFile } from "../../account-options/checkSyncRepositoryFile.ts";
 import type { AppContext } from "../../context/AppContext.ts";
 import { obtainRepoContext } from "../../context/repoContext.ts";
 import { getRepositorySettings } from "../../utils/github/repo/getRepositorySettings.ts";
@@ -29,6 +30,17 @@ export default function repoEdited(app: Probot, appContext: AppContext): void {
           settings: repoContext.settings,
         },
       });
+
+      if (context.payload.changes.default_branch) {
+        await checkSyncRepositoryFile(
+          {
+            mongoStores: appContext.mongoStores,
+            octokit: context.octokit,
+            accountId: accountContext.accountEmbed.id,
+          },
+          { onlyRepositoryId: repo.id },
+        );
+      }
     },
   );
 }

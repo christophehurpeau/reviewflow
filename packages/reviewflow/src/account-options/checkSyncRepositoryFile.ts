@@ -51,18 +51,30 @@ const readFileBlobShaOrNull = async (
   }
 };
 
+interface CheckSyncRepositoryFileOptions {
+  /** checks nothing when the account syncs with another repository */
+  onlyRepositoryId?: number;
+}
+
 /**
- * Run by an account resync: a push missed meanwhile cannot be applied, its
+ * Run when the file may have changed without a push applying it: a push missed meanwhile cannot be applied, its
  * pusher being unknown (a commit's git author can be forged), so a file that
  * no longer holds the stored blob records a divergence instead. A recorded
  * divergence is kept as it is.
  */
 export const checkSyncRepositoryFile = async (
   context: AccountOptionsWriteContext,
+  { onlyRepositoryId }: CheckSyncRepositoryFileOptions = {},
 ): Promise<void> => {
   const { mongoStores, octokit, accountId } = context;
   const stored = await mongoStores.accountOptions.findByKey(accountId);
   if (!stored || !hasActiveSync(stored)) return;
+  if (
+    onlyRepositoryId !== undefined &&
+    stored.repositorySync.repository.id !== onlyRepositoryId
+  ) {
+    return;
+  }
 
   await withAccountOptionsLock(accountId, async () => {
     const document = await mongoStores.accountOptions.findByKey(accountId);

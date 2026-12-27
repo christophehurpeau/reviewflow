@@ -37,6 +37,7 @@ export default function syncRepositoryPushed(
           login: sender.login,
           type: sender.type,
         },
+        pusher: { name: payload.pusher.name },
       },
     });
   });

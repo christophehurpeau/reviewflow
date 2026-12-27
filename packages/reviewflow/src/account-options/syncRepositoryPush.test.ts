@@ -170,14 +170,17 @@ interface FakeGithubOptions {
   role?: "admin" | "member" | null;
   /** the accounts GitHub knows, by login */
   logins?: Record<string, number>;
+  /** the last auto-merge event of the pull request merged as `after` */
+  mergedPullRequestLastEvent?: string | null;
 }
 
 const createGithub = ({
-  files = { after: pushedContent, main: pushedContent },
+  files = { before: "{}", after: pushedContent, main: pushedContent },
   changedFiles = ["reviewflow.json"],
   headSha = "after",
   role = "admin",
   logins = { "renovate[bot]": renovateId },
+  mergedPullRequestLastEvent,
 }: FakeGithubOptions = {}) => {
   const getContent = vi.fn(({ ref }: { ref: string }) => {
     const content = files[ref];
@@ -233,8 +236,34 @@ const createGithub = ({
   const getRef = vi.fn(() =>
     Promise.resolve({ data: { object: { sha: headSha } } }),
   );
+  const graphql = vi.fn(() =>
+    Promise.resolve({
+      repository: {
+        object: {
+          associatedPullRequests: {
+            nodes:
+              mergedPullRequestLastEvent === undefined
+                ? []
+                : [
+                    {
+                      number: 12,
+                      mergeCommit: { oid: "after" },
+                      timelineItems: {
+                        nodes:
+                          mergedPullRequestLastEvent === null
+                            ? []
+                            : [{ __typename: mergedPullRequestLastEvent }],
+                      },
+                    },
+                  ],
+          },
+        },
+      },
+    }),
+  );
   const octokit = {
     request,
+    graphql,
     rest: {
       repos: {
         get: vi.fn(),
@@ -268,6 +297,7 @@ const createPush = (
   after: "after",
   forced: false,
   sender: owner,
+  pusher: { name: (overrides.sender ?? owner).login },
   ...overrides,
   repository: {
     id: repositoryId,
@@ -409,17 +439,72 @@ describe("handleSyncRepositoryPush", () => {
     await expectOptionsKept();
   });
 
-  it("does nothing for a commit of this bot", async () => {
-    await stores.accountOptions.insertOne(syncedDocument());
-    const { octokit, getContent } = createGithub();
+  it("does nothing for a write of this bot already stored", async () => {
+    await stores.accountOptions.insertOne(
+      syncedDocument({ blobSha: pushedBlobSha }),
+    );
+    const { octokit } = createGithub();
 
     await receivePush(octokit, createPush({ sender: thisBot }));
 
-    expect(getContent).not.toHaveBeenCalled();
     const document = await storedDocument();
+    expect(document?.options).toEqual(storedOptions);
     expect(document?.repositorySync?.divergence).toBeUndefined();
+  });
+
+  it("records a divergence for a pull request this bot merged", async () => {
+    await stores.accountOptions.insertOne(syncedDocument());
+    const { octokit } = createGithub({ role: null });
+
+    await receivePush(octokit, createPush({ sender: thisBot }));
+
+    await expectDivergence(
+      "reviewflow-dev[bot] pushed reviewflow.json without being an owner of reviewflow",
+    );
     await expectOptionsKept();
   });
+
+  it("records a divergence for a push made with an owner's deploy key", async () => {
+    await stores.accountOptions.insertOne(syncedDocument());
+    const { octokit } = createGithub();
+
+    await receivePush(octokit, createPush({ pusher: { name: "deploy key" } }));
+
+    await expectDivergence(
+      "reviewflow.json was pushed by deploy key, not by owner",
+    );
+    await expectOptionsKept();
+  });
+
+  it("records a divergence for a pull request an owner's auto-merge merged", async () => {
+    await stores.accountOptions.insertOne(syncedDocument());
+    const { octokit } = createGithub({
+      mergedPullRequestLastEvent: "AutoSquashEnabledEvent",
+    });
+
+    await receivePush(octokit);
+
+    await expectDivergence(
+      "reviewflow.json was changed by #12, merged by auto-merge",
+    );
+    await expectOptionsKept();
+  });
+
+  it.each([
+    ["without auto-merge", null],
+    ["after disabling auto-merge", "AutoMergeDisabledEvent"],
+  ])(
+    "applies the file of a pull request an owner merged %s",
+    async (_, mergedPullRequestLastEvent) => {
+      await stores.accountOptions.insertOne(syncedDocument());
+      const { octokit } = createGithub({ mergedPullRequestLastEvent });
+
+      await receivePush(octokit);
+
+      const document = await storedDocument();
+      expect(document?.options).toEqual(pushedOptions);
+    },
+  );
 
   it("does nothing when the file holds the stored blob", async () => {
     await stores.accountOptions.insertOne(
@@ -791,6 +876,46 @@ describe("handleSyncRepositoryPush", () => {
     const stored = await storedDocument();
     expect(stored?.options).toEqual(pushedOptions);
   });
+
+  it.each([
+    [
+      "force push",
+      { forced: true },
+      { before: pushedContent, after: pushedContent },
+      ["reviewflow.json"],
+    ],
+    [
+      "push of too many files to list",
+      {},
+      { before: pushedContent, after: pushedContent },
+      Array.from({ length: 300 }, (_, index) => `file-${index}`),
+    ],
+    [
+      "force push whose previous head cannot be read",
+      { forced: true },
+      { after: pushedContent },
+      ["reviewflow.json"],
+    ],
+    [
+      "push creating the branch",
+      { before: "0".repeat(40) },
+      { after: pushedContent },
+      ["reviewflow.json"],
+    ],
+  ])(
+    "does not apply a file an owner's %s may only carry",
+    async (_, overrides, files, changedFiles) => {
+      await stores.accountOptions.insertOne(syncedDocument());
+      const { octokit } = createGithub({ files, changedFiles });
+
+      await receivePush(octokit, createPush(overrides));
+
+      await expectDivergence(
+        "reviewflow.json may have been changed before the push of owner",
+      );
+      await expectOptionsKept();
+    },
+  );
 
   it("ignores a push to another branch", async () => {
     await stores.accountOptions.insertOne(syncedDocument());
