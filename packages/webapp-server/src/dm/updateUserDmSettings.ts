@@ -48,7 +48,7 @@ export const setDmSetting = async (
 
 const createSilencedUpdate = (team: OrgTeamEmbed, silenced: boolean) =>
   silenced
-    ? { $push: { silentTeams: team } }
+    ? { $addToSet: { silentTeams: team } }
     : { $pull: { silentTeams: { id: team.id } } };
 
 const createFeedSilencedUpdate = (team: OrgTeamEmbed, silenced: boolean) =>
@@ -67,6 +67,11 @@ export const setTeamSilenced = async (
   { target, team, silenced, ...ref }: SetTeamSilencedOptions,
 ): Promise<void> => {
   const userDmSettings = await findOrCreate(mongoStores, ref);
+  const isSilencedAlready =
+    target === "slack" &&
+    silenced &&
+    userDmSettings.silentTeams?.some(({ id }) => id === team.id);
+  if (isSilencedAlready) return;
   await mongoStores.userDmSettings.partialUpdateOne(
     userDmSettings,
     target === "feed"

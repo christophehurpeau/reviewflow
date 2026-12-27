@@ -112,7 +112,7 @@ export const createRepositoriesService = (
         throw new ResourcesServerError("NOT_FOUND", "Unknown repository");
       }
 
-      await syncGate(`repository:${repository._id}`, () =>
+      await syncGate({ accountId, key: `repository:${repository._id}` }, () =>
         callBotApi("/sync/repository", { repositoryId: repository._id }),
       );
     },

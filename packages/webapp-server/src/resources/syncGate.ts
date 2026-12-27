@@ -12,23 +12,46 @@ const defaultSyncLimits: RateLimiterOptions = {
   refillPerSecond: 1 / 60,
 };
 
+/** the syncs of all the repositories of an account, beside one of each */
+const defaultAccountLimits: RateLimiterOptions = {
+  capacity: 20,
+  refillPerSecond: 1 / 30,
+};
+
+export interface SyncTarget {
+  /** whose installation's quota is spent */
+  accountId: number;
+  key: string;
+}
+
 /** runs `sync` for `key`, or joins the one already running for it */
 export type SyncGate = (
-  key: string,
+  target: SyncTarget,
   sync: () => Promise<void>,
 ) => Promise<void>;
 
 export const createSyncGate = (
   limits: RateLimiterOptions = defaultSyncLimits,
+  accountLimits: RateLimiterOptions = defaultAccountLimits,
 ): SyncGate => {
+  const accountLimiter = createRateLimiter(accountLimits);
   const limiter = createRateLimiter(limits);
   const running = new Map<string, Promise<void>>();
 
-  return (key, sync) => {
+  const consume = ({ accountId, key }: SyncTarget): number | undefined => {
+    const waitSeconds = limiter.consume(key);
+    if (waitSeconds !== undefined) return waitSeconds;
+    const accountWaitSeconds = accountLimiter.consume(String(accountId));
+    if (accountWaitSeconds !== undefined) limiter.refund(key);
+    return accountWaitSeconds;
+  };
+
+  return (target, sync) => {
+    const { key } = target;
     const current = running.get(key);
     if (current) return current;
 
-    const waitSeconds = limiter.consume(key);
+    const waitSeconds = consume(target);
     if (waitSeconds !== undefined) {
       return Promise.reject(
         new ResourcesServerError(

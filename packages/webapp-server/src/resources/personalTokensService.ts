@@ -12,6 +12,7 @@ import { NotFoundError } from "liwi-store";
 import type { ResourcesContext } from "../ResourcesContext.ts";
 import { generatePersonalToken } from "../auth/personalTokens.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
+import { createKeyedQueue } from "./keyedQueue.ts";
 import { requireAuthenticatedUser } from "./requireAuth.ts";
 
 const maxNameLength = 100;
@@ -119,6 +120,9 @@ const revokeOwnToken = async (
   }
 };
 
+/** one at a time for a user: a count taken before another insertion is stale */
+const mintForUser = createKeyedQueue(1);
+
 export const createPersonalTokensService = ({
   mongoStores,
 }: ResourcesContext): ServiceResource<
@@ -141,23 +145,16 @@ export const createPersonalTokensService = ({
       const validName = validateName(name);
       requireRecentSignIn(user);
 
-      if (
-        (await countActiveTokens(mongoStores, user.id)) >=
-        maxActiveTokensPerUser
-      ) {
-        throw tooManyTokensError();
-      }
+      return mintForUser(user.id, async () => {
+        if (
+          (await countActiveTokens(mongoStores, user.id)) >=
+          maxActiveTokensPerUser
+        ) {
+          throw tooManyTokensError();
+        }
 
-      // counted again once inserted: concurrent creations all passed the first
-      // count, and the ones that went past the limit are taken back
-      const created = await insertToken(mongoStores, user, validName);
-      if (
-        (await countActiveTokens(mongoStores, user.id)) > maxActiveTokensPerUser
-      ) {
-        await mongoStores.personalTokens.deleteByKey(created._id);
-        throw tooManyTokensError();
-      }
-      return created;
+        return insertToken(mongoStores, user, validName);
+      });
     },
 
     // revoked before the new one exists: a failure in between leaves the
@@ -165,8 +162,10 @@ export const createPersonalTokensService = ({
     regeneratePersonalToken: async ({ tokenId }, loggedInUser) => {
       const user = requireAuthenticatedUser(loggedInUser);
       requireRecentSignIn(user);
-      const revoked = await revokeOwnToken(mongoStores, user.id, tokenId);
-      return insertToken(mongoStores, user, revoked.name);
+      return mintForUser(user.id, async () => {
+        const revoked = await revokeOwnToken(mongoStores, user.id, tokenId);
+        return insertToken(mongoStores, user, revoked.name);
+      });
     },
 
     revokePersonalToken: async ({ tokenId }, loggedInUser) => {

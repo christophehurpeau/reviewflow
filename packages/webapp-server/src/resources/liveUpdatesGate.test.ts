@@ -3,6 +3,7 @@ import type { ServiceResource } from "liwi-resources-server";
 import type { Change, Query, QueryResult, SubscribeCallback } from "liwi-store";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import {
+  createWatcherSlots,
   gateQueryLiveUpdates,
   withLiveUpdatesGate,
 } from "./liveUpdatesGate.ts";
@@ -114,9 +115,40 @@ const open = (paid: PaidAccounts, query: Query<any, any>, ids: number[]) =>
     scopes,
     user,
     getAccountIds: () => Promise.resolve(ids),
+    watcherSlots: createWatcherSlots(),
   });
 
 describe("gateQueryLiveUpdates", () => {
+  it("fetches once, watching nothing, past the watchers of the user", async () => {
+    const paid = createFakePaid([]);
+    const watch = vi.spyOn(paid, "watch");
+    const watcherSlots = createSubscriptionSlots({
+      maxTotal: 9,
+      maxPerUser: 1,
+    });
+    const gated = gateQueryLiveUpdates(createFakeQuery(), {
+      paid,
+      scopes,
+      user,
+      getAccountIds: () => Promise.resolve([1]),
+      watcherSlots,
+    });
+    const first = gated.fetchAndSubscribe(collect().callback);
+    await first;
+
+    const { changes, callback } = collect();
+    await gated.fetchAndSubscribe(callback);
+
+    expect(watch).toHaveBeenCalledOnce();
+    expect(metaOf(changes[0])).toMatchObject({
+      liveUpdates: "paused",
+      liveUpdatesPausedBy: "userLimit",
+    });
+
+    first.stop();
+    expect(watcherSlots.getCounts().total).toBe(0);
+  });
+
   it("subscribes live to an enabled account", async () => {
     const query = createFakeQuery();
     const { changes, callback } = collect();
@@ -270,6 +302,7 @@ describe("withLiveUpdatesGate", () => {
     const gated = withLiveUpdatesGate(resource, {
       paid: createFakePaid([]),
       scopes,
+      watcherSlots: createWatcherSlots(),
       spans: { gated: () => Promise.resolve([1]) },
     });
 
@@ -296,6 +329,7 @@ describe("withLiveUpdatesGate", () => {
     const gated = withLiveUpdatesGate(resource, {
       paid: createFakePaid([1]),
       scopes,
+      watcherSlots: createWatcherSlots(),
       spans: { gated: spans },
     });
 
@@ -309,6 +343,7 @@ describe("withLiveUpdatesGate", () => {
     const gated = withLiveUpdatesGate(createResource(query), {
       paid: createFakePaid([1]),
       scopes,
+      watcherSlots: createWatcherSlots(),
       spans: {
         gated: () =>
           Promise.reject(new ResourcesServerError("FORBIDDEN", "not a member")),
@@ -332,6 +367,7 @@ describe("the gate over the subscription limits", () => {
     const gated = withLiveUpdatesGate(withSubscriptionLimits(resource, slots), {
       paid: createFakePaid(enabled),
       scopes,
+      watcherSlots: createWatcherSlots(),
       spans: { gated: () => Promise.resolve([1]) },
     });
     return { gated, slots };

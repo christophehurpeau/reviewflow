@@ -108,7 +108,7 @@ describe("setDmSetting", () => {
 });
 
 describe("setTeamSilenced", () => {
-  it("pushes the team when silencing it", async () => {
+  it("adds the team when silencing it", async () => {
     const { mongoStores, partialUpdateOne } = createStores(createExisting());
 
     await setTeamSilenced(mongoStores, {
@@ -119,8 +119,23 @@ describe("setTeamSilenced", () => {
     });
 
     expect(partialUpdateOne).toHaveBeenCalledWith(expect.anything(), {
-      $push: { silentTeams: team },
+      $addToSet: { silentTeams: team },
     });
+  });
+
+  it("writes nothing for a team silenced already, renamed or not", async () => {
+    const { mongoStores, partialUpdateOne } = createStores(
+      createExisting({ silentTeams: [{ ...team, name: "old name" }] }),
+    );
+
+    await setTeamSilenced(mongoStores, {
+      ...ref,
+      target: "slack",
+      team,
+      silenced: true,
+    });
+
+    expect(partialUpdateOne).not.toHaveBeenCalled();
   });
 
   it("pulls the team by id when unsilencing it", async () => {

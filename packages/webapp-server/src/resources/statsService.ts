@@ -42,6 +42,7 @@ import type { ReadReadableRepositoryIds } from "../github/readableRepositories.t
 import { createReadableRepositories } from "../github/readableRepositories.ts";
 import { createComputedQuery } from "./computedQuery.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
+import { createKeyedQueue } from "./keyedQueue.ts";
 import type { MembershipScopes } from "./membershipScopes.ts";
 import type { PaidAccounts } from "./paidAccounts.ts";
 import {
@@ -192,6 +193,9 @@ const requireReadableAccounts = async (
   }
   return { memberIds: [account.id], readableIds: [account.id] };
 };
+
+/** each is one or several aggregations over the pull requests of the scope */
+const maxParallelReadsPerUser = 3;
 
 interface AuthorizedScope {
   scope: ResolvedPrStatsScope;
@@ -346,6 +350,8 @@ export const createStatsService = (
     minIntervalMs = defaultMinIntervalMs,
   }: StatsServiceDependencies,
 ): ServiceResource<StatsService, AuthenticatedWsUser> => {
+  const readForUser = createKeyedQueue(maxParallelReadsPerUser);
+
   /** a live query of what `read` makes of the scope asked for */
   const createStatsQuery = async <Item>({
     loggedInUser,
@@ -379,7 +385,7 @@ export const createStatsService = (
       read: async () => {
         const scope = await takeScope();
         if (!scope || scope.accountIds.length === 0) return [];
-        return read({ user, scope, now: now() });
+        return readForUser(user.id, () => read({ user, scope, now: now() }));
       },
       live: {
         settleMs,

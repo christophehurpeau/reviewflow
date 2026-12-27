@@ -136,6 +136,52 @@ describe("queryMyNotifications", () => {
     ).rejects.toThrow("You are not a member of this organization");
   });
 
+  it("reads the feed again only for the settings of the user", async () => {
+    const { mongoStores } = createStores();
+    type Listener = Parameters<MongoStores["userDmSettings"]["subscribe"]>[0];
+    let listener: Listener | undefined;
+    const findSettings = vi.fn(() => Promise.resolve([]));
+    Object.assign(mongoStores, {
+      userDmSettings: {
+        findAll: findSettings,
+        subscribe: (callback: Listener) => {
+          listener = callback;
+          return () => {};
+        },
+      },
+      notifications: {
+        createQueryCollection: () => ({
+          fetchAndSubscribe: () => ({
+            stop: () => {},
+            cancel: () => {},
+            then: (onFulfilled: () => unknown) =>
+              Promise.resolve().then(onFulfilled),
+          }),
+        }),
+      },
+    });
+    const query = await createNotificationsService(
+      { mongoStores },
+      { watch: () => () => {} },
+    ).queries.queryMyNotifications({ filter: "todo" }, createUser());
+    const subscription = query.fetchAndSubscribe(() => {});
+    await subscription;
+    const readsBefore = findSettings.mock.calls.length;
+
+    listener!({ type: "inserted", next: [{ userId: 43 }] } as any);
+    listener!({ type: "changed", keys: ["1_142"], next: [] } as any);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    expect(findSettings).toHaveBeenCalledTimes(readsBefore);
+
+    listener!({ type: "changed", keys: ["1_42"], next: [] } as any);
+    await vi.waitFor(() => {
+      expect(findSettings.mock.calls.length).toBeGreaterThan(readsBefore);
+    });
+    subscription.stop();
+  });
+
   it("narrows to a type", async () => {
     const options = await readQueryOptions(createStores(), {
       filter: "todo",

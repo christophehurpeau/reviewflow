@@ -77,6 +77,27 @@ const toNotificationSummary = (
   doneReason: notification.doneReason ?? null,
 });
 
+type DmSettingsAction = Parameters<
+  Parameters<MongoStores["userDmSettings"]["subscribe"]>[0]
+>[0];
+
+/** the key of a document, `<orgId>_<userId>`, is all a deletion relayed tells */
+const isConcernedBy = (action: DmSettingsAction, userId: number): boolean => {
+  switch (action.type) {
+    case "inserted":
+      return action.next.some((settings) => settings.userId === userId);
+    case "deleted":
+      return action.prev.some((settings) => settings.userId === userId);
+    case "updated":
+      return action.changes.some(([, settings]) => settings.userId === userId);
+    case "changed":
+      return action.keys.some((key) => String(key).endsWith(`_${userId}`));
+    case "resync":
+    default:
+      return true;
+  }
+};
+
 /** the feed follows the settings too: one changed in another tab applies at once */
 const withSettingsChanges = (
   { mongoStores }: ResourcesContext,
@@ -84,7 +105,11 @@ const withSettingsChanges = (
 ): MembershipScopes => ({
   watch: (user, onChange) => {
     const unwatchMemberships = scopes.watch(user, onChange);
-    const unsubscribeSettings = mongoStores.userDmSettings.subscribe(onChange);
+    const unsubscribeSettings = mongoStores.userDmSettings.subscribe(
+      (action) => {
+        if (isConcernedBy(action, user.id)) onChange();
+      },
+    );
     return () => {
       unwatchMemberships();
       unsubscribeSettings();

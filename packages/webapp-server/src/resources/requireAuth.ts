@@ -1,6 +1,7 @@
 import { isOrgInstallationActive } from "@reviewflow/core";
 import type { MongoStores, OrgMember, PrBucketAccount } from "@reviewflow/core";
 import { ResourcesServerError } from "liwi-resources-server";
+import { createRateLimiter } from "../api/rateLimiter.ts";
 import { callBotApiForJson } from "../botApi.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 
@@ -12,6 +13,12 @@ export const requireAuthenticatedUser = (
   }
   return loggedInUser;
 };
+
+export const createNotOrgMemberError = (): ResourcesServerError =>
+  new ResourcesServerError(
+    "FORBIDDEN",
+    "You are not a member of this organization",
+  );
 
 /**
  * Nothing about an org may be read without proving membership: the client only
@@ -34,12 +41,7 @@ export const requireOrgMember = async (
     mongoStores.orgs.findByKey(orgId),
   ]);
 
-  if (!orgMember) {
-    throw new ResourcesServerError(
-      "FORBIDDEN",
-      "You are not a member of this organization",
-    );
-  }
+  if (!orgMember) throw createNotOrgMemberError();
 
   if (org && !isOrgInstallationActive(org)) {
     throw new ResourcesServerError(
@@ -50,6 +52,17 @@ export const requireOrgMember = async (
 
   return { user, orgMember };
 };
+
+/**
+ * Each lookup is a github request of the org's installation, whose quota the
+ * bot's webhook handling shares.
+ */
+const roleLookupLimiter = createRateLimiter({
+  capacity: 60,
+  refillPerSecond: 1 / 4,
+});
+
+const pendingRoleLookups = new Map<string, Promise<boolean>>();
 
 interface OrgMemberRoleResponse {
   role: "admin" | "member" | null;
@@ -62,15 +75,33 @@ interface OrgMemberRoleResponse {
  * for the account holding `userId`, so a login renamed and taken since cannot
  * lend its role.
  */
-export const isOrgOwner = async (
+export const isOrgOwner = (
   orgId: number,
-  user: AuthenticatedWsUser,
+  user: Pick<AuthenticatedWsUser, "id" | "login">,
 ): Promise<boolean> => {
-  const { role } = await callBotApiForJson<OrgMemberRoleResponse>(
-    "/org/member-role",
-    { orgId, userId: user.id, userLogin: user.login },
-  );
-  return role === "admin";
+  const key = `${orgId}:${user.id}`;
+  const pending = pendingRoleLookups.get(key);
+  if (pending) return pending;
+
+  const waitSeconds = roleLookupLimiter.consume(key);
+  if (waitSeconds !== undefined) {
+    return Promise.reject(
+      new ResourcesServerError(
+        "TOO_MANY_REQUESTS",
+        `Too many requests, try again in ${waitSeconds} seconds`,
+      ),
+    );
+  }
+
+  const lookup = callBotApiForJson<OrgMemberRoleResponse>("/org/member-role", {
+    orgId,
+    userId: user.id,
+    userLogin: user.login,
+  })
+    .then(({ role }) => role === "admin")
+    .finally(() => pendingRoleLookups.delete(key));
+  pendingRoleLookups.set(key, lookup);
+  return lookup;
 };
 
 export const requireOrgOwner = async (

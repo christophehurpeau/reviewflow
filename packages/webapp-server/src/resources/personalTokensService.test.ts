@@ -176,20 +176,32 @@ describe("createPersonalToken", () => {
     expect(insertOne).not.toHaveBeenCalled();
   });
 
-  it("takes back a token that concurrent creations pushed past the limit", async () => {
-    const { mongoStores, insertOne } = createStores();
-    const deleteByKey = vi.fn(() => Promise.resolve());
-    mongoStores.personalTokens.count = vi
-      .fn()
-      .mockResolvedValueOnce(19)
-      .mockResolvedValueOnce(21);
-    mongoStores.personalTokens.deleteByKey = deleteByKey;
+  it("stays within the limit while a token is regenerated", async () => {
+    const { mongoStores, insertOne, partialUpdateByKey } = createStores({
+      revocable: existingToken,
+    });
+    let activeCount = 20;
+    mongoStores.personalTokens.count = () => Promise.resolve(activeCount);
+    partialUpdateByKey.mockImplementation((): unknown => {
+      activeCount--;
+      return Promise.resolve(existingToken);
+    });
+    insertOne.mockImplementation((object: Partial<PersonalToken>): unknown => {
+      activeCount++;
+      return Promise.resolve({ ...object, _id: "new-token-id" });
+    });
+    const service = createPersonalTokensService({ mongoStores });
 
+    const regenerated = service.operations.regeneratePersonalToken(
+      { tokenId: "token-id" },
+      loggedInUser,
+    );
     await expect(create(mongoStores, "vigie")).rejects.toMatchObject({
       code: "BAD_REQUEST",
     });
-    expect(insertOne).toHaveBeenCalledOnce();
-    expect(deleteByKey).toHaveBeenCalledWith("new-token-id");
+    await regenerated;
+
+    expect(activeCount).toBe(20);
   });
 
   it("requires a session", async () => {

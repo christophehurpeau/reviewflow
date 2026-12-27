@@ -93,7 +93,16 @@ export const selectsNothing = (
 ): boolean =>
   accountIds.length === 0 || creatorIds?.length === 0 || repoIds?.length === 0;
 
+/** an aggregation nobody waits for any more must not go on in mongo */
+const maxPipelineMs = 30_000;
+
 export const runPrStatsPipeline = <Row extends object>(
   prs: RawPrsCollection,
   { stages, hint }: PrStatsPipeline,
-): Promise<Row[]> => prs.aggregate<Row>(stages, hint ? { hint } : {}).toArray();
+): Promise<Row[]> =>
+  prs
+    .aggregate<Row>(stages, {
+      maxTimeMS: maxPipelineMs,
+      ...(hint ? { hint } : {}),
+    })
+    .toArray();

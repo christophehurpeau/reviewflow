@@ -74,7 +74,7 @@ export const createUsersService = (
         );
       }
 
-      await syncGate(`user:${user.id}`, () =>
+      await syncGate({ accountId: user.id, key: `user:${user.id}` }, () =>
         callBotApi("/sync/user", { userId: user.id }),
       );
     },

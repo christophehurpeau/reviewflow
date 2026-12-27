@@ -5,7 +5,14 @@ import type { Query, QuerySubscription, SubscribeCallback } from "liwi-store";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import type { MembershipScopes } from "./membershipScopes.ts";
 import type { PaidAccounts } from "./paidAccounts.ts";
-import { fetchOnce, noop, toSubscription } from "./subscriptionLimits.ts";
+import type { SubscriptionSlots } from "./subscriptionLimits.ts";
+import {
+  createSubscriptionSlots,
+  fetchOnce,
+  noop,
+  readSubscriptionLimits,
+  toSubscription,
+} from "./subscriptionLimits.ts";
 
 /** the accounts whose data a query reads, which decide whether it is live */
 export type SpannedAccounts = (
@@ -18,7 +25,18 @@ export interface LiveUpdatesGateOptions {
   scopes: MembershipScopes;
   user: AuthenticatedWsUser;
   getAccountIds: () => Promise<readonly number[]>;
+  watcherSlots: SubscriptionSlots;
 }
+
+/**
+ * A gated subscription watches the flags and the memberships even when it is
+ * not live: those of a user are counted apart from the live ones, which take
+ * the slots of `withSubscriptionLimits`.
+ */
+export const createWatcherSlots = (): SubscriptionSlots => {
+  const { maxTotal, maxPerUser } = readSubscriptionLimits();
+  return createSubscriptionSlots({ maxTotal: maxTotal * 5, maxPerUser });
+};
 
 /** a membership lost: the query reads no account, so nothing enables it */
 export const noAccountIfForbidden = async (
@@ -46,12 +64,19 @@ export const noAccountIfForbidden = async (
  */
 export const gateQueryLiveUpdates = (
   query: Query<any, any>,
-  { paid, scopes, user, getAccountIds }: LiveUpdatesGateOptions,
+  { paid, scopes, user, getAccountIds, watcherSlots }: LiveUpdatesGateOptions,
 ): Query<any, any> => {
   const open = (
     callback: SubscribeCallback<any, any>,
     mode: "fetchAndSubscribe" | "subscribe",
   ): QuerySubscription => {
+    const slot = watcherSlots.acquire(String(user.id));
+    if ("limitReached" in slot) {
+      return mode === "subscribe"
+        ? toSubscription(Promise.resolve(), noop)
+        : fetchOnce(query, callback, slot.limitReached);
+    }
+
     let current: QuerySubscription | undefined;
     let isLive: boolean | undefined;
     let accountIds: readonly number[] = [];
@@ -97,6 +122,7 @@ export const gateQueryLiveUpdates = (
 
     return toSubscription(first, () => {
       isStopped = true;
+      slot.release();
       unwatchPaid();
       unwatchScopes();
       current?.stop();
@@ -123,10 +149,12 @@ export const withLiveUpdatesGate = <Resource extends ServiceResource<any, any>>(
     paid,
     scopes,
     spans,
+    watcherSlots,
   }: {
     paid: PaidAccounts;
     scopes: MembershipScopes;
     spans: Record<string, SpannedAccounts>;
+    watcherSlots: SubscriptionSlots;
   },
 ): Resource => ({
   ...resource,
@@ -151,6 +179,7 @@ export const withLiveUpdatesGate = <Resource extends ServiceResource<any, any>>(
             paid,
             scopes,
             user: loggedInUser,
+            watcherSlots,
             getAccountIds: () =>
               noAccountIfForbidden(() => spanned(params, loggedInUser)),
           });

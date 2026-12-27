@@ -6,7 +6,7 @@ import { createAdminService } from "./adminService.ts";
 import { createAuthSessionsService } from "./authSessionsService.ts";
 import { withLiveSession } from "./liveSession.ts";
 import type { SpannedAccounts } from "./liveUpdatesGate.ts";
-import { withLiveUpdatesGate } from "./liveUpdatesGate.ts";
+import { createWatcherSlots, withLiveUpdatesGate } from "./liveUpdatesGate.ts";
 import type { MembershipScopes } from "./membershipScopes.ts";
 import { createMembershipScopes } from "./membershipScopes.ts";
 import { createNotificationsService } from "./notificationsService.ts";
@@ -18,6 +18,10 @@ import { createPrsService } from "./prsService.ts";
 import { createPullRequestsService } from "./pullRequestsService.ts";
 import { withoutQueryOperators } from "./queryOperatorsGuard.ts";
 import { createRepositoriesService } from "./repositoriesService.ts";
+import {
+  createRequestRateLimiter,
+  withRequestRateLimit,
+} from "./requestRateLimit.ts";
 import { requireAccount, requireAccounts } from "./requireAuth.ts";
 import { createStatsService } from "./statsService.ts";
 import type { SubscriptionSlots } from "./subscriptionLimits.ts";
@@ -26,6 +30,7 @@ import {
   readSubscriptionLimits,
   withSubscriptionLimits,
 } from "./subscriptionLimits.ts";
+import { createSyncGate } from "./syncGate.ts";
 import { createUsersService } from "./usersService.ts";
 
 export const createResourcesServerService = (
@@ -37,6 +42,10 @@ export const createResourcesServerService = (
   paid: PaidAccounts = createPaidAccounts(appContext.mongoStores),
 ): ResourcesServerService => {
   const { mongoStores } = appContext;
+  // one for the three services: their syncs spend the same installation's quota
+  const syncGate = createSyncGate();
+  const watcherSlots = createWatcherSlots();
+  const requestLimiter = createRequestRateLimiter();
 
   const accountOf: SpannedAccounts = async ({ accountId }, user) => {
     await requireAccount(mongoStores, accountId, user);
@@ -62,12 +71,12 @@ export const createResourcesServerService = (
     ServiceResource<any, any>,
     Record<string, SpannedAccounts>?,
   ][] = [
-    ["users", createUsersService(appContext)],
-    ["orgs", createOrgsService(appContext, scopes)],
+    ["users", createUsersService(appContext, undefined, syncGate)],
+    ["orgs", createOrgsService(appContext, scopes, syncGate)],
     ["accountOptions", createAccountOptionsService(appContext, scopes)],
     [
       "repositories",
-      createRepositoriesService(appContext, scopes),
+      createRepositoriesService(appContext, scopes, syncGate),
       { queryAccountRepositories: accountOf, queryRepository: accountOf },
     ],
     [
@@ -101,13 +110,21 @@ export const createResourcesServerService = (
     serviceResources: new Map<string, ServiceResource<any, any>>(
       resources.map(([name, resource, spans]) => {
         const limited = withSubscriptionLimits(
-          withLiveSession(withoutQueryOperators(resource), mongoStores),
+          withRequestRateLimit(
+            withLiveSession(withoutQueryOperators(resource), mongoStores),
+            requestLimiter,
+          ),
           slots,
         );
         return [
           name,
           spans
-            ? withLiveUpdatesGate(limited, { paid, scopes, spans })
+            ? withLiveUpdatesGate(limited, {
+                paid,
+                scopes,
+                spans,
+                watcherSlots,
+              })
             : limited,
         ];
       }),

@@ -10,7 +10,7 @@ import { defaultAccountOptions } from "@reviewflow/modules";
 import type { PrStatsPoint, QueryPrStatsParams } from "@reviewflow/modules";
 import type { QuerySubscription, SubscribeCallback } from "liwi-store";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
-import { withLiveUpdatesGate } from "./liveUpdatesGate.ts";
+import { createWatcherSlots, withLiveUpdatesGate } from "./liveUpdatesGate.ts";
 import { createMembershipScopes } from "./membershipScopes.ts";
 import type { PaidAccounts } from "./paidAccounts.ts";
 import type { StatsServiceDependencies } from "./statsService.ts";
@@ -882,6 +882,7 @@ describe("queryPrStats", () => {
         {
           paid: harness.paid,
           scopes: { watch: () => () => {} },
+          watcherSlots: createWatcherSlots(),
           spans: {
             queryPrStats: ({ accountId }) =>
               Promise.resolve(

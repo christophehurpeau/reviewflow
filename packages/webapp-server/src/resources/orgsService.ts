@@ -2,6 +2,8 @@ import { isPaidEnabled } from "@reviewflow/core";
 import type { MongoStores, Org, OrgMember } from "@reviewflow/core";
 import {
   defaultDmSettings,
+  isMessageCategory,
+  isNotificationTarget,
   paidFeaturesContactEmail,
 } from "@reviewflow/modules";
 import type {
@@ -24,6 +26,7 @@ import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import type { MembershipScopes } from "./membershipScopes.ts";
 import { requireMergeByOrNull } from "./mergeBy.ts";
 import {
+  createNotOrgMemberError,
   isOrgOwner,
   requireAuthenticatedUser,
   requireOrgMember,
@@ -182,9 +185,8 @@ export const createOrgsService = (
     queryOrgSettings: async ({ orgLogin }, loggedInUser) => {
       const user = requireAuthenticatedUser(loggedInUser);
       const org = await mongoStores.orgs.findOne({ login: orgLogin });
-      if (!org) {
-        throw new ResourcesServerError("NOT_FOUND", "Unknown organization");
-      }
+      // answered as an org of others: which ones reviewflow knows is not told
+      if (!org) throw createNotOrgMemberError();
       await requireOrgMember(mongoStores, org._id, user);
 
       // read once: an option changed later shows from the next subscription
@@ -250,6 +252,14 @@ export const createOrgsService = (
 
   operations: {
     setDmSetting: async ({ orgId, target, key, value }, loggedInUser) => {
+      // the params come from the websocket: their type is not checked
+      if (
+        !isNotificationTarget(target) ||
+        !isMessageCategory(key) ||
+        typeof value !== "boolean"
+      ) {
+        throw new ResourcesServerError("BAD_REQUEST", "Unknown setting");
+      }
       const { user } = await requireOrgMember(mongoStores, orgId, loggedInUser);
 
       await setDmSetting(mongoStores, {
@@ -270,6 +280,9 @@ export const createOrgsService = (
         orgId,
         loggedInUser,
       );
+      if (!isNotificationTarget(target)) {
+        throw new ResourcesServerError("BAD_REQUEST", "Unknown setting");
+      }
       const team = orgMember.teams.find(({ id }) => id === teamId);
       if (!team) {
         throw new ResourcesServerError(
@@ -291,7 +304,7 @@ export const createOrgsService = (
       await requireOrgMember(mongoStores, orgId, loggedInUser);
       const org = await requireOrg(mongoStores, orgId);
 
-      await syncGate(`org:${org._id}`, () =>
+      await syncGate({ accountId: org._id, key: `org:${org._id}` }, () =>
         callBotApi("/sync/org", { orgId: org._id }),
       );
     },
