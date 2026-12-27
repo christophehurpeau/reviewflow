@@ -1,13 +1,19 @@
 import { closedAtUnset, toFlowDatesSet } from "@reviewflow/core";
 import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext.ts";
+import type { RepoContext } from "../../context/repoContext.ts";
 import * as slackUtils from "../../slack/utils.ts";
 import type { CreateOwnerPartOptions } from "../../slack/utils.ts";
+import type { ProbotEvent } from "../probot-types.ts";
 import { editOpenedPR } from "./actions/editOpenedPR.ts";
+import { processHeadChange } from "./actions/processHeadChange.ts";
+import { syncAutoApproval } from "./actions/syncAutoApproval.ts";
 import { updateReviewStatus } from "./actions/updateReviewStatus.ts";
 import { updateStatusCheckFromStepsState } from "./actions/updateStatusCheckFromStepsState.ts";
 import { calcStepsState } from "./actions/utils/steps/calcStepsState.ts";
 import { updateSlackHomeForPr } from "./actions/utils/updateSlackHome.ts";
+import type { PullRequestWithDecentData } from "./utils/PullRequestData.ts";
+import type { ReviewflowPrContext } from "./utils/createPullRequestContext.ts";
 import { createPullRequestHandler } from "./utils/createPullRequestHandler.ts";
 import { getReviewersAndReviewStates } from "./utils/getReviewersAndReviewStates.ts";
 import { getRolesFromPullRequestAndReviewers } from "./utils/getRolesFromPullRequestAndReviewers.ts";
@@ -18,55 +24,63 @@ const toReopenedReadyAtSet = (
 ): { "flowDates.readyAt"?: Date } =>
   isDraft ? {} : { "flowDates.readyAt": new Date() };
 
-export default function reopened(app: Probot, appContext: AppContext): void {
-  createPullRequestHandler(
-    app,
-    appContext,
-    "pull_request.reopened",
-    (payload, context, repoContext) => {
-      return payload.pull_request;
-    },
-    async (
+interface ProcessReopenedHeadOptions {
+  pullRequest: PullRequestWithDecentData;
+  context: ProbotEvent<"pull_request.reopened">;
+  appContext: AppContext;
+  repoContext: RepoContext;
+  reviewflowPrContext: ReviewflowPrContext;
+}
+
+/** github sends no event for the commits pushed while it was closed */
+const processReopenedHead = async ({
+  pullRequest,
+  context,
+  appContext,
+  repoContext,
+  reviewflowPrContext,
+}: ProcessReopenedHeadOptions): Promise<void> => {
+  const processedHeadSha = reviewflowPrContext.reviewflowPr.headSha;
+  const isHeadUnprocessed =
+    processedHeadSha !== undefined && processedHeadSha !== pullRequest.head.sha;
+
+  if (isHeadUnprocessed) {
+    await processHeadChange({
+      context,
+      appContext,
+      repoContext,
+      reviewflowPrContext,
+      pullRequest,
+      push: { type: "unhandled-push" },
+      previousSha: processedHeadSha,
+    });
+  } else {
+    await syncAutoApproval({
       pullRequest,
       context,
       repoContext,
+      appContext,
       reviewflowPrContext,
-    ): Promise<void> => {
-      /* if repo is not ignored */
-      if (reviewflowPrContext) {
-        const stepsState = calcStepsState({
-          repoContext,
-          pullRequest,
-          reviewflowPrContext,
-        });
+    });
+  }
 
-        await Promise.all([
-          appContext.mongoStores.prs.partialUpdateOne(
-            reviewflowPrContext.reviewflowPr,
-            {
-              $set: {
-                isDraft: pullRequest.draft === true,
-                isMerged: false,
-                ...(reviewflowPrContext.reviewflowPr.flowDates
-                  ? toReopenedReadyAtSet(pullRequest.draft === true)
-                  : toFlowDatesSet({
-                      createdAt: new Date(pullRequest.created_at),
-                      openedAt: new Date(),
-                      readyAt: pullRequest.draft ? undefined : new Date(),
-                    })),
-              },
-              $unset: reviewflowPrContext.reviewflowPr.flowDates?.closedAt
-                ? closedAtUnset
-                : {},
-            },
-          ),
-          updateReviewStatus(
-            pullRequest,
-            context,
-            repoContext,
-            stepsState,
-            reviewflowPrContext,
-          ),
+  const stepsState = calcStepsState({
+    repoContext,
+    pullRequest,
+    reviewflowPrContext,
+  });
+
+  await Promise.all([
+    updateReviewStatus(
+      pullRequest,
+      context,
+      repoContext,
+      stepsState,
+      reviewflowPrContext,
+    ),
+    ...(isHeadUnprocessed
+      ? []
+      : [
           updateStatusCheckFromStepsState(
             stepsState,
             pullRequest,
@@ -85,7 +99,49 @@ export default function reopened(app: Probot, appContext: AppContext): void {
             shouldUpdateCommentBodyProgress: true,
             shouldUpdateCommentBodyInfos: true,
           }),
-        ]);
+        ]),
+  ]);
+};
+
+export default function reopened(app: Probot, appContext: AppContext): void {
+  createPullRequestHandler(
+    app,
+    appContext,
+    "pull_request.reopened",
+    (payload, context, repoContext) => {
+      return payload.pull_request;
+    },
+    async (
+      pullRequest,
+      context,
+      repoContext,
+      reviewflowPrContext,
+    ): Promise<void> => {
+      /* if repo is not ignored */
+      if (reviewflowPrContext) {
+        const { reviewflowPr } = reviewflowPrContext;
+        await appContext.mongoStores.prs.partialUpdateOne(reviewflowPr, {
+          $set: {
+            isDraft: pullRequest.draft === true,
+            isMerged: false,
+            ...(reviewflowPr.flowDates
+              ? toReopenedReadyAtSet(pullRequest.draft === true)
+              : toFlowDatesSet({
+                  createdAt: new Date(pullRequest.created_at),
+                  openedAt: new Date(),
+                  readyAt: pullRequest.draft ? undefined : new Date(),
+                })),
+          },
+          $unset: reviewflowPr.flowDates?.closedAt ? closedAtUnset : {},
+        });
+
+        await processReopenedHead({
+          pullRequest,
+          context,
+          appContext,
+          repoContext,
+          reviewflowPrContext,
+        });
       }
 
       /* update slack home */

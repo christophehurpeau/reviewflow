@@ -1,4 +1,5 @@
 import type { Context } from "probot";
+import { checkIfIsThisBot } from "../isBotUser.ts";
 
 export interface AutoMergeRequest {
   enabledAt?: string;
@@ -6,6 +7,13 @@ export interface AutoMergeRequest {
     login: string;
   } | null;
 }
+
+export const checkIsAutoMergeEnabledByThisBot = ({
+  auto_merge: autoMerge,
+}: {
+  auto_merge?: { enabled_by?: { login: string; type?: string } | null } | null;
+}): boolean =>
+  !!autoMerge?.enabled_by && checkIfIsThisBot(autoMerge.enabled_by);
 
 export interface EnablePullRequestAutoMergeParams {
   pullRequestId: string;

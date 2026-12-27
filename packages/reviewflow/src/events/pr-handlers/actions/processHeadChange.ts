@@ -1,3 +1,4 @@
+import type { ReviewflowPr } from "@reviewflow/core";
 import type { AppContext } from "../../../context/AppContext.ts";
 import type {
   EventsWithRepository,
@@ -32,6 +33,19 @@ interface ProcessHeadChangeOptions<EventName extends EventsWithRepository> {
   previousSha: string | undefined;
   pushedAt?: Date;
 }
+
+/** a status is on a commit: closing it would pass the other pull requests on it */
+const checkIsHeadOfAnotherPullRequest = async (
+  appContext: AppContext,
+  { _id, repo }: ReviewflowPr,
+  headSha: string,
+): Promise<boolean> =>
+  (await appContext.mongoStores.prs.findOne({
+    "repo.id": repo.id,
+    headSha,
+    isClosed: false,
+    _id: { $ne: _id },
+  })) !== undefined;
 
 /**
  * Everything a new head changes, from the `synchronize` event of its push or,
@@ -100,6 +114,8 @@ export const processHeadChange = async <
     );
   }
 
+  // stored once everything below is done, see `isHeadProcessed`
+  reviewflowPrContext.reviewflowPr.headSha = updatedPr.head.sha;
   reviewflowPrContext.reviewflowPr.checksConclusion =
     checksAndStatuses.checksConclusionRecord;
   reviewflowPrContext.reviewflowPr.statusesConclusion =
@@ -141,6 +157,15 @@ export const processHeadChange = async <
     reviewflowPrContext,
   });
 
+  const isPreviousShaShared =
+    previousSha !== undefined &&
+    (await checkIsHeadOfAnotherPullRequest(
+      appContext,
+      reviewflowPrContext.reviewflowPr,
+      previousSha,
+    ));
+  const previousShaToClose = isPreviousShaShared ? undefined : previousSha;
+
   await Promise.all([
     editOpenedPR({
       pullRequest: updatedPr,
@@ -151,7 +176,7 @@ export const processHeadChange = async <
       stepsState,
       shouldUpdateCommentBodyInfos: true,
       shouldUpdateCommentBodyProgress: true,
-      previousSha,
+      previousSha: previousShaToClose,
       pushedAt,
       isHeadProcessed: true,
       checksAndStatuses,
@@ -166,7 +191,7 @@ export const processHeadChange = async <
         appContext,
         reviewflowPrContext,
         updatedLabels,
-        previousSha,
+        previousShaToClose,
       ),
   ]);
 

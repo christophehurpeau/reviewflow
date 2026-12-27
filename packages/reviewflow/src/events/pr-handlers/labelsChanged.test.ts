@@ -51,7 +51,12 @@ test("leaves automerge unchecked and removes its label when it is refused", asyn
     .get(
       `/repos/reviewflow/reviewflow-test/commits/${pullRequest.head.sha}/check-runs?per_page=100`,
     )
+    .times(2)
     .reply(200, { check_runs: [] })
+    .get(
+      `/repos/reviewflow/reviewflow-test/commits/${pullRequest.head.sha}/status?per_page=100`,
+    )
+    .reply(200, { statuses: [] })
     .post(`/repos/reviewflow/reviewflow-test/statuses/${pullRequest.head.sha}`)
     .reply(200)
     .delete(
@@ -108,7 +113,12 @@ test("removes the automerge label added without write access", async (): Promise
     .get(
       `/repos/reviewflow/reviewflow-test/commits/${pullRequest.head.sha}/check-runs?per_page=100`,
     )
+    .times(2)
     .reply(200, { check_runs: [] })
+    .get(
+      `/repos/reviewflow/reviewflow-test/commits/${pullRequest.head.sha}/status?per_page=100`,
+    )
+    .reply(200, { statuses: [] })
     .post(`/repos/reviewflow/reviewflow-test/statuses/${pullRequest.head.sha}`)
     .reply(200)
     .post(

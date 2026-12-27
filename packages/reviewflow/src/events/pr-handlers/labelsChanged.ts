@@ -6,6 +6,7 @@ import { toLabelResponse } from "../../context/initRepoLabels.ts";
 import { readHasWriteAccess } from "../../utils/github/pullRequest/countedApprovals.ts";
 import type { ProbotEvent } from "../probot-types.ts";
 import { disableGithubAutoMerge } from "./actions/enableGithubAutoMerge.ts";
+import { readMissingChecks } from "./actions/readMissingChecks.ts";
 import { syncAutoApproval } from "./actions/syncAutoApproval.ts";
 import { tryToAutomerge } from "./actions/tryToAutomerge.ts";
 import { updateBranch } from "./actions/updateBranch.ts";
@@ -106,6 +107,13 @@ export default function labelsChanged(
         await updateReviewflowPrLabels({ ...persistLabels, labels });
         return labels;
       };
+
+      await readMissingChecks({
+        pullRequest: updatedPr,
+        context,
+        appContext,
+        reviewflowPrContext,
+      });
 
       const updateBranchLabel = repoContext.labels["merge/update-branch"];
       const autoMergeLabel = repoContext.labels["merge/automerge"];
@@ -332,6 +340,7 @@ export default function labelsChanged(
             repoContext,
             reviewflowPr: reviewflowPrContext.reviewflowPr,
             sender: context.payload.sender,
+            baseRef: pullRequest.base.ref,
           });
 
           const { didFailedToEnableAutoMerge, wasRefused } =

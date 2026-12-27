@@ -29,6 +29,7 @@ describe("edited, on a head whose push was not processed", (): void => {
   const automergeLabelPath = `/repos/reviewflow/reviewflow-test/issues/30/labels/${autoMergeLabel.name}`;
   let processedHeadSha: string | undefined;
   let fetchedPr: Record<string, unknown>;
+  let permission: string;
   let deletedPaths: string[];
   let postedComments: string[];
 
@@ -44,11 +45,15 @@ describe("edited, on a head whose push was not processed", (): void => {
     },
   };
 
-  const receiveEdited = (): Promise<void> =>
+  const receiveEdited = (payload: object = {}): Promise<void> =>
     probot.receive({
       id: "1",
       name: "pull_request",
-      payload: { ...pullRequestEdited.payload, pull_request: fetchedPr },
+      payload: {
+        ...pullRequestEdited.payload,
+        pull_request: fetchedPr,
+        ...payload,
+      },
     } as any);
 
   const expectHeadProcessed = (): void => {
@@ -61,6 +66,7 @@ describe("edited, on a head whose push was not processed", (): void => {
     partialUpdateOnePr.mockClear();
     processedHeadSha = "0".repeat(40);
     fetchedPr = pullRequest;
+    permission = "write";
     deletedPaths = [];
     postedComments = [];
     probot = await initializeProbotApp({
@@ -90,6 +96,8 @@ describe("edited, on a head whose push was not processed", (): void => {
       .persist()
       .get(/\/issues\/comments\/1/)
       .reply(200, { id: 1, body: "### Progress\n\n### Options:\n" })
+      .get(/\/collaborators\/.*\/permission$/)
+      .reply(200, () => ({ permission }))
       .get(/\/check-runs/)
       .reply(200, { check_runs: [] })
       .get(/\/status/)
@@ -169,6 +177,69 @@ describe("edited, on a head whose push was not processed", (): void => {
     expect(deletedPaths).not.toContain(automergeLabelPath);
     expect(partialUpdateOnePr).not.toHaveBeenCalledWith(expect.anything(), {
       $set: expect.objectContaining({ headSha }),
+    });
+  });
+
+  test("is processed as a push when the pull request is reopened", async () => {
+    fetchedPr = { ...forkPullRequest, state: "open" };
+
+    await receiveEdited({ action: "reopened", changes: undefined });
+
+    expectHeadProcessed();
+    expect(deletedPaths).toContain(automergeLabelPath);
+  });
+
+  test("is processed as a push when it moved since the event of a pull request never processed", async () => {
+    processedHeadSha = undefined;
+    fetchedPr = forkPullRequest;
+
+    await receiveEdited({
+      pull_request: {
+        ...forkPullRequest,
+        head: { ...forkPullRequest.head, sha: "1".repeat(40) },
+      },
+    });
+
+    expectHeadProcessed();
+    expect(deletedPaths).toContain(automergeLabelPath);
+  });
+
+  describe("when its base branch changed", () => {
+    const changes = { base: { ref: { from: "main" }, sha: { from: "abc" } } };
+
+    beforeEach(() => {
+      processedHeadSha = headSha;
+      fetchedPr = {
+        ...pullRequest,
+        labels: [autoMergeLabel],
+        base: { ...pullRequest.base, ref: "release" },
+      };
+    });
+
+    test("ends the automerge request without write access, on a branch of the repository too", async () => {
+      permission = "read";
+
+      await receiveEdited({ changes });
+
+      expect(deletedPaths).toContain(automergeLabelPath);
+      expect(partialUpdateOnePr).toHaveBeenCalledWith(expect.anything(), {
+        $unset: { autoMergeRequestedBy: true },
+      });
+    });
+
+    test("moves the automerge request to the new base with write access", async () => {
+      await receiveEdited({ changes });
+
+      expect(deletedPaths).not.toContain(automergeLabelPath);
+      expect(partialUpdateOnePr).toHaveBeenCalledWith(expect.anything(), {
+        $set: {
+          autoMergeRequestedBy: {
+            id: 302_891,
+            login: "christophehurpeau",
+            baseRef: "release",
+          },
+        },
+      });
     });
   });
 });

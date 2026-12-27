@@ -125,6 +125,12 @@ export const updateStatusCheckFromStepsState = <
   prLabels: PullRequestLabels = pullRequest.labels,
   previousSha?: string,
 ): Promise<ReviewflowStatusCheckState> => {
+  // its push event sets the status of a head not processed yet
+  const processedHeadSha = reviewflowPrContext.reviewflowPr.headSha;
+  if (processedHeadSha && processedHeadSha !== pullRequest.head.sha) {
+    return Promise.resolve("pending");
+  }
+
   const createFailedStatusCheck = (
     description: string,
   ): Promise<ReviewflowStatusCheckState> =>

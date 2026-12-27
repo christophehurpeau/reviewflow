@@ -7,6 +7,7 @@ import type {
 } from "../../../context/repoContext.ts";
 import { checkIfUserIsBot } from "../../../utils/github/isBotUser.ts";
 import {
+  checkIsAutoMergeEnabledByThisBot,
   disableGithubAutoMergeMutation,
   enableGithubAutoMergeMutation,
 } from "../../../utils/github/pullRequest/autoMerge.ts";
@@ -24,6 +25,7 @@ import { refuseAutoMergeRequest } from "./refuseAutoMergeRequest.ts";
 import { requestRestrictedApprovalReviewers } from "./requestRestrictedApprovalReviewers.ts";
 import { checkIsAutoApproveLabelPullRequest } from "./syncAutoApprovalReviewRequests.ts";
 import { isTargetingDefaultBranch } from "./utils/autoApproveLabelChanges.ts";
+import { isSettingsLastUpdatedExpired } from "./utils/body/repositorySettings.ts";
 import {
   formatCoAuthorTrailers,
   getSquashCoAuthors,
@@ -241,6 +243,21 @@ export const mergeOrEnableGithubAutoMerge = async <
     return { wasMerged: false };
   }
 
+  // same for a base branch switched since the request
+  const requestedBaseRef =
+    reviewflowPrContext.reviewflowPr.autoMergeRequestedBy?.baseRef;
+  if (requestedBaseRef && requestedBaseRef !== pullRequest.base.ref) {
+    context.log.info(
+      {
+        ...context.repo({ issue_number: pullRequest.number }),
+        requestedBaseRef,
+        baseRef: pullRequest.base.ref,
+      },
+      "mergeOrEnableGithubAutomerge: automerge was requested for another base branch",
+    );
+    return { wasMerged: false };
+  }
+
   // don't enable auto merge merge for forks unless there is a login
   if (!user || checkIfUserIsBot(repoContext, user)) {
     if (
@@ -290,6 +307,13 @@ export const mergeOrEnableGithubAutoMerge = async <
       }),
     })
   ) {
+    // enabled while the approbation still held: github would merge without it
+    if (checkIsAutoMergeEnabledByThisBot(pullRequest)) {
+      await disableGithubAutoMergeMutation(context, {
+        pullRequestId: pullRequest.node_id,
+      });
+    }
+
     if (!checkIsAutoApproveLabelPullRequest(repoContext, pullRequest)) {
       await requestRestrictedApprovalReviewers({
         pullRequest,
@@ -506,6 +530,18 @@ export const mergeOrEnableGithubAutoMerge = async <
         wasMerged: false,
         isRescheduled: true,
       };
+    }
+
+    // turning auto-merge off sends no event: a merge, unlike an auto-merge, is
+    // not refused by github
+    if (isSettingsLastUpdatedExpired(repoContext.settings)) {
+      const { allowAutoMerge } = await refreshRepositorySettings(
+        context,
+        repoContext,
+      );
+      if (!allowAutoMerge) {
+        return { wasMerged: false, didFailedToEnableAutoMerge: true };
+      }
     }
 
     try {

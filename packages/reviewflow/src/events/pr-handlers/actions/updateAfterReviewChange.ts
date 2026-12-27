@@ -9,6 +9,7 @@ import type { EventsWithPullRequest } from "../utils/createPullRequestHandler.ts
 import { fetchPr } from "../utils/fetchPr.ts";
 import type { ReceivedReviewRequest } from "../utils/groupReviewsWithState.ts";
 import { groupReviewsState } from "../utils/groupReviewsWithState.ts";
+import { readMissingChecks } from "./readMissingChecks.ts";
 import { storeReviewFacts } from "./storeReviewFacts.ts";
 import { syncAutoApprovalReviewRequests } from "./syncAutoApprovalReviewRequests.ts";
 import { tryToAutomerge } from "./tryToAutomerge.ts";
@@ -47,6 +48,13 @@ export async function updateAfterReviewChange<
     countedReviewerIds,
     requestedNow,
   );
+
+  await readMissingChecks({
+    pullRequest,
+    context,
+    appContext,
+    reviewflowPrContext,
+  });
 
   const stepsState = calcStepsState({
     pullRequest,

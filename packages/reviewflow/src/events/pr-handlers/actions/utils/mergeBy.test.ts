@@ -36,14 +36,22 @@ describe("recordAutoMergeRequest", (): void => {
   test("records a human sender", async (): Promise<void> => {
     const reviewflowPr = createReviewflowPr();
 
-    await recordAutoMergeRequest({ repoContext, reviewflowPr, sender: human });
+    await recordAutoMergeRequest({
+      repoContext,
+      reviewflowPr,
+      sender: human,
+      baseRef: "main",
+    });
 
     expect(reviewflowPr.autoMergeRequestedBy).toEqual({
       id: 1,
       login: "human",
+      baseRef: "main",
     });
     expect(partialUpdateOne).toHaveBeenCalledWith(reviewflowPr, {
-      $set: { autoMergeRequestedBy: { id: 1, login: "human" } },
+      $set: {
+        autoMergeRequestedBy: { id: 1, login: "human", baseRef: "main" },
+      },
     });
   });
 
@@ -56,6 +64,7 @@ describe("recordAutoMergeRequest", (): void => {
       repoContext,
       reviewflowPr,
       sender: reviewflowBot,
+      baseRef: "main",
     });
 
     expect(reviewflowPr.autoMergeRequestedBy).toEqual({

@@ -1,6 +1,10 @@
 import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext.ts";
 import { checkIfIsThisBot } from "../../utils/github/isBotUser.ts";
+import {
+  checkIsAutoMergeEnabledByThisBot,
+  disableGithubAutoMergeMutation,
+} from "../../utils/github/pullRequest/autoMerge.ts";
 import { mergeOrEnableGithubAutoMerge } from "./actions/enableGithubAutoMerge.ts";
 import { updatePrCommentBodyOptions } from "./actions/updatePrCommentBody.ts";
 import hasLabelInPR from "./actions/utils/labels/hasLabelInPR.ts";
@@ -10,6 +14,7 @@ import {
 } from "./actions/utils/mergeBy.ts";
 import { syncLabels } from "./actions/utils/syncLabel.ts";
 import { createPullRequestHandler } from "./utils/createPullRequestHandler.ts";
+import { fetchPr } from "./utils/fetchPr.ts";
 
 export default function autoMergeChangedHandler(
   app: Probot,
@@ -37,6 +42,7 @@ export default function autoMergeChangedHandler(
           repoContext,
           reviewflowPr: reviewflowPrContext.reviewflowPr,
           sender: context.payload.sender,
+          baseRef: pullRequest.base.ref,
         });
         await updatePrCommentBodyOptions(
           pullRequest,
@@ -133,6 +139,15 @@ export default function autoMergeChangedHandler(
             : undefined,
         ),
       ]);
+
+      // an event handled before this one, which saw the label still there, may
+      // have enabled auto-merge again
+      const updatedPr = await fetchPr(context, pullRequest.number);
+      if (checkIsAutoMergeEnabledByThisBot(updatedPr)) {
+        await disableGithubAutoMergeMutation(context, {
+          pullRequestId: updatedPr.node_id,
+        });
+      }
     },
   );
 }

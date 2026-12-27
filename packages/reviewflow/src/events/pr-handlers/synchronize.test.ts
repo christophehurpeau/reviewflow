@@ -26,6 +26,7 @@ describe("synchronize", (): void => {
   let deletedPaths: string[];
   let autoMergeRequestedBy: { id: number; login: string } | undefined;
   let storedPr: Record<string, unknown>;
+  let prOnPreviousHead: object | undefined;
   let fetchedPr: Record<string, unknown>;
   let mergedPaths: string[];
 
@@ -79,24 +80,29 @@ describe("synchronize", (): void => {
     deletedPaths = [];
     autoMergeRequestedBy = undefined;
     storedPr = {};
+    prOnPreviousHead = undefined;
     fetchedPr = pullRequestOpened.payload.pull_request;
     mergedPaths = [];
     probot = await initializeProbotApp({
       prs: {
-        findOne: () =>
-          Promise.resolve({
-            ...storedPrIdentity,
-            commentId: 1,
-            reviews: createEmptyReviews(),
-            autoMergeRequestedBy,
-            ...storedPr,
-            assignees: [],
-            unresolvedThreads: [],
-            flowDates: {
-              createdAt: new Date("2021-11-10T16:18:08Z"),
-              openedAt: new Date("2021-11-10T16:18:08Z"),
-            },
-          }),
+        findOne: ({ headSha: sharedHeadSha }: { headSha?: string }) =>
+          Promise.resolve(
+            sharedHeadSha
+              ? prOnPreviousHead
+              : {
+                  ...storedPrIdentity,
+                  commentId: 1,
+                  reviews: createEmptyReviews(),
+                  autoMergeRequestedBy,
+                  ...storedPr,
+                  assignees: [],
+                  unresolvedThreads: [],
+                  flowDates: {
+                    createdAt: new Date("2021-11-10T16:18:08Z"),
+                    openedAt: new Date("2021-11-10T16:18:08Z"),
+                  },
+                },
+          ),
         partialUpdateOne: partialUpdateOnePr,
       },
     });
@@ -157,6 +163,33 @@ describe("synchronize", (): void => {
       $set: expect.objectContaining({
         "flowDates.lastPushedAt": expect.any(Date),
       }),
+    });
+  });
+
+  describe("status of the previous head", () => {
+    const countClosedStatuses = (): number =>
+      postedPaths.filter(
+        (path) => path.includes("/statuses/") && !path.endsWith(headSha),
+      ).length;
+
+    beforeEach(() => {
+      storedPr = {
+        flowStatus: { type: "pending", title: "Awaiting", summary: "" },
+      };
+    });
+
+    test("is closed", async () => {
+      await receiveSynchronize();
+
+      expect(countClosedStatuses()).toBeGreaterThan(0);
+    });
+
+    test("is left as is while another pull request has this head", async () => {
+      prOnPreviousHead = { _id: "other" };
+
+      await receiveSynchronize();
+
+      expect(countClosedStatuses()).toBe(0);
     });
   });
 

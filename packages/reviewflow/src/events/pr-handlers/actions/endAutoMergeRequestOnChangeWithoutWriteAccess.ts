@@ -62,9 +62,9 @@ interface EndAutoMergeRequestOnChangeWithoutWriteAccessOptions<
  * label, the option and the requester end the same way, so that no later event
  * merges or enables auto-merge again on the new code.
  *
- * Only a fork can be changed without write access: same-repository branches
- * spare the permission request, and the bot accounts pushing to them. On a
- * fork, a push whose author is unknown is treated as one without write access.
+ * Only a fork can be pushed to without write access: same-repository branches
+ * spare the permission request, and the bot accounts pushing to them. The
+ * author of a pull request can switch its base without write access. On a fork, a push whose author is unknown is treated as one without write access.
  *
  * Returns whether the request ended.
  */
@@ -86,7 +86,12 @@ export const endAutoMergeRequestOnChangeWithoutWriteAccess = async <
     return false;
   }
 
-  if (!checkIsFromFork(pullRequest)) return false;
+  if (
+    !checkIsFromFork(pullRequest) &&
+    (change.type !== "base" || change.author.type === "Bot")
+  ) {
+    return false;
+  }
   if (
     change.type !== "unhandled-push" &&
     (checkIfIsThisBot(change.author) ||

@@ -49,7 +49,8 @@ export const setAutoMergeRequestedBy = async ({
 
   if (
     reviewflowPr.autoMergeRequestedBy?.id === requestedBy.id &&
-    reviewflowPr.autoMergeRequestedBy.login === requestedBy.login
+    reviewflowPr.autoMergeRequestedBy.login === requestedBy.login &&
+    reviewflowPr.autoMergeRequestedBy.baseRef === requestedBy.baseRef
   ) {
     return;
   }
@@ -63,6 +64,7 @@ interface RecordAutoMergeRequestOptions {
   repoContext: RepoContext;
   reviewflowPr: ReviewflowPr;
   sender: PossibleBotUser;
+  baseRef: string;
 }
 
 /** A bot sender is not recorded: on a bot pull request, the approver decides. */
@@ -70,12 +72,13 @@ export const recordAutoMergeRequest = async ({
   repoContext,
   reviewflowPr,
   sender,
+  baseRef,
 }: RecordAutoMergeRequestOptions): Promise<void> => {
   if (!checkIfIsHuman(repoContext, sender)) return;
   await setAutoMergeRequestedBy({
     appContext: repoContext.appContext,
     reviewflowPr,
-    requestedBy: { id: Number(sender.id), login: sender.login },
+    requestedBy: { id: Number(sender.id), login: sender.login, baseRef },
   });
 };
 

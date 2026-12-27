@@ -144,6 +144,7 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
               repoContext,
               reviewflowPr: reviewflowPrContext.reviewflowPr,
               sender: context.payload.sender!,
+              baseRef: pullRequest.base.ref,
             });
             await tryToAutomerge({
               pullRequest,

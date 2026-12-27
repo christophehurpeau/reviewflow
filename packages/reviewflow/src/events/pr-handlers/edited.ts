@@ -5,8 +5,10 @@ import { getChecksAndStatusesForPullRequest } from "../../utils/github/pullReque
 import { editOpenedPR } from "./actions/editOpenedPR.ts";
 import { endAutoMergeRequestOnChangeWithoutWriteAccess } from "./actions/endAutoMergeRequestOnChangeWithoutWriteAccess.ts";
 import { processHeadChange } from "./actions/processHeadChange.ts";
+import { syncAutoApproval } from "./actions/syncAutoApproval.ts";
 import { tryToAutomerge } from "./actions/tryToAutomerge.ts";
 import { updateStatusCheckFromStepsState } from "./actions/updateStatusCheckFromStepsState.ts";
+import { setAutoMergeRequestedBy } from "./actions/utils/mergeBy.ts";
 import { calcStepsState } from "./actions/utils/steps/calcStepsState.ts";
 import { createPullRequestHandler } from "./utils/createPullRequestHandler.ts";
 import { fetchPr } from "./utils/fetchPr.ts";
@@ -33,7 +35,8 @@ export default function edited(app: Probot, appContext: AppContext): void {
         return;
       }
 
-      if (context.payload.changes.base) {
+      const isBaseChanged = context.payload.changes.base !== undefined;
+      if (isBaseChanged) {
         await endAutoMergeRequestOnChangeWithoutWriteAccess({
           pullRequest,
           context,
@@ -41,6 +44,15 @@ export default function edited(app: Probot, appContext: AppContext): void {
           reviewflowPrContext,
           change: { type: "base", author: sender },
         });
+        const requestedBy =
+          reviewflowPrContext.reviewflowPr.autoMergeRequestedBy;
+        if (requestedBy) {
+          await setAutoMergeRequestedBy({
+            appContext,
+            reviewflowPr: reviewflowPrContext.reviewflowPr,
+            requestedBy: { ...requestedBy, baseRef: pullRequest.base.ref },
+          });
+        }
       }
 
       const processedHeadSha = reviewflowPrContext.reviewflowPr.headSha;
@@ -50,19 +62,13 @@ export default function edited(app: Probot, appContext: AppContext): void {
       // so that the checks of that head are no longer ignored
       const isHeadUnrecorded = !processedHeadSha;
 
-      const [updatedPullRequest, checksAndStatuses] = await Promise.all([
-        fetchPr(context, context.payload.pull_request.number),
-        context.payload.changes.base ||
-        isHeadUnrecorded ||
-        !reviewflowPrContext.reviewflowPr.checksConclusion
-          ? getChecksAndStatusesForPullRequest(context, pullRequest)
-          : undefined,
-      ]);
+      const updatedPullRequest = await fetchPr(
+        context,
+        context.payload.pull_request.number,
+      );
 
-      if (
-        processedHeadSha &&
-        processedHeadSha !== updatedPullRequest.head.sha
-      ) {
+      const knownHeadSha = processedHeadSha ?? pullRequest.head.sha;
+      if (knownHeadSha !== updatedPullRequest.head.sha) {
         await processHeadChange({
           context,
           appContext,
@@ -70,10 +76,20 @@ export default function edited(app: Probot, appContext: AppContext): void {
           reviewflowPrContext,
           pullRequest: updatedPullRequest,
           push: { type: "unhandled-push" },
-          previousSha: processedHeadSha,
+          previousSha: knownHeadSha,
         });
         return;
       }
+
+      const checksAndStatuses =
+        isBaseChanged ||
+        isHeadUnrecorded ||
+        !reviewflowPrContext.reviewflowPr.checksConclusion
+          ? await getChecksAndStatusesForPullRequest(
+              context,
+              updatedPullRequest,
+            )
+          : undefined;
 
       if (checksAndStatuses) {
         reviewflowPrContext.reviewflowPr.checksConclusion =
@@ -81,6 +97,19 @@ export default function edited(app: Probot, appContext: AppContext): void {
         reviewflowPrContext.reviewflowPr.statusesConclusion =
           checksAndStatuses.statusesConclusionRecord;
       }
+
+      // the new base brings in commits its rules did not check
+      const botReview = isBaseChanged
+        ? await syncAutoApproval({
+            pullRequest: updatedPullRequest,
+            context,
+            repoContext,
+            appContext,
+            reviewflowPrContext,
+          })
+        : null;
+      const isAutoApprovalWithdrawn =
+        botReview === "REQUEST_CHANGES" || botReview === "DISMISS";
 
       const stepsState = calcStepsState({
         repoContext,
@@ -101,15 +130,18 @@ export default function edited(app: Probot, appContext: AppContext): void {
           isHeadProcessed: isHeadUnrecorded,
           checksAndStatuses,
         }),
-        updateStatusCheckFromStepsState(
-          stepsState,
-          updatedPullRequest,
-          context,
-          repoContext,
-          appContext,
-          reviewflowPrContext,
-        ),
+        !isAutoApprovalWithdrawn &&
+          updateStatusCheckFromStepsState(
+            stepsState,
+            updatedPullRequest,
+            context,
+            repoContext,
+            appContext,
+            reviewflowPrContext,
+          ),
       ]);
+
+      if (isAutoApprovalWithdrawn) return;
 
       await tryToAutomerge({
         pullRequest: updatedPullRequest,
