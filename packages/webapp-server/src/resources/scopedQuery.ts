@@ -91,9 +91,12 @@ export const createScopedQuery = <Scope>({
       const resolution = ++latestResolution;
       subscribeOnCurrentScope(resolution, "fetchAndSubscribe").catch(
         (error: unknown) => {
-          if (!isStopped && resolution === latestResolution) {
-            callback(error as Error, []);
-          }
+          if (isStopped || resolution !== latestResolution) return;
+          // the memberships changed and are not known: none is assumed held
+          inner?.stop();
+          inner = undefined;
+          scopeKey = undefined;
+          callback(error as Error, []);
         },
       );
     });

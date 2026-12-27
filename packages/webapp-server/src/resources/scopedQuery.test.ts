@@ -59,6 +59,8 @@ interface Harness {
     beforeSubscribe?: () => void;
   }) => Promise<{ subscription: QuerySubscription; query: Query<any, any> }>;
   lastCriteria: () => string;
+  /** the memberships cannot be read any more; null: they can again */
+  failReads: (error: Error | null) => void;
 }
 
 const settle = (): Promise<void> =>
@@ -67,6 +69,7 @@ const settle = (): Promise<void> =>
   });
 
 const createHarness = (members: OrgMember[]): Harness => {
+  let readError: Error | null = null;
   const listeners = new Set<OrgMembersListener>();
   const queries: FakePrsQuery[] = [];
   const received: Harness["received"] = [];
@@ -81,7 +84,10 @@ const createHarness = (members: OrgMember[]): Harness => {
       findAll: () => Promise.resolve([]),
     },
     orgMembers: {
-      findAll: () => Promise.resolve(members),
+      findAll: () =>
+        readError === null
+          ? Promise.resolve(members)
+          : Promise.reject(readError),
       findOne: ({ "org.id": orgId }: Record<string, number>) =>
         Promise.resolve(
           members.find((member) => member.org.id === orgId) ?? null,
@@ -143,6 +149,9 @@ const createHarness = (members: OrgMember[]): Harness => {
     },
     set members(next) {
       members = next;
+    },
+    failReads: (error) => {
+      readError = error;
     },
     listeners,
     queries,
@@ -251,6 +260,24 @@ describe("a prs subscription following the memberships of its user", () => {
 
     expect(harness.queries).toHaveLength(1);
     expect(harness.received).toHaveLength(1);
+  });
+
+  it("stops exposing its orgs when the memberships cannot be read after a change", async () => {
+    const harness = createHarness([orgMember(1), orgMember(2)]);
+    await harness.open({ accountId: null, bucket: "ready-to-merge" });
+    const failure = new Error("mongo is down");
+    harness.failReads(failure);
+    emit(harness, { type: "changed", keys: ["2_42"], next: [] });
+    await settle();
+
+    expect(harness.received.at(-1)).toEqual([failure, []]);
+    expect(harness.queries.map(({ liveCount }) => liveCount)).toEqual([0]);
+
+    harness.failReads(null);
+    emit(harness, { type: "inserted", next: [orgMember(2)] });
+    await settle();
+    expect(harness.queries.at(-1)?.liveCount).toBe(1);
+    expect(harness.lastCriteria()).toContain('"account.id":{"$in":[42,1,2]}');
   });
 
   it("ignores the memberships of another user", async () => {
