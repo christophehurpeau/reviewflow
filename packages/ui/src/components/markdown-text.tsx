@@ -1,3 +1,4 @@
+import { exceedsTableBudget } from "@reviewflow/sdk";
 import type { BlockNode, InlineNode, TableNode } from "@tanstack/markdown";
 import { parseMarkdown } from "@tanstack/markdown/parser";
 import {
@@ -1057,6 +1058,7 @@ function GithubMarkdown({
   const [error, setError] = useState<string | null>(null);
 
   const paired = useMemo(() => {
+    if (exceedsTableBudget(text)) return null;
     try {
       return pairGithubHtml(parseMarkdown(text, { allowHtml: true }).children, {
         inlineTags: extensions.inlineTags,
@@ -1143,6 +1145,7 @@ export interface MarkdownTextProps {
 
 function PlainMarkdown({ text }: Pick<MarkdownTextProps, "text">): ReactNode {
   const parsed = useMemo(() => {
+    if (exceedsTableBudget(text)) return null;
     try {
       return parseMarkdown(text);
     } catch {

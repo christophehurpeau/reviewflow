@@ -33,6 +33,7 @@ export type * from "./types/ids.ts";
 export type * from "./types/reviewflow.ts";
 export * from "./utils/checksSummary.ts";
 export * from "./utils/isSha.ts";
+export * from "./utils/markdownTableBudget.ts";
 export * from "./utils/pluralOf.ts";
 export * from "./utils/prStatus.ts";
 export * from "./utils/pullRequestEdit.ts";

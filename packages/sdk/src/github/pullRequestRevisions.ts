@@ -31,6 +31,24 @@ export const pullRequestRevisionsQuery = `query PullRequestRevisions($id: ID!) {
   }
 }`;
 
+/**
+ * How many lines the diffs of one answer may hold, both sides counted: past
+ * it, the older revisions come with their text only.
+ */
+const maxDiffedLines = 50_000;
+
+const countLines = (text: string): number => {
+  let count = 1;
+  for (
+    let index = text.indexOf("\n");
+    index !== -1;
+    index = text.indexOf("\n", index + 1)
+  ) {
+    count += 1;
+  }
+  return count;
+};
+
 interface GhActor {
   login: string;
   avatarUrl?: string | null;
@@ -81,6 +99,14 @@ export const parsePullRequestRevisions = ({
     node.deletedAt === null ? normalizeNewlines(node.diff) : null,
   );
   const lastIndex = edits.totalCount - 1;
+  let linesLeft = maxDiffedLines;
+  const diffWithinBudget = (
+    before: string,
+    after: string,
+  ): PullRequestRevision["changes"] => {
+    linesLeft -= countLines(before) + countLines(after);
+    return linesLeft < 0 ? null : diffLines({ before, after });
+  };
 
   const revisions = nodes.map((node, index): PullRequestRevision => {
     const body = bodies[index] ?? null;
@@ -101,7 +127,7 @@ export const parsePullRequestRevisions = ({
       changes:
         body === null || before === undefined
           ? null
-          : diffLines({ before, after: body }),
+          : diffWithinBudget(before, body),
     };
   });
 

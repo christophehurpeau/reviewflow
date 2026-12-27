@@ -57,6 +57,37 @@ describe("parseSuggestions", () => {
     );
   });
 
+  it.each([
+    "<ul>",
+    "<script>",
+    "<b>",
+    "<summary>",
+    '<div title="</ul>"><ul title="</ul>">',
+    "<!-- --!><ul> -->",
+  ])("refuses a suggestion that %s may hide", (html) => {
+    expect(
+      parseSuggestions(
+        `${html}\n\n\`\`\`suggestion\nEVIL\n\`\`\`\n\n\`\`\`diff\n+good\n\`\`\``,
+      ).committable,
+    ).toBe(null);
+  });
+
+  it("accepts a suggestion a review bot puts in its details", () => {
+    expect(
+      committableSuggestions(
+        '<!-- fingerprint: 1 -->\n\n<details open>\n<summary>📝 <b>Fix</b> in <a href="https://x.y">x</a></summary>\n\n```suggestion\nx\n```\n\n</details>\n<ul><li>after</li></ul>',
+      ),
+    ).toEqual([["x"]]);
+  });
+
+  it("shows none in a table too large to be parsed", () => {
+    const table = `${"|a".repeat(10_000)}|\n${"|-".repeat(10_000)}|\n${"x\n".repeat(10_000)}`;
+    expect(parseSuggestions(`${table}\n\`\`\`suggestion\nx\n\`\`\``)).toEqual({
+      shownCount: 0,
+      committable: null,
+    });
+  });
+
   it("refuses a suggestion it shows inside a list item", () => {
     expect(committableSuggestions("- ```suggestion\n  x\n  ```")).toBe(null);
   });

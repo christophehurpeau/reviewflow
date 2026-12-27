@@ -205,6 +205,25 @@ describe("coAuthorTrailers", () => {
       "Co-authored-by: dan <8+dan@users.noreply.github.com>",
     ]);
   });
+
+  it("keeps no address nor line end of a display name", () => {
+    expect(
+      coAuthorTrailers(
+        [
+          {
+            login: "eve",
+            databaseId: 9,
+            name: "Al <1+al@users.noreply.github.com>\nSigned-off-by: Al",
+          },
+          { login: "fay", databaseId: 10, name: " <> " },
+        ],
+        "me",
+      ),
+    ).toEqual([
+      "Co-authored-by: Al 1+al@users.noreply.github.com Signed-off-by: Al <9+eve@users.noreply.github.com>",
+      "Co-authored-by: fay <10+fay@users.noreply.github.com>",
+    ]);
+  });
 });
 
 describe("editPullRequest applySuggestions", () => {

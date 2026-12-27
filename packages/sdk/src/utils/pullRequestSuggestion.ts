@@ -5,6 +5,7 @@ import type {
   PullRequestThread,
 } from "../api/pullRequest.ts";
 import type { PrState } from "../types/entities.ts";
+import { exceedsTableBudget } from "./markdownTableBudget.ts";
 
 const fenceOpen = /^( {0,3})(`{3,}(?!`)|~{3,}(?!~))(.*)$/;
 
@@ -59,9 +60,12 @@ const childBlocks = (node: BlockNode): BlockNode[] => {
   return [];
 };
 
+const isSuggestion = (node: BlockNode): boolean =>
+  node.type === "code" && node.lang === "suggestion";
+
 const collectShownSuggestions = (nodes: BlockNode[]): string[][] =>
   nodes.flatMap((node) => {
-    if (node.type === "code" && node.lang === "suggestion") {
+    if (node.type === "code" && isSuggestion(node)) {
       return [node.value === "" ? [] : node.value.split("\n")];
     }
     return collectShownSuggestions(childBlocks(node));
@@ -69,16 +73,63 @@ const collectShownSuggestions = (nodes: BlockNode[]): string[][] =>
 
 /**
  * What `MarkdownText` renders as suggested changes, from the same parser. It
- * falls back to plain text, showing none, when that parser throws.
+ * falls back to plain text, showing none, when that parser throws or would
+ * make too much of a table.
  */
-const readShownSuggestions = (body: string): string[][] => {
+const parseShown = (body: string): BlockNode[] => {
+  if (!body.includes("suggestion") || exceedsTableBudget(body)) return [];
   try {
-    return collectShownSuggestions(
-      parseMarkdown(body, { allowHtml: true }).children,
-    );
+    return parseMarkdown(body, { allowHtml: true }).children;
   } catch {
     return [];
   }
+};
+
+/** elements closed where they open, holding text only */
+const closedElement =
+  /<([abi]|code|em|kbd|strong|sub|summary|sup)(?:\s+[a-z-]+="[^"<>]*")*\s*>[^<>]*<\/\1>/gi;
+const maxClosedNesting = 10;
+const anyTag = /<\/?([a-z][^\s/>]*)/gi;
+
+/** left open, they still show the blocks that follow, once `details` is open */
+const showingTags = new Set([
+  "br",
+  "center",
+  "details",
+  "div",
+  "hr",
+  "img",
+  "p",
+]);
+
+const withoutClosedElements = (html: string): string => {
+  let rest = html;
+  for (let pass = 0; pass < maxClosedNesting; pass += 1) {
+    const next = rest.replaceAll(closedElement, "");
+    if (next === rest) break;
+    rest = next;
+  }
+  return rest;
+};
+
+/**
+ * Whether an html block may leave open a tag that hides what follows it: a
+ * `<ul>` shows its `<li>` only, a `<script>` nothing. A tag written in a comment
+ * or an attribute counts too, which refuses more than needed, never less.
+ */
+const mayHideWhatFollows = (html: string): boolean =>
+  [...withoutClosedElements(html).matchAll(anyTag)].some(
+    ([, tag = ""]) => !showingTags.has(tag.toLowerCase()),
+  );
+
+/** Whether a suggestion comes after an html block that may hide it. */
+const mayHideSuggestion = (nodes: BlockNode[]): boolean => {
+  let hiding = false;
+  const visit = (node: BlockNode): boolean => {
+    if (node.type === "html") hiding ||= mayHideWhatFollows(node.value);
+    return (hiding && isSuggestion(node)) || childBlocks(node).some(visit);
+  };
+  return nodes.some(visit);
 };
 
 const sameLines = (a: string[][], b: string[][]): boolean =>
@@ -95,17 +146,20 @@ export interface CommentSuggestions {
   /**
    * Each suggestion as the lines it puts in place of the commented ones
    * (none: it deletes them). Null when they are not the ones the comment
-   * shows: a fence hidden in HTML, or one nested in a quote or a list.
+   * shows: a fence hidden in HTML, or following a tag that may hide it, or
+   * one nested in a quote or a list.
    */
   committable: string[][] | null;
 }
 
 export const parseSuggestions = (body: string): CommentSuggestions => {
-  const shown = readShownSuggestions(body);
+  const blocks = parseShown(body);
+  const shown = collectShownSuggestions(blocks);
   const fenced = readFencedSuggestions(body);
   return {
     shownCount: shown.length,
-    committable: sameLines(shown, fenced) ? fenced : null,
+    committable:
+      sameLines(shown, fenced) && !mayHideSuggestion(blocks) ? fenced : null,
   };
 };
 

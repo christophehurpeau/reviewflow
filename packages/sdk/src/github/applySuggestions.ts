@@ -236,6 +236,13 @@ export const applySuggestionsToText = (
   return lines.join("\n");
 };
 
+/** Without what delimits a trailer: the end of its line, and its address. */
+const trailerNameOf = (name: string): string =>
+  name
+    .replaceAll(/[\p{Cc}\p{Zl}\p{Zp}<>]+/gu, " ")
+    .replaceAll(/\s+/g, " ")
+    .trim();
+
 /** GitHub's own trailer for a suggestion it commits, with the account's noreply address. */
 export const coAuthorTrailers = (
   authors: (GhSuggester | null)[],
@@ -246,10 +253,7 @@ export const coAuthorTrailers = (
   for (const author of authors) {
     if (author?.databaseId === undefined || seen.has(author.login)) continue;
     seen.add(author.login);
-    const name =
-      author.name === null || author.name === undefined || author.name === ""
-        ? author.login
-        : author.name;
+    const name = trailerNameOf(author.name ?? "") || author.login;
     trailers.push(
       `Co-authored-by: ${name} <${String(author.databaseId)}+${author.login}@users.noreply.github.com>`,
     );

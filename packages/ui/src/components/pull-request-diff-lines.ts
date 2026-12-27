@@ -99,5 +99,15 @@ export const isLineInPatch = (
         line < hunk.deletionStart + hunk.deletionCount,
   );
 
-export const suggestionBlock = (lines: string[]): string =>
-  `\`\`\`suggestion\n${lines.join("\n")}\n\`\`\``;
+const minFenceLength = 3;
+
+/** The fence is longer than any in the lines, which would close it. */
+export const suggestionBlock = (lines: string[]): string => {
+  const text = lines.join("\n");
+  const longestRun = Math.max(
+    0,
+    ...(text.match(/`{3,}/g) ?? []).map(({ length }) => length),
+  );
+  const fence = "`".repeat(Math.max(minFenceLength, longestRun + 1));
+  return `${fence}suggestion\n${text}\n${fence}`;
+};

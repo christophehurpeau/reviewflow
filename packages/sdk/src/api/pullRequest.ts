@@ -532,7 +532,8 @@ export interface PullRequestRevision {
   deletedBy: string | null;
   /**
    * Against the next older revision listed with a text, every line kept; null
-   * when there is none (the original, or the oldest listed).
+   * when there is none (the original, or the oldest listed), or once the
+   * answer holds too many lines.
    */
   changes: PullRequestTextLine[] | null;
 }

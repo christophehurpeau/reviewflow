@@ -146,3 +146,36 @@ describe("parsePullRequestRevisions", () => {
     ).toThrow("no edit history for IC_x: Could not resolve");
   });
 });
+
+describe("a history too long to diff", () => {
+  it("stops diffing past its budget, every text kept", () => {
+    const body = (line: string): string => `${line}\n`.repeat(15_000);
+    const { revisions } = parsePullRequestRevisions({
+      subjectId: "IC_1",
+      errors: [],
+      data: {
+        node: {
+          userContentEdits: {
+            totalCount: 3,
+            nodes: [
+              edit("2026-10-03T00:00:00Z", body("c")),
+              edit("2026-10-02T00:00:00Z", body("b")),
+              edit("2026-10-01T00:00:00Z", body("a")),
+            ],
+          },
+        },
+      },
+    });
+
+    expect(revisions.map(({ changes }) => changes?.length ?? null)).toEqual([
+      30_000,
+      null,
+      null,
+    ]);
+    expect(revisions.map((revision) => revision.body)).toEqual([
+      body("c"),
+      body("b"),
+      body("a"),
+    ]);
+  });
+});
