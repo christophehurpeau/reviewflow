@@ -58,6 +58,9 @@ jobs:
       - name: Eslint
         run: pnpm run lint:eslint
 
+      - name: Dedupe
+        run: pnpm run dedupe:check
+
   test:
     runs-on: ubuntu-latest
 
@@ -82,7 +85,7 @@ jobs:
         run: pnpm run build
 
       - name: Install Playwright chromium
-        run: pnpm --dir 'packages/webapp' exec playwright install --with-deps --only-shell chromium
+        run: pnpm --dir 'packages/app-expo' exec playwright install --with-deps --only-shell chromium
 
       - name: Cache mongod binary
         uses: actions/cache@v6

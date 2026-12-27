@@ -3,6 +3,10 @@
 </h1>
 
 <p align="center">
+  <a href="https://github.com/christophehurpeau/reviewflow/actions/workflows/reviewtools.yml"><img src="https://reviewtools.chapplications.com/api/badges/github/christophehurpeau/reviewflow/coverage.svg?project=reviewflow" alt="coverage"></a>
+</p>
+
+<p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="packages/webapp/public/pr-comment/ready-dark.svg">
   <img src="packages/webapp/public/pr-comment/ready-light.svg" width="560" alt="">

@@ -24,17 +24,17 @@
 
     "paths": {
       "#/*": ["./src/*"],
-      "@reviewflow/modules": ["../../packages/modules/src"],
-      "@reviewflow/modules/*": ["../../packages/modules/src/*"],
       "@reviewflow/sdk": ["../../packages/sdk/src"],
       "@reviewflow/sdk/*": ["../../packages/sdk/src/*"],
+      "@reviewflow/modules": ["../../packages/modules/src"],
+      "@reviewflow/modules/*": ["../../packages/modules/src/*"],
       "@reviewflow/ui": ["../../packages/ui/src"],
       "@reviewflow/ui/*": ["../../packages/ui/src/*"]
     }
   },
   "references": [
-    { "path": "../../packages/modules/tsconfig.json" },
     { "path": "../../packages/sdk/tsconfig.json" },
+    { "path": "../../packages/modules/tsconfig.json" },
     { "path": "../../packages/ui/tsconfig.json" }
   ]
 }
