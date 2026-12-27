@@ -16,9 +16,11 @@ import type {
   NotificationsService,
 } from "@reviewflow/modules";
 import type { ServiceResource } from "liwi-resources-server";
+import { z } from "zod";
 import type { ResourcesContext } from "../ResourcesContext.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import type { MembershipScopes } from "./membershipScopes.ts";
+import { githubIdSchema } from "./paramsSchemas.ts";
 import { requireAccounts } from "./requireAuth.ts";
 import { createScopedQuery, toScopeOrUndefined } from "./scopedQuery.ts";
 
@@ -125,6 +127,15 @@ export const createNotificationsService = (
   const feedScopes = withSettingsChanges(context, scopes);
 
   return {
+    paramsSchemas: {
+      queries: {
+        queryMyNotifications: z.object({
+          filter: z.enum(["all", "todo"]),
+          accountId: githubIdSchema.optional(),
+          type: z.enum(["review", "team-review"]).optional(),
+        }),
+      },
+    },
     queries: {
       queryMyNotifications: async (
         { filter, accountId = null, type },

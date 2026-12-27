@@ -19,11 +19,13 @@ import type {
 } from "@reviewflow/modules";
 import type { ServiceResource } from "liwi-resources-server";
 import { ResourcesServerError } from "liwi-resources-server";
+import { z } from "zod";
 import type { ResourcesContext } from "../ResourcesContext.ts";
 import { callBotApi } from "../botApi.ts";
 import { createComputedQuery } from "./computedQuery.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import type { MembershipScopes } from "./membershipScopes.ts";
+import { githubIdSchema, parsedByHandler } from "./paramsSchemas.ts";
 import {
   isOrgOwner,
   requireAccount,
@@ -36,6 +38,8 @@ import {
   toScopeOrUndefined,
 } from "./scopedQuery.ts";
 import { withDefaultItem } from "./withDefaultItem.ts";
+
+const accountParamsSchema = z.object({ accountId: githubIdSchema });
 
 type RepositorySync = NonNullable<AccountOptionsDocument["repositorySync"]>;
 
@@ -368,6 +372,20 @@ export const createAccountOptionsService = (
   const changedByOf = ({ id, login }: AuthenticatedWsUser) => ({ id, login });
 
   return {
+    paramsSchemas: {
+      queries: { queryAccountOptions: accountParamsSchema },
+      operations: {
+        setAccountOptions: accountParamsSchema.extend({
+          options: parsedByHandler<AccountOptionsInput>(),
+          // left to `requireBasedOn`, which asks an older page, sending none, to reload
+          basedOn: z.any().default(undefined),
+        }),
+        setAccountOptionsRepositorySync: accountParamsSchema.extend({
+          repositoryId: githubIdSchema.nullable(),
+        }),
+        overwriteAccountOptionsRepository: accountParamsSchema,
+      },
+    },
     queries: {
       queryPublicHolidaysCountries: (params, loggedInUser) => {
         requireAuthenticatedUser(loggedInUser);

@@ -14,6 +14,7 @@ import type {
   PrAccountOptions,
   PrBucketAccount,
 } from "@reviewflow/core";
+import { prBucketsInOrder } from "@reviewflow/modules";
 import type {
   EnableAutoMergeParams,
   PrHeading,
@@ -23,6 +24,7 @@ import type {
 import { ResourcesServerError } from "liwi-resources-server";
 import type { ServiceResource } from "liwi-resources-server";
 import { NotFoundError } from "liwi-store";
+import { z } from "zod";
 import type { ResourcesContext } from "../ResourcesContext.ts";
 import {
   createHeadMovedError,
@@ -34,6 +36,7 @@ import {
 } from "../github/reviewAsUser.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import type { MembershipScopes } from "./membershipScopes.ts";
+import { githubIdSchema } from "./paramsSchemas.ts";
 import {
   requireAccount,
   requireAccounts,
@@ -44,6 +47,8 @@ import {
   matchNothing,
   toScopeOrUndefined,
 } from "./scopedQuery.ts";
+
+const prParamsSchema = z.object({ prId: z.string() });
 
 const getPrHeadingForUser = async (
   mongoStores: MongoStores,
@@ -236,6 +241,23 @@ export const createPrsService = (
   const inFlightStartReviews = new Map<string, Promise<StartReviewResult>>();
 
   return {
+    paramsSchemas: {
+      queries: {
+        queryMyPrs: z.object({
+          accountId: githubIdSchema.nullable(),
+          bucket: z.enum([...prBucketsInOrder, "closed"]),
+        }),
+      },
+      operations: {
+        getPrHeading: prParamsSchema,
+        startReview: prParamsSchema,
+        enableAutoMerge: prParamsSchema.extend({
+          // both absent from older clients
+          headSha: z.string().nullable().default(null),
+          withSkipCi: z.boolean().default(false),
+        }),
+      },
+    },
     queries: {
       queryMyPrs: async ({ accountId, bucket }, loggedInUser) => {
         const { user, accounts } = await requireAccounts(

@@ -10,10 +10,12 @@ import {
 } from "@reviewflow/modules";
 import type { ServiceResource } from "liwi-resources-server";
 import { ResourcesServerError } from "liwi-resources-server";
+import { z } from "zod";
 import type { ResourcesContext } from "../ResourcesContext.ts";
 import { callBotApi } from "../botApi.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import type { MembershipScopes } from "./membershipScopes.ts";
+import { githubIdSchema } from "./paramsSchemas.ts";
 import { requireAccount } from "./requireAuth.ts";
 import {
   createScopedQuery,
@@ -21,6 +23,11 @@ import {
   toScopeOrUndefined,
 } from "./scopedQuery.ts";
 import { createSyncGate } from "./syncGate.ts";
+
+const accountParamsSchema = z.object({ accountId: githubIdSchema });
+const repositoryParamsSchema = accountParamsSchema.extend({
+  repositoryId: githubIdSchema,
+});
 
 const toRepositorySummary = ({
   _id,
@@ -52,6 +59,16 @@ export const createRepositoriesService = (
   scopes: MembershipScopes,
   syncGate = createSyncGate(),
 ): ServiceResource<RepositoriesService, AuthenticatedWsUser> => ({
+  paramsSchemas: {
+    queries: {
+      queryAccountRepositories: accountParamsSchema,
+      queryRepository: accountParamsSchema.extend({ name: z.string() }),
+    },
+    operations: {
+      syncRepository: repositoryParamsSchema,
+      getRepositoryLabels: repositoryParamsSchema,
+    },
+  },
   queries: {
     queryAccountRepositories: async ({ accountId }, loggedInUser) => {
       const { user, account } = await requireAccount(
