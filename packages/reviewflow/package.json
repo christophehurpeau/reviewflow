@@ -48,7 +48,6 @@
     "@slack/web-api": "8.10.0",
     "conventional-changelog-conventionalcommits": "10.4.3",
     "express": "5.3.0",
-    "issue-parser": "7.0.2",
     "liwi-mongo": "16.0.0",
     "liwi-resources-server": "16.1.0",
     "liwi-resources-websocket-server": "16.1.0",
@@ -62,7 +61,6 @@
   "devDependencies": {
     "@pob/rollup-esbuild": "13.0.0",
     "@types/express": "5.0.6",
-    "@types/issue-parser": "3.0.5",
     "@types/node": "24.12.4",
     "liwi-resources-client": "16.0.0",
     "liwi-resources-websocket-client-node": "16.0.0",
