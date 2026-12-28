@@ -70,7 +70,7 @@ export interface CreateReviewflowFollowerParams {
   /**
    * A pull request left the scope, with its last copy when this follower saw
    * it. Its screen is told its `detail` changed: the review state that took it
-   * out of scope (approving someone else's pull request) is never streamed.
+   * out of scope (a review request withdrawn) is never streamed.
    */
   onPrRemoved: (id: string, last: ReviewflowPrDetail | null) => void;
   /** an account's board was read again */

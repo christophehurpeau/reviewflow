@@ -386,7 +386,7 @@ event: heartbeat
 data: {"serverTime":"2026-10-18T10:00:25.000Z"}
 ```
 
-The scope is every pull request on your board, every open pull request you created or are assigned to, and, with `closedWithinDays`, the ones you created or are assigned to that closed within that many days.
+The scope is every pull request on your board, every open pull request you created, are assigned to or have reviewed (a comment counts as a review), and, with `closedWithinDays`, the ones you created or are assigned to that closed within that many days.
 
 - `account` is as for [the board](#get-apiboardv1): omitted, every account the token reads.
 - `closedWithinDays`: an integer from 0 to 30, `0` by default.

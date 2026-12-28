@@ -49,6 +49,25 @@ const samples = {
       reviewRequested: [{ id: 4 }],
     },
   }),
+  commentedByMe: pr({
+    reviews: { ...emptyReviews, commented: [me], reviewed: [me] },
+  }),
+  reviewedByMeBackToDraft: pr({
+    isDraft: true,
+    reviews: { ...emptyReviews, approved: [me], reviewed: [me] },
+  }),
+  reviewedByMeClosed: pr({
+    isClosed: true,
+    reviews: { ...emptyReviews, approved: [me], reviewed: [me] },
+    flowDates: { closedAt: new Date("2026-10-12T00:00:00Z") },
+  }),
+  reviewedByMeOtherAccount: pr({
+    account: { id: 2 },
+    reviews: { ...emptyReviews, commented: [me], reviewed: [me] },
+  }),
+  reviewedBySomeoneElse: pr({
+    reviews: { ...emptyReviews, approved: [{ id: 3 }], reviewed: [{ id: 3 }] },
+  }),
   someoneElses: pr(),
   otherAccount: pr({ account: { id: 2 }, creator: me }),
   closedRecently: pr({
@@ -87,8 +106,20 @@ describe("buildPrStreamCriteria", () => {
     expect(matches(openScope, samples.reviewRequestedAgain)).toBe(true);
   });
 
+  it("keeps the open pull requests the user reviewed, once no request is pending", () => {
+    expect(matches(openScope, samples.commentedByMe)).toBe(true);
+    expect(matches(openScope, samples.reviewedByMeBackToDraft)).toBe(true);
+  });
+
+  it("leaves out the pull requests the user reviewed once closed", () => {
+    expect(matches(openScope, samples.reviewedByMeClosed)).toBe(false);
+    expect(matches(withClosed, samples.reviewedByMeClosed)).toBe(false);
+  });
+
   it("leaves out other people's pull requests and unread accounts", () => {
     expect(matches(openScope, samples.someoneElses)).toBe(false);
+    expect(matches(openScope, samples.reviewedBySomeoneElse)).toBe(false);
+    expect(matches(openScope, samples.reviewedByMeOtherAccount)).toBe(false);
     expect(matches(openScope, samples.otherAccount)).toBe(false);
   });
 

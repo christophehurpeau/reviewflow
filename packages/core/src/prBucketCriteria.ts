@@ -195,6 +195,19 @@ export const buildClosedPrsQuery = (
   sort: { "flowDates.closedAt": -1, created: -1 },
 });
 
+/**
+ * Submitting a review, a lone comment included, answers the request that held
+ * the pull request on the board, while its reviewer still follows it.
+ */
+const buildReviewedOpenCriteria = ({
+  accounts,
+  userId,
+}: PrBucketContext): Criteria<ReviewflowPr> => ({
+  ...accountIdsCriteria(accounts),
+  isClosed: false,
+  "reviews.reviewed.id": userId,
+});
+
 export interface PrStreamScopeOptions {
   /** closed pull requests the user owns stay in scope when closed since then */
   closedSince?: Date;
@@ -202,7 +215,8 @@ export interface PrStreamScopeOptions {
 
 /**
  * Every pull request of the board, open ones the user owns whatever their
- * bucket, and, with `closedSince`, the ones they own closed since then.
+ * bucket or has reviewed, and, with `closedSince`, the ones they own closed
+ * since then.
  */
 export const buildPrStreamCriteria = (
   context: PrBucketContext,
@@ -212,6 +226,7 @@ export const buildPrStreamCriteria = (
     buildRequestedReviewsCriteria(context, false),
     buildRequestedReviewsCriteria(context, true),
     buildOwnedCriteria(context, {}),
+    buildReviewedOpenCriteria(context),
     ...(closedSince
       ? [
           {
