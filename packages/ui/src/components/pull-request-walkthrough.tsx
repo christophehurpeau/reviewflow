@@ -28,6 +28,15 @@ import { isSafeUrl } from "../markdown-github/safe-url.ts";
 import type { DiffStepperLayout, DiffStepperSection } from "./diff-stepper.tsx";
 import { DiffStepper } from "./diff-stepper.tsx";
 import { MarkdownText } from "./markdown-text.tsx";
+import type { PullRequestCollapse } from "./pull-request-diff-collapse.ts";
+import type { PullRequestDiffReview } from "./pull-request-diff-viewer.tsx";
+import type { ViewedPartMarks } from "./pull-request-viewed-parts.ts";
+import {
+  collapseOfSection,
+  pressViewedPart,
+  sectionsByPath,
+  viewedPartOf,
+} from "./pull-request-viewed-parts.ts";
 
 /** `stacked` shows a file cited by two steps in both. */
 export type WalkthroughLayout = DiffStepperLayout;
@@ -358,11 +367,66 @@ export interface PullRequestWalkthroughDiffProps {
   aside: boolean;
   /** where the side column sticks: the toolbar's height */
   stickyTop: number;
-  /** a part of the diff, its file headers sticking at `stickyTop` */
-  renderDiff: (patch: string, stickyTop: number) => ReactNode;
-  /** the files marked Viewed, which read the steps they make up */
+  /** a part of the diff, its file headers sticking at `stickyTop`, under its own review and closed files */
+  renderDiff: (
+    patch: string,
+    stickyTop: number,
+    review: PullRequestDiffReview | undefined,
+    collapse: PullRequestCollapse,
+  ) => ReactNode;
+  /** the whole diff's, narrowed here to each step's */
+  review: PullRequestDiffReview | undefined;
+  collapse: PullRequestCollapse;
+  /** the files GitHub has marked Viewed */
   viewedPaths: readonly string[];
+  /** the parts marked in this walkthrough, held by the view so that reading the files in between keeps them */
+  partMarks: ViewedPartMarks;
+  onPartMarksChange: (marks: ViewedPartMarks) => void;
 }
+
+/** The review of a step's part of the diff: a file split between steps has that part's Viewed mark. */
+const reviewOfSection = ({
+  review,
+  section,
+  holdersByPath,
+  viewedPaths,
+  partMarks,
+  onPartMarksChange,
+}: {
+  review: PullRequestDiffReview;
+  section: string;
+  holdersByPath: ReadonlyMap<string, readonly string[]>;
+  viewedPaths: ReadonlySet<string>;
+  partMarks: ViewedPartMarks;
+  onPartMarksChange: (marks: ViewedPartMarks) => void;
+}): PullRequestDiffReview => ({
+  ...review,
+  viewedParts: new Map(
+    [...holdersByPath].flatMap(([path, holders]) => {
+      if (!holders.includes(section)) return [];
+      const part = viewedPartOf({
+        marks: partMarks,
+        path,
+        section,
+        holders,
+        fileViewed: viewedPaths.has(path),
+      });
+      return part === null ? [] : [[path, part] as const];
+    }),
+  ),
+  onViewed: async (path, viewed) => {
+    const pressed = pressViewedPart({
+      marks: partMarks,
+      path,
+      section,
+      holders: holdersByPath.get(path) ?? [],
+      fileViewed: viewedPaths.has(path),
+      viewed,
+    });
+    onPartMarksChange(pressed.marks);
+    if (pressed.file !== null) await review.onViewed(path, pressed.file);
+  },
+});
 
 /**
  * The diff read through a walkthrough: its context, then each step's
@@ -376,13 +440,19 @@ export function PullRequestWalkthroughDiff({
   aside,
   stickyTop,
   renderDiff,
+  review,
+  collapse,
   viewedPaths,
+  partMarks,
+  onPartMarksChange,
 }: PullRequestWalkthroughDiffProps): ReactNode {
   const { walkthrough, layout } = display;
   const sections = useMemo(
     () => sectionsOf(walkthrough, patch),
     [walkthrough, patch],
   );
+  const holdersByPath = useMemo(() => sectionsByPath(sections), [sections]);
+  const viewed = new Set(viewedPaths);
   return (
     <DiffStepper
       key={`${walkthrough.head}:${walkthrough.writtenAt}`}
@@ -394,9 +464,25 @@ export function PullRequestWalkthroughDiff({
       aside={aside}
       stickyTop={stickyTop}
       renderDiff={(section, sectionStickyTop) =>
-        renderDiff(section.patch, sectionStickyTop)
+        renderDiff(
+          section.patch,
+          sectionStickyTop,
+          review === undefined
+            ? undefined
+            : reviewOfSection({
+                review,
+                section: section.key,
+                holdersByPath,
+                viewedPaths: viewed,
+                partMarks,
+                onPartMarksChange,
+              }),
+          collapseOfSection(collapse, section.key),
+        )
       }
-      viewedPaths={viewedPaths}
+      isViewed={(key, path) =>
+        viewed.has(path) || partMarks.get(path)?.has(key) === true
+      }
     />
   );
 }

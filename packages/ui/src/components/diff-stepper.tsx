@@ -157,8 +157,8 @@ export interface DiffStepperProps {
   stickyTop: number;
   /** a section's part of the diff, its file headers sticking at `stickyTop` */
   renderDiff: (section: DiffStepperSection, stickyTop: number) => ReactNode;
-  /** the files marked Viewed, which read the sections they make up */
-  viewedPaths: readonly string[];
+  /** a section's part of a file is marked Viewed: a section is read once all of its are */
+  isViewed: (sectionKey: string, path: string) => boolean;
 }
 
 /**
@@ -166,10 +166,9 @@ export interface DiffStepperProps {
  * column, then each section's description over its part of the diff.
  *
  * Read marks are this screen's only: a section is read once every file of its
- * part of the diff is marked Viewed (GitHub's own marks), or when its box is
- * ticked, which wins over the marks either way; never by moving past it. A
- * file shared by two sections is viewed for both. Give the stepper a `key`
- * per set of sections, so the ticks of one never carry over to another.
+ * part of the diff is marked Viewed, or when its box is ticked, which wins over
+ * the marks either way; never by moving past it. Give the stepper a `key` per
+ * set of sections, so the ticks of one never carry over to another.
  */
 export function DiffStepper({
   sections,
@@ -178,21 +177,21 @@ export function DiffStepper({
   aside,
   stickyTop,
   renderDiff,
-  viewedPaths,
+  isViewed,
 }: DiffStepperProps): ReactNode {
   const [requestedKey, setRequestedKey] = useState<string | null>(null);
   const [ticked, setTicked] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const read = useMemo(() => {
-    const viewed = new Set(viewedPaths);
-    return new Set(
-      sections.flatMap(({ key, patch }) => {
-        const paths = diffPaths(patch);
-        const allViewed =
-          paths.length > 0 && paths.every((path) => viewed.has(path));
-        return (ticked.get(key) ?? allViewed) ? [key] : [];
-      }),
-    );
-  }, [sections, ticked, viewedPaths]);
+  const pathsOf = useMemo(
+    () => new Map(sections.map(({ key, patch }) => [key, diffPaths(patch)])),
+    [sections],
+  );
+  const read = new Set(
+    [...pathsOf].flatMap(([key, paths]) => {
+      const allViewed =
+        paths.length > 0 && paths.every((path) => isViewed(key, path));
+      return (ticked.get(key) ?? allViewed) ? [key] : [];
+    }),
+  );
   // the step navigation sticks under the toolbar, the file headers under it
   const [navigationHeight, setNavigationHeight] = useState(0);
   // moving on starts the next step at the stepper's top, under the intro

@@ -98,6 +98,7 @@ import {
   isLineInPatch,
   rightSideLines,
 } from "./pull-request-diff-lines.ts";
+import type { ViewedPart } from "./pull-request-viewed-parts.ts";
 import { revealTopOf } from "./scroll-parent.ts";
 
 export type DiffStyle = "split" | "unified";
@@ -122,6 +123,8 @@ const parseFiles = (patch: string): FileDiffMetadata[] => {
 
 interface FileReview {
   viewed: PullRequestFileViewed;
+  /** the diff shows a part of the file, `viewed` being that part's; null: the whole file */
+  viewedPart: ViewedPart | null;
   onViewed: (viewed: boolean) => void;
   threads: PullRequestThread[];
   outdated: PullRequestThread[];
@@ -651,6 +654,11 @@ function FileHeaderMetadata({
       {review?.ofPullRequest === true ? (
         <>
           <ViewedBadge viewed={review.viewed} locked={review.viewedLocked} />
+          {review.viewedPart === null ? null : (
+            <HeaderBadge accent="info">
+              {`${String(review.viewedPart.viewedCount)} / ${String(review.viewedPart.total)} parts viewed`}
+            </HeaderBadge>
+          )}
           <Checkbox
             label="Viewed"
             checked={review.viewed === "viewed"}
@@ -1099,6 +1107,11 @@ export interface PullRequestDiffReview {
   editing: ConversationEditing;
   /** resolves once GitHub answered and the screen read again; never rejects */
   onViewed: (path: string, viewed: boolean) => Promise<void>;
+  /**
+   * Set on a step of a walkthrough: the files it shows a part of, whose
+   * Viewed box is that part's. `onViewed` is then given the part's mark.
+   */
+  viewedParts?: ReadonlyMap<string, ViewedPart>;
 }
 
 const changedSinceShown = (
@@ -1267,8 +1280,12 @@ function ReviewedFiles({
           const ofPullRequest = anchoring !== "commit";
           const rightOnly = isRightOnly(path);
           const pressed = optimistic.get(path);
+          const viewedPart = review.viewedParts?.get(path) ?? null;
           const viewed = ofPullRequest
-            ? viewedStateOf(pressed, viewedOf.get(path))
+            ? viewedStateOf(
+                pressed,
+                viewedPart?.viewed === true ? "viewed" : viewedOf.get(path),
+              )
             : "unviewed";
           const closedByDefault = attached || viewed === "viewed";
           const ofFile = threads.filter((thread) => thread.path === path);
@@ -1300,6 +1317,7 @@ function ReviewedFiles({
               collapsed={collapse.isCollapsed(path, closedByDefault)}
               review={{
                 viewed,
+                viewedPart,
                 onViewed: (next) => {
                   markViewed(path, next);
                 },

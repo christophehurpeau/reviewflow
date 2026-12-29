@@ -46,6 +46,7 @@ import {
 } from "./branch-diff/use-diff-settings.tsx";
 import { WhitespaceButton } from "./branch-diff/whitespace-button.tsx";
 import { OmittedFiles } from "./omitted-files.tsx";
+import type { PullRequestCollapse } from "./pull-request-diff-collapse.ts";
 import { usePullRequestCollapse } from "./pull-request-diff-collapse.ts";
 import type { PullRequestDiffTarget } from "./pull-request-diff-data.ts";
 import {
@@ -70,6 +71,11 @@ import type {
 } from "./pull-request-diff-viewer.tsx";
 import { usePinnedHeight } from "./pull-request-pinned-bar.tsx";
 import { PullRequestReadingSteps } from "./pull-request-reading-steps.tsx";
+import type { ViewedPartMarks } from "./pull-request-viewed-parts.ts";
+import {
+  noViewedPartMarks,
+  withoutPartMarks,
+} from "./pull-request-viewed-parts.ts";
 import type { WalkthroughDisplay } from "./pull-request-walkthrough.tsx";
 import {
   PullRequestWalkthroughDiff,
@@ -252,6 +258,32 @@ export function PullRequestDiffView({
   const deferred = useDeferredValue(answered);
   const shownDiff = deferred?.rangeKey === rangeKey ? deferred.diff : null;
   const collapse = usePullRequestCollapse();
+  // of one walkthrough: a new one splits the files another way
+  const walkthroughKey =
+    walkthrough === null
+      ? null
+      : `${walkthrough.walkthrough.head}:${walkthrough.walkthrough.writtenAt}`;
+  const [partMarks, setPartMarks] = useState<{
+    walkthroughKey: string | null;
+    marks: ViewedPartMarks;
+  }>({ walkthroughKey: null, marks: noViewedPartMarks });
+  const wholeFilesReview = useMemo(
+    () =>
+      review === undefined
+        ? undefined
+        : {
+            ...review,
+            // the whole file's mark replaces those of its parts
+            onViewed: (path: string, viewed: boolean): Promise<void> => {
+              setPartMarks((previous) => ({
+                ...previous,
+                marks: withoutPartMarks(previous.marks, path),
+              }));
+              return review.onViewed(path, viewed);
+            },
+          },
+    [review],
+  );
   const draft = usePullRequestReviewDraft();
   // a commit's composer; the pull request's lives with the draft, which pins the range
   const [commitComposer, setCommitComposer] = useState<{
@@ -498,6 +530,8 @@ export function PullRequestDiffView({
           patch: string,
           partStickyTop: number,
           partReadingOrder: DiffReadingOrderResponse | null,
+          partReview: PullRequestDiffReview | undefined,
+          partCollapse: PullRequestCollapse,
         ): ReactNode => (
           <Suspense fallback={<DiffLoading />}>
             <DiffFileElementsContext value={fileElements}>
@@ -515,8 +549,8 @@ export function PullRequestDiffView({
                 fontFamily={fontFamily}
                 wordWrap={wordWrap}
                 stickyTop={partStickyTop}
-                collapse={collapse}
-                review={review}
+                collapse={partCollapse}
+                review={partReview}
                 commitComposer={shownCommitComposer}
                 onCommitComposerChange={onCommitComposerChange}
               />
@@ -528,13 +562,29 @@ export function PullRequestDiffView({
             return (
               <PullRequestWalkthroughDiff
                 display={walkthrough}
+                review={review}
+                collapse={collapse}
                 viewedPaths={viewedPaths}
+                partMarks={
+                  partMarks.walkthroughKey === walkthroughKey
+                    ? partMarks.marks
+                    : noViewedPartMarks
+                }
                 patch={shownDiff.patch}
                 aside={aside}
                 stickyTop={stickyTop}
-                renderDiff={(patch, partStickyTop) =>
-                  renderPart(patch, partStickyTop, null)
+                renderDiff={(patch, partStickyTop, partReview, partCollapse) =>
+                  renderPart(
+                    patch,
+                    partStickyTop,
+                    null,
+                    partReview,
+                    partCollapse,
+                  )
                 }
+                onPartMarksChange={(marks) => {
+                  setPartMarks({ walkthroughKey, marks });
+                }}
               />
             );
           }
@@ -549,7 +599,13 @@ export function PullRequestDiffView({
                 aside={aside}
                 stickyTop={stickyTop}
                 renderDiff={(patch, partReadingOrder, partStickyTop) =>
-                  renderPart(patch, partStickyTop, partReadingOrder)
+                  renderPart(
+                    patch,
+                    partStickyTop,
+                    partReadingOrder,
+                    wholeFilesReview,
+                    collapse,
+                  )
                 }
               />
             );
@@ -656,7 +712,7 @@ export function PullRequestDiffView({
                           wordWrap={wordWrap}
                           stickyTop={stickyTop}
                           collapse={collapse}
-                          review={review}
+                          review={wholeFilesReview}
                           commitComposer={shownCommitComposer}
                           onCommitComposerChange={onCommitComposerChange}
                         />

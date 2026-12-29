@@ -126,6 +126,8 @@ export function PullRequestReadingSteps({
     () => new Map(steps.map((step) => [step.key, step])),
     [steps],
   );
+  // a file is in one step only: GitHub's mark is its step's
+  const viewed = new Set(viewedPaths);
   return (
     <DiffStepper
       sections={sections}
@@ -141,7 +143,7 @@ export function PullRequestReadingSteps({
           sectionStickyTop,
         );
       }}
-      viewedPaths={viewedPaths}
+      isViewed={(_key, path) => viewed.has(path)}
     />
   );
 }
