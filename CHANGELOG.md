@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.6.0](https://github.com/christophehurpeau/reviewflow/compare/v8.5.0...v8.6.0) (2026-12-29)
+
+### Features
+
+* **deps:** update alouette ([#1385](https://github.com/christophehurpeau/reviewflow/issues/1385))
+* **ui:** ask an agent about a pull request
+
+### Bug Fixes
+
+* **core:** keep reviewed open pull requests in the stream scope
+* **ui:** mark only the shown part of a file viewed in a walkthrough
+
 ## [8.5.0](https://github.com/christophehurpeau/reviewflow/compare/v8.4.0...v8.5.0) (2026-12-27)
 
 ### Features

@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.6.0](https://github.com/christophehurpeau/reviewflow/compare/v8.5.0...v8.6.0) (2026-12-29)
+
+### Features
+
+* **ui:** ask an agent about a pull request
+
+### Bug Fixes
+
+* **core:** keep reviewed open pull requests in the stream scope
+
 ## [8.3.0](https://github.com/christophehurpeau/reviewflow/compare/v8.2.0...v8.3.0) (2026-12-27)
 
 ### Features
