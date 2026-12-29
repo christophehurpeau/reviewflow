@@ -5,6 +5,7 @@ export type {
   PullRequestDiffState,
   PullRequestDiffsState,
   PullRequestImpactsState,
+  PullRequestQuestionsState,
   PullRequestReadingOrderState,
   PullRequestReadState,
   PullRequestShas,
@@ -18,6 +19,7 @@ export {
 export type {
   MarkdownEditorProps,
   PullRequestSlots,
+  QuestionWaitingProps,
   RepositoryRefusalReason,
   WalkthroughWritingProps,
 } from "./slots.tsx";

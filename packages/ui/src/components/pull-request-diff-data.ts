@@ -2,11 +2,14 @@ import type {
   DiffStep,
   DiffWhitespace,
   PullRequestDiffResponse,
+  PullRequestQuestion,
+  PullRequestQuestionRequest,
   PullRequestRef,
 } from "@reviewflow/sdk";
 import type {
   PullRequestDiffRefusal,
   PullRequestImpactsState,
+  PullRequestQuestionsState,
   PullRequestReadingOrderState,
   PullRequestShas,
   PullRequestWalkthroughState,
@@ -152,6 +155,41 @@ export const usePullRequestWalkthrough = (
               { ownerRepo: ref.ownerRepo, number: ref.number },
               range,
             ),
+  };
+};
+
+const noQuestions: PullRequestQuestionsState = {
+  value: null,
+  cached: false,
+  reading: false,
+  error: null,
+};
+
+const useNoQuestions = (): PullRequestQuestionsState => noQuestions;
+
+const emptyQuestions: readonly PullRequestQuestion[] = [];
+
+export interface PullRequestQuestions {
+  questions: readonly PullRequestQuestion[];
+  error: string | null;
+  ask: (question: PullRequestQuestionRequest) => Promise<void>;
+}
+
+/** null when the source has no agent to ask */
+export const usePullRequestQuestions = ({
+  ownerRepo,
+  number,
+}: PullRequestRef): PullRequestQuestions | null => {
+  const { useQuestions, askQuestion } = usePullRequestDataSource();
+  const { value, error } = (useQuestions ?? useNoQuestions)({
+    ownerRepo,
+    number,
+  });
+  if (useQuestions === undefined || askQuestion === undefined) return null;
+  return {
+    questions: value?.questions ?? emptyQuestions,
+    error,
+    ask: (question) => askQuestion({ ownerRepo, number }, question),
   };
 };
 

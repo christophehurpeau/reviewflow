@@ -139,6 +139,137 @@ export const ReviewStory: Story = {
   ),
 };
 
+const onAsk = fn();
+
+export const ReviewQuestionsStory: Story = {
+  name: "PullRequestScreen Review, questions to the agent",
+  render: () => (
+    <ScreenCase
+      initialTab="review"
+      questions={fixtures.questions}
+      onAsk={onAsk}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    onAsk.mockClear();
+    const canvas = within(canvasElement);
+    await expect(
+      // on a line of the diff, whose viewer is loaded lazily
+      await canvas.findByText(
+        "Is a removed cart ever dropped from the cache?",
+        {},
+        { timeout: 10_000 },
+      ),
+    ).toBeVisible();
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Ask the agent (2)" }),
+    );
+    const dialog = within(
+      await within(document.body).findByRole("dialog", {
+        name: "Ask the agent",
+      }),
+    );
+    // the dialog fades in
+    await waitFor(() =>
+      expect(dialog.getByText("Which part should I read first?")).toBeVisible(),
+    );
+    await expect(
+      dialog.getByText("Waiting for the agent's answer"),
+    ).toBeVisible();
+    await userEvent.type(
+      dialog.getByRole("textbox", { name: "Question" }),
+      "What is left out?",
+    );
+    await userEvent.click(dialog.getByRole("button", { name: "Ask" }));
+    await waitFor(() =>
+      expect(onAsk).toHaveBeenCalledWith({
+        head: fixtures.headSha,
+        base: fixtures.baseSha,
+        anchor: null,
+        text: "What is left out?",
+      }),
+    );
+  },
+};
+
+const askedLine = {
+  path: "src/cart/totals.ts",
+  side: "LEFT",
+  line: 3,
+  startLine: null,
+  startSide: null,
+};
+
+/** A comment being written on a removed line, on an earlier visit. */
+const createDraftOnLine = (): DraftStore => ({
+  retentionDays: 7,
+  read: (key) =>
+    key.endsWith(":review")
+      ? {
+          comments: [],
+          composer: {
+            fileKey: askedLine.path,
+            anchor: askedLine,
+            range: { start: 3, end: 3, side: "deletions" },
+          },
+          pinned: { head: fixtures.headSha, base: fixtures.baseSha },
+        }
+      : undefined,
+  write: () => {},
+  remove: () => {},
+});
+
+const onAskLine = fn();
+const onEditWhileAsking = fn();
+
+export const ReviewAskOnLineStory: Story = {
+  name: "PullRequestScreen Review, a question on a line",
+  render: () => (
+    <ScreenCase
+      initialTab="review"
+      questions={[]}
+      draftStore={createDraftOnLine()}
+      onAsk={onAskLine}
+      onEdit={onEditWhileAsking}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    onAskLine.mockClear();
+    onEditWhileAsking.mockClear();
+    const canvas = within(canvasElement);
+    await userEvent.type(
+      // on a line of the diff, whose viewer is loaded lazily
+      await canvas.findByRole(
+        "textbox",
+        { name: "Comment" },
+        { timeout: 10_000 },
+      ),
+      "Why drop it?",
+    );
+    // the toolbar's comes first, then the composer's
+    const [, askOnLine] = canvas.getAllByRole("button", {
+      name: "Ask the agent",
+    });
+    if (askOnLine === undefined) throw new Error("no question on the line");
+    await userEvent.click(askOnLine);
+    await waitFor(() =>
+      expect(onAskLine).toHaveBeenCalledWith({
+        head: fixtures.headSha,
+        base: fixtures.baseSha,
+        anchor: {
+          ...askedLine,
+          excerpt: "export const totalsOf = (cart: Cart) => {",
+        },
+        text: "Why drop it?",
+      }),
+    );
+    await expect(onEditWhileAsking).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(canvas.queryByRole("textbox", { name: "Comment" })).toBeNull(),
+    );
+  },
+};
+
 export const ReviewChecksPassedStory: Story = {
   name: "PullRequestScreen Review, checks passed",
   render: () => (

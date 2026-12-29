@@ -11,6 +11,8 @@ import type {
   PullRequestEdit,
   PullRequestPart,
   PullRequestPartResponse,
+  PullRequestQuestionRequest,
+  PullRequestQuestionsResponse,
   PullRequestRef,
   PullRequestRevisionsResponse,
   PullRequestSummary,
@@ -85,6 +87,9 @@ export interface PullRequestReadingOrderState extends PullRequestReadState<DiffR
 
 export type PullRequestWalkthroughState =
   PullRequestReadState<DiffWalkthroughResponse>;
+
+export type PullRequestQuestionsState =
+  PullRequestReadState<PullRequestQuestionsResponse>;
 
 export interface PullRequestImpactsState extends PullRequestReadState<DiffImpactsResponse> {
   /** set instead of `value` when the source refused to read, as for the diff */
@@ -228,6 +233,23 @@ export interface PullRequestDataSource {
   updateWalkthrough?: (
     ref: PullRequestRef,
     range: { head: string; base: string },
+  ) => Promise<void>;
+
+  /**
+   * The questions asked to an agent on the pull request, on any range, with
+   * their answers; follows the answers as they come. Optional, with
+   * `askQuestion`: without both the screen offers no question.
+   */
+  useQuestions?: (ref: PullRequestRef) => PullRequestQuestionsState;
+
+  /**
+   * Hands a question to the agent, never to GitHub; resolves once asked, not
+   * once answered, which `useQuestions` then says. Rejects with the reason
+   * when no agent could be asked.
+   */
+  askQuestion?: (
+    ref: PullRequestRef,
+    question: PullRequestQuestionRequest,
   ) => Promise<void>;
 
   /**

@@ -4,6 +4,8 @@ import type {
   PullRequestDiffResponse,
   PullRequestEdit,
   PullRequestPartResponses,
+  PullRequestQuestion,
+  PullRequestQuestionRequest,
   PullRequestSummary,
   ReviewflowPrResponse,
 } from "@reviewflow/sdk";
@@ -60,6 +62,10 @@ export interface MockDataSourceOptions {
   diffsByHead?: Record<string, PullRequestDiffResponse>;
   /** reviewflow's copy, as `useReviewflowPr` answers it; absent: no such hook */
   reviewflowPr?: ReviewflowPrResponse;
+  /** the questions asked to the agent; absent: no agent to ask */
+  questions?: PullRequestQuestion[];
+  /** told of each question asked */
+  onAsk?: (question: PullRequestQuestionRequest) => void;
   /** told of each edit sent; they all succeed */
   onEdit?: (edit: PullRequestEdit) => void;
 }
@@ -76,6 +82,8 @@ export const createMockDataSource = ({
   impacts,
   diffsByHead = {},
   reviewflowPr,
+  questions,
+  onAsk,
   onEdit,
 }: MockDataSourceOptions = {}): PullRequestDataSource => {
   const parts: PullRequestPartResponses = {
@@ -135,6 +143,15 @@ export const createMockDataSource = ({
       refused: null,
       ...impacts,
     }),
+    ...(questions === undefined
+      ? {}
+      : {
+          useQuestions: () => answered({ questions }),
+          askQuestion: (_ref, question) => {
+            onAsk?.(question);
+            return Promise.resolve();
+          },
+        }),
     readFileAtSha: () => Promise.resolve(""),
     edit: fn((_ref, edit) => {
       onEdit?.(edit);

@@ -48,6 +48,22 @@ export const anchorOfRange = (
 
 const stripEol = (line: string): string => line.replace(/\r?\n$/, "");
 
+const leftLine = (
+  file: FileDiffMetadata,
+  lineNumber: number,
+): string | null => {
+  const hunk = file.hunks.find(
+    ({ deletionStart, deletionCount }) =>
+      lineNumber >= deletionStart && lineNumber < deletionStart + deletionCount,
+  );
+  if (hunk === undefined) return null;
+  const line =
+    file.deletionLines[
+      hunk.deletionLineIndex + lineNumber - hunk.deletionStart
+    ];
+  return line === undefined ? null : stripEol(line);
+};
+
 const rightLine = (
   file: FileDiffMetadata,
   lineNumber: number,
@@ -65,6 +81,25 @@ const rightLine = (
 };
 
 /**
+ * The lines an anchor covers, on its side. Null when the range crosses the
+ * two sides or a line the patch does not carry (a gap between hunks).
+ */
+export const anchoredLines = (
+  file: FileDiffMetadata,
+  { side, startSide, startLine, line: last }: LineAnchor,
+): string[] | null => {
+  if (startSide !== null && startSide !== side) return null;
+  const lineAt = side === "RIGHT" ? rightLine : leftLine;
+  const lines: string[] = [];
+  for (let number = startLine ?? last; number <= last; number += 1) {
+    const line = lineAt(file, number);
+    if (line === null) return null;
+    lines.push(line);
+  }
+  return lines;
+};
+
+/**
  * The new-file lines an anchor covers, for a suggestion block. Null when the
  * range touches the old side or a line the patch does not carry (a gap
  * between hunks), where a suggestion would replace text it never showed.
@@ -74,15 +109,7 @@ export const rightSideLines = (
   anchor: LineAnchor,
 ): string[] | null => {
   if (anchor.side !== "RIGHT") return null;
-  if (anchor.startSide !== null && anchor.startSide !== "RIGHT") return null;
-  const first = anchor.startLine ?? anchor.line;
-  const lines: string[] = [];
-  for (let number = first; number <= anchor.line; number += 1) {
-    const line = rightLine(file, number);
-    if (line === null) return null;
-    lines.push(line);
-  }
-  return lines;
+  return anchoredLines(file, anchor);
 };
 
 /** Whether a hunk of the patch carries the line on that side, context included. */

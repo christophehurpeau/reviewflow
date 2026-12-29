@@ -15,10 +15,17 @@ import type {
   PullRequestDiffResponse,
   PullRequestFile,
   PullRequestFileViewed,
+  PullRequestQuestion,
+  PullRequestQuestionAnchor,
   PullRequestRef,
   PullRequestThread,
 } from "@reviewflow/sdk";
-import { patchBlocks, pathOfBlock, pluralOf } from "@reviewflow/sdk";
+import {
+  isQuestionOnRange,
+  patchBlocks,
+  pathOfBlock,
+  pluralOf,
+} from "@reviewflow/sdk";
 import {
   AccentScope,
   Badge,
@@ -77,10 +84,14 @@ import type {
 import {
   ComposerAnnotation,
   PendingAnnotation,
+  QuestionAnnotation,
   ThreadAnnotation,
 } from "./pull-request-diff-annotations.tsx";
 import type { PullRequestCollapse } from "./pull-request-diff-collapse.ts";
-import type { PullRequestMovedOn } from "./pull-request-diff-data.ts";
+import type {
+  PullRequestMovedOn,
+  PullRequestQuestions,
+} from "./pull-request-diff-data.ts";
 import {
   countImpacts,
   maxImporterNames,
@@ -94,6 +105,7 @@ import {
 import type { Composer } from "./pull-request-diff-lines.ts";
 import {
   anchorOfRange,
+  anchoredLines,
   annotationSideOf,
   isLineInPatch,
   rightSideLines,
@@ -136,6 +148,12 @@ interface FileReview {
   /** changed since the diff's head: a mark would be set on a version not shown */
   viewedLocked: boolean;
   pending: PendingComment[];
+  /** asked to the agent on this file's lines */
+  questions: PullRequestQuestion[];
+  /** null: no agent to ask */
+  onAsk:
+    | ((anchor: PullRequestQuestionAnchor, text: string) => Promise<void>)
+    | null;
   commentable: boolean;
   /** the base of this diff is not the pull request's: only the new side's line numbers mean the same */
   rightOnly: boolean;
@@ -187,12 +205,21 @@ const buildAnnotations = (
   for (const comment of review.pending) {
     place(comment.side, comment.line, { kind: "pending", comment });
   }
+  for (const question of review.questions) {
+    if (question.anchor !== null) {
+      place(question.anchor.side, question.anchor.line, {
+        kind: "question",
+        question,
+      });
+    }
+  }
   const { composer } = review;
   if (composer?.fileKey === fileKeyOf(file)) {
     place(composer.anchor.side, composer.anchor.line, {
       kind: "composer",
       anchor: composer.anchor,
       suggestionLines: rightSideLines(file, composer.anchor),
+      excerpt: anchoredLines(file, composer.anchor)?.join("\n") ?? null,
     });
   }
   return [...groups.values()];
@@ -205,6 +232,9 @@ const sameItem = (
   if (a.kind === "thread") return b?.kind === "thread" && a.thread === b.thread;
   if (a.kind === "pending") {
     return b?.kind === "pending" && a.comment === b.comment;
+  }
+  if (a.kind === "question") {
+    return b?.kind === "question" && a.question === b.question;
   }
   return b?.kind === "composer" && a.anchor === b.anchor;
 };
@@ -853,6 +883,16 @@ function DiffFile({
                   />
                 );
               }
+              if (item.kind === "question") {
+                return (
+                  <QuestionAnnotation
+                    key={item.question.id}
+                    pullRequest={review.editing.pullRequest}
+                    question={item.question}
+                  />
+                );
+              }
+              const { onAsk } = review;
               return (
                 <ComposerAnnotation
                   key="composer"
@@ -865,6 +905,12 @@ function DiffFile({
                       : null
                   }
                   editing={review.editing}
+                  onAsk={
+                    onAsk === null
+                      ? null
+                      : (text) =>
+                          onAsk({ ...item.anchor, excerpt: item.excerpt }, text)
+                  }
                   onClose={review.onCloseComposer}
                 />
               );
@@ -1073,6 +1119,8 @@ function ReadOnlyFiles({
 export interface PullRequestDiffReview {
   /** the head a comment is anchored on: the diff's, not the header's last read */
   headSha: string;
+  /** set with an agent to ask: its questions, and the base their old side's lines name */
+  asking?: PullRequestQuestions & { baseSha: string };
   /** the pull request's threads on the code, null while they are read */
   threads: PullRequestThread[] | null;
   /** the files with the viewer's viewed marks, null while they are read */
@@ -1302,6 +1350,10 @@ function ReviewedFiles({
           const pendingOfFile = pendingOfPullRequest.filter(
             (comment) => comment.path === path,
           );
+          const commitId = ofPullRequest
+            ? review.headSha
+            : (review.commitOid ?? review.commitFiles?.oid ?? review.headSha);
+          const { asking } = review;
           return (
             <DiffFile
               file={file}
@@ -1343,11 +1395,28 @@ function ReviewedFiles({
                 ),
                 commentable: review.commentable,
                 rightOnly,
-                commitId: ofPullRequest
-                  ? review.headSha
-                  : (review.commitOid ??
-                    review.commitFiles?.oid ??
-                    review.headSha),
+                commitId,
+                questions:
+                  asking?.questions.filter(
+                    (question) =>
+                      question.anchor?.path === path &&
+                      onSide(question.anchor) &&
+                      isQuestionOnRange(question, {
+                        head: commitId,
+                        base: asking.baseSha,
+                      }) &&
+                      !isHiddenLine(file, question.anchor),
+                  ) ?? [],
+                onAsk:
+                  asking === undefined
+                    ? null
+                    : (anchor, text) =>
+                        asking.ask({
+                          head: commitId,
+                          base: asking.baseSha,
+                          anchor,
+                          text,
+                        }),
                 ofPullRequest,
                 reviewable: review.reviewable !== false,
                 anchoring: review.commitFiles === undefined ? null : anchoring,

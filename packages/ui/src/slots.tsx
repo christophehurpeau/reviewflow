@@ -2,6 +2,7 @@ import type {
   DiffRefusal,
   DiffWalkthroughResponse,
   PrStatus,
+  PullRequestQuestion,
   PullRequestRef,
 } from "@reviewflow/sdk";
 import type { Accent } from "alouette";
@@ -21,6 +22,12 @@ export interface WalkthroughWritingProps {
   response: DiffWalkthroughResponse;
   /** asks for one again; null when the source cannot */
   request: (() => Promise<void>) | null;
+}
+
+export interface QuestionWaitingProps {
+  pullRequest: PullRequestRef;
+  /** its `answer` is null */
+  question: PullRequestQuestion;
 }
 
 /**
@@ -57,6 +64,12 @@ export interface PullRequestSlots {
    * how long ago it was asked.
    */
   renderWalkthroughWriting?: (props: WalkthroughWritingProps) => ReactNode;
+  /**
+   * What stands under a question the agent has not answered: an app that knows
+   * its agent's session shows how far it is and where to watch it. Absent: a
+   * line saying the answer is awaited.
+   */
+  renderQuestionWaiting?: (props: QuestionWaitingProps) => ReactNode;
 }
 
 export type RepositoryRefusalReason = DiffRefusal["reason"];

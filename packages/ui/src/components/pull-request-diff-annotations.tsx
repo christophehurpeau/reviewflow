@@ -1,5 +1,7 @@
 import type {
   PullRequestDraftComment,
+  PullRequestQuestion,
+  PullRequestRef,
   PullRequestThread,
 } from "@reviewflow/sdk";
 import { pluralOf, suggestionOriginalLines } from "@reviewflow/sdk";
@@ -28,11 +30,19 @@ import { useSendEdit } from "./pull-request-conversation-edit.tsx";
 import type { LineAnchor } from "./pull-request-diff-lines.ts";
 import { suggestionBlock } from "./pull-request-diff-lines.ts";
 import { PullRequestMarkdownInput } from "./pull-request-markdown-input.tsx";
+import { QuestionCard } from "./pull-request-questions.tsx";
 import { SuggestionActions } from "./pull-request-suggestion-actions.tsx";
 
 export type AnnotationItem =
-  | { kind: "composer"; anchor: LineAnchor; suggestionLines: string[] | null }
+  | {
+      kind: "composer";
+      anchor: LineAnchor;
+      suggestionLines: string[] | null;
+      /** the lines commented, as the diff shows them */
+      excerpt: string | null;
+    }
   | { kind: "pending"; comment: PendingComment }
+  | { kind: "question"; question: PullRequestQuestion }
   | { kind: "thread"; thread: PullRequestThread };
 
 /** One diff line holds one slot, so everything anchored there shares an annotation. */
@@ -316,6 +326,22 @@ export function PendingAnnotation({
   );
 }
 
+interface QuestionAnnotationProps {
+  pullRequest: PullRequestRef;
+  question: PullRequestQuestion;
+}
+
+export function QuestionAnnotation({
+  pullRequest,
+  question,
+}: QuestionAnnotationProps): ReactNode {
+  return (
+    <Frame>
+      <QuestionCard pullRequest={pullRequest} question={question} />
+    </Frame>
+  );
+}
+
 interface ComposerAnnotationProps {
   anchor: LineAnchor;
   suggestionLines: string[] | null;
@@ -325,6 +351,8 @@ interface ComposerAnnotationProps {
    * head, so a comment anchored on another commit goes out alone.
    */
   draft: ReviewDraftActions | null;
+  /** null: no agent to ask */
+  onAsk: ((text: string) => Promise<void>) | null;
   editing: ConversationEditing;
   onClose: () => void;
 }
@@ -334,6 +362,7 @@ export function ComposerAnnotation({
   suggestionLines,
   commitId,
   draft,
+  onAsk,
   editing,
   onClose,
 }: ComposerAnnotationProps): ReactNode {
@@ -382,6 +411,29 @@ export function ComposerAnnotation({
                   body.setText(
                     `${body.text}${body.text === "" ? "" : "\n"}${suggestionBlock(suggestionLines)}`,
                   );
+                }}
+              />
+            )}
+          />
+        )}
+        {onAsk === null ? null : (
+          <Tooltip
+            content="Ask the agent about these lines: nothing is sent to GitHub, and the answer comes here"
+            render={(triggerProps) => (
+              <ActionButton
+                expectedDurationMs={1000}
+                {...triggerProps}
+                size="sm"
+                accent="info"
+                text="Ask the agent"
+                errorMessageVariant="flat"
+                errorToMessage={errorToMessage}
+                onPress={async () => {
+                  const asked = body.text;
+                  if (asked.trim() === "") return;
+                  await onAsk(asked);
+                  body.discard(asked);
+                  onClose();
                 }}
               />
             )}

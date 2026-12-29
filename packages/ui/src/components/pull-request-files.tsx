@@ -54,6 +54,7 @@ import {
   changedPathsOf,
   useMissingCheckoutReason,
   usePullRequestMovedOn,
+  usePullRequestQuestions,
   usePullRequestWalkthrough,
 } from "./pull-request-diff-data.ts";
 import { PullRequestDiffView } from "./pull-request-diff-view.tsx";
@@ -64,6 +65,7 @@ import {
   PullRequestPartReading,
 } from "./pull-request-part-notice.tsx";
 import { usePinnedHeight } from "./pull-request-pinned-bar.tsx";
+import { PullRequestQuestionsButton } from "./pull-request-questions.tsx";
 import type { WalkthroughLayout } from "./pull-request-walkthrough.tsx";
 import { revealTopOf } from "./scroll-parent.ts";
 
@@ -560,6 +562,7 @@ export function PullRequestFiles({
   const { shas, latest, follow } = usePullRequestReviewDraft();
   const movedOn = usePullRequestMovedOn(pullRequest, shas, latest);
   const walkthrough = usePullRequestWalkthrough(pullRequest, shas);
+  const asking = usePullRequestQuestions(pullRequest);
   const [requestedReadAs, setRequestedReadAs] = useState<ReadAs | null>(null);
   const [walkthroughLayout, setWalkthroughLayout] =
     useState<WalkthroughLayout>("stepper");
@@ -768,9 +771,20 @@ export function PullRequestFiles({
                 ) : null
               }
               toolbarEnd={
-                isAuthor ? null : (
-                  <PullRequestReviewButton detail={detail} onEdit={onEdit} />
-                )
+                <>
+                  {asking === null ? null : (
+                    <PullRequestQuestionsButton
+                      pullRequest={pullRequest}
+                      shas={shas}
+                      questions={asking.questions}
+                      error={asking.error}
+                      ask={asking.ask}
+                    />
+                  )}
+                  {isAuthor ? null : (
+                    <PullRequestReviewButton detail={detail} onEdit={onEdit} />
+                  )}
+                </>
               }
               walkthrough={
                 shownWalkthrough === null
@@ -779,6 +793,10 @@ export function PullRequestFiles({
               }
               review={{
                 headSha: shas.head,
+                asking:
+                  asking === null
+                    ? undefined
+                    : { ...asking, baseSha: shas.base },
                 threads:
                   timeline.value?.timeline.filter(
                     (item): item is PullRequestThread => item.kind === "thread",

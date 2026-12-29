@@ -8,6 +8,7 @@ import type {
   PullRequestDiffResponse,
   PullRequestFilesResponse,
   PullRequestPerson,
+  PullRequestQuestion,
   PullRequestReactable,
   PullRequestSummary,
   PullRequestTimelineResponse,
@@ -561,3 +562,35 @@ export const summary: PullRequestSummary = {
   baseSha,
   checksConclusion: "passed",
 };
+
+/** One answered on a line, one on the whole pull request the agent has not answered. */
+export const questions: PullRequestQuestion[] = [
+  {
+    id: "question-1",
+    head: headSha,
+    base: baseSha,
+    anchor: {
+      path: "src/cart/totals.ts",
+      side: "RIGHT",
+      line: 6,
+      startLine: null,
+      startSide: null,
+      excerpt: "  const cached = cache.get(key);",
+    },
+    text: "Is a removed cart ever dropped from the cache?",
+    askedAt: "2026-11-06T09:10:00.000Z",
+    answer: {
+      text: "No: nothing in `src/cart/cache.ts` deletes an entry.",
+      answeredAt: "2026-11-06T09:11:00.000Z",
+    },
+  },
+  {
+    id: "question-2",
+    head: headSha,
+    base: baseSha,
+    anchor: null,
+    text: "Which part should I read first?",
+    askedAt: "2026-11-06T09:20:00.000Z",
+    answer: null,
+  },
+];
