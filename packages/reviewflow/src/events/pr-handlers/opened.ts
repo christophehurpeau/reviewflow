@@ -4,6 +4,7 @@ import { checkIfUserIsBot } from "../../utils/github/isBotUser.ts";
 import { getChecksAndStatusesForPullRequest } from "../../utils/github/pullRequest/checksAndStatuses.ts";
 import { autoAddReviewers } from "./actions/autoAddReviewers.ts";
 import { autoAssignPRToCreator } from "./actions/autoAssignPRToCreator.ts";
+import { catchUpMissedChecks } from "./actions/catchUpMissedChecks.ts";
 import { editOpenedPR } from "./actions/editOpenedPR.ts";
 import { mergeOrEnableGithubAutoMerge } from "./actions/enableGithubAutoMerge.ts";
 import { checkIsAutoApproveLabelPullRequest } from "./actions/syncAutoApprovalReviewRequests.ts";
@@ -119,6 +120,14 @@ export default function opened(app: Probot, appContext: AppContext): void {
             ]);
           }),
       ]);
+
+      await catchUpMissedChecks({
+        pullRequest,
+        context,
+        appContext,
+        repoContext,
+        reviewflowPrContext,
+      });
 
       updateSlackHomeForPr(repoContext, pullRequest, {
         owners: true,

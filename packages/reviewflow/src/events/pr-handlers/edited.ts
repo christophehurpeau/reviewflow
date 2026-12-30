@@ -2,6 +2,7 @@ import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext.ts";
 import { checkIfIsThisBot } from "../../utils/github/isBotUser.ts";
 import { getChecksAndStatusesForPullRequest } from "../../utils/github/pullRequest/checksAndStatuses.ts";
+import { catchUpMissedChecks } from "./actions/catchUpMissedChecks.ts";
 import { editOpenedPR } from "./actions/editOpenedPR.ts";
 import { endAutoMergeRequestOnChangeWithoutWriteAccess } from "./actions/endAutoMergeRequestOnChangeWithoutWriteAccess.ts";
 import { processHeadChange } from "./actions/processHeadChange.ts";
@@ -140,6 +141,17 @@ export default function edited(app: Probot, appContext: AppContext): void {
             reviewflowPrContext,
           ),
       ]);
+
+      if (isHeadUnrecorded) {
+        await catchUpMissedChecks({
+          pullRequest: updatedPullRequest,
+          context,
+          appContext,
+          repoContext,
+          reviewflowPrContext,
+          shouldUpdateStatusCheckAndBodyProgress: !isAutoApprovalWithdrawn,
+        });
+      }
 
       if (isAutoApprovalWithdrawn) return;
 

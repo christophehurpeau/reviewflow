@@ -29,11 +29,18 @@ describe("synchronize", (): void => {
   let prOnPreviousHead: object | undefined;
   let fetchedPr: Record<string, unknown>;
   let mergedPaths: string[];
+  let ciStates: string[];
+  let postedStatusDescriptions: string[];
 
   const headSha = pullRequestOpened.payload.pull_request.head.sha;
   const autoMergeLabel = {
     id: 1_285_313_520,
     name: ":vertical_traffic_light: automerge",
+  };
+  const ciStatus = {
+    context: "ci/test",
+    description: null,
+    target_url: null,
   };
   const maintainer = { id: 302_891, login: "christophehurpeau" };
   const forkContributor = { id: 1001, login: "fork-contributor", type: "User" };
@@ -83,6 +90,8 @@ describe("synchronize", (): void => {
     prOnPreviousHead = undefined;
     fetchedPr = pullRequestOpened.payload.pull_request;
     mergedPaths = [];
+    ciStates = [];
+    postedStatusDescriptions = [];
     probot = await initializeProbotApp({
       prs: {
         findOne: ({ headSha: sharedHeadSha }: { headSha?: string }) =>
@@ -115,7 +124,10 @@ describe("synchronize", (): void => {
       .get(/\/check-runs/)
       .reply(200, { check_runs: [] })
       .get(/\/status/)
-      .reply(200, { statuses: [] })
+      .reply(200, () => {
+        const state = ciStates.length > 1 ? ciStates.shift() : ciStates[0];
+        return { statuses: state ? [{ ...ciStatus, state }] : [] };
+      })
       .get(/\/pulls\/30$/)
       .reply(200, () => fetchedPr)
       .get(/\/pulls\/30\/commits/)
@@ -135,8 +147,14 @@ describe("synchronize", (): void => {
         const { pathname } = new URL(request.url);
         postedPaths.push(pathname);
         if (pathname.endsWith(`/statuses/${headSha}`)) {
-          const { context } = (await request.json()) as { context: string };
+          const { context, description } = (await request.json()) as {
+            context: string;
+            description: string;
+          };
           postedStatusContexts.push(context);
+          if (context === "reviewflow-dev") {
+            postedStatusDescriptions.push(description);
+          }
         }
         return {};
       });
@@ -297,6 +315,52 @@ describe("synchronize", (): void => {
     expect(mergedPaths).toEqual([
       "/repos/christophehurpeau/reviewflow-test/pulls/30/merge",
     ]);
+  });
+
+  describe("a check concluded while the push is processed", () => {
+    const approved = {
+      ...createEmptyReviews(),
+      approved: [{ id: 2, login: "reviewer", type: "User" }],
+    };
+
+    beforeEach(() => {
+      storedPr = { headSha: "0".repeat(40), reviews: approved };
+      fetchedPr = {
+        ...pullRequestOpened.payload.pull_request,
+        labels: [autoMergeLabel],
+        mergeable: true,
+        mergeable_state: "clean",
+      };
+    });
+
+    test("is caught up when it passed", async () => {
+      ciStates = ["pending", "success"];
+
+      await receiveSynchronize({ labels: [autoMergeLabel] });
+
+      expect(partialUpdateOnePr).toHaveBeenCalledWith(expect.anything(), {
+        $set: {
+          checksConclusion: {},
+          statusesConclusion: {
+            "ci/test": { ...ciStatus, state: "success" },
+          },
+        },
+      });
+      expect(postedStatusDescriptions).toEqual([
+        "Checks in progress",
+        "✓ PR ready to merge !",
+      ]);
+      expect(mergedPaths).toHaveLength(1);
+    });
+
+    test("prevents the merge when it failed", async () => {
+      ciStates = ["pending", "failure"];
+
+      await receiveSynchronize({ labels: [autoMergeLabel] });
+
+      expect(postedStatusDescriptions.at(-1)).toBe("Checks failed: ci/test");
+      expect(mergedPaths).toEqual([]);
+    });
   });
 
   test("leaves a head that moved again to the processing of the newer one", async () => {

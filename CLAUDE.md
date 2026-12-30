@@ -130,6 +130,9 @@ editing the pull request is the way to trigger that by hand. For example:
   Who pushed it is then unknown, so on a fork the automerge request ends as
   after a push without write access. A pull request with no `headSha` yet
   (met first by `edited`) has its head recorded there, without that ending.
+- checks: their events find the pull request by `headSha`, stored at the end of
+  the processing of a head. Those received before are ignored, so the checks are
+  read again once it is stored (`catchUpMissedChecks`).
 - base: `autoMergeRequestedBy.baseRef` is the base branch an automerge was
   requested for. reviewflow merges into no other one: the request is made again
   after a change of base.

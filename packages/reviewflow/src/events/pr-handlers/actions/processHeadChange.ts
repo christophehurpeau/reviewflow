@@ -12,6 +12,7 @@ import type { ReviewflowPrContext } from "../utils/createPullRequestContext.ts";
 import { fetchPr } from "../utils/fetchPr.ts";
 import { scheduleMergeableRefresh } from "../utils/refreshMergeable.ts";
 import { calcAndUpdateChecksAndStatuses } from "./calcAndUpdateChecksAndStatuses.ts";
+import { catchUpMissedChecks } from "./catchUpMissedChecks.ts";
 import { editOpenedPR } from "./editOpenedPR.ts";
 import type { ChangeOfReviewedCode } from "./endAutoMergeRequestOnChangeWithoutWriteAccess.ts";
 import { endAutoMergeRequestOnChangeWithoutWriteAccess } from "./endAutoMergeRequestOnChangeWithoutWriteAccess.ts";
@@ -194,6 +195,15 @@ export const processHeadChange = async <
         previousShaToClose,
       ),
   ]);
+
+  await catchUpMissedChecks({
+    pullRequest: updatedPr,
+    context,
+    appContext,
+    repoContext,
+    reviewflowPrContext,
+    shouldUpdateStatusCheckAndBodyProgress: !isAutoApprovalWithdrawn,
+  });
 
   if (isAutoApprovalWithdrawn) return;
 

@@ -82,12 +82,13 @@ describe("repository transferred without receiving the webhook", (): void => {
       .get(
         "/repos/reviewflow/reviewflow-test/commits/2ab411d5c55f25f3dc2de6a3244f290a804e33da/check-runs?per_page=100",
       )
-      .times(2)
+      .times(3)
       .reply(200, { check_runs: [] })
 
       .get(
         "/repos/reviewflow/reviewflow-test/commits/2ab411d5c55f25f3dc2de6a3244f290a804e33da/status?per_page=100",
       )
+      .times(2)
       .reply(200, { statuses: [] })
 
       .post(
