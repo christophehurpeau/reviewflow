@@ -25,6 +25,9 @@ const PUSH_BATCH_KEYS = 50;
 
 const MAX_EVENT_LOOP_DELAY_MS = 100;
 
+/** set by the `test:coverage*` scripts: the instrumentation slows what is measured here */
+const isCoverageRun = Boolean(process.env.POB_VITEST_COVERAGE);
+
 const accountId = 1;
 const userIdAt = (index: number): number => 1000 + (index % USERS_ONLINE);
 const user = (index: number): ReviewflowPr["creator"] & {} => ({
@@ -65,7 +68,7 @@ const encodeLikeTheWebsocket = (value: unknown): void => {
   JSON.stringify(value);
 };
 
-describe("store relay load on the webapp server", () => {
+describe.skipIf(isCoverageRun)("store relay load on the webapp server", () => {
   let stores: TestMongoStores;
   const subscriptions: QuerySubscription[] = [];
   /** per subscription, when it last received a whole result */
