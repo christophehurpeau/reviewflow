@@ -20,6 +20,7 @@ import { syncAutoMergeCommitMessage } from "./updatePr.ts";
 import { updatePrCommentBodyIfNeeded } from "./updatePrCommentBody.ts";
 import { updateReviewStatus } from "./updateReviewStatus.ts";
 import { updateStatusCheckFromStepsState } from "./updateStatusCheckFromStepsState.ts";
+import type { ActionKeys } from "./utils/body/prActions.ts";
 import { calcDefaultOptions } from "./utils/body/prOptions.ts";
 import { readCommentOptionsContext } from "./utils/body/readCommentOptionsContext.ts";
 import { updateCommentOptions } from "./utils/body/updateBody.ts";
@@ -39,18 +40,28 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
   appContext: AppContext,
   repoContext: RepoContext,
   reviewflowPrContext: ReviewflowPrContext,
+  /**
+   * Another event may have rewritten the comment before this one is handled,
+   * which unticks the actions: the current body no longer has them.
+   */
+  tickedActions: ActionKeys[],
 ): Promise<void> => {
   const automergeLabel = repoContext.labels["merge/automerge"];
   const skipCiLabel = repoContext.labels["merge/skip-ci"];
   const updateBranchLabel = repoContext.labels["merge/update-branch"];
 
-  const { commentBody, options, actions } = updateCommentOptions(
+  const {
+    commentBody,
+    options,
+    actions: currentActions,
+  } = updateCommentOptions(
     repoContext.settings,
     context.payload.repository.html_url,
     await readCommentOptionsContext(repoContext, pullRequest),
     reviewflowPrContext.commentBody,
     calcDefaultOptions(repoContext, pullRequest.labels),
   );
+  const actions = new Set([...currentActions, ...tickedActions]);
 
   await updatePrCommentBodyIfNeeded({
     appContext,
@@ -72,7 +83,7 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
   });
 
   if (options) {
-    const shouldUpdateChecks = actions.includes("updateChecks");
+    const shouldUpdateChecks = actions.has("updateChecks");
 
     const [checksAndStatuses, reviewsState] = await Promise.all([
       shouldUpdateChecks &&
@@ -103,7 +114,7 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
           label: skipCiLabel,
         },
         {
-          shouldHaveLabel: actions.includes("updateBranch") ? true : null,
+          shouldHaveLabel: actions.has("updateBranch") ? true : null,
           label: updateBranchLabel,
           onAdd: async () => {
             await updateBranch({

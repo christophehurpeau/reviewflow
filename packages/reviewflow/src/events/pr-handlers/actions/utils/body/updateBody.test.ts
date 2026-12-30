@@ -7,7 +7,12 @@ import initialAfterEditSimpleV2 from "./mocks/commentBody-v2-initialAfterEdit-si
 import initialAfterEditSimpleWithInfosV2 from "./mocks/commentBody-v2-initialAfterEdit-simpleWithInfos.ts";
 import initialAfterEditSimpleV3 from "./mocks/commentBody-v3-initialAfterEdit-simple.ts";
 import initialAfterEditSimpleWithInfosV3 from "./mocks/commentBody-v3-initialAfterEdit-simpleWithInfos.ts";
-import { parseActions, parseCommitNotes, parseOptions } from "./parseBody.ts";
+import {
+  parseActions,
+  parseCommitNotes,
+  parseNewlyTickedActions,
+  parseOptions,
+} from "./parseBody.ts";
 import type { CommentOptionsContext } from "./prOptions.ts";
 import {
   filterClosedPullRequestInfos,
@@ -459,6 +464,24 @@ describe("Options section", () => {
         ),
       ),
     ).toEqual(["updateBranch"]);
+  });
+
+  it("should only read as newly ticked an action that was not before", () => {
+    const tick = (body: string, action: string): string =>
+      body.replace(
+        `[ ] <!-- reviewflow-${action} -->`,
+        `[x] <!-- reviewflow-${action} -->`,
+      );
+    const updateBranchTicked = tick(initialAfterEditSimpleV3, "updateBranch");
+    const bothTicked = tick(updateBranchTicked, "updateChecks");
+
+    expect(parseNewlyTickedActions(bothTicked, updateBranchTicked)).toEqual([
+      "updateChecks",
+    ]);
+    expect(parseNewlyTickedActions(bothTicked, bothTicked)).toEqual([]);
+    expect(parseNewlyTickedActions(updateBranchTicked)).toEqual([
+      "updateBranch",
+    ]);
   });
 });
 

@@ -4,6 +4,7 @@ import type { AppContext } from "../../context/AppContext.ts";
 import { checkIfIsThisBot } from "../../utils/github/isBotUser.ts";
 import { slackifyCommentBody } from "../../utils/slackifyCommentBody.ts";
 import { commentBodyEdited } from "./actions/commentBodyEdited.ts";
+import { parseNewlyTickedActions } from "./actions/utils/body/parseBody.ts";
 import {
   deleteSlackSentMessages,
   findSlackSentMessages,
@@ -81,6 +82,10 @@ export default function prCommentEditedOrDeleted(
             appContext,
             repoContext,
             reviewflowPrContext,
+            parseNewlyTickedActions(
+              context.payload.comment.body,
+              context.payload.changes.body?.from,
+            ),
           );
         }
         return;

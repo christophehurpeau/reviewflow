@@ -40,6 +40,17 @@ export const parseActions = (content: string): ActionKeys[] => {
   return actions;
 };
 
+/** `previousContent`: unknown when absent, every ticked action is then new */
+export const parseNewlyTickedActions = (
+  content: string,
+  previousContent = "",
+): ActionKeys[] => {
+  const previousActions = parseActions(previousContent);
+  return parseActions(content).filter(
+    (action) => !previousActions.includes(action),
+  );
+};
+
 export const parseCommitNotes = (content: string): string =>
   splitCommentSections(content)
     .commitNotes.replace(/^####? Commits Notes:?/, "")

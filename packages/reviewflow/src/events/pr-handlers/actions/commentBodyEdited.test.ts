@@ -86,6 +86,7 @@ describe("commentBodyEdited", (): void => {
       appContext,
       repoContext,
       reviewflowPrContext,
+      [],
     );
 
     expect(partialUpdateOne).toHaveBeenCalledWith(
