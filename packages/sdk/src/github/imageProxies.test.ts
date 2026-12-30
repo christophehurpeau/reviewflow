@@ -22,6 +22,19 @@ describe("imageProxiesOf", () => {
     expect(imageProxiesOf(null)).toEqual({});
   });
 
+  it("maps a private attachment to its signed url", () => {
+    const id = "abfac0ae-c928-4c8e-b0ef-50a03f279d00";
+    const signed = `https://private-user-images.githubusercontent.com/1/22-${id}.png?jwt=a.b.c`;
+
+    expect(
+      imageProxiesOf(
+        `<a href="${signed}&amp;x=1"><img width="240" alt="a" src="${signed}&amp;x=1" style="max-width: 100%;"></a>`,
+      ),
+    ).toEqual({
+      [`https://github.com/user-attachments/assets/${id}`]: `${signed}&x=1`,
+    });
+  });
+
   it("merges the bodies of a part", () => {
     expect(
       mergeImageProxies([

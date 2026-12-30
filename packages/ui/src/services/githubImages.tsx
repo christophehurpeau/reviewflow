@@ -2,18 +2,18 @@ import type { PullRequestImageProxies } from "@reviewflow/sdk";
 import { createContext, use } from "react";
 
 /**
- * The camo urls of the pull request's bodies, by the url each body wrote:
- * an image is loaded through GitHub's proxy, so its host never learns who
- * read the pull request nor when.
+ * Where GitHub serves the images of the pull request's bodies, by the url each
+ * body wrote: its proxy, so an image's host never learns who read the pull
+ * request nor when, or the signed url of a private repository's attachment.
  */
 export const GithubImagesContext = createContext<PullRequestImageProxies>({});
 
 const githubHost = /(?:^|\.)(?:github\.com|githubusercontent\.com)$/;
 
 /**
- * Where to load an image from: its camo url, or the image itself when GitHub
- * hosts it (an attachment); null for any other host, whose image is linked
- * rather than loaded.
+ * Where to load an image from: the url GitHub serves it from, or the image
+ * itself when GitHub hosts it (a public attachment); null for any other host,
+ * whose image is linked rather than loaded.
  */
 export const imageSourceOf = (
   src: string,

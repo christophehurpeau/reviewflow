@@ -353,7 +353,8 @@ export interface PullRequestRead {
 
 /** The header, the sidebar and the merge box: what every tab shows. */
 /**
- * Each image url a body wrote, to the camo url GitHub serves it from: see
+ * Each image url a body wrote, to the url GitHub serves it from: camo's, or a
+ * private attachment's signed one, which expires after 5 minutes. See
  * `imageProxiesOf`. Absent from a source that does not render GitHub's html.
  */
 export type PullRequestImageProxies = Record<string, string>;
