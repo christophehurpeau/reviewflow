@@ -64,7 +64,7 @@ export const createAccountOptionsDocs = (
     autoAssignToCreator: {
       title: "Assign to the author",
       description:
-        "Assigns a pull request opened without assignee to its author, except from a fork.",
+        "Assigns a pull request opened without assignee to its author, except from a fork. The pull request of a bot is assigned to the first person who approves it or requests changes.",
     },
     cleanTitle: {
       title: "Clean titles",

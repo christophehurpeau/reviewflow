@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Probot } from "probot";
 import pullRequestOpened from "../../__fixtures__/pull_request_30.opened.json";
+import { reloadAccountOptions } from "../../context/accountContexts.ts";
 import { voidTeamSlack } from "../../context/slack/voidTeamSlack.ts";
 import {
+  fixturesAccountOptions,
   initializeProbotApp,
   mockAccessToken,
   mockLabels,
@@ -28,6 +30,7 @@ describe("review submitted", (): void => {
 
   const graphqlRequests = vi.fn();
   let approverThreads: unknown[] = [];
+  let accountOptions = fixturesAccountOptions;
 
   const receiveReview = (
     reviewerLogin: string,
@@ -63,9 +66,18 @@ describe("review submitted", (): void => {
     findOnePr.mockReset();
     graphqlRequests.mockReset();
     approverThreads = [];
+    accountOptions = fixturesAccountOptions;
     probot = await initializeProbotApp({
       prs: { findOne: findOnePr, partialUpdateOne: partialUpdateOnePr },
       orgMembers: { findOne: () => Promise.resolve(undefined) },
+      accountOptions: {
+        findByKey: (id: number) =>
+          Promise.resolve({
+            _id: id,
+            accountType: "Organization",
+            options: accountOptions,
+          }),
+      },
     });
     mockAccessToken();
     mockLabels();
@@ -294,5 +306,168 @@ describe("review submitted", (): void => {
         query: expect.stringContaining("approverThreads"),
       }),
     );
+  });
+
+  describe("assignment of a bot's pull request", () => {
+    const { pull_request: pullRequest, sender } = pullRequestOpened.payload;
+    const bot = {
+      ...sender,
+      id: 29_139_614,
+      login: "renovate[bot]",
+      type: "Bot",
+    };
+    const reviewer = { ...sender, id: 42, login: "reviewer", type: "User" };
+    const assigned = vi.fn();
+
+    interface ReviewOptions {
+      state?: "approved" | "changes_requested" | "commented";
+      author?: typeof sender;
+      reviewedBy?: typeof sender;
+      currentAssignees?: (typeof sender)[];
+      autoAssignToCreator?: boolean;
+      /** what GitHub answers to the assignment */
+      reply?: { status: number; body: Record<string, unknown> };
+    }
+
+    const review = async ({
+      state = "approved",
+      author = bot,
+      reviewedBy = reviewer,
+      currentAssignees = [],
+      autoAssignToCreator = true,
+      reply = { status: 201, body: { assignees: [reviewedBy] } },
+    }: ReviewOptions = {}): Promise<void> => {
+      assigned.mockReset();
+      const reviewedPr = {
+        ...pullRequest,
+        user: author,
+        assignees: currentAssignees,
+      };
+
+      // the mocks of the outer `beforeEach` would answer first
+      nock.cleanAll();
+      mockAccessToken();
+      mockLabels();
+      nock("https://api.github.com")
+        .persist()
+        .post(/\/issues\/30\/assignees$/)
+        .reply(reply.status, async (request: Request) => {
+          assigned(await request.json());
+          return reply.body as any;
+        })
+        .get(/\/pulls\/30$/)
+        .reply(200, reviewedPr as any)
+        .get(/\/issues\/comments\/1/)
+        .reply(200, { id: 1, body: "### Progress\n\n### Options:\n" })
+        .get(/\/check-runs/)
+        .reply(200, { check_runs: [] })
+        .get(/\/status/)
+        .reply(200, { statuses: [] })
+        .get(/\/(commits|reviews|requested_reviewers)/)
+        .reply(200, [])
+        .post("/graphql")
+        .reply(200, {
+          data: {
+            repository: {
+              pullRequest: {
+                reviewThreads: {
+                  pageInfo: { hasNextPage: false, endCursor: null },
+                  nodes: [],
+                },
+              },
+            },
+          },
+        })
+        .patch(/.*/)
+        .reply(200, {})
+        .post(/\/labels$/)
+        .reply(200, [])
+        .post(/\/(statuses|comments|check-runs|requested_reviewers)/)
+        .reply(200, {})
+        .delete(/.*/)
+        .reply(200, {});
+
+      accountOptions = { ...fixturesAccountOptions, autoAssignToCreator };
+      await reloadAccountOptions(pullRequestOpened.payload.repository.owner.id);
+      findOnePr.mockResolvedValue({
+        ...storedPrIdentity,
+        commentId: 1,
+        reviews: createEmptyReviews(),
+        assignees: [],
+        unresolvedThreads: [],
+      });
+
+      await probot.receive({
+        id: "1",
+        name: "pull_request_review",
+        payload: {
+          ...pullRequestOpened.payload,
+          action: "submitted",
+          pull_request: reviewedPr,
+          sender: reviewedBy,
+          review: {
+            id: 5,
+            commit_id: "approved",
+            user: reviewedBy,
+            state,
+            body: null,
+            html_url: "https://github.com/reviewflow/reviewflow-test/pull/30",
+          },
+        } as any,
+      });
+    };
+
+    const expectReviewProcessed = (): void => {
+      expect(partialUpdateOnePr).toHaveBeenCalledWith(expect.anything(), {
+        $set: expect.objectContaining({ reviews: expect.anything() }),
+      });
+    };
+
+    test.each(["approved", "changes_requested"] as const)(
+      "assigns and stores the reviewer when %s",
+      async (state) => {
+        await review({ state });
+
+        expect(assigned).toHaveBeenCalledExactlyOnceWith({
+          assignees: ["reviewer"],
+        });
+        expect(partialUpdateOnePr).toHaveBeenCalledWith(expect.anything(), {
+          $set: {
+            assignees: [expect.objectContaining({ id: 42, login: "reviewer" })],
+          },
+        });
+      },
+    );
+
+    test.each<[string, ReviewOptions]>([
+      ["the review only comments", { state: "commented" }],
+      ["the author is a person", { author: sender }],
+      [
+        "the reviewer is a bot",
+        { reviewedBy: { ...bot, id: 7, login: "other[bot]" } },
+      ],
+      ["someone is assigned already", { currentAssignees: [sender] }],
+      ["the option is off", { autoAssignToCreator: false }],
+    ])("assigns nobody when %s", async (_, options) => {
+      await review(options);
+
+      expectReviewProcessed();
+      expect(assigned).not.toHaveBeenCalled();
+    });
+
+    test("stores nobody when GitHub ignores the reviewer", async () => {
+      await review({ reply: { status: 201, body: { assignees: [] } } });
+
+      expect(partialUpdateOnePr).toHaveBeenCalledWith(expect.anything(), {
+        $set: { assignees: [] },
+      });
+    });
+
+    test("still processes the review when the assignment fails", async () => {
+      await review({ reply: { status: 403, body: { message: "Forbidden" } } });
+
+      expect(assigned).toHaveBeenCalled();
+      expectReviewProcessed();
+    });
   });
 });

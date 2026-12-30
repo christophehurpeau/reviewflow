@@ -10,6 +10,7 @@ import { resolveApproverReviewThreads } from "../../utils/github/pullRequest/res
 import { getReviewsState } from "../../utils/github/pullRequest/reviews.ts";
 import { createSlackMessageWithSecondaryBlock } from "../../utils/slack/createSlackMessageWithSecondaryBlock.ts";
 import type { ProbotEvent } from "../probot-types.ts";
+import { autoAssignBotPRToReviewer } from "./actions/autoAssignBotPRToReviewer.ts";
 import { syncAutoApproval } from "./actions/syncAutoApproval.ts";
 import { updateAfterReviewChange } from "./actions/updateAfterReviewChange.ts";
 import { updateSlackHomeForPr } from "./actions/utils/updateSlackHome.ts";
@@ -160,6 +161,13 @@ export default function reviewSubmitted(
               reviewflowPrContext,
               reviewsState,
             ),
+            autoAssignBotPRToReviewer({
+              pullRequest: updatedPr,
+              context,
+              appContext,
+              repoContext,
+              reviewflowPrContext,
+            }),
           ]);
 
           if (!checkIfIsThisBot(reviewer!)) {
