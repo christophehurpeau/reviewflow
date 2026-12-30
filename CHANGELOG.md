@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.7.0](https://github.com/christophehurpeau/reviewflow/compare/v8.6.0...v8.7.0) (2026-12-30)
+
+### Features
+
+* **ui:** show the images of a checkout
+
+### Bug Fixes
+
+* **reviewflow:** catch up the checks concluded while a head is processed
+* **reviewflow:** keep an action ticked in the comment when another event unticks it
+
 ## [8.6.0](https://github.com/christophehurpeau/reviewflow/compare/v8.5.0...v8.6.0) (2026-12-29)
 
 ### Features
