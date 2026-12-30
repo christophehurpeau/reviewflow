@@ -16,6 +16,7 @@ import { createGitRepo } from "../git/test/gitRepo.ts";
 import {
   listCheckoutFiles,
   maxCheckoutFileBytes,
+  maxCheckoutImageBytes,
   parseCheckoutStatuses,
   readCheckoutFile,
   readCheckoutFileAtHead,
@@ -173,6 +174,52 @@ describe("readCheckoutFile", () => {
     });
     expect(readCheckoutFile(roots, "missing.ts")).toEqual({
       status: "absent",
+    });
+  });
+
+  it.each([
+    ["image/png", Buffer.from("\u0089PNG\r\n\u001A\n\0\0\0\rIHDR", "latin1")],
+    [
+      "image/jpeg",
+      Buffer.from("\u00FF\u00D8\u00FF\u00E0\0\u0010JFIF\0", "latin1"),
+    ],
+    ["image/gif", Buffer.from("GIF89a\u0001\0\u0001\0", "latin1")],
+    ["image/webp", Buffer.from("RIFF\u0024\0\0\0WEBPVP8 ", "latin1")],
+    ["image/avif", Buffer.from("\0\0\0\u0020ftypavif\0\0\0\0", "latin1")],
+  ])(
+    "reads an %s by its signature, whatever its name",
+    (mediaType, content) => {
+      const { path } = createRepo();
+      writeFileSync(join(path, "shot"), content);
+
+      expect(readCheckoutFile({ checkout: path }, "shot")).toEqual({
+        status: "image",
+        mediaType,
+        base64: content.toString("base64"),
+        bytes: content.length,
+      });
+    },
+  );
+
+  it("opens an image past the text's limit, up to its own", () => {
+    const { path } = createRepo();
+    const imageOf = (bytes: number): Buffer => {
+      const content = Buffer.alloc(bytes);
+      content.write("\u0089PNG\r\n\u001A\n", "latin1");
+      return content;
+    };
+    writeFileSync(join(path, "a.png"), imageOf(maxCheckoutFileBytes + 1));
+    writeFileSync(join(path, "b.png"), imageOf(maxCheckoutImageBytes + 1));
+    const roots = { checkout: path };
+
+    expect(readCheckoutFile(roots, "a.png")).toMatchObject({
+      status: "image",
+      bytes: maxCheckoutFileBytes + 1,
+    });
+    expect(readCheckoutFile(roots, "b.png")).toEqual({
+      status: "tooLarge",
+      bytes: maxCheckoutImageBytes + 1,
+      limit: maxCheckoutImageBytes,
     });
   });
 

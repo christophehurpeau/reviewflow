@@ -17,6 +17,7 @@ import type {
   CheckoutFileSaveResponse,
   CheckoutFileStatus,
   CheckoutFilesResponse,
+  CheckoutImageMediaType,
   CheckoutLinkDeadEnd,
 } from "../checkout/files.ts";
 import { git } from "../git/run.ts";
@@ -24,6 +25,9 @@ import { saveEditableFile } from "./editableFile.ts";
 
 /** Past this a file is not opened: the editor holds the whole text in memory and in the page. */
 export const maxCheckoutFileBytes = 2 * 1024 * 1024;
+
+/** The same for an image, which is only shown: a retina screenshot is often past the text's limit. */
+export const maxCheckoutImageBytes = 10 * 1024 * 1024;
 
 /** git's own test for a binary file: a NUL byte in its first 8000 bytes. */
 const binaryProbeBytes = 8000;
@@ -207,15 +211,35 @@ export const resolveCheckoutPath = (
   }
 };
 
-const hasNulByte = (path: string): boolean => {
+/** The file's first bytes, enough to tell a binary file, and which image it is. */
+const readProbe = (path: string): Buffer => {
   const descriptor = openSync(path, "r");
   try {
     const probe = Buffer.alloc(binaryProbeBytes);
     const read = readSync(descriptor, probe, 0, binaryProbeBytes, 0);
-    return probe.subarray(0, read).includes(0);
+    return probe.subarray(0, read);
   } finally {
     closeSync(descriptor);
   }
+};
+
+/**
+ * The image a binary file's first bytes announce, or null. Read from the
+ * signature rather than the extension: a file named `.png` that is no image
+ * stays binary instead of failing to show.
+ */
+const imageMediaTypeOf = (probe: Buffer): CheckoutImageMediaType | null => {
+  const ascii = (start: number, end: number): string =>
+    probe.toString("latin1", start, end);
+  if (ascii(0, 8) === "\u0089PNG\r\n\u001A\n") return "image/png";
+  if (ascii(0, 3) === "\u00FF\u00D8\u00FF") return "image/jpeg";
+  if (ascii(0, 6) === "GIF87a" || ascii(0, 6) === "GIF89a") return "image/gif";
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "image/webp";
+  // `avis` is an animated one
+  if (ascii(4, 12) === "ftypavif" || ascii(4, 12) === "ftypavis") {
+    return "image/avif";
+  }
+  return null;
 };
 
 const readLinkTarget = (path: string): string | null => {
@@ -258,8 +282,8 @@ const describeCheckoutLink = (
 };
 
 /**
- * One file's text, read from disk on every call: a file the agent or another
- * editor changed must not come back stale. A symlink to a file of the
+ * One file's text, or its content when it is an image, read from disk on every
+ * call: a file the agent or another editor changed must not come back stale. A symlink to a file of the
  * repository reads as that file, with `link` set; one that opens nothing (a
  * directory, a missing target, outside the repository) is `{ status: "link" }`
  * and why. Any other refusal (outside the checkout, not a file) is
@@ -290,17 +314,25 @@ export const readCheckoutFile = (
   const throughLink = link === null ? {} : { link };
   try {
     const { size } = statSync(resolved.realPath);
-    if (size > maxCheckoutFileBytes) {
+    const probe = readProbe(resolved.realPath);
+    const binary = probe.includes(0);
+    const mediaType = binary ? imageMediaTypeOf(probe) : null;
+    const limit =
+      mediaType === null ? maxCheckoutFileBytes : maxCheckoutImageBytes;
+    if (size > limit) {
+      return { status: "tooLarge", bytes: size, limit, ...throughLink };
+    }
+    if (mediaType !== null) {
+      const content = readFileSync(resolved.realPath);
       return {
-        status: "tooLarge",
-        bytes: size,
-        limit: maxCheckoutFileBytes,
+        status: "image",
+        mediaType,
+        base64: content.toString("base64"),
+        bytes: content.length,
         ...throughLink,
       };
     }
-    if (hasNulByte(resolved.realPath)) {
-      return { status: "binary", ...throughLink };
-    }
+    if (binary) return { status: "binary", ...throughLink };
     return {
       status: "text",
       source: readFileSync(resolved.realPath, "utf8"),

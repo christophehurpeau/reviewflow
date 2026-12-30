@@ -15,6 +15,7 @@ export {
   listCheckoutFiles,
   parseCheckoutStatuses,
   maxCheckoutFileBytes,
+  maxCheckoutImageBytes,
   readCheckoutFile,
   readCheckoutFileAtHead,
   resolveCheckoutPath,

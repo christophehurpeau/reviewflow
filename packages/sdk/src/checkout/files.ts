@@ -39,6 +39,14 @@ export type CheckoutLinkDeadEnd =
   | "missing"
   | "outside";
 
+/** The images read as such: the formats every browser shows. An SVG is text, edited as text. */
+export type CheckoutImageMediaType =
+  | "image/avif"
+  | "image/gif"
+  | "image/jpeg"
+  | "image/png"
+  | "image/webp";
+
 /** Set when the path read is a symlink: the text is its target's, and a save writes there. */
 interface CheckoutFileReadThroughLink {
   link?: CheckoutFileLink;
@@ -49,6 +57,17 @@ export type CheckoutFileRead =
   | { status: "absent" }
   /** a NUL byte early in the file, as git judges one: not shown as text */
   | ({ status: "binary" } & CheckoutFileReadThroughLink)
+  /**
+   * a binary file whose first bytes are an image's, whatever its extension.
+   * Its content rides the same answer, in base64: a host's request guard
+   * refuses the headerless request an `<img>` pointed at a route would make
+   */
+  | ({
+      status: "image";
+      mediaType: CheckoutImageMediaType;
+      base64: string;
+      bytes: number;
+    } & CheckoutFileReadThroughLink)
   | { status: "link"; link: CheckoutFileLink; resolvesTo: CheckoutLinkDeadEnd }
   | ({ status: "text"; source: string } & CheckoutFileReadThroughLink)
   | ({

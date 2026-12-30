@@ -26,8 +26,9 @@ import type { EditableFileSaveResult } from "alouette-editor";
 import { EditableFile, codeLanguageOfPath } from "alouette-editor";
 import type { ReactNode } from "react";
 import { Suspense, lazy, useState } from "react";
-import { FlatList, Platform } from "react-native";
+import { FlatList, Image, Platform } from "react-native";
 import { errorToMessage } from "../services/errorToMessage.ts";
+import { useImageSize } from "../services/useImageSize.ts";
 import { useDiffSettings } from "./branch-diff/use-diff-settings.tsx";
 import type { CheckoutRead } from "./checkout-view.tsx";
 import { FileTypeIcon } from "./file-type-icon.tsx";
@@ -217,6 +218,59 @@ function SymlinkTarget({ link, onOpenPath }: SymlinkTargetProps): ReactNode {
   );
 }
 
+interface ImageFileProps {
+  path: string;
+  image: Extract<CheckoutFileRead, { status: "image" }>;
+  linkNote: ReactNode;
+}
+
+/**
+ * An image, shown whole: scaled down to the room there is, never up, so an
+ * icon stays sharp. Read only.
+ */
+function ImageFile({ path, image, linkNote }: ImageFileProps): ReactNode {
+  const uri = `data:${image.mediaType};base64,${image.base64}`;
+  const size = useImageSize(uri);
+  if (size === "failed") {
+    return (
+      <>
+        {linkNote}
+        <InfoMessage>{`${path} is an image that could not be displayed.`}</InfoMessage>
+      </>
+    );
+  }
+  return (
+    <>
+      <View className="flex-row flex-wrap items-center gap-xs">
+        <Code className="text-sm">{path}</Code>
+        <Text className="text-sm text-muted">
+          {size === null
+            ? sizeOf(image.bytes)
+            : `${String(size.width)} × ${String(size.height)}, ${sizeOf(image.bytes)}`}
+        </Text>
+        {linkNote}
+      </View>
+      <Box className="surface min-h-0 flex-1 items-center justify-center overflow-hidden p-m">
+        {size === null ? (
+          <Loading />
+        ) : (
+          <Image
+            source={{ uri }}
+            alt={path}
+            resizeMode="contain"
+            style={{
+              width: size.width,
+              height: size.height,
+              maxWidth: "100%",
+              maxHeight: "100%",
+            }}
+          />
+        )}
+      </Box>
+    </>
+  );
+}
+
 /** The open file as text to edit, or as its draft's diff against `HEAD`. */
 export type CheckoutFileView = "diff" | "edit";
 
@@ -330,7 +384,8 @@ export interface CheckoutFileEditorProps {
  * One file of a checkout, edited as the text it is, in the editor its
  * extension picks (`codeLanguageOfPath`). It switches between the editor and
  * its draft's diff against `HEAD` from its header, in place; the draft is
- * kept across the switch and the diff shows it unsaved. A file that cannot be
+ * kept across the switch and the diff shows it unsaved. An image is shown,
+ * with no editor nor diff. Any other file that cannot be
  * shown as text (binary, too large) says so instead, and a deleted one opens
  * on its diff, there being nothing to edit. A symlink is edited as its target, which its header
  * names, and one leading to no file says where it leads. A new `read` under unsaved edits is a conflict, as
@@ -401,6 +456,14 @@ export function CheckoutFileEditor({
     value.link === undefined ? null : (
       <SymlinkTarget link={value.link} onOpenPath={onOpenPath} />
     );
+  if (value.status === "image") {
+    return (
+      <View className={columnClassName}>
+        {stale}
+        <ImageFile key={path} path={path} image={value} linkNote={linkNote} />
+      </View>
+    );
+  }
   if (value.status === "binary") {
     return unopenable(`${path} is a binary file.`, linkNote);
   }

@@ -23,7 +23,6 @@ import {
   createContext,
   memo,
   use,
-  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -48,6 +47,7 @@ import { columnWeights } from "../markdown-github/table-columns.ts";
 import { toggleTask } from "../markdown-github/toggle-task.ts";
 import { emojify } from "../services/emojify.ts";
 import { imageSourceOf, useGithubImages } from "../services/githubImages.tsx";
+import { useImageSize } from "../services/useImageSize.ts";
 import { CopyableCodeBlock } from "./copyable-code-block.tsx";
 import { SuggestedChange } from "./markdown-suggestion.tsx";
 
@@ -394,34 +394,14 @@ const externalLinkBehavior = {
 const maxImageWidth = 600;
 
 /**
- * An image has no size until it is loaded, and react-native-web renders it at
- * 0x0 without one. The size is data read at runtime, so it goes through `style`,
- * like a label's colour in `label-pill.tsx`.
+ * The size is data read at runtime (`useImageSize`), so it goes through
+ * `style`, like a label's colour in `label-pill.tsx`.
  */
 function GithubImage({ src, alt }: GhImage): ReactNode {
   const safe = isSafeUrl(src, ["http:", "https:"]);
   const proxies = useGithubImages();
   const source = safe ? imageSourceOf(src, proxies) : null;
-  const [size, setSize] = useState<
-    "failed" | { width: number; height: number } | null
-  >(null);
-
-  useEffect(() => {
-    if (source === null) return undefined;
-    let cancelled = false;
-    Image.getSize(
-      source,
-      (width, height) => {
-        if (!cancelled) setSize({ width, height });
-      },
-      () => {
-        if (!cancelled) setSize("failed");
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [source]);
+  const size = useImageSize(source);
 
   if (!safe) return <Text className="text-base">{alt || src}</Text>;
   // a host GitHub does not proxy would learn who reads the pull request
