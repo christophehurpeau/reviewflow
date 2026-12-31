@@ -12,7 +12,7 @@ request board. Built on [alouette](https://github.com/christophehurpeau/alouette
 npm install @reviewflow/ui @reviewflow/sdk
 ```
 
-Peer dependencies your app provides: `alouette` `^25.0.0` (and what it
+Peer dependencies your app provides: `alouette` `^27.7.0` (and what it
 requires: `alouette-icons`, `nativewind`, `tailwindcss`, `react-native-svg`),
 `react` `^19.2.3` and `react-native`. On web, `react-dom` too.
 
@@ -30,11 +30,13 @@ transformed by your bundler like your own files.
   `withAlouetteConfig`; metro transforms TypeScript in `node_modules` and bundles
   the diff worker from its `new Worker(new URL(...))` call.
 - **Tailwind**: classes are only emitted for files tailwind scans. Add this
-  package's sources to your css entry, next to alouette's:
+  package's sources to your css entry, next to alouette's, with those of the
+  file trees, `alouette-file-tree`:
 
   ```css
   @import "alouette/core.css";
   @source "../node_modules/@reviewflow/ui/src/**/*.{ts,tsx}";
+  @source "../node_modules/alouette-file-tree/src/**/*.{ts,tsx}";
   ```
 
   The path is relative to the css file; adjust it to where `node_modules` is.
@@ -94,6 +96,12 @@ over them, or keyboard focus or a touch is inside them (alouette's
 a pull request keeps its object from one answer of `useBoard` to the next until
 it changes. `PullRequestSlotsProvider` (or the `slots` prop)
 replaces the markdown editor or adds an action to the "no checkout" notice.
+
+With `useQuestions` and `askQuestion`, the Review tab asks an agent about the
+pull request in a dialog. An app that shows the questions beside the diff
+instead renders them in the `renderReviewAside` slot (a column in sight as the
+diff scrolls, which the app opens, sizes and closes), its field on
+`useQuestionDraft`, and what opens it in `renderAskAgentButton`.
 
 ## A pull request in a side column
 

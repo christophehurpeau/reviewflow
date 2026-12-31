@@ -33,7 +33,7 @@ import { usePullRequestDataSource } from "../dataSource.ts";
 import { usePullRequestReviewDraft } from "../services/PullRequestReviewDraftProvider.tsx";
 import { errorToMessage } from "../services/errorToMessage.ts";
 import { isViewerAuthor } from "../services/isViewerAuthor.ts";
-import type { WalkthroughWritingProps } from "../slots.tsx";
+import type { AskAgentProps, WalkthroughWritingProps } from "../slots.tsx";
 import { usePullRequestSlots } from "../slots.tsx";
 import { PullRequestReviewButton } from "./pull-request-actions-review.tsx";
 import type {
@@ -65,7 +65,7 @@ import {
   PullRequestPartReading,
 } from "./pull-request-part-notice.tsx";
 import { usePinnedHeight } from "./pull-request-pinned-bar.tsx";
-import { PullRequestQuestionsButton } from "./pull-request-questions.tsx";
+import { AskAgentButton } from "./pull-request-questions.tsx";
 import type { WalkthroughLayout } from "./pull-request-walkthrough.tsx";
 import { revealTopOf } from "./scroll-parent.ts";
 
@@ -563,6 +563,7 @@ export function PullRequestFiles({
   const movedOn = usePullRequestMovedOn(pullRequest, shas, latest);
   const walkthrough = usePullRequestWalkthrough(pullRequest, shas);
   const asking = usePullRequestQuestions(pullRequest);
+  const { renderReviewAside } = usePullRequestSlots();
   const [requestedReadAs, setRequestedReadAs] = useState<ReadAs | null>(null);
   const [walkthroughLayout, setWalkthroughLayout] =
     useState<WalkthroughLayout>("stepper");
@@ -668,6 +669,8 @@ export function PullRequestFiles({
               />
             );
           }
+          const askAgent: AskAgentProps | null =
+            asking === null ? null : { ...asking, pullRequest, shas };
           return (
             <PullRequestDiffView
               range={{
@@ -772,19 +775,16 @@ export function PullRequestFiles({
               }
               toolbarEnd={
                 <>
-                  {asking === null ? null : (
-                    <PullRequestQuestionsButton
-                      pullRequest={pullRequest}
-                      shas={shas}
-                      questions={asking.questions}
-                      error={asking.error}
-                      ask={asking.ask}
-                    />
-                  )}
+                  {askAgent === null ? null : <AskAgentButton {...askAgent} />}
                   {isAuthor ? null : (
                     <PullRequestReviewButton detail={detail} onEdit={onEdit} />
                   )}
                 </>
+              }
+              renderEndAside={
+                renderReviewAside === undefined
+                  ? undefined
+                  : () => renderReviewAside({ pullRequest, asking: askAgent })
               }
               walkthrough={
                 shownWalkthrough === null

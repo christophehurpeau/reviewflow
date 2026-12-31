@@ -1,14 +1,24 @@
 import type { PullRequestEdit } from "@reviewflow/sdk";
 import type { Meta, StoryObj } from "@storybook/react-native";
-import { Button, ScreenScrollView, Text, View } from "alouette";
+import {
+  Box,
+  Button,
+  ScreenScrollView,
+  Text,
+  TextArea,
+  ToggleButton,
+  View,
+} from "alouette";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import type { DraftStore } from "../services/PullRequestDraftsProvider.tsx";
+import type { AskAgentProps } from "../slots.tsx";
 import * as fixtures from "../stories/fixtures.ts";
 import { MockDataSourceProvider } from "../stories/mockDataSource.tsx";
 import type { MockDataSourceOptions } from "../stories/mockDataSource.tsx";
 import type { PullRequestTab } from "./pull-request-panel.tsx";
+import { useQuestionDraft } from "./pull-request-questions.tsx";
 import type { PullRequestScreenProps } from "./pull-request-screen.tsx";
 import { PullRequestScreen } from "./pull-request-screen.tsx";
 
@@ -189,6 +199,98 @@ export const ReviewQuestionsStory: Story = {
         text: "What is left out?",
       }),
     );
+  },
+};
+
+function QuestionsColumn({ questions, ...asking }: AskAgentProps): ReactNode {
+  const draft = useQuestionDraft(asking);
+  return (
+    <Box
+      role="region"
+      aria-label="Questions"
+      className="surface h-full w-[420px] gap-sm overflow-y-auto"
+    >
+      {questions.map(({ id, text }) => (
+        <Text key={id}>{text}</Text>
+      ))}
+      <TextArea
+        aria-label="Question"
+        value={draft.text}
+        onChangeText={draft.setText}
+      />
+    </Box>
+  );
+}
+
+function AskAsideCase(): ReactNode {
+  const [open, setOpen] = useState(false);
+  return (
+    <MockDataSourceProvider questions={fixtures.questions}>
+      <ScreenScrollView className="bg-screen">
+        <PullRequestScreen
+          ownerRepo={fixtures.ownerRepo}
+          number={fixtures.number}
+          tab="review"
+          slots={{
+            renderAskAgentButton: ({ questions }) => (
+              <ToggleButton
+                size="sm"
+                text={`Questions (${String(questions.length)})`}
+                pressed={open}
+                onPressedChange={setOpen}
+              />
+            ),
+            renderReviewAside: ({ asking }) =>
+              open && asking !== null ? <QuestionsColumn {...asking} /> : null,
+          }}
+          onTabChange={() => {}}
+        />
+      </ScreenScrollView>
+    </MockDataSourceProvider>
+  );
+}
+
+export const ReviewAskAsideStory: Story = {
+  name: "PullRequestScreen Review, the app's own column beside the diff",
+  parameters: {
+    viewport: {
+      options: {
+        wide: { name: "Wide", styles: { width: "1600px", height: "1000px" } },
+      },
+    },
+  },
+  globals: { viewport: { value: "wide" } },
+  render: () => <AskAsideCase />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const lineQuestion = await canvas.findByText(
+      // on a line of the diff, whose viewer is loaded lazily
+      "Is a removed cart ever dropped from the cache?",
+      {},
+      { timeout: 10_000 },
+    );
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Questions (2)" }),
+    );
+    const column = await canvas.findByRole("region", { name: "Questions" });
+    await expect(
+      within(column).getByText("Which part should I read first?"),
+    ).toBeVisible();
+    await expect(
+      within(column).getByRole("textbox", { name: "Question" }),
+    ).toBeVisible();
+    // the same node: opening the column did not remount the diff
+    await expect(lineQuestion).toBeInTheDocument();
+    await expect(column.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      lineQuestion.getBoundingClientRect().right,
+    );
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Questions (2)" }),
+    );
+    await waitFor(() =>
+      expect(canvas.queryByRole("region", { name: "Questions" })).toBeNull(),
+    );
+    await expect(lineQuestion).toBeInTheDocument();
   },
 };
 

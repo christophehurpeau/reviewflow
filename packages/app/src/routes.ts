@@ -69,6 +69,7 @@ import {
 } from "./config.ts";
 import { credentialsUnreadableCode } from "./credentials/store.ts";
 import {
+  countLinkedWorktrees,
   listCheckouts,
   resolveListedCheckout,
   suggestRepoPaths,
@@ -375,7 +376,12 @@ const handleRepos: Handler = async ({ operations, configPath }, request) => {
           problem === null
             ? await operations.readHeadBranch(checkout.path)
             : null;
-        return { ...checkout, branch, problem };
+        return {
+          ...checkout,
+          branch,
+          linkedWorktrees: await countLinkedWorktrees(checkout.path),
+          problem,
+        };
       }),
     ),
   };

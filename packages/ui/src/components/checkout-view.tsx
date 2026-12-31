@@ -63,16 +63,14 @@ import {
   createDiffFileElements,
 } from "./pull-request-diff-jump.ts";
 import { diffTreeFilesOf } from "./pull-request-diff-tree-files.ts";
+import { PullRequestDiffTree } from "./pull-request-diff-tree.tsx";
 import type { DiffStyle } from "./pull-request-diff-viewer.tsx";
 import { cssVariableOf, scrollToTopOf } from "./scroll-parent.ts";
 
 const DiffViewer = lazy(() => import("./diff-viewer.tsx"));
-const PullRequestDiffTree = lazy(() => import("./pull-request-diff-tree.tsx"));
 
-/** the tree renders DOM in a shadow root */
+/** only the web has a tree: elsewhere it is a flat list, of no use beside the diff */
 const diffTreeAvailable = Platform.OS === "web";
-
-const noViewedPaths: readonly string[] = [];
 
 /**
  * `uncommitted`: the working tree against `HEAD`. `branch`: the commits since
@@ -180,14 +178,11 @@ function DiffBody({
   return (
     <View className="flex-row items-start gap-xl">
       <View className="w-[280px] shrink-0 web:sticky web:top-0 web:h-[calc(100vh-16rem)]">
-        <Suspense fallback={<Loading />}>
-          <PullRequestDiffTree
-            files={treeFiles}
-            viewedPaths={noViewedPaths}
-            theme={theme}
-            onFilePress={goToFile}
-          />
-        </Suspense>
+        <PullRequestDiffTree
+          files={treeFiles}
+          theme={theme}
+          onFilePress={goToFile}
+        />
         {/* the file header is pierre's shadow DOM, which no accent class
             reaches: the color is read here and handed to it */}
         <AccentScope accent="info">

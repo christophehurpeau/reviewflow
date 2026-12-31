@@ -162,6 +162,16 @@ const gitConfigStamp = (path: string): number | null => {
   }
 };
 
+/**
+ * Counted from `.git/worktrees`, where git keeps one directory per linked
+ * worktree: the listing reads every checkout, and `git worktree list` would
+ * cost it a git startup for each.
+ */
+export const countLinkedWorktrees = async (path: string): Promise<number> => {
+  const directories = await readDirectories(join(path, ".git", "worktrees"));
+  return directories.length;
+};
+
 const passedChecks = new Map<string, number>();
 
 /**

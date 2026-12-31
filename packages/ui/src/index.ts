@@ -17,10 +17,12 @@ export {
   usePullRequestDataSource,
 } from "./dataSource.ts";
 export type {
+  AskAgentProps,
   MarkdownEditorProps,
   PullRequestSlots,
   QuestionWaitingProps,
   RepositoryRefusalReason,
+  ReviewAsideProps,
   WalkthroughWritingProps,
 } from "./slots.tsx";
 export { PullRequestSlotsProvider, usePullRequestSlots } from "./slots.tsx";
@@ -36,6 +38,8 @@ export type { PullRequestSideCardProps } from "./components/pull-request-side-ca
 export { PullRequestSideCard } from "./components/pull-request-side-card.tsx";
 export { PullRequestTimeline } from "./components/pull-request-timeline.tsx";
 export { PullRequestFiles } from "./components/pull-request-files.tsx";
+export type { QuestionDraft } from "./components/pull-request-questions.tsx";
+export { useQuestionDraft } from "./components/pull-request-questions.tsx";
 export { PullRequestReview } from "./components/pull-request-review.tsx";
 export { PullRequestCommits } from "./components/pull-request-commits.tsx";
 export { DiffRefused } from "./components/pull-request-diff-view.tsx";
@@ -68,6 +72,10 @@ export type {
   RepoSidebarProps,
 } from "./components/repo-sidebar.tsx";
 export { RepoSidebar } from "./components/repo-sidebar.tsx";
+export type { RepoListProps } from "./components/repo-list.tsx";
+export { RepoList } from "./components/repo-list.tsx";
+export type { RepoListItem } from "./services/repoListSections.ts";
+export { matchesRepoSearch } from "./services/repoListSections.ts";
 export type {
   CloseProcessesOption,
   DiscardFilesChoiceProps,
@@ -98,8 +106,14 @@ export type {
   CommitSteps,
 } from "./components/commit-list.tsx";
 export { CommitHeader, CommitList } from "./components/commit-list.tsx";
-export type { CheckoutSyncButtonsProps } from "./components/checkout-sync-buttons.tsx";
-export { CheckoutSyncButtons } from "./components/checkout-sync-buttons.tsx";
+export type {
+  CheckoutPullButtonProps,
+  CheckoutSyncButtonsProps,
+} from "./components/checkout-sync-buttons.tsx";
+export {
+  CheckoutPullButton,
+  CheckoutSyncButtons,
+} from "./components/checkout-sync-buttons.tsx";
 // DiffViewer is the `@reviewflow/ui/diff-viewer` subpath (default export), to be loaded lazily:
 // it imports @pierre/diffs. Only its types come from here.
 export type {

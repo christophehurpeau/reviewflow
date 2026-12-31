@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
+  countLinkedWorktrees,
   listCheckouts,
   repositoriesCachePathOf,
   resolveListedCheckout,
@@ -52,6 +53,37 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
+});
+
+describe("countLinkedWorktrees", () => {
+  test("counts the worktrees beside the checkout, none without any", async () => {
+    const checkout = join(perso, "gizmos");
+    expect(await countLinkedWorktrees(checkout)).toBe(0);
+    execFileSync(
+      "git",
+      [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "--quiet",
+        "--allow-empty",
+        "--message=init",
+      ],
+      { cwd: checkout },
+    );
+    for (const name of ["one", "two"]) {
+      execFileSync(
+        "git",
+        ["worktree", "add", "--quiet", "-b", name, join(root, name)],
+        { cwd: checkout },
+      );
+    }
+    expect(await countLinkedWorktrees(checkout)).toBe(2);
+  });
 });
 
 describe("listCheckouts", () => {

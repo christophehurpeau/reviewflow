@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { omissionLabel } from "./omission-label.ts";
 import {
   changedFilesOf,
   diffTreeFilesOf,
   fileStatusesOf,
-  hasFileAsFolder,
+  treeDecorationsOf,
+  treeStatusesOf,
 } from "./pull-request-diff-tree-files.ts";
 
 const patch = [
@@ -170,9 +172,55 @@ describe("a header forged in a file's content", () => {
   });
 });
 
-describe("hasFileAsFolder", () => {
-  it("finds a file that is the folder of another", () => {
-    expect(hasFileAsFolder(["src/a/b.ts", "src/a"])).toBe(true);
-    expect(hasFileAsFolder(["src/a.ts", "src/ab/c.ts"])).toBe(false);
+describe("treeStatusesOf", () => {
+  it("gives no status to a file whose header the patch does not carry", () => {
+    expect(
+      treeStatusesOf([
+        { path: "a.ts", status: "added" },
+        { path: "logo.png", status: null },
+      ]),
+    ).toEqual({ "a.ts": "added" });
+  });
+});
+
+describe("treeDecorationsOf", () => {
+  it("says a file is left out, else viewed, else its line counts", () => {
+    const counts = { additions: 2, deletions: 1 };
+
+    expect(
+      treeDecorationsOf(
+        [
+          { path: "left-out.png", status: null },
+          {
+            path: "lock.yaml",
+            status: "modified",
+            omitted: "tooLarge",
+            ...counts,
+          },
+          { path: "viewed.ts", status: "modified", ...counts },
+          { path: "counted.ts", status: "modified", ...counts },
+          { path: "uncounted.ts", status: "modified" },
+        ],
+        ["viewed.ts", "lock.yaml"],
+      ),
+    ).toEqual({
+      "left-out.png": {
+        parts: [{ text: "left out" }],
+        label: "Not in the diff: listed above it",
+      },
+      "lock.yaml": {
+        parts: [{ text: "left out" }],
+        label: `Not in the diff: ${omissionLabel("tooLarge")}`,
+      },
+      "viewed.ts": { parts: [{ text: "viewed" }], label: "Marked viewed" },
+      "counted.ts": {
+        parts: [
+          { text: "+2", status: "added" },
+          { text: " " },
+          { text: "\u22121", status: "deleted" },
+        ],
+        label: "2 added, 1 removed",
+      },
+    });
   });
 });

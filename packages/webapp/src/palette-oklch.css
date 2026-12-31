@@ -47,6 +47,7 @@
       --color-interactive-filled-pressable: oklch(0.27 0.0169 250);
       --color-interactive-filled-hover: oklch(0.42 0.0268 250);
       --color-interactive-filled-active: oklch(0.48 0.0306 250);
+      --color-interactive-soft-pressable: oklch(0.89 0.0066 250 / 0);
       --color-interactive-soft-hover: oklch(0.948 0.0028 250);
       --color-interactive-soft-active: oklch(0.89 0.0066 250);
       --color-interactive-outlined-pressable: oklch(0.48 0.0306 250);
@@ -104,6 +105,7 @@
       --color-interactive-filled-pressable: oklch(0.27 0.0169 250);
       --color-interactive-filled-hover: oklch(0.42 0.0268 250);
       --color-interactive-filled-active: oklch(0.48 0.0306 250);
+      --color-interactive-soft-pressable: oklch(0.89 0.0066 250 / 0);
       --color-interactive-soft-hover: oklch(0.948 0.0028 250);
       --color-interactive-soft-active: oklch(0.89 0.0066 250);
       --color-interactive-outlined-pressable: oklch(0.48 0.0306 250);
@@ -161,6 +163,7 @@
       --color-interactive-filled-pressable: oklch(0.96 0.0032 250);
       --color-interactive-filled-hover: oklch(1 0 250);
       --color-interactive-filled-active: oklch(0.865 0.0116 250);
+      --color-interactive-soft-pressable: oklch(0.4 0.0221 250 / 0);
       --color-interactive-soft-hover: oklch(0.36 0.0185 250);
       --color-interactive-soft-active: oklch(0.4 0.0221 250);
       --color-interactive-outlined-pressable: oklch(0.45 0.026 250);
@@ -195,6 +198,7 @@
       --color-interactive-filled-pressable: oklch(0.48 0.1793 149.92);
       --color-interactive-filled-hover: oklch(0.54 0.2005 150.16);
       --color-interactive-filled-active: oklch(0.62 0.2165 150.48);
+      --color-interactive-soft-pressable: oklch(0.89 0.1342 151.56 / 0);
       --color-interactive-soft-hover: oklch(0.948 0.0523 151.79);
       --color-interactive-soft-active: oklch(0.89 0.1342 151.56);
       --color-interactive-outlined-pressable: oklch(0.48 0.1793 149.92);
@@ -229,6 +233,7 @@
       --color-interactive-filled-pressable: oklch(0.48 0.1762 251.36);
       --color-interactive-filled-hover: oklch(0.54 0.1928 250.28);
       --color-interactive-filled-active: oklch(0.62 0.2027 248.84);
+      --color-interactive-soft-pressable: oklch(0.89 0.0381 243.98 / 0);
       --color-interactive-soft-hover: oklch(0.948 0.0163 242.94);
       --color-interactive-soft-active: oklch(0.89 0.0381 243.98);
       --color-interactive-outlined-pressable: oklch(0.48 0.1762 251.36);
@@ -263,6 +268,7 @@
       --color-interactive-filled-pressable: oklch(0.48 0.1793 149.92);
       --color-interactive-filled-hover: oklch(0.54 0.2005 150.16);
       --color-interactive-filled-active: oklch(0.62 0.2165 150.48);
+      --color-interactive-soft-pressable: oklch(0.89 0.1342 151.56 / 0);
       --color-interactive-soft-hover: oklch(0.948 0.0523 151.79);
       --color-interactive-soft-active: oklch(0.89 0.1342 151.56);
       --color-interactive-outlined-pressable: oklch(0.48 0.1793 149.92);
@@ -297,6 +303,7 @@
       --color-interactive-filled-pressable: oklch(0.56 0.1301 78.32);
       --color-interactive-filled-hover: oklch(0.6 0.1387 80.2);
       --color-interactive-filled-active: oklch(0.8 0.1736 89.6);
+      --color-interactive-soft-pressable: oklch(0.928 0.085 95.62 / 0);
       --color-interactive-soft-hover: oklch(0.948 0.059 96.56);
       --color-interactive-soft-active: oklch(0.928 0.085 95.62);
       --color-interactive-outlined-pressable: oklch(0.56 0.1301 78.32);
@@ -331,6 +338,7 @@
       --color-interactive-filled-pressable: oklch(0.48 0.212 23.4);
       --color-interactive-filled-hover: oklch(0.54 0.2387 23.7);
       --color-interactive-filled-active: oklch(0.62 0.2601 24.1);
+      --color-interactive-soft-pressable: oklch(0.89 0.0449 25.45 / 0);
       --color-interactive-soft-hover: oklch(0.948 0.0186 25.74);
       --color-interactive-soft-active: oklch(0.89 0.0449 25.45);
       --color-interactive-outlined-pressable: oklch(0.48 0.212 23.4);
@@ -365,6 +373,7 @@
       --color-interactive-filled-pressable: oklch(0.4 0.1304 149.6);
       --color-interactive-filled-hover: oklch(0.5 0.1691 150);
       --color-interactive-filled-active: oklch(0.5 0.1691 150);
+      --color-interactive-soft-pressable: oklch(0.4 0.1304 149.6 / 0);
       --color-interactive-soft-hover: oklch(0.34 0.1036 149.36);
       --color-interactive-soft-active: oklch(0.4 0.1304 149.6);
       --color-interactive-outlined-pressable: oklch(0.5 0.1691 150);
@@ -399,6 +408,7 @@
       --color-interactive-filled-pressable: oklch(0.4 0.1323 252.8);
       --color-interactive-filled-hover: oklch(0.5 0.1649 251);
       --color-interactive-filled-active: oklch(0.5 0.1649 251);
+      --color-interactive-soft-pressable: oklch(0.4 0.1323 252.8 / 0);
       --color-interactive-soft-hover: oklch(0.34 0.1078 253.88);
       --color-interactive-soft-active: oklch(0.4 0.1323 252.8);
       --color-interactive-outlined-pressable: oklch(0.5 0.1649 251);
@@ -433,6 +443,7 @@
       --color-interactive-filled-pressable: oklch(0.4 0.1304 149.6);
       --color-interactive-filled-hover: oklch(0.5 0.1691 150);
       --color-interactive-filled-active: oklch(0.5 0.1691 150);
+      --color-interactive-soft-pressable: oklch(0.4 0.1304 149.6 / 0);
       --color-interactive-soft-hover: oklch(0.34 0.1036 149.36);
       --color-interactive-soft-active: oklch(0.4 0.1304 149.6);
       --color-interactive-outlined-pressable: oklch(0.5 0.1691 150);
@@ -467,6 +478,7 @@
       --color-interactive-filled-pressable: oklch(0.53 0.1072 76.91);
       --color-interactive-filled-hover: oklch(0.56 0.1181 78.32);
       --color-interactive-filled-active: oklch(0.56 0.1181 78.32);
+      --color-interactive-soft-pressable: oklch(0.53 0.1072 76.91 / 0);
       --color-interactive-soft-hover: oklch(0.5 0.0944 75.5);
       --color-interactive-soft-active: oklch(0.53 0.1072 76.91);
       --color-interactive-outlined-pressable: oklch(0.56 0.1181 78.32);
@@ -501,6 +513,7 @@
       --color-interactive-filled-pressable: oklch(0.4 0.1529 23);
       --color-interactive-filled-hover: oklch(0.5 0.2004 23.5);
       --color-interactive-filled-active: oklch(0.5 0.2004 23.5);
+      --color-interactive-soft-pressable: oklch(0.4 0.1529 23 / 0);
       --color-interactive-soft-hover: oklch(0.34 0.1206 22.7);
       --color-interactive-soft-active: oklch(0.4 0.1529 23);
       --color-interactive-outlined-pressable: oklch(0.5 0.2004 23.5);
@@ -558,6 +571,7 @@
       --color-interactive-filled-pressable: oklch(0.27 0.0169 250);
       --color-interactive-filled-hover: oklch(0.42 0.0268 250);
       --color-interactive-filled-active: oklch(0.48 0.0306 250);
+      --color-interactive-soft-pressable: oklch(0.89 0.0066 250 / 0);
       --color-interactive-soft-hover: oklch(0.948 0.0028 250);
       --color-interactive-soft-active: oklch(0.89 0.0066 250);
       --color-interactive-outlined-pressable: oklch(0.48 0.0306 250);
@@ -592,6 +606,7 @@
       --color-interactive-filled-pressable: oklch(0.48 0.1793 149.92);
       --color-interactive-filled-hover: oklch(0.54 0.2005 150.16);
       --color-interactive-filled-active: oklch(0.62 0.2165 150.48);
+      --color-interactive-soft-pressable: oklch(0.89 0.1342 151.56 / 0);
       --color-interactive-soft-hover: oklch(0.948 0.0523 151.79);
       --color-interactive-soft-active: oklch(0.89 0.1342 151.56);
       --color-interactive-outlined-pressable: oklch(0.48 0.1793 149.92);
@@ -626,6 +641,7 @@
       --color-interactive-filled-pressable: oklch(0.48 0.1762 251.36);
       --color-interactive-filled-hover: oklch(0.54 0.1928 250.28);
       --color-interactive-filled-active: oklch(0.62 0.2027 248.84);
+      --color-interactive-soft-pressable: oklch(0.89 0.0381 243.98 / 0);
       --color-interactive-soft-hover: oklch(0.948 0.0163 242.94);
       --color-interactive-soft-active: oklch(0.89 0.0381 243.98);
       --color-interactive-outlined-pressable: oklch(0.48 0.1762 251.36);
@@ -660,6 +676,7 @@
       --color-interactive-filled-pressable: oklch(0.48 0.1793 149.92);
       --color-interactive-filled-hover: oklch(0.54 0.2005 150.16);
       --color-interactive-filled-active: oklch(0.62 0.2165 150.48);
+      --color-interactive-soft-pressable: oklch(0.89 0.1342 151.56 / 0);
       --color-interactive-soft-hover: oklch(0.948 0.0523 151.79);
       --color-interactive-soft-active: oklch(0.89 0.1342 151.56);
       --color-interactive-outlined-pressable: oklch(0.48 0.1793 149.92);
@@ -694,6 +711,7 @@
       --color-interactive-filled-pressable: oklch(0.56 0.1301 78.32);
       --color-interactive-filled-hover: oklch(0.6 0.1387 80.2);
       --color-interactive-filled-active: oklch(0.8 0.1736 89.6);
+      --color-interactive-soft-pressable: oklch(0.928 0.085 95.62 / 0);
       --color-interactive-soft-hover: oklch(0.948 0.059 96.56);
       --color-interactive-soft-active: oklch(0.928 0.085 95.62);
       --color-interactive-outlined-pressable: oklch(0.56 0.1301 78.32);
@@ -728,6 +746,7 @@
       --color-interactive-filled-pressable: oklch(0.48 0.212 23.4);
       --color-interactive-filled-hover: oklch(0.54 0.2387 23.7);
       --color-interactive-filled-active: oklch(0.62 0.2601 24.1);
+      --color-interactive-soft-pressable: oklch(0.89 0.0449 25.45 / 0);
       --color-interactive-soft-hover: oklch(0.948 0.0186 25.74);
       --color-interactive-soft-active: oklch(0.89 0.0449 25.45);
       --color-interactive-outlined-pressable: oklch(0.48 0.212 23.4);
@@ -786,6 +805,7 @@
         --color-interactive-filled-pressable: oklch(0.96 0.0032 250);
         --color-interactive-filled-hover: oklch(1 0 250);
         --color-interactive-filled-active: oklch(0.865 0.0116 250);
+        --color-interactive-soft-pressable: oklch(0.4 0.0221 250 / 0);
         --color-interactive-soft-hover: oklch(0.36 0.0185 250);
         --color-interactive-soft-active: oklch(0.4 0.0221 250);
         --color-interactive-outlined-pressable: oklch(0.45 0.026 250);
@@ -843,6 +863,7 @@
         --color-interactive-filled-pressable: oklch(0.96 0.0032 250);
         --color-interactive-filled-hover: oklch(1 0 250);
         --color-interactive-filled-active: oklch(0.865 0.0116 250);
+        --color-interactive-soft-pressable: oklch(0.4 0.0221 250 / 0);
         --color-interactive-soft-hover: oklch(0.36 0.0185 250);
         --color-interactive-soft-active: oklch(0.4 0.0221 250);
         --color-interactive-outlined-pressable: oklch(0.45 0.026 250);
@@ -877,6 +898,7 @@
         --color-interactive-filled-pressable: oklch(0.4 0.1304 149.6);
         --color-interactive-filled-hover: oklch(0.5 0.1691 150);
         --color-interactive-filled-active: oklch(0.5 0.1691 150);
+        --color-interactive-soft-pressable: oklch(0.4 0.1304 149.6 / 0);
         --color-interactive-soft-hover: oklch(0.34 0.1036 149.36);
         --color-interactive-soft-active: oklch(0.4 0.1304 149.6);
         --color-interactive-outlined-pressable: oklch(0.5 0.1691 150);
@@ -911,6 +933,7 @@
         --color-interactive-filled-pressable: oklch(0.4 0.1323 252.8);
         --color-interactive-filled-hover: oklch(0.5 0.1649 251);
         --color-interactive-filled-active: oklch(0.5 0.1649 251);
+        --color-interactive-soft-pressable: oklch(0.4 0.1323 252.8 / 0);
         --color-interactive-soft-hover: oklch(0.34 0.1078 253.88);
         --color-interactive-soft-active: oklch(0.4 0.1323 252.8);
         --color-interactive-outlined-pressable: oklch(0.5 0.1649 251);
@@ -945,6 +968,7 @@
         --color-interactive-filled-pressable: oklch(0.4 0.1304 149.6);
         --color-interactive-filled-hover: oklch(0.5 0.1691 150);
         --color-interactive-filled-active: oklch(0.5 0.1691 150);
+        --color-interactive-soft-pressable: oklch(0.4 0.1304 149.6 / 0);
         --color-interactive-soft-hover: oklch(0.34 0.1036 149.36);
         --color-interactive-soft-active: oklch(0.4 0.1304 149.6);
         --color-interactive-outlined-pressable: oklch(0.5 0.1691 150);
@@ -979,6 +1003,7 @@
         --color-interactive-filled-pressable: oklch(0.53 0.1072 76.91);
         --color-interactive-filled-hover: oklch(0.56 0.1181 78.32);
         --color-interactive-filled-active: oklch(0.56 0.1181 78.32);
+        --color-interactive-soft-pressable: oklch(0.53 0.1072 76.91 / 0);
         --color-interactive-soft-hover: oklch(0.5 0.0944 75.5);
         --color-interactive-soft-active: oklch(0.53 0.1072 76.91);
         --color-interactive-outlined-pressable: oklch(0.56 0.1181 78.32);
@@ -1013,6 +1038,7 @@
         --color-interactive-filled-pressable: oklch(0.4 0.1529 23);
         --color-interactive-filled-hover: oklch(0.5 0.2004 23.5);
         --color-interactive-filled-active: oklch(0.5 0.2004 23.5);
+        --color-interactive-soft-pressable: oklch(0.4 0.1529 23 / 0);
         --color-interactive-soft-hover: oklch(0.34 0.1206 22.7);
         --color-interactive-soft-active: oklch(0.4 0.1529 23);
         --color-interactive-outlined-pressable: oklch(0.5 0.2004 23.5);
