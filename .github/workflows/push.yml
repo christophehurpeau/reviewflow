@@ -44,7 +44,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build
-        run: pnpm run build
+        run: pnpm -r --filter '!@reviewflow/app-expo' --filter '!@reviewflow/webapp' run build
 
       - name: Format
         run: pnpm run format:check
@@ -82,7 +82,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build
-        run: pnpm run build
+        run: pnpm -r --filter '!@reviewflow/app-expo' --filter '!@reviewflow/webapp' run build
 
       - name: Install Playwright chromium
         run: pnpm --dir 'packages/app-expo' exec playwright install --with-deps --only-shell chromium
