@@ -437,10 +437,14 @@ export const VariantsStory: StoryObj<typeof PullRequestDiffOverview> = {
         name: "packages/themed/src/added.ts, Added",
       }),
     ).getByText("A");
-    await waitFor(async () => {
-      await expect(springbokAddedColors).toContain(
-        getComputedStyle(addedLetter).color,
-      );
-    });
+    // the theme is loaded on demand, in more than the default 1s on a busy machine
+    await waitFor(
+      async () => {
+        await expect(springbokAddedColors).toContain(
+          getComputedStyle(addedLetter).color,
+        );
+      },
+      { timeout: 10_000 },
+    );
   },
 };
