@@ -59,7 +59,7 @@
     "varlock": "1.26.0"
   },
   "devDependencies": {
-    "@pob/rollup-esbuild": "13.0.0",
+    "@pob/rollup-esbuild": "13.1.0",
     "@types/express": "5.0.6",
     "@types/node": "24.12.4",
     "liwi-resources-client": "17.0.0",

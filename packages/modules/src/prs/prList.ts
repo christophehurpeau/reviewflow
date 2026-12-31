@@ -19,7 +19,7 @@ export interface PrList {
 const filterParamPrefix = "list-";
 
 const isMyPrsList = (value: string): value is MyPrsList =>
-  value === "closed" || prBucketsInOrder.some((bucket) => bucket === value);
+  value === "closed" || (prBucketsInOrder as readonly string[]).includes(value);
 
 /** The url parameters of the screen showing the list. */
 export const toPrsScreenParams = ({
