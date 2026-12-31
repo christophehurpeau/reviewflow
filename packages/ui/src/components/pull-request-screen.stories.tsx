@@ -295,6 +295,12 @@ export const ReviewAskAsideStory: Story = {
       expect(canvas.queryByRole("region", { name: "Questions" })).toBeNull(),
     );
     await expect(lineQuestion).toBeInTheDocument();
+    // nothing bounds the height of the scroll view here: sized from it, the
+    // files column made it taller, and so on at every frame
+    await expect(
+      canvas.getByRole("tablist", { name: "Files listed" }).parentElement
+        ?.offsetHeight,
+    ).toBeLessThanOrEqual(window.innerHeight);
   },
 };
 
