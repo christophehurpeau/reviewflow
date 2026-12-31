@@ -611,9 +611,9 @@ export const createNotificationsStore = (
     new MongoStore<Notification>(connection, "notifications"),
   );
 
-export default function init(): InitializedMongoStores {
-  const connection = createMongoConnection();
-
+export default function init(
+  connection: MongoConnection = createMongoConnection(),
+): InitializedMongoStores {
   // const prEvents = new MongoStore<PrEventsModel>(connection, 'prEvents');
   // prEvents.collection.then((coll) => {
   //   coll.createIndex({ owner: 1, repo: 1, ???: 1 });

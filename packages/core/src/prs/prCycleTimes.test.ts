@@ -318,7 +318,7 @@ describe("readMergedPrFacts on a real mongod", () => {
   };
 
   beforeAll(async () => {
-    stores = await createTestMongoStores();
+    stores = await createTestMongoStores({ mongod: true });
   });
 
   beforeEach(async () => {

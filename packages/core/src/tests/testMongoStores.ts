@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { inject } from "vitest";
-import type { MongoConnection } from "liwi-mongo";
+import { MongoConnection } from "liwi-mongo";
+import { createMemoryMongoClient } from "liwi-mongo/memory";
 import init from "../mongo.ts";
 import type { MongoStores } from "../mongo.ts";
 
@@ -22,11 +23,37 @@ export interface TestMongoStores extends MongoStores {
   dispose: () => Promise<void>;
 }
 
+export interface CreateTestMongoStoresOptions {
+  /**
+   * true for a test the in-memory client cannot answer: a query plan, the
+   * cleanups `init` runs at startup, a method it does not have
+   */
+  mongod?: boolean;
+}
+
 /**
- * Real stores over the mongod started by `scripts/vitestMongoGlobalSetup.ts`,
- * on a database of their own. Call `dispose` in `afterAll`.
+ * Real stores, on a database of their own. Call `dispose` in `afterAll`.
+ *
+ * The data is kept in the test's process by `liwi-mongo/memory`: on mongod,
+ * creating the collections and their indexes alone takes half a second a file,
+ * one database at a time. `mongod: true` takes the one started by
+ * `scripts/vitestMongoGlobalSetup.ts`, and `TEST_MONGO=mongod` takes it for
+ * every test, to check that they pass on both.
  */
-export async function createTestMongoStores(): Promise<TestMongoStores> {
+export async function createTestMongoStores({
+  mongod = false,
+}: CreateTestMongoStoresOptions = {}): Promise<TestMongoStores> {
+  if (!mongod && process.env.TEST_MONGO !== "mongod") {
+    const { client } = createMemoryMongoClient();
+    const memoryStores = init(new MongoConnection({ client }));
+    await memoryStores.ready;
+    return {
+      ...memoryStores,
+      db: client.db(),
+      dispose: () => memoryStores.connection.close(),
+    };
+  }
+
   const url = new URL(inject("mongoUri"));
   const database = `test_${randomUUID().replaceAll("-", "")}`;
 

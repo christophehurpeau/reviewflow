@@ -111,7 +111,7 @@ they would be served to someone GitHub refuses. `webapp-server` imports
 - **Webapp UI**: Expo (Router, react-native-web) so the same code runs on web and
   native, styled with the `alouette` design system on nativewind/tailwind, icons
   from `alouette-icons` (Phosphor).
-- **Tooling**: vitest (root-level, run per package with a path filter; the `core` and `reviewflow` projects start a real standalone mongod through `mongodb-memory-server`, see `createTestMongoStores`, imported from `@reviewflow/core/tests`), eslint,
+- **Tooling**: vitest (root-level, run per package with a path filter; the stores of a test come from `createTestMongoStores`, imported from `@reviewflow/core/tests`: in memory by `liwi-mongo/memory`, or on a real standalone mongod with `mongod: true`, for query plans and what the memory client does not support; `TEST_MONGO=mongod` runs them all on mongod), eslint,
   oxfmt for formatting, renovate for dependency updates, conventional commits.
 
 Prefer the `alouette-*` skills over reading its source when working in the webapp.
