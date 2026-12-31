@@ -166,7 +166,7 @@ const hasCommit = async (worktree: string, sha: string): Promise<boolean> =>
  * tip, or "Update branch" ran. A head that cannot be fetched is left out,
  * which only counts more commits as unpushed.
  */
-const readPullRequestHeads = async (
+export const readPullRequestHeads = async (
   worktree: string,
   heads: { number: number; sha: string }[],
 ): Promise<string[]> => {
