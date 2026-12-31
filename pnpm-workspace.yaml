@@ -22,7 +22,6 @@ minimumReleaseAgeExclude:
   - nightingale-types
   - alouette
   - alouette-editor
-  - alouette-file-tree
   - alouette-icons
   - extended-json
   - liwi-mongo
@@ -38,6 +37,7 @@ minimumReleaseAgeExclude:
   - react-liwi
   - "@reviewtools/cli"
   - "@reviewtools/shared"
+  - alouette-file-tree
   - liwi-*
 nodeLinker: hoisted
 overrides:

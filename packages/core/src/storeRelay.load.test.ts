@@ -118,7 +118,7 @@ describe.skipIf(isCoverageRun)("store relay load on the webapp server", () => {
     subscriptions.length = 0;
     lastInitialAt.length = 0;
     rowsInFirstInitials = 0;
-    stores = await createTestMongoStores();
+    stores = await createTestMongoStores({ mongod: true });
     await stores.db
       .collection<ReviewflowPr>("prs")
       .insertMany(

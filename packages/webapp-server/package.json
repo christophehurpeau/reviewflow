@@ -50,7 +50,7 @@
     "liwi-resources-websocket-client-node": "17.0.0",
     "liwi-resources-websocket-server": "17.0.0",
     "liwi-store": "17.0.0",
-    "nightingale-logger": "19.0.0",
+    "nightingale-logger": "19.0.1",
     "simple-oauth2": "5.1.0",
     "varlock": "1.26.0",
     "zod": "4.6.7"

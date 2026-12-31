@@ -28,6 +28,9 @@ export default defineConfig({
   },
   test: {
     name: "app-expo-storybook",
+    // as in the root config, which projects do not inherit: a story takes past
+    // the browser default of 15s on a busy ci runner
+    testTimeout: 30_000,
     browser: {
       enabled: true,
       headless: true,

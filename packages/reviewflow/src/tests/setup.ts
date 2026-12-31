@@ -9,12 +9,9 @@ import initApp from "../initApp.ts";
 
 export { default as nock } from "nock";
 
-process.env.REVIEWFLOW_NAME = "reviewflow-dev";
 const APP_ID = 1;
 /** the installation the fixtures' events come from */
 export const fixturesInstallationId = 621_300;
-
-nock.disableNetConnect();
 
 /** what every stored pull request has, for mocks of the `prs` store */
 export const storedPrIdentity = {

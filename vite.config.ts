@@ -68,7 +68,8 @@ export default defineConfig({
           root: "packages/core",
           testTimeout,
           hookTimeout,
-          // real mongod, see src/tests/testMongoStores.ts
+          // the mongod of the tests that ask for one, see
+          // src/tests/testMongoStores.ts
           globalSetup: [mongoGlobalSetup],
           include: ["src/**/*.test.ts?(x)"],
           exclude: ["src/**/*.load.test.ts"],
@@ -149,10 +150,12 @@ export default defineConfig({
           hookTimeout,
           // slack blocks format dates with toLocaleDateString
           env: { TZ: "UTC" },
-          // real mongod, see packages/core/src/tests/testMongoStores.ts
+          // the mongod of the tests that ask for one, see
+          // packages/core/src/tests/testMongoStores.ts
           globalSetup: [mongoGlobalSetup],
-          // builds a probot instance and mocks github with nock
-          setupFiles: ["src/tests/setup.ts"],
+          // the probot instance is built by src/tests/setup.ts, imported by the
+          // tests that need one
+          setupFiles: ["src/tests/setupEnv.ts"],
           include: ["src/**/__tests__/**/*.ts?(x)", "src/**/*.test.ts?(x)"],
         },
       },

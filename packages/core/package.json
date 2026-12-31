@@ -50,9 +50,9 @@
     "liwi-mongo": "17.0.1",
     "liwi-store": "17.0.0",
     "mingo": "7.2.8",
-    "nightingale": "19.0.0",
-    "nightingale-logger": "19.0.0",
-    "nightingale-sentry": "19.0.0"
+    "nightingale": "19.0.1",
+    "nightingale-logger": "19.0.1",
+    "nightingale-sentry": "19.0.1"
   },
   "devDependencies": {
     "@octokit/rest": "22.0.1",
