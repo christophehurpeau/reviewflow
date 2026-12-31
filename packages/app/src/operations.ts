@@ -3,6 +3,7 @@ import {
   fetchBranchPullRequests,
   fetchOpenPullRequests,
   fetchPullRequestCandidates,
+  fetchPullRequestHead,
   fetchPullRequestPart,
   fetchPullRequestRevisions,
   parsePullRequestEdit,
@@ -14,8 +15,12 @@ import {
   saveCheckoutFile,
 } from "@reviewflow/sdk/files";
 import {
+  commitFiles,
   completeWorktreeRemoval,
+  countUnsavedCommits,
   createBindingsCache,
+  createWorktree,
+  deleteBranchAt,
   linkBranchPullRequests,
   listWorktrees,
   prepareWorktreeRemoval,
@@ -33,6 +38,7 @@ import {
   readRecentCommits,
   readWorktreeRemovalStatus,
   readWorktreeStatuses,
+  restoreBranchAt,
   watchCheckout,
 } from "@reviewflow/sdk/git";
 import { appLogger } from "nightingale-app-console";
@@ -80,6 +86,12 @@ export const operations: PullRequestOperations = {
   readWorktreeRemovalStatus,
   prepareWorktreeRemoval,
   completeWorktreeRemoval,
+  commitFiles,
+  fetchPullRequestHead,
+  createWorktree,
+  countUnsavedCommits,
+  deleteBranchAt,
+  restoreBranchAt,
   listCheckoutFiles,
   readCheckoutFile,
   readCheckoutFileAtHead,

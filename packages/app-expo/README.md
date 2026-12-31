@@ -130,6 +130,28 @@ published), then the others by their last commit. Only the checkout itself is
 read: a row counts its other worktrees, whose own changes show once it is open.
 What there is to pull is as of the last fetch.
 
+Opened, a repository lists its worktrees, its branches and what is finished: in
+the base, its remote branch deleted, or its pull request settled. "Clean up"
+deletes the finished local branches and their worktrees, never a remote one. A
+branch is kept while one of its commits is in no remote branch and in no pull
+request, or while its worktree holds changes, is locked or has a process inside.
+A deleted branch can be restored at its commit until the notice is dismissed or
+the server stops; its worktree cannot.
+
+"Create worktree", on a branch or an open pull request with none, checks it out
+in `.claude/worktrees/<branch>` of the checkout, a folder added to the
+repository's `.git/info/exclude` unless it is already ignored. The repository's
+`post-checkout` hook runs, which is where it can install the dependencies. A
+fork's pull request is checked out without a branch, in
+`.claude/worktrees/pr-<number>`, and no hook runs then, since it could run the
+fork's code.
+
+"Commit files", under a checkout's Uncommitted tab, commits the files checked
+there and nothing else: what is staged beside them stays staged. The
+repository's hooks run. A checked file is the version that was on screen: one
+written again since, by an agent for example, is unchecked, and the commit is
+refused if a file, the branch or HEAD changed in between.
+
 The scan is cached in `~/.reviewflow-app/cache/repositories.json`, read again
 until `repoPaths` changes, the screen opens on a scan older than 10 minutes, or
 its refresh button scans anew.

@@ -6,6 +6,8 @@ import type {
   CheckoutCommitsResponse,
   CheckoutStatus,
   CommitDiffResponse,
+  CommitFilesRequest,
+  CommitFilesResponse,
   DiffWhitespace,
 } from "@reviewflow/sdk";
 import { pluralOf } from "@reviewflow/sdk";
@@ -53,6 +55,8 @@ import { useDiffSettings } from "./branch-diff/use-diff-settings.tsx";
 import { WhitespaceButton } from "./branch-diff/whitespace-button.tsx";
 import type { CheckoutFiles } from "./checkout-files.tsx";
 import { CheckoutFilesBody } from "./checkout-files.tsx";
+import type { CommitDraft } from "./commit-files-panel.tsx";
+import { CommitFilesPanel, emptyCommitDraft } from "./commit-files-panel.tsx";
 import type { CommitSteps } from "./commit-list.tsx";
 import { CommitHeader, CommitList } from "./commit-list.tsx";
 import { OmittedFiles } from "./omitted-files.tsx";
@@ -357,27 +361,43 @@ export interface CheckoutHistory {
 interface UncommittedBodyProps extends DiffDisplay {
   diff: CheckoutRead<CheckoutBranchDiffResponse>;
   shownDiff: CheckoutBranchDiffResponse | null;
+  onCommit: CheckoutViewProps["onCommit"];
+  commitDraft: CommitDraft;
+  onCommitDraftChange: (draft: CommitDraft) => void;
 }
 
 function UncommittedBody({
   diff,
   shownDiff,
+  onCommit,
+  commitDraft,
+  onCommitDraftChange,
   ...display
 }: UncommittedBodyProps): ReactNode {
   return (
-    <DiffBody
-      diff={shownDiff}
-      error={diff.error}
-      empty={
-        <EmptyState
-          icon={<CheckCircleRegularIcon />}
-          title="Nothing uncommitted"
-        >
-          The working tree matches the last commit.
-        </EmptyState>
-      }
-      {...display}
-    />
+    <View className="gap-m">
+      {onCommit === undefined || shownDiff === null ? null : (
+        <CommitFilesPanel
+          diff={shownDiff}
+          draft={commitDraft}
+          onDraftChange={onCommitDraftChange}
+          onCommit={onCommit}
+        />
+      )}
+      <DiffBody
+        diff={shownDiff}
+        error={diff.error}
+        empty={
+          <EmptyState
+            icon={<CheckCircleRegularIcon />}
+            title="Nothing uncommitted"
+          >
+            The working tree matches the last commit.
+          </EmptyState>
+        }
+        {...display}
+      />
+    </View>
   );
 }
 
@@ -629,6 +649,8 @@ export interface CheckoutViewProps {
   tabs?: CheckoutTab[];
   /** the working tree's files, browsed and edited: offers the Files tab */
   files?: CheckoutFiles;
+  /** commits files of the Uncommitted tab, offered there when set; resolves once git is done */
+  onCommit?: (request: CommitFilesRequest) => Promise<CommitFilesResponse>;
   /** after the base's ref, e.g. where the base was taken from */
   renderBaseExtra?: (base: BranchDiffBase) => ReactNode;
 }
@@ -660,11 +682,14 @@ export function CheckoutView({
   headerEnd,
   tabs: offeredTabs,
   files,
+  onCommit,
   renderBaseExtra,
 }: CheckoutViewProps): ReactNode {
   const tabs =
     offeredTabs ?? (files === undefined ? allTabs : [...allTabs, "files"]);
   const [diffStyle, setDiffStyle] = useState<DiffStyle>("split");
+  // here rather than in the tab, which unmounts it
+  const [commitDraft, setCommitDraft] = useState(emptyCommitDraft);
   // the viewer is memoized: a press commits at once, the next patch renders after
   const shownDiff = useDeferredValue(diff.value);
   const collapse = usePullRequestCollapse();
@@ -700,6 +725,9 @@ export function CheckoutView({
         <UncommittedBody
           diff={diff}
           shownDiff={diffOf("uncommitted")}
+          commitDraft={commitDraft}
+          onCommitDraftChange={setCommitDraft}
+          onCommit={onCommit}
           {...display}
         />
       );

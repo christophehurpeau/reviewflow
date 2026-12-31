@@ -279,6 +279,10 @@ export const ReviewAskAsideStory: Story = {
     await expect(
       within(column).getByRole("textbox", { name: "Question" }),
     ).toBeVisible();
+    // the story's scroller is as tall as its content: the column must not follow it
+    await expect(column.getBoundingClientRect().height).toBeLessThanOrEqual(
+      window.innerHeight,
+    );
     // the same node: opening the column did not remount the diff
     await expect(lineQuestion).toBeInTheDocument();
     await expect(column.getBoundingClientRect().left).toBeGreaterThanOrEqual(
@@ -291,6 +295,12 @@ export const ReviewAskAsideStory: Story = {
       expect(canvas.queryByRole("region", { name: "Questions" })).toBeNull(),
     );
     await expect(lineQuestion).toBeInTheDocument();
+    // nothing bounds the height of the scroll view here: sized from it, the
+    // files column made it taller, and so on at every frame
+    await expect(
+      canvas.getByRole("tablist", { name: "Files listed" }).parentElement
+        ?.offsetHeight,
+    ).toBeLessThanOrEqual(window.innerHeight);
   },
 };
 

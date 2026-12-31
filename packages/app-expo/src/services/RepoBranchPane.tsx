@@ -60,6 +60,8 @@ interface RepoBranchPaneProps {
   initialWhitespace: DiffWhitespace;
   /** before the title, e.g. a back button on a narrow screen */
   headerStart?: ReactNode;
+  /** after the pull requests, e.g. the creation of a worktree */
+  headerExtra?: ReactNode;
   /** opens one of the branch's pull requests in place; its own screen unless set */
   onOpenPullRequest?: (number: number) => void;
 }
@@ -74,6 +76,7 @@ export function RepoBranchPane({
   branchName,
   initialWhitespace,
   headerStart,
+  headerExtra,
   onOpenPullRequest,
 }: RepoBranchPaneProps): ReactNode {
   const client = useQueryClient();
@@ -122,11 +125,14 @@ export function RepoBranchPane({
       whitespace={whitespace}
       headerStart={headerStart}
       headerEnd={
-        <BranchPullRequests
-          ownerRepo={ownerRepo}
-          branch={branchName}
-          onOpen={onOpenPullRequest}
-        />
+        <>
+          <BranchPullRequests
+            ownerRepo={ownerRepo}
+            branch={branchName}
+            onOpen={onOpenPullRequest}
+          />
+          {headerExtra}
+        </>
       }
       notices={
         <BranchPullRequestsNotice ownerRepo={ownerRepo} branch={branchName} />

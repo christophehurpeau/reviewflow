@@ -119,6 +119,10 @@ const makeDeps = (
     readWorktreeRemovalStatus: vi.fn(async () => ({ main: false })),
     prepareWorktreeRemoval: vi.fn(async () => ({ path: "plan" })),
     completeWorktreeRemoval: vi.fn(async () => ({ branchError: null })),
+    commitFiles: vi.fn(async () => ({ sha: other })),
+    countUnsavedCommits: vi.fn(async () => 0),
+    deleteBranchAt: vi.fn(async () => undefined),
+    restoreBranchAt: vi.fn(async () => undefined),
     listCheckoutFiles: vi.fn(async () => ({
       paths: ["a.ts", "src/b.ts"],
       statuses: { "a.ts": "modified" },
@@ -595,6 +599,105 @@ describe("repos", () => {
     });
   });
 
+  test("commits the files named in the worktree asked for, refusing a malformed request", async () => {
+    const deps = makeDeps();
+    const url =
+      "/api/repos/commit-files?repo=christophehurpeau/widgets&worktree=/elsewhere/widgets-fix";
+    const request = {
+      message: "feat: x",
+      headSha: other,
+      branch: null,
+      files: [{ path: "a.ts", fingerprint: "1" }],
+    };
+    expect(await call(deps, "POST", url, request)).toEqual({
+      status: 200,
+      body: { sha: other },
+    });
+    expect(deps.operations.commitFiles).toHaveBeenCalledExactlyOnceWith({
+      ...request,
+      cwd: "/elsewhere/widgets-fix",
+    });
+
+    for (const malformed of [
+      null,
+      { ...request, message: undefined },
+      { ...request, headSha: "main" },
+      { ...request, branch: undefined },
+      { ...request, files: [{ path: "a.ts" }] },
+    ]) {
+      expect((await call(deps, "POST", url, malformed))?.status).toBe(400);
+    }
+    expect(deps.operations.commitFiles).toHaveBeenCalledOnce();
+  });
+
+  test("creates a worktree in the main checkout, GitHub telling a fork's pull request apart", async () => {
+    const createWorktree = vi.fn(async () => ({
+      path: "/w",
+      branch: null,
+      setupError: null,
+      hooksSkipped: false,
+    }));
+    const url = "/api/repos/worktree-create?repo=christophehurpeau/widgets";
+    const sourceOf = async (fork: string | null, body: unknown) => {
+      createWorktree.mockClear();
+      const answer = await call(
+        makeDeps({
+          createWorktree,
+          fetchPullRequestHead: vi.fn(async () => ({
+            state: "open" as const,
+            branch: "feat/x",
+            sha: other,
+            fork,
+          })),
+        }),
+        "POST",
+        url,
+        body,
+      );
+      return { status: answer?.status, calls: createWorktree.mock.calls };
+    };
+    const created = (source: object) => ({
+      status: 200,
+      calls: [[{ cwd: expect.any(String), source }]],
+    });
+
+    expect(await sourceOf(null, { branch: "feat" })).toEqual(
+      created({ kind: "branch", name: "feat" }),
+    );
+    expect(await sourceOf(null, { pullRequest: 7 })).toEqual(
+      created({ kind: "originBranch", name: "feat/x" }),
+    );
+    expect(await sourceOf("eve", { pullRequest: 7 })).toEqual(
+      created({ kind: "fork", number: 7 }),
+    );
+    for (const malformed of [null, {}, { branch: "" }, { pullRequest: "7" }]) {
+      expect(await sourceOf(null, malformed)).toEqual({
+        status: 400,
+        calls: [],
+      });
+    }
+  });
+
+  test("refuses a cleanup or a restore that does not name its branches", async () => {
+    const deps = makeDeps();
+    for (const [path, body] of [
+      ["branch-cleanup", null],
+      ["branch-cleanup", { branches: [{ name: "feat" }] }],
+      ["branch-restore", { names: [1] }],
+      ["branch-restore", { names: ["never-deleted"] }],
+    ] as const) {
+      const answer = await call(
+        deps,
+        "POST",
+        `/api/repos/${path}?repo=christophehurpeau/widgets`,
+        body,
+      );
+      expect(answer?.status).toBe(400);
+    }
+    expect(deps.operations.deleteBranchAt).not.toHaveBeenCalled();
+    expect(deps.operations.restoreBranchAt).not.toHaveBeenCalled();
+  });
+
   test("reads what removing a worktree would lose, every head kept, only the branch's own listed", async () => {
     const deps = makeDeps();
     expect(
@@ -624,6 +727,39 @@ describe("repos", () => {
         branch: "feature",
       }),
     );
+  });
+
+  test("counts the head of the pull request a detached worktree was created for as pushed", async () => {
+    const path = "/elsewhere/.claude/worktrees/pr-7";
+    const deps = makeDeps({
+      readHeadBranch: vi.fn(async () => null),
+      listWorktrees: vi.fn(async () => [
+        {
+          path,
+          main: false,
+          branch: null,
+          headSha: other,
+          lock: null,
+          prunable: false,
+        },
+      ]),
+      fetchPullRequestHead: vi.fn(async () => ({
+        state: "open" as const,
+        branch: "feat/x",
+        sha: other,
+        fork: "eve",
+      })),
+    });
+    const answer = await call(
+      deps,
+      "GET",
+      `/api/repos/worktree-status?repo=christophehurpeau/widgets&worktree=${path}`,
+    );
+    expect(answer?.body).toMatchObject({ pullRequests: [] });
+    expect(deps.operations.readWorktreeRemovalStatus).toHaveBeenCalledWith({
+      worktree: path,
+      pullRequestHeads: [{ number: 7, sha: other }],
+    });
   });
 
   test("keeps no head when GitHub fails, which errs toward refusing", async () => {

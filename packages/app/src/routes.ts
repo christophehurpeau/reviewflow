@@ -6,10 +6,13 @@
  * a port; `server.ts` only moves bytes.
  */
 import type {
+  BranchCleanupRequest,
+  BranchCleanupResultsResponse,
   BranchDiffScope,
   BranchPullRequest,
   BranchPullRequestCandidate,
   BranchPullRequestsResponse,
+  BranchRestoreRequest,
   CheckoutBranchDiffResponse,
   CheckoutBranchesResponse,
   CheckoutCommitsResponse,
@@ -26,6 +29,9 @@ import type {
   CloneRepositoryRequest,
   CloneRepositoryResponse,
   CommitDiffResponse,
+  CommitFilesRequest,
+  CommitFilesResponse,
+  CommittedFile,
   DiffImpactsResponse,
   DiffReadingOrderResponse,
   DiffStep,
@@ -38,12 +44,14 @@ import type {
   PullRequestCandidatesResponse,
   PullRequestDiffResponse,
   PullRequestFileContentsResponse,
+  PullRequestHead,
   PullRequestPart,
   PullRequestPartResponse,
   PullRequestRef,
   PullRequestRevisionsResponse,
   RepoPathSuggestionsResponse,
-  SettledBranchPullRequestsResponse,
+  WorktreeCreationRequest,
+  WorktreeCreationResult,
   WorktreeRemovalRequest,
   WorktreeRemovalResult,
   WorktreeRemovalStatus,
@@ -53,11 +61,22 @@ import {
   isBranchDiffScope,
   isDiffWhitespace,
   isPullRequestPart,
+  pullRequestOfWorktreePath,
   pullRequestRefOf,
 } from "@reviewflow/sdk";
 import type { CheckoutRoots } from "@reviewflow/sdk/files";
 import { readEditableFile, saveEditableFile } from "@reviewflow/sdk/files";
-import type { RepoChange, WorktreeRemovalPlan } from "@reviewflow/sdk/git";
+import type {
+  RepoChange,
+  WorktreeRemovalPlan,
+  WorktreeSource,
+} from "@reviewflow/sdk/git";
+import {
+  cleanUpBranches,
+  readBranchCleanup,
+  readSettledPullRequests,
+  restoreBranches,
+} from "./branchCleanup.ts";
 import type { ClonePlan } from "./clone.ts";
 import { planClone } from "./clone.ts";
 import {
@@ -81,7 +100,6 @@ import type {
   SetReviewflowTokenRequest,
 } from "./reviewflowService.ts";
 import { tokenRefusedCode } from "./reviewflowService.ts";
-import { settledCandidateOf } from "./settledPullRequests.ts";
 
 export const apiRoutes = {
   configFile: "/api/config/file",
@@ -103,6 +121,10 @@ export const apiRoutes = {
   repoWatch: "/api/repos/watch",
   repoWorktreeStatus: "/api/repos/worktree-status",
   repoWorktreeRemove: "/api/repos/worktree-remove",
+  repoWorktreeCreate: "/api/repos/worktree-create",
+  repoCommitFiles: "/api/repos/commit-files",
+  repoBranchCleanup: "/api/repos/branch-cleanup",
+  repoBranchRestore: "/api/repos/branch-restore",
   repoFiles: "/api/repos/files",
   repoFile: "/api/repos/file",
   prDetail: "/api/prs/detail",
@@ -227,6 +249,33 @@ export interface PullRequestOperations {
   completeWorktreeRemoval: (
     plan: WorktreeRemovalPlan,
   ) => Promise<WorktreeRemovalResult>;
+  fetchPullRequestHead: (
+    transport: GitHubTransport,
+    ref: PullRequestRef,
+  ) => Promise<PullRequestHead>;
+  /** `cwd` is the main checkout */
+  createWorktree: (params: {
+    cwd: string;
+    source: WorktreeSource;
+  }) => Promise<WorktreeCreationResult>;
+  commitFiles: (
+    params: CommitFilesRequest & { cwd: string },
+  ) => Promise<CommitFilesResponse>;
+  countUnsavedCommits: (params: {
+    cwd: string;
+    sha: string;
+    pullRequestHeads: { number: number; sha: string }[];
+  }) => Promise<number>;
+  deleteBranchAt: (branch: {
+    cwd: string;
+    name: string;
+    sha: string;
+  }) => Promise<void>;
+  restoreBranchAt: (branch: {
+    cwd: string;
+    name: string;
+    sha: string;
+  }) => Promise<void>;
   listCheckoutFiles: (checkout: string) => Promise<CheckoutFilesResponse>;
   readCheckoutFile: (
     roots: CheckoutRoots,
@@ -626,6 +675,43 @@ const handleRepoCommit: Handler = async (
   );
 };
 
+const isCommittedFile = (value: unknown): value is CommittedFile =>
+  typeof value === "object" &&
+  value !== null &&
+  "path" in value &&
+  typeof value.path === "string" &&
+  "fingerprint" in value &&
+  typeof value.fingerprint === "string";
+
+const handleRepoCommitFiles: Handler = async (deps, request) => {
+  if (request.method !== "POST") return notAllowed();
+  const checkout = await readListedCheckout(deps, request);
+  if (typeof checkout !== "string") return checkout;
+  const payload =
+    (await request.readJson()) as Partial<CommitFilesRequest> | null;
+  const { message, headSha, branch } = payload ?? {};
+  const files: unknown = payload?.files;
+  if (typeof message !== "string") return bad("message must be a string");
+  if (typeof headSha !== "string" || !isSha(headSha)) {
+    return bad("headSha must be a commit sha");
+  }
+  if (branch !== null && typeof branch !== "string") {
+    return bad("branch must be a name, or null on a detached HEAD");
+  }
+  if (!Array.isArray(files) || !files.every(isCommittedFile)) {
+    return bad("files must each have a path and a fingerprint");
+  }
+  return gitAnswer(() =>
+    deps.operations.commitFiles({
+      cwd: checkout,
+      message,
+      headSha,
+      branch,
+      files,
+    }),
+  );
+};
+
 /**
  * `fetch=1` fetches first, so behind counts what the remote has now; a failed
  * fetch degrades into `fetchError`, never a refusal.
@@ -767,39 +853,73 @@ const handleBranchPulls: Handler = async (deps, request) => {
   });
 };
 
-/**
- * reviewflow's newest pull request of every local branch, one lookup for all,
- * kept when merged or closed and proven the branch's: a reused name's older
- * one is left out. No GitHub fallback: without a token, nothing is asked.
- */
 const handleRepoSettledPulls: Handler = async (deps, request) => {
   if (request.method !== "GET") return notAllowed();
   const checkout = await readListedCheckout(deps, request);
   if (typeof checkout !== "string") return checkout;
   const ownerRepo = request.query.get("repo") ?? "";
-  return gitAnswer(async (): Promise<SettledBranchPullRequestsResponse> => {
-    const { base, branches } = await deps.operations.readBranches(checkout);
-    const results = await deps.reviewflow.lookup(
-      branches.map(({ name }) => ({ ownerRepo, headRef: name })),
-    );
-    if (results === null) return { connected: false, branches: [] };
-    const settled = await Promise.all(
-      branches.map(async ({ name, sha }, index) => {
-        const result = results[index];
-        const candidate =
-          result === undefined ? null : settledCandidateOf(result);
-        if (candidate === null) return [];
-        const linked = await deps.operations.linkBranchPullRequests({
-          checkout,
-          branch: name,
-          pullRequests: [candidate],
-          tip: sha,
-          defaultBranch: base?.name,
-        });
-        return linked.map((pullRequest) => ({ branch: name, pullRequest }));
-      }),
-    );
-    return { connected: true, branches: settled.flat() };
+  return gitAnswer(async () =>
+    readSettledPullRequests({
+      deps,
+      ownerRepo,
+      checkout,
+      overview: await deps.operations.readBranches(checkout),
+    }),
+  );
+};
+
+const isBranchAtCommit = (
+  value: unknown,
+): value is BranchCleanupRequest["branches"][number] =>
+  typeof value === "object" &&
+  value !== null &&
+  "name" in value &&
+  typeof value.name === "string" &&
+  "sha" in value &&
+  typeof value.sha === "string";
+
+/** GET reads the spent branches and what deleting each would lose; POST deletes the named ones. */
+const handleRepoBranchCleanup: Handler = async (deps, request) => {
+  if (request.method !== "GET" && request.method !== "POST") {
+    return notAllowed();
+  }
+  const checkout = await readListedCheckout(deps, request);
+  if (typeof checkout !== "string") return checkout;
+  const cleanup = {
+    deps,
+    checkout,
+    ownerRepo: request.query.get("repo") ?? "",
+  };
+  if (request.method === "GET") {
+    return gitAnswer(() => readBranchCleanup(cleanup));
+  }
+  const payload =
+    (await request.readJson()) as Partial<BranchCleanupRequest> | null;
+  const branches: unknown = payload?.branches;
+  if (!Array.isArray(branches) || !branches.every(isBranchAtCommit)) {
+    return bad("branches must each have a name and a sha");
+  }
+  return gitAnswer(async (): Promise<BranchCleanupResultsResponse> => ({
+    results: await cleanUpBranches(cleanup, branches),
+  }));
+};
+
+const handleRepoBranchRestore: Handler = async (deps, request) => {
+  if (request.method !== "POST") return notAllowed();
+  const checkout = await readListedCheckout(deps, request);
+  if (typeof checkout !== "string") return checkout;
+  const payload =
+    (await request.readJson()) as Partial<BranchRestoreRequest> | null;
+  const names: unknown = payload?.names;
+  if (
+    !Array.isArray(names) ||
+    !names.every((name) => typeof name === "string")
+  ) {
+    return bad("names must be the branches to restore");
+  }
+  return gitAnswer(async () => {
+    await restoreBranches(deps, checkout, names);
+    return { names };
   });
 };
 
@@ -811,13 +931,15 @@ interface BranchPullRequestHeads {
    * included: each head's commits are on GitHub whoever's branch it was, so
    * all of them count as pushed.
    */
-  heads: BranchPullRequestCandidate[];
+  heads: { number: number; sha: string }[];
+  /** `heads` when they are the branch's, to tell its own from an older one's */
+  candidates: BranchPullRequestCandidate[];
   pullRequestsError: string | null;
 }
 
 /**
- * The pull request heads of the checkout's branch, which GitHub keeps after
- * deleting the branch. GitHub failing proves nothing either way: no head is
+ * The pull request heads of the checkout's branch, or of the pull request a
+ * detached worktree was created for: GitHub keeps them after deleting the branch. GitHub failing proves nothing either way: no head is
  * then kept, and the unpushed count errs toward refusing.
  */
 const readBranchPullRequestHeads = async (
@@ -826,21 +948,25 @@ const readBranchPullRequestHeads = async (
   checkout: string,
 ): Promise<BranchPullRequestHeads> => {
   const branch = await operations.readHeadBranch(checkout);
-  if (branch === null) {
-    return { branch, heads: [], pullRequestsError: null };
-  }
+  const none = { branch, heads: [], candidates: [], pullRequestsError: null };
   try {
-    return {
-      branch,
-      heads: await operations.fetchBranchPullRequests(
-        transport,
+    if (branch === null) {
+      const number = pullRequestOfWorktreePath(checkout);
+      if (number === null) return none;
+      const { sha } = await operations.fetchPullRequestHead(transport, {
         ownerRepo,
-        branch,
-      ),
-      pullRequestsError: null,
-    };
+        number,
+      });
+      return { ...none, heads: [{ number, sha }] };
+    }
+    const candidates = await operations.fetchBranchPullRequests(
+      transport,
+      ownerRepo,
+      branch,
+    );
+    return { ...none, heads: candidates, candidates };
   } catch (error) {
-    return { branch, heads: [], pullRequestsError: errorMessage(error) };
+    return { ...none, pullRequestsError: errorMessage(error) };
   }
 };
 
@@ -850,7 +976,7 @@ const handleWorktreeStatus: Handler = async (deps, request) => {
   if (typeof checkout !== "string") return checkout;
   const ownerRepo = request.query.get("repo") ?? "";
   return gitAnswer(async (): Promise<WorktreeRemovalStatusResponse> => {
-    const { branch, heads, pullRequestsError } =
+    const { branch, heads, candidates, pullRequestsError } =
       await readBranchPullRequestHeads(deps, ownerRepo, checkout);
     const [status, pullRequests] = await Promise.all([
       deps.operations.readWorktreeRemovalStatus({
@@ -862,7 +988,7 @@ const handleWorktreeStatus: Handler = async (deps, request) => {
         : deps.operations.linkBranchPullRequests({
             checkout,
             branch,
-            pullRequests: heads,
+            pullRequests: candidates,
           }),
     ]);
     return { status, pullRequests, pullRequestsError };
@@ -870,7 +996,7 @@ const handleWorktreeStatus: Handler = async (deps, request) => {
 };
 
 /**
- * The app's one destructive command, so the worktree must be named, be one
+ * A destructive command, so the worktree must be named, be one
  * `git worktree list` gives for a listed repository, and not be the main
  * checkout; every refusal is read again here, after the press. Answered once
  * git is done: the removal is uninterruptible, so a client that leaves does not
@@ -900,6 +1026,58 @@ const handleWorktreeRemove: Handler = async (deps, request) => {
     });
     return deps.operations.completeWorktreeRemoval(plan);
   });
+};
+
+const readWorktreeSource = async (
+  { operations, transport }: Pick<RouteDeps, "operations" | "transport">,
+  ownerRepo: string,
+  request: WorktreeCreationRequest,
+): Promise<WorktreeSource> => {
+  if ("branch" in request) return { kind: "branch", name: request.branch };
+  const number = request.pullRequest;
+  // whether it is a fork's decides if its hooks run: GitHub's answer, never the request's
+  const { branch, fork } = await operations.fetchPullRequestHead(transport, {
+    ownerRepo,
+    number,
+  });
+  return fork === null
+    ? { kind: "originBranch", name: branch }
+    : { kind: "fork", number };
+};
+
+const worktreeCreationRequestOf = (
+  payload: unknown,
+): WorktreeCreationRequest | null => {
+  if (typeof payload !== "object" || payload === null) return null;
+  if ("branch" in payload) {
+    return typeof payload.branch === "string" && payload.branch !== ""
+      ? { branch: payload.branch }
+      : null;
+  }
+  return "pullRequest" in payload &&
+    typeof payload.pullRequest === "number" &&
+    Number.isSafeInteger(payload.pullRequest) &&
+    payload.pullRequest > 0
+    ? { pullRequest: payload.pullRequest }
+    : null;
+};
+
+/** Answered once the repository's hook is done: it goes on if the client leaves. */
+const handleWorktreeCreate: Handler = async (deps, request) => {
+  if (request.method !== "POST") return notAllowed();
+  const roots = await readListedCheckoutRoots(deps, request);
+  if (isAnswer(roots)) return roots;
+  const creation = worktreeCreationRequestOf(await request.readJson());
+  if (creation === null) {
+    return bad("name either a branch or a pull request number");
+  }
+  const ownerRepo = request.query.get("repo") ?? "";
+  return gitAnswer(async () =>
+    deps.operations.createWorktree({
+      cwd: roots.mainCheckout,
+      source: await readWorktreeSource(deps, ownerRepo, creation),
+    }),
+  );
 };
 
 const handlePrDetail: Handler = async ({ transport, operations }, request) => {
@@ -1226,6 +1404,10 @@ const handlers: Record<string, Handler> = {
   [apiRoutes.repoWatch]: handleRepoWatch,
   [apiRoutes.repoWorktreeStatus]: handleWorktreeStatus,
   [apiRoutes.repoWorktreeRemove]: handleWorktreeRemove,
+  [apiRoutes.repoWorktreeCreate]: handleWorktreeCreate,
+  [apiRoutes.repoCommitFiles]: handleRepoCommitFiles,
+  [apiRoutes.repoBranchCleanup]: handleRepoBranchCleanup,
+  [apiRoutes.repoBranchRestore]: handleRepoBranchRestore,
   [apiRoutes.repoFiles]: handleRepoFiles,
   [apiRoutes.repoFile]: handleRepoFile,
   [apiRoutes.prDetail]: handlePrDetail,

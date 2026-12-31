@@ -1,4 +1,8 @@
 import type {
+  BranchCleanupRequest,
+  BranchCleanupResponse,
+  BranchCleanupResult,
+  BranchCleanupResultsResponse,
   BranchDiffScope,
   BranchPullRequestsResponse,
   CheckoutBranchDiffResponse,
@@ -11,10 +15,14 @@ import type {
   CloneRepositoryRequest,
   CloneRepositoryResponse,
   CommitDiffResponse,
+  CommitFilesRequest,
+  CommitFilesResponse,
   DiffWhitespace,
   OpenPullRequestsResponse,
   RepoPathSuggestionsResponse,
   SettledBranchPullRequestsResponse,
+  WorktreeCreationRequest,
+  WorktreeCreationResult,
   WorktreeRemovalRequest,
   WorktreeRemovalResult,
   WorktreeRemovalStatusResponse,
@@ -311,6 +319,15 @@ export const syncRepo = async (
   );
 };
 
+export const commitFiles = (
+  checkout: CheckoutRef,
+  request: CommitFilesRequest,
+): Promise<CommitFilesResponse> =>
+  postJson<CommitFilesResponse>(
+    `/api/repos/commit-files?${new URLSearchParams(checkoutQuery(checkout))}`,
+    request,
+  );
+
 /**
  * What removing the worktree would lose, read again on every confirmation. A
  * merged pull request of its branch marks the branch spent.
@@ -342,6 +359,48 @@ export const removeWorktree = (
     `/api/repos/worktree-remove?${new URLSearchParams(checkoutQuery(checkout))}`,
     request,
   );
+};
+
+const repoUrl = (path: string, ownerRepo: string): string =>
+  `${path}?${new URLSearchParams({ repo: ownerRepo })}`;
+
+/** Answered once the branches are read again, so the new worktree can be opened. */
+export const createWorktree = async (
+  client: QueryClient,
+  ownerRepo: string,
+  request: WorktreeCreationRequest,
+): Promise<WorktreeCreationResult> => {
+  const created = await postJson<WorktreeCreationResult>(
+    repoUrl("/api/repos/worktree-create", ownerRepo),
+    request,
+  );
+  await client.refetchQueries({ queryKey: ["repoBranches", ownerRepo] });
+  return created;
+};
+
+export const readBranchCleanup = (
+  ownerRepo: string,
+): Promise<BranchCleanupResponse> =>
+  getJson<BranchCleanupResponse>("/api/repos/branch-cleanup", {
+    repo: ownerRepo,
+  });
+
+export const cleanUpBranches = async (
+  ownerRepo: string,
+  branches: BranchCleanupRequest["branches"],
+): Promise<BranchCleanupResult[]> => {
+  const { results } = await postJson<BranchCleanupResultsResponse>(
+    repoUrl("/api/repos/branch-cleanup", ownerRepo),
+    { branches },
+  );
+  return results;
+};
+
+export const restoreBranches = async (
+  ownerRepo: string,
+  names: string[],
+): Promise<void> => {
+  await postJson(repoUrl("/api/repos/branch-restore", ownerRepo), { names });
 };
 
 /**

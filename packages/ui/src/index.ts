@@ -51,6 +51,16 @@ export type {
   CheckoutViewProps,
 } from "./components/checkout-view.tsx";
 export { CheckoutView } from "./components/checkout-view.tsx";
+export type {
+  CreateWorktreeButtonProps,
+  WorktreeCreatedNoticeProps,
+} from "./components/create-worktree-button.tsx";
+export {
+  CreateWorktreeButton,
+  WorktreeCreatedNotice,
+} from "./components/create-worktree-button.tsx";
+export type { CommitFilesPanelProps } from "./components/commit-files-panel.tsx";
+export { CommitFilesPanel } from "./components/commit-files-panel.tsx";
 export type { ChangedFilesTreeProps } from "./components/changed-files-tree.tsx";
 export { ChangedFilesTree } from "./components/changed-files-tree.tsx";
 export type { DiffTreeFile as ChangedFile } from "./components/pull-request-diff-tree-files.ts";
@@ -72,6 +82,14 @@ export type {
   RepoSidebarProps,
 } from "./components/repo-sidebar.tsx";
 export { RepoSidebar } from "./components/repo-sidebar.tsx";
+export type {
+  BranchCleanupButtonProps,
+  BranchCleanupNoticeProps,
+} from "./components/branch-cleanup-button.tsx";
+export {
+  BranchCleanupButton,
+  BranchCleanupNotice,
+} from "./components/branch-cleanup-button.tsx";
 export type { RepoListProps } from "./components/repo-list.tsx";
 export { RepoList } from "./components/repo-list.tsx";
 export type { RepoListItem } from "./services/repoListSections.ts";

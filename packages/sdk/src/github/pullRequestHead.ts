@@ -6,6 +6,7 @@ export const pullRequestHeadQuery = `query PullRequestHead($owner: String!, $nam
     pullRequest(number: $number) {
       state
       headRefName
+      headRefOid
       isCrossRepository
       headRepositoryOwner { login }
     }
@@ -17,6 +18,7 @@ export interface PullRequestHeadData {
     pullRequest: {
       state: "CLOSED" | "MERGED" | "OPEN";
       headRefName: string;
+      headRefOid: string;
       isCrossRepository: boolean;
       headRepositoryOwner: { login: string } | null;
     } | null;
@@ -30,6 +32,7 @@ export type GhPullRequestState = NonNullable<
 export interface PullRequestHead {
   state: "closed" | "merged" | "open";
   branch: string;
+  sha: string;
   /** the head repository's owner when it is a fork, null when the branch is on origin */
   fork: string | null;
 }
@@ -59,6 +62,7 @@ export const fetchPullRequestHead = async (
   return {
     state: headStates[pullRequest.state],
     branch: pullRequest.headRefName,
+    sha: pullRequest.headRefOid,
     fork: pullRequest.isCrossRepository
       ? (pullRequest.headRepositoryOwner?.login ?? "a deleted fork")
       : null,

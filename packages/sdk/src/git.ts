@@ -60,6 +60,22 @@ export {
   readWorktreeStatuses,
 } from "./git/checkoutBranches.ts";
 export type { ReadBranchesParams } from "./git/checkoutBranches.ts";
+export { createWorktree } from "./git/worktreeCreation.ts";
+export type {
+  CreateWorktreeParams,
+  WorktreeSource,
+} from "./git/worktreeCreation.ts";
+export { commitFiles } from "./git/commitFiles.ts";
+export type { CommitFilesParams } from "./git/commitFiles.ts";
+export {
+  countUnsavedCommits,
+  deleteBranchAt,
+  restoreBranchAt,
+} from "./git/branchDeletion.ts";
+export type {
+  BranchAtCommit,
+  CountUnsavedCommitsParams,
+} from "./git/branchDeletion.ts";
 export {
   completeWorktreeRemoval,
   listProcessesInside,

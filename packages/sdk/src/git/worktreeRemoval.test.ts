@@ -14,6 +14,7 @@ import {
   uncommittedFilesChangedRefusal,
   uncommittedFilesLimit,
 } from "../checkout/worktreeRemoval.ts";
+import { parseProcessTable } from "./processTable.ts";
 import type { GitRepoFixture } from "./test/gitRepo.ts";
 import { createGitRepo } from "./test/gitRepo.ts";
 import {
@@ -21,7 +22,6 @@ import {
   isSshConnectionMaster,
   launcherOf,
   listProcessesInside,
-  parseProcessTable,
   prepareWorktreeRemoval,
   readWorktreeRemovalStatus,
 } from "./worktreeRemoval.ts";
