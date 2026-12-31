@@ -170,7 +170,7 @@ describe("readPrStats on a real mongod", () => {
     readPrStats({ mongoStores: stores, params, scope });
 
   beforeAll(async () => {
-    stores = await createTestMongoStores();
+    stores = await createTestMongoStores({ mongod: true });
   });
 
   beforeEach(async () => {
