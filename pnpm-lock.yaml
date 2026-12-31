@@ -5799,12 +5799,12 @@ packages:
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
-  js-yaml@4.3.2:
-    resolution: {integrity: sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==}
+  js-yaml@4.3.3:
+    resolution: {integrity: sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==}
     hasBin: true
 
-  js-yaml@5.5.0:
-    resolution: {integrity: sha512-paNr4LFIFPjeeSmwNYdrb8FafLLG/Cr2Af3GjbsHJ5CxIjH4r0c2emlmRdAtpPAieP1gRVzk6buBbVP5gBMGAg==}
+  js-yaml@5.6.2:
+    resolution: {integrity: sha512-sdRI1lX9CcF2TGbGBgpzy7A4+IBwOKVtasPmXuU/L/vrW2IJABgSUpsZu0+N1OoSSsIgarWLaFCR7VvqQv2/5w==}
     hasBin: true
 
   jsc-safe-url@0.2.4:
@@ -6502,8 +6502,8 @@ packages:
       encoding:
         optional: true
 
-  node-forge@1.4.4:
-    resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
+  node-forge@1.6.0:
+    resolution: {integrity: sha512-MB+160A8MGJsG0/G+C7SGrCWEsgVwEjEREP5IVhzAQjXZjOkxAffAI3PkS7ZzWgwR3goxvSmh+AC7udl/1T0dA==}
     engines: {node: '>= 6.13.0'}
 
   node-gyp-build@4.8.4:
@@ -7857,8 +7857,8 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
-  ws@7.5.14:
-    resolution: {integrity: sha512-u9Oi2nQ8SZnTUAf6spLLKF5TyqoG3Nbbrd4ai6Sjo4P24bycDewhQqtNMIg4bFpnpH/TD4qk4IuAVhT0HIIqug==}
+  ws@7.5.16:
+    resolution: {integrity: sha512-8CbXTtQSYrAg8TnuSFQ6ZDRN/hNd5hgzFIaB5M+qintUkMQdDJZ0tfKFUP7J4ZMpv4QKhSohzr+DJvxOJx75PQ==}
     engines: {node: '>=8.3.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -8870,7 +8870,7 @@ snapshots:
       fetch-nodeshim: 0.4.11
       lan-network: 0.2.1
       multitars: 1.0.3
-      node-forge: 1.4.4
+      node-forge: 1.6.0
       npm-package-arg: 11.0.3
       ora: 3.4.0
       picomatch: 4.0.7
@@ -8909,7 +8909,7 @@ snapshots:
 
   '@expo/code-signing-certificates@0.0.7':
     dependencies:
-      node-forge: 1.4.4
+      node-forge: 1.6.0
 
   '@expo/config-plugins@58.0.14(@typescript/typescript6@6.0.2)(supports-color@8.1.1)':
     dependencies:
@@ -9241,7 +9241,7 @@ snapshots:
     dependencies:
       '@babel/code-frame': 7.29.20
       chalk: 4.1.2
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
 
   '@fastify/deepmerge@3.2.4': {}
 
@@ -10402,7 +10402,7 @@ snapshots:
       nullthrows: 1.1.1
       open: 8.4.2
       serve-static: 1.16.3(supports-color@8.1.1)
-      ws: 7.5.14(bufferutil@4.3.0)(utf-8-validate@6.2.0)
+      ws: 7.5.16(bufferutil@4.3.0)(utf-8-validate@6.2.0)
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -11990,7 +11990,7 @@ snapshots:
     dependencies:
       caldate: 3.0.0
       date-holidays-parser: 4.0.1
-      js-yaml: 5.5.0
+      js-yaml: 5.6.2
       lodash: 4.18.1
 
   dateformat@4.6.3: {}
@@ -12243,7 +12243,7 @@ snapshots:
       globals: 15.15.0
       globrex: 0.1.2
       ignore: 5.3.2
-      js-yaml: 5.5.0
+      js-yaml: 5.6.2
       semver: 7.8.6
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
@@ -13110,11 +13110,11 @@ snapshots:
 
   js-tokens@4.0.0: {}
 
-  js-yaml@4.3.2:
+  js-yaml@4.3.3:
     dependencies:
       argparse: 2.0.1
 
-  js-yaml@5.5.0:
+  js-yaml@5.6.2:
     dependencies:
       argparse: 3.0.4
 
@@ -13686,7 +13686,7 @@ snapshots:
       serialize-error: 2.1.0
       source-map: 0.5.7
       throat: 5.0.0
-      ws: 7.5.14(bufferutil@4.3.0)(utf-8-validate@6.2.0)
+      ws: 7.5.16(bufferutil@4.3.0)(utf-8-validate@6.2.0)
       yargs: 17.7.3
     transitivePeerDependencies:
       - bufferutil
@@ -14082,7 +14082,7 @@ snapshots:
     dependencies:
       whatwg-url: 5.0.0
 
-  node-forge@1.4.4: {}
+  node-forge@1.6.0: {}
 
   node-gyp-build@4.8.4:
     optional: true
@@ -14618,7 +14618,7 @@ snapshots:
   react-devtools-core@6.1.5(bufferutil@4.3.0)(utf-8-validate@6.2.0):
     dependencies:
       shell-quote: 1.12.0
-      ws: 7.5.14(bufferutil@4.3.0)(utf-8-validate@6.2.0)
+      ws: 7.5.16(bufferutil@4.3.0)(utf-8-validate@6.2.0)
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -14790,7 +14790,7 @@ snapshots:
       stacktrace-parser: 0.1.11
       tinyglobby: 0.2.17
       whatwg-fetch: 3.6.20
-      ws: 7.5.14(bufferutil@4.3.0)(utf-8-validate@6.2.0)
+      ws: 7.5.16(bufferutil@4.3.0)(utf-8-validate@6.2.0)
       yargs: 17.7.3
     optionalDependencies:
       '@types/react': 19.3.3
@@ -15650,7 +15650,7 @@ snapshots:
 
   wrappy@1.0.2: {}
 
-  ws@7.5.14(bufferutil@4.3.0)(utf-8-validate@6.2.0):
+  ws@7.5.16(bufferutil@4.3.0)(utf-8-validate@6.2.0):
     optionalDependencies:
       bufferutil: 4.3.0
       utf-8-validate: 6.2.0
