@@ -1,4 +1,8 @@
 import type {
+  BranchCleanupRequest,
+  BranchCleanupResponse,
+  BranchCleanupResult,
+  BranchCleanupResultsResponse,
   BranchDiffScope,
   BranchPullRequestsResponse,
   CheckoutBranchDiffResponse,
@@ -342,6 +346,34 @@ export const removeWorktree = (
     `/api/repos/worktree-remove?${new URLSearchParams(checkoutQuery(checkout))}`,
     request,
   );
+};
+
+const repoUrl = (path: string, ownerRepo: string): string =>
+  `${path}?${new URLSearchParams({ repo: ownerRepo })}`;
+
+export const readBranchCleanup = (
+  ownerRepo: string,
+): Promise<BranchCleanupResponse> =>
+  getJson<BranchCleanupResponse>("/api/repos/branch-cleanup", {
+    repo: ownerRepo,
+  });
+
+export const cleanUpBranches = async (
+  ownerRepo: string,
+  branches: BranchCleanupRequest["branches"],
+): Promise<BranchCleanupResult[]> => {
+  const { results } = await postJson<BranchCleanupResultsResponse>(
+    repoUrl("/api/repos/branch-cleanup", ownerRepo),
+    { branches },
+  );
+  return results;
+};
+
+export const restoreBranches = async (
+  ownerRepo: string,
+  names: string[],
+): Promise<void> => {
+  await postJson(repoUrl("/api/repos/branch-restore", ownerRepo), { names });
 };
 
 /**

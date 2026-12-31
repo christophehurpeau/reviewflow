@@ -1,4 +1,5 @@
 import type {
+  BranchCleanupResult,
   CheckoutBranchesResponse,
   CheckoutWorktree,
   CheckoutWorktreeStatus,
@@ -10,6 +11,8 @@ import type {
   RepoSelection,
 } from "@reviewflow/ui";
 import {
+  BranchCleanupButton,
+  BranchCleanupNotice,
   DiffSettingsProvider,
   PullRequestSlotsProvider,
   RemoveWorktreeButton,
@@ -41,9 +44,12 @@ import { RepoCheckoutPane } from "#/services/RepoCheckoutPane.tsx";
 import { useRepoWatch } from "#/services/repoWatch.ts";
 import type { CheckoutRef } from "#/services/reposApi.ts";
 import {
+  cleanUpBranches,
   invalidateRepo,
+  readBranchCleanup,
   readWorktreeRemovalCheck,
   removeWorktree,
+  restoreBranches,
   useCachedRepoStatus,
   useRepoBranches,
   useRepoPulls,
@@ -299,6 +305,7 @@ function RepoWorkspace({
   const pulls = useRepoPulls(ownerRepo);
   const settledPulls = useRepoSettledPulls(ownerRepo);
   const [removal, setRemoval] = useState<WorktreeRemovalResult | null>(null);
+  const [cleaned, setCleaned] = useState<BranchCleanupResult[]>([]);
   const watched = checkoutOf(ownerRepo, selection, branches.data);
   useRepoWatch(watched);
   const selectedStatus = useCachedRepoStatus(
@@ -323,6 +330,21 @@ function RepoWorkspace({
       prTab: undefined,
       prCommit: undefined,
     });
+  };
+
+  const onCleaned = (results: BranchCleanupResult[]): void => {
+    setCleaned(results);
+    const isGone = results.some(
+      ({ name, error, removedWorktree }) =>
+        (selection?.kind === "worktree" &&
+          selection.path === removedWorktree) ||
+        (selection?.kind === "branch" &&
+          selection.name === name &&
+          error === null),
+    );
+    if (isGone) select(null);
+    invalidateRepo(client, ownerRepo).catch(() => undefined);
+    settledPulls.refetch().catch(() => undefined);
   };
 
   const backToRepos = (
@@ -424,8 +446,8 @@ function RepoWorkspace({
       <ScrollView
         className={
           showsPane
-            ? "hidden lg:flex lg:w-[380px] lg:flex-none lg:border-r lg:border-border-muted"
-            : "w-full lg:w-[380px] lg:flex-none lg:border-r lg:border-border-muted"
+            ? "hidden lg:flex bg-highlight lg:w-[380px] lg:flex-none"
+            : "w-full bg-highlight lg:w-[380px] lg:flex-none"
         }
         contentContainerClassName="p-m"
       >
@@ -443,15 +465,37 @@ function RepoWorkspace({
             selection={selection}
             selectedPullRequest={pullRequest?.number ?? null}
             headerStart={backToRepos}
+            cleanupAction={
+              <BranchCleanupButton
+                readCleanup={() => readBranchCleanup(ownerRepo)}
+                onCleanUp={(selected) => cleanUpBranches(ownerRepo, selected)}
+                onDone={onCleaned}
+              />
+            }
             notices={
-              removal === null ? null : (
-                <RemovalNotice
-                  removal={removal}
-                  onDismiss={() => {
-                    setRemoval(null);
-                  }}
-                />
-              )
+              <>
+                {removal === null ? null : (
+                  <RemovalNotice
+                    removal={removal}
+                    onDismiss={() => {
+                      setRemoval(null);
+                    }}
+                  />
+                )}
+                {cleaned.length === 0 ? null : (
+                  <BranchCleanupNotice
+                    results={cleaned}
+                    onRestore={(names) => restoreBranches(ownerRepo, names)}
+                    onRestored={() => {
+                      setCleaned([]);
+                      invalidateRepo(client, ownerRepo).catch(() => undefined);
+                    }}
+                    onDismiss={() => {
+                      setCleaned([]);
+                    }}
+                  />
+                )}
+              </>
             }
             onSelectWorktree={(worktree: CheckoutWorktree) => {
               select({ kind: "worktree", path: worktree.path });
