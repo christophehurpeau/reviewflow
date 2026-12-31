@@ -54,8 +54,8 @@ importers:
         specifier: workspace:*
         version: link:../sdk
       nightingale-app-console:
-        specifier: 19.0.0
-        version: 19.0.0
+        specifier: 19.0.1
+        version: 19.0.1
     devDependencies:
       '@pob/rollup-esbuild':
         specifier: 13.0.0
@@ -245,14 +245,14 @@ importers:
         specifier: 7.2.8
         version: 7.2.8
       nightingale:
-        specifier: 19.0.0
-        version: 19.0.0
+        specifier: 19.0.1
+        version: 19.0.1
       nightingale-logger:
-        specifier: 19.0.0
-        version: 19.0.0
+        specifier: 19.0.1
+        version: 19.0.1
       nightingale-sentry:
-        specifier: 19.0.0
-        version: 19.0.0(@sentry/core@11.29.0)
+        specifier: 19.0.1
+        version: 19.0.1(@sentry/core@11.29.0)
     devDependencies:
       '@octokit/rest':
         specifier: 22.0.1
@@ -355,8 +355,8 @@ importers:
         specifier: 1.1.0
         version: 1.1.0
       nightingale-logger:
-        specifier: 19.0.0
-        version: 19.0.0
+        specifier: 19.0.1
+        version: 19.0.1
       probot:
         specifier: 14.3.7
         version: 14.3.7
@@ -710,8 +710,8 @@ importers:
         specifier: 17.0.0
         version: 17.0.0
       nightingale-logger:
-        specifier: 19.0.0
-        version: 19.0.0
+        specifier: 19.0.1
+        version: 19.0.1
       simple-oauth2:
         specifier: 5.1.0
         version: 5.1.0(supports-color@8.1.1)
@@ -6447,42 +6447,26 @@ packages:
     resolution: {integrity: sha512-lDcBsjBSMlj3LXH2v/FW3txlh2pYTjmbOXPYJD93HI5EwuLzI11tdHSIpUMmfq/IOsldj4Ps8M8flhm+pCK4Ew==}
     engines: {node: '>=12.22.0'}
 
-  nightingale-app-console@19.0.0:
-    resolution: {integrity: sha512-eW/JN8KOmLpB668tSCSZeORKKA55ukZATVlszhy9ERRqUrEp/J+MYLan+jb54gVySzRprWaIk9gDKkI3GcZWig==}
-    engines: {node: ^24.24.0 || >=26.15.0}
-
-  nightingale-levels@19.0.0:
-    resolution: {integrity: sha512-Y5sQEaWgZN33OzvDLK6u5sYuVvr5iyCpJLQvmmXFS1jkLTa/k2xlclYbBgG9DOUsks1O9M9uO+vwoUxVsyAzpA==}
+  nightingale-app-console@19.0.1:
+    resolution: {integrity: sha512-0t9dpKI9NMNfZ9vlXYXNIqsLjVHDQR2FEG3OOtOcGkJWP0QxzXZGFnl3W054xpMi3TsmDtmvn33fiVNdKWvxNQ==}
     engines: {node: ^24.24.0 || >=26.15.0}
 
   nightingale-levels@19.0.1:
     resolution: {integrity: sha512-ayR/v4O4D4CR8VKxD9ZD/+LgCxKxHK4NGBhI4Oa3MBNEGFU3j4KO39CVGfav3GQWCaK5/dZr28vs9cl6DUIStw==}
     engines: {node: ^24.24.0 || >=26.15.0}
 
-  nightingale-logger@19.0.0:
-    resolution: {integrity: sha512-yltS+E0c6ljigL3Vvl7G50HZ3MfW8PntVaIwI8tJ+omQu+XeRWWLqtaJRX3FQcWhTCYTQdpp3CLsOE5pxeZ2fQ==}
-    engines: {node: ^24.24.0 || >=26.15.0}
-
   nightingale-logger@19.0.1:
     resolution: {integrity: sha512-j53Lov4jV1BNuyqV9DNL1dD6OvoM8JfyWTDOOaeRF2DV9XYF8OtIlAWCawVBRw5Fmn3otwgcEaEOzOHb1Fnr+Q==}
     engines: {node: ^24.24.0 || >=26.15.0}
 
-  nightingale-sentry@19.0.0:
-    resolution: {integrity: sha512-zQHasiIyVOk/EifqkkXd0jMIF/y2qQ3qtyUJANQLYB6DOAIlhpy3ldbFt1A87pzfvoA5j8EFqEkx3PWPCQ5iWQ==}
+  nightingale-sentry@19.0.1:
+    resolution: {integrity: sha512-SoowJdq6gsvUwnpUBBglew6zxLoCw1AoS8t7QORnwDbs57iThdOFxftw/ovF7IVzZFuEiFnuuufHiZ53azK57A==}
     engines: {node: ^24.24.0 || >=26.15.0}
     peerDependencies:
       '@sentry/core': '>=10.57.0'
 
-  nightingale-types@19.0.0:
-    resolution: {integrity: sha512-BoKo6+gKoJ9YKUFj3HJ10hL6XohrIwDZpzuEg3zxyF12X9M6rHV/ORABNkMeh45HG40q+mVae5kDgaQsjHWk0A==}
-    engines: {node: ^24.24.0 || >=26.15.0}
-
   nightingale-types@19.0.1:
     resolution: {integrity: sha512-22AS2nM5vkfrkPZWXw5YyO+J6CXEYbHCJdd7IFUNaGe9GLINjIZGX95MpEiqsk0XF0hL7P8PZUwMVEbgvfkL3Q==}
-    engines: {node: ^24.24.0 || >=26.15.0}
-
-  nightingale@19.0.0:
-    resolution: {integrity: sha512-DLmEHXIUOCQcMD6VsZNB4QBsEnpopekMOueuKByt9F6KKgXKS6QNHKSC9PrbKkSAJ2dvwY7BmLlzSsrzJTA+pw==}
     engines: {node: ^24.24.0 || >=26.15.0}
 
   nightingale@19.0.1:
@@ -13242,7 +13226,7 @@ snapshots:
       liwi-subscribe-store: 17.0.0
       mingo: 7.2.8
       mongodb: 7.10.1
-      nightingale-logger: 19.0.0
+      nightingale-logger: 19.0.1
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
       - '@mongodb-js/zstd'
@@ -13257,14 +13241,14 @@ snapshots:
       extended-json: 16.0.0
       liwi-resources: 17.0.0
       liwi-store: 17.0.0
-      nightingale-logger: 19.0.0
+      nightingale-logger: 19.0.1
 
   liwi-resources-server@17.0.0:
     dependencies:
       extended-json: 16.0.0
       liwi-resources: 17.0.0
       liwi-store: 17.0.0
-      nightingale-logger: 19.0.0
+      nightingale-logger: 19.0.1
 
   liwi-resources-void-client@17.0.0:
     dependencies:
@@ -13285,14 +13269,14 @@ snapshots:
       backo2: 1.0.2
       extended-json: 16.0.0
       liwi-resources-client: 17.0.0
-      nightingale-logger: 19.0.0
+      nightingale-logger: 19.0.1
 
   liwi-resources-websocket-server@17.0.0:
     dependencies:
       extended-json: 16.0.0
       liwi-resources-server: 17.0.0
       liwi-store: 17.0.0
-      nightingale-logger: 19.0.0
+      nightingale-logger: 19.0.1
       ws: 8.23.4(bufferutil@4.3.0)(utf-8-validate@6.2.0)
     optionalDependencies:
       bufferutil: 4.3.0
@@ -14021,20 +14005,12 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  nightingale-app-console@19.0.0:
+  nightingale-app-console@19.0.1:
     dependencies:
       '@types/node': 24.12.4
-      nightingale: 19.0.0
-
-  nightingale-levels@19.0.0: {}
+      nightingale: 19.0.1
 
   nightingale-levels@19.0.1: {}
-
-  nightingale-logger@19.0.0:
-    dependencies:
-      '@types/node': 24.12.4
-      nightingale-levels: 19.0.0
-      nightingale-types: 19.0.0
 
   nightingale-logger@19.0.1:
     dependencies:
@@ -14042,27 +14018,15 @@ snapshots:
       nightingale-levels: 19.0.1
       nightingale-types: 19.0.1
 
-  nightingale-sentry@19.0.0(@sentry/core@11.29.0):
+  nightingale-sentry@19.0.1(@sentry/core@11.29.0):
     dependencies:
       '@sentry/core': 11.29.0
-      nightingale-levels: 19.0.0
-      nightingale-types: 19.0.0
-
-  nightingale-types@19.0.0:
-    dependencies:
-      nightingale-levels: 19.0.0
+      nightingale-levels: 19.0.1
+      nightingale-types: 19.0.1
 
   nightingale-types@19.0.1:
     dependencies:
       nightingale-levels: 19.0.1
-
-  nightingale@19.0.0:
-    dependencies:
-      '@types/node': 24.12.4
-      ansi-styles: 7.0.0
-      nightingale-levels: 19.0.0
-      nightingale-logger: 19.0.0
-      nightingale-types: 19.0.0
 
   nightingale@19.0.1:
     dependencies:
@@ -14651,7 +14615,7 @@ snapshots:
       liwi-resources-client: 17.0.0
       liwi-store: 17.0.0
       mingo: 7.2.8
-      nightingale-logger: 19.0.0
+      nightingale-logger: 19.0.1
       react: 19.3.0
 
   react-native-css@4.0.0-rc.1(@expo/metro-config@58.0.24(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.15)(@expo/metro-runtime@58.0.17)(@typescript/typescript6@6.0.2)(bufferutil@4.3.0)(expo-constants@58.0.16)(expo-linking@58.0.17)(expo-router@58.0.33)(expo@58.1.0)(supports-color@8.1.1)(utf-8-validate@6.2.0))(lightningcss@1.33.0)(react-native@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.21(supports-color@8.1.1))(bufferutil@4.3.0)(supports-color@8.1.1)(utf-8-validate@6.2.0))(@types/react@19.3.3)(bufferutil@4.3.0)(react@19.3.0)(supports-color@8.1.1)(utf-8-validate@6.2.0))(react@19.3.0)(supports-color@8.1.1):
