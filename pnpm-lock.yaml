@@ -58,8 +58,8 @@ importers:
         version: 19.0.1
     devDependencies:
       '@pob/rollup-esbuild':
-        specifier: 13.0.0
-        version: 13.0.0(@typescript/typescript6@6.0.2)
+        specifier: 13.1.0
+        version: 13.1.0(@typescript/typescript6@6.0.2)
       '@types/node':
         specifier: 24.12.4
         version: 24.12.4
@@ -225,7 +225,7 @@ importers:
         version: link:../modules
       '@sentry/node':
         specifier: 11.29.0
-        version: 11.29.0(@rollup/wasm-node@5.2.1)
+        version: 11.29.0
       date-holidays:
         specifier: 4.0.1
         version: 4.0.1
@@ -2925,17 +2925,6 @@ packages:
       typescript: '>=5.0.0 <8.0.0'
     peerDependenciesMeta:
       typescript:
-        optional: true
-
-  '@pob/rollup-esbuild@13.0.0':
-    resolution: {integrity: sha512-As4pHlQiEyQ71BGRzUp3WRrk8C0KKOtyVC2Gjl/8yBofSF0NZHdugypE7m4jDHnXufAFEelsuUBKxvXeKy0jZQ==}
-    engines: {node: ^24.24.0 || >=26.15.0}
-    hasBin: true
-    peerDependencies:
-      rollup: 5.2.1
-      typescript: ^4.0.3 || ^5.0.0 || ^6.0.0 || ^7.0.0
-    peerDependenciesMeta:
-      rollup:
         optional: true
 
   '@pob/rollup-esbuild@13.1.0':
@@ -7168,10 +7157,6 @@ packages:
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
 
-  rollup-config-external-dependencies@3.0.1:
-    resolution: {integrity: sha512-5IeVjBEsR6UrNpLo6STr3QnKgKmX+AFn883eVJ7JLcR4LG/ZA6DmIbiigCxsDZMIKB8wiiFV0RIXFMJ7C8kT0w==}
-    engines: {node: '>=18.12.0'}
-
   rollup-config-external-dependencies@4.0.0:
     resolution: {integrity: sha512-OaO5ETfeu8X2KdZ7RMPkOWr8Qc26MTeQpfIaqkRE0K3l37mE4bttwWMJwSFUItKd0zCpIs85ux1H2iwJXEe+eQ==}
     engines: {node: ^24.24.0 || >=26.15.0}
@@ -10124,17 +10109,6 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@pob/rollup-esbuild@13.0.0(@typescript/typescript6@6.0.2)':
-    dependencies:
-      '@pob/rollup': 9.0.0
-      '@rollup/plugin-node-resolve': 16.1.0(@rollup/wasm-node@5.2.1)
-      '@rollup/plugin-replace': 6.1.0(@rollup/wasm-node@5.2.1)
-      '@rollup/plugin-run': 3.2.0(@rollup/wasm-node@5.2.1)
-      esbuild: 0.28.2
-      rollup: '@rollup/wasm-node@5.2.1'
-      rollup-config-external-dependencies: 3.0.1
-      typescript: '@typescript/typescript6@6.0.2'
-
   '@pob/rollup-esbuild@13.1.0(@typescript/typescript6@6.0.2)':
     dependencies:
       '@pob/rollup': 9.0.0
@@ -10591,15 +10565,13 @@ snapshots:
     optionalDependencies:
       '@napi-rs/lzma-linux-x64-gnu': 1.5.3
 
-  '@sentry/bundler-plugins@11.29.0(@rollup/wasm-node@5.2.1)':
+  '@sentry/bundler-plugins@11.29.0':
     dependencies:
       '@sentry/core': 11.29.0
       glob: 14.0.6
       magic-string: 1.4.5
       oxc-parser: 0.152.0
       sentry: 0.50.0
-    optionalDependencies:
-      rollup: '@rollup/wasm-node@5.2.1'
 
   '@sentry/conventions@0.38.0': {}
 
@@ -10607,10 +10579,10 @@ snapshots:
     dependencies:
       '@sentry/conventions': 0.38.0
 
-  '@sentry/node@11.29.0(@rollup/wasm-node@5.2.1)':
+  '@sentry/node@11.29.0':
     dependencies:
       '@opentelemetry/api': 1.9.1
-      '@sentry/bundler-plugins': 11.29.0(@rollup/wasm-node@5.2.1)
+      '@sentry/bundler-plugins': 11.29.0
       '@sentry/conventions': 0.38.0
       '@sentry/core': 11.29.0
       '@sentry/opentelemetry': 11.29.0(@opentelemetry/api@1.9.1)
@@ -15002,8 +14974,6 @@ snapshots:
       '@rolldown/binding-wasm32-wasi': 1.6.0
       '@rolldown/binding-win32-arm64-msvc': 1.6.0
       '@rolldown/binding-win32-x64-msvc': 1.6.0
-
-  rollup-config-external-dependencies@3.0.1: {}
 
   rollup-config-external-dependencies@4.0.0: {}
 
