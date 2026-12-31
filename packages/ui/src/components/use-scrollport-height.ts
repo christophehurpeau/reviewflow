@@ -28,5 +28,7 @@ export const useScrollportHeight = (ref: RefObject<unknown>): number => {
     };
   }, [ref]);
 
-  return containerHeight ?? windowHeight;
+  // never past the window: a container as tall as its content would grow with
+  // what is sized from it, without end
+  return Math.min(containerHeight ?? windowHeight, windowHeight);
 };
