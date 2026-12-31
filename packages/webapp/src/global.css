@@ -15,3 +15,4 @@
 @source "../../ui/src/**/*.{ts,tsx}";
 @source "../../../node_modules/alouette/src/**/*.{ts,tsx,js}";
 @source "../../../node_modules/alouette-editor/src/**/*.{ts,tsx}";
+@source "../../../node_modules/alouette-file-tree/src/**/*.{ts,tsx}";

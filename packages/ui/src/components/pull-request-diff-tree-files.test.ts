@@ -3,7 +3,6 @@ import {
   changedFilesOf,
   diffTreeFilesOf,
   fileStatusesOf,
-  hasFileAsFolder,
 } from "./pull-request-diff-tree-files.ts";
 
 const patch = [
@@ -167,12 +166,5 @@ describe("a header forged in a file's content", () => {
     ].join("\n");
 
     expect([...fileStatusesOf(replaced)]).toEqual([["a", "modified"]]);
-  });
-});
-
-describe("hasFileAsFolder", () => {
-  it("finds a file that is the folder of another", () => {
-    expect(hasFileAsFolder(["src/a/b.ts", "src/a"])).toBe(true);
-    expect(hasFileAsFolder(["src/a.ts", "src/ab/c.ts"])).toBe(false);
   });
 });

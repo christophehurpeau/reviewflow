@@ -12,8 +12,8 @@ import {
   ErrorMessage,
   IndeterminateCircularProgress,
   InfoMessage,
+  Kbd,
   LinkText,
-  PressableBox,
   ScrollView,
   Tab,
   Tabs,
@@ -24,23 +24,22 @@ import {
 } from "alouette";
 import type { EditableFileSaveResult } from "alouette-editor";
 import { EditableFile, codeLanguageOfPath } from "alouette-editor";
+import { FileTree } from "alouette-file-tree";
 import type { ReactNode } from "react";
 import { Suspense, lazy, useState } from "react";
-import { FlatList, Image, Platform } from "react-native";
+import { Image, Platform } from "react-native";
 import { errorToMessage } from "../services/errorToMessage.ts";
 import { useImageSize } from "../services/useImageSize.ts";
 import { useDiffSettings } from "./branch-diff/use-diff-settings.tsx";
+import { useThemeStatusColors } from "./branch-diff/use-theme-status-colors.ts";
 import type { CheckoutRead } from "./checkout-view.tsx";
-import { FileTypeIcon } from "./file-type-icon.tsx";
-import { goToFileShortcutLabel } from "./go-to-file-shortcut.ts";
 
-const PullRequestDiffTree = lazy(() => import("./pull-request-diff-tree.tsx"));
 const DraftDiffView = lazy(() => import("./draft-diff-view.tsx"));
 
-/** the tree renders DOM in a shadow root */
+/** native lists the files, and has no keyboard shortcut */
 const treeAvailable = Platform.OS === "web";
 
-const noViewedPaths: readonly string[] = [];
+const treeLabels = { search: "Go to file" };
 
 function Loading(): ReactNode {
   return (
@@ -60,80 +59,14 @@ export interface CheckoutFileTreeProps {
   onSelect: (path: string) => void;
 }
 
-const statusLetters: Record<CheckoutFileStatus, string> = {
-  added: "A",
-  deleted: "D",
-  modified: "M",
-  untracked: "U",
-};
-
-/** Outside the web: one row per file, its directory after its name, its git state's letter last. */
-function CheckoutFileList({
-  paths,
-  statuses,
-  selectedPath,
-  onSelect,
-}: CheckoutFileTreeProps): ReactNode {
-  return (
-    <FlatList
-      className="flex-1"
-      data={paths}
-      keyExtractor={(path) => path}
-      renderItem={({ item: path }) => {
-        const slash = path.lastIndexOf("/");
-        const selected = path === selectedPath;
-        const status = statuses[path];
-        return (
-          <View
-            className={
-              selected ? "rounded-sm bg-interactive-soft-active" : undefined
-            }
-          >
-            <PressableBox
-              variant="soft"
-              accent="neutral"
-              aria-selected={selected}
-              aria-label={path}
-              className="min-h-[26px] flex-row items-center gap-xxs rounded-sm px-xs"
-              onPress={() => {
-                onSelect(path);
-              }}
-            >
-              <FileTypeIcon path={path} test={false} size={12} />
-              <Text numberOfLines={1} className="min-w-0 shrink text-xs">
-                <Text className="font-body text-xs">
-                  {path.slice(slash + 1)}
-                </Text>
-                {slash === -1 ? null : (
-                  <Text className="font-body text-xs text-muted">{`  ${path.slice(0, slash)}`}</Text>
-                )}
-              </Text>
-              {status === undefined ? null : (
-                <Text
-                  aria-label={status}
-                  className="ml-auto w-[10px] text-center font-body-bold text-xs text-muted"
-                >
-                  {statusLetters[status]}
-                </Text>
-              )}
-            </PressableBox>
-          </View>
-        );
-      }}
-    />
-  );
-}
-
 /**
  * A checkout's files, for a host that opens the selected one elsewhere
- * (`CheckoutFileEditor`). On the web, the pull request's tree in its listing
- * mode: by folder, folders closed, searchable, virtualized, its search opened
- * by ⌘P / Ctrl+P from anywhere on the page while it is mounted. Elsewhere a
- * flat list of the same files.
+ * (`CheckoutFileEditor`): by folder, folders closed, searchable, the search
+ * focused by ⌘P / Ctrl+P from anywhere on the page while it is mounted. A flat
+ * list on native.
  *
- * Fills its parent, which gives it a bounded height for the tree to
- * virtualize. The theme comes from `DiffSettingsProvider`, as
- * `ChangedFilesTree`'s does.
+ * Fills its parent, which gives it a bounded height. The theme comes from
+ * `DiffSettingsProvider`, as `ChangedFilesTree`'s does.
  */
 export function CheckoutFileTree({
   paths,
@@ -142,31 +75,19 @@ export function CheckoutFileTree({
   onSelect,
 }: CheckoutFileTreeProps): ReactNode {
   const { theme } = useDiffSettings();
-  if (!treeAvailable) {
-    return (
-      <CheckoutFileList
-        paths={paths}
-        statuses={statuses}
-        selectedPath={selectedPath}
-        onSelect={onSelect}
-      />
-    );
-  }
+  const statusColors = useThemeStatusColors(theme);
   return (
-    <View className="min-h-0 min-w-0 flex-1">
-      <Suspense fallback={<Loading />}>
-        <PullRequestDiffTree
-          listing
-          goToFileShortcut
-          listingStatuses={statuses}
-          files={paths.map((path) => ({ path, status: null }))}
-          viewedPaths={noViewedPaths}
-          theme={theme}
-          selectedPath={selectedPath}
-          onFilePress={onSelect}
-        />
-      </Suspense>
-    </View>
+    <FileTree
+      withSearchShortcut
+      aria-label="Files"
+      initialExpansion="closed"
+      labels={treeLabels}
+      paths={paths}
+      statuses={statuses}
+      statusColors={statusColors}
+      selectedPath={selectedPath}
+      onSelect={onSelect}
+    />
   );
 }
 
@@ -586,9 +507,14 @@ export function CheckoutFilesBody({
       <View className="min-h-0 min-w-0 flex-1">
         {selectedPath === null ? (
           <Text className="text-sm text-muted">
-            {treeAvailable
-              ? `Pick a file in the tree, or press ${goToFileShortcutLabel} to go to one.`
-              : "Pick a file in the list to open it."}
+            {treeAvailable ? (
+              <>
+                Pick a file in the tree, or press <Kbd keys={["Mod", "P"]} /> to
+                go to one.
+              </>
+            ) : (
+              "Pick a file in the list to open it."
+            )}
           </Text>
         ) : (
           <CheckoutFileEditor

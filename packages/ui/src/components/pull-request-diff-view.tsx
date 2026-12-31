@@ -65,6 +65,7 @@ import type { Composer } from "./pull-request-diff-lines.ts";
 import type { OverviewReadingOrderStatus } from "./pull-request-diff-overview.tsx";
 import { PullRequestDiffOverview } from "./pull-request-diff-overview.tsx";
 import { diffTreeFilesOf } from "./pull-request-diff-tree-files.ts";
+import { PullRequestDiffTree } from "./pull-request-diff-tree.tsx";
 import type {
   DiffStyle,
   PullRequestDiffReview,
@@ -86,8 +87,6 @@ import { cssVariableOf, scrollToTopOf } from "./scroll-parent.ts";
 const PullRequestDiffViewer = lazy(
   () => import("./pull-request-diff-viewer.tsx"),
 );
-
-const PullRequestDiffTree = lazy(() => import("./pull-request-diff-tree.tsx"));
 
 /** the tree renders DOM in a shadow root */
 const diffTreeAvailable = Platform.OS === "web";
@@ -655,14 +654,12 @@ export function PullRequestDiffView({
                           : undefined
                       }
                     >
-                      <Suspense fallback={<DiffLoading />}>
-                        <PullRequestDiffTree
-                          files={treeFiles}
-                          viewedPaths={viewedPaths}
-                          theme={theme}
-                          onFilePress={goToFile}
-                        />
-                      </Suspense>
+                      <PullRequestDiffTree
+                        files={treeFiles}
+                        viewedPaths={viewedPaths}
+                        theme={theme}
+                        onFilePress={goToFile}
+                      />
                     </View>
                   ) : (
                     <PullRequestDiffOverview

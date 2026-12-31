@@ -72,19 +72,6 @@ export const fileStatusesOf = (
 };
 
 /**
- * Whether a path is also the folder of another: a file replaced by a folder
- * of its name.
- */
-export const hasFileAsFolder = (paths: readonly string[]): boolean => {
-  const files = new Set(paths);
-  return paths.some((path) =>
-    [...path.matchAll(/\//g)].some(({ index }) =>
-      files.has(path.slice(0, index)),
-    ),
-  );
-};
-
-/**
  * Every file of the range: the patch's, with their status, then the omitted
  * ones. A patch file whose header cannot be read counts as modified.
  */
