@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Probot } from "probot";
 import pullRequestEdited from "../../__fixtures__/pull_request_30.edited.json";
 import { voidTeamSlack } from "../../context/slack/voidTeamSlack.ts";
@@ -111,8 +111,33 @@ const waitFor = async (
   }
 };
 
+/**
+ * Receives the event, then skips the 10s before the reschedule it creates.
+ * `setTimeout` alone is faked, and only until then: nock answers with real
+ * timers, and so does `waitFor`.
+ */
+const receiveAndReschedule = async (
+  probot: Probot,
+  payload: unknown,
+): Promise<void> => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  await probot.receive({
+    id: "1",
+    name: "check_suite",
+    payload: payload as ProbotEvent<"check_suite.completed">["payload"],
+  });
+  // a reschedule that was not created would leave nothing to test
+  expect(vi.getTimerCount()).toBeGreaterThan(0);
+  vi.advanceTimersByTime(10_000);
+  vi.useRealTimers();
+};
+
 describe("check_suite.completed", (): void => {
   let probot: Probot;
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   beforeEach(async () => {
     // approved, so that the label is the only thing missing on #30
@@ -135,7 +160,6 @@ describe("check_suite.completed", (): void => {
     mockLabels();
   });
 
-  // the reschedule created by the check suite runs 10s later
   test("only merges the pull request that has the automerge label", async (): Promise<void> => {
     mockReviewflowComment(30);
     mockReviewflowComment(31);
@@ -148,12 +172,7 @@ describe("check_suite.completed", (): void => {
     const mergeWithAutoMergeScope = mockMerge(31);
     mockChecksAndStatuses();
 
-    await probot.receive({
-      id: "1",
-      name: "check_suite",
-      payload:
-        checkSuiteCompletedPayload as unknown as ProbotEvent<"check_suite.completed">["payload"],
-    });
+    await receiveAndReschedule(probot, checkSuiteCompletedPayload);
 
     await waitFor(
       () =>
@@ -164,7 +183,7 @@ describe("check_suite.completed", (): void => {
     expect(prWithAutoMergeScope.isDone()).toBe(true);
     expect(mergeWithAutoMergeScope.isDone()).toBe(true);
     expect(mergeWithoutAutoMergeScope.isDone()).toBe(false);
-  }, 25_000);
+  });
 
   test("does not merge when another check failed on the head commit", async (): Promise<void> => {
     mockReviewflowComment(31);
@@ -174,16 +193,12 @@ describe("check_suite.completed", (): void => {
       { name: "lint", conclusion: "failure" },
     ]);
 
-    await probot.receive({
-      id: "1",
-      name: "check_suite",
-      payload: {
-        ...checkSuiteCompletedPayload,
-        check_suite: {
-          ...checkSuiteCompletedPayload.check_suite,
-          pull_requests: [{ id: 324_609_851, number: 31 }],
-        },
-      } as unknown as ProbotEvent<"check_suite.completed">["payload"],
+    await receiveAndReschedule(probot, {
+      ...checkSuiteCompletedPayload,
+      check_suite: {
+        ...checkSuiteCompletedPayload.check_suite,
+        pull_requests: [{ id: 324_609_851, number: 31 }],
+      },
     });
 
     await waitFor(() => checksScope.isDone());
@@ -191,5 +206,5 @@ describe("check_suite.completed", (): void => {
     expect(prScope.isDone()).toBe(true);
     expect(checksScope.isDone()).toBe(true);
     expect(mergeScope.isDone()).toBe(false);
-  }, 25_000);
+  });
 });

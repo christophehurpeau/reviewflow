@@ -8,7 +8,7 @@ describe("mongo stores on a real mongod", () => {
   let stores: TestMongoStores;
 
   beforeAll(async () => {
-    stores = await createTestMongoStores();
+    stores = await createTestMongoStores({ mongod: true });
   });
 
   afterAll(async () => {
