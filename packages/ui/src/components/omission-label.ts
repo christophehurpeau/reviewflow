@@ -6,3 +6,7 @@ export const omissionLabel = (reason: DiffOmittedReason): string => {
   if (reason === "whitespace") return "only whitespace changed";
   return "over the diff budget";
 };
+
+/** What a screen reader hears of a file listed though the diff leaves it out. */
+export const leftOutLabel = (reason: DiffOmittedReason): string =>
+  `Not in the diff: ${omissionLabel(reason)}`;

@@ -7,7 +7,7 @@ import type {
 import { blockHeaderLines, patchBlocks, pathOfBlock } from "@reviewflow/sdk";
 import type { Accent } from "alouette";
 import type { FileTreeDecoration, FileTreeProps } from "alouette-file-tree";
-import { omissionLabel } from "./omission-label.ts";
+import { leftOutLabel } from "./omission-label.ts";
 
 export type DiffTreeFileStatus = DiffFileStatus;
 
@@ -132,7 +132,7 @@ const treeDecorationOf = (
       label:
         file.omitted === undefined
           ? "Not in the diff: listed above it"
-          : `Not in the diff: ${omissionLabel(file.omitted)}`,
+          : leftOutLabel(file.omitted),
     };
   }
   if (viewed) return { parts: [{ text: "viewed" }], label: "Marked viewed" };

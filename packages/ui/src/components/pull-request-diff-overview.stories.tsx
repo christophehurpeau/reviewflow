@@ -5,8 +5,10 @@ import type {
 } from "@reviewflow/sdk";
 import type { Meta, StoryObj } from "@storybook/react-native";
 import { ScreenScrollView, View } from "alouette";
+import { expect, waitFor, within } from "storybook/test";
 import { Story } from "../stories/Story.tsx";
 import * as fixtures from "../stories/fixtures.ts";
+import { DiffSettingsProvider } from "./branch-diff/use-diff-settings.tsx";
 import { PullRequestDiffOverview } from "./pull-request-diff-overview.tsx";
 import type { DiffTreeFileStatus } from "./pull-request-diff-tree-files.ts";
 
@@ -113,6 +115,17 @@ const kindsStatuses = new Map<string, DiffTreeFileStatus>([
   ["scripts/release.sh", "added"],
 ]);
 
+const themedGroups: DiffGroup[] = [
+  { name: "packages/themed", paths: ["packages/themed/src/added.ts"] },
+];
+
+const themedStatuses = new Map<string, DiffTreeFileStatus>([
+  ["packages/themed/src/added.ts", "added"],
+]);
+
+/** The springbok theme's color of an added file, light then dark. */
+const springbokAddedColors = ["rgb(42, 183, 46)", "rgb(46, 189, 51)"];
+
 const noRootGroups: DiffGroup[] = [
   {
     name: "packages/sdk",
@@ -201,6 +214,22 @@ export const VariantsStory: StoryObj<typeof PullRequestDiffOverview> = {
             statuses={kindsStatuses}
             onFilePress={noop}
           />
+        </View>
+      </Story.Section>
+      <Story.Section title="aside: git statuses in the colors of the diff's theme">
+        <View className="w-[280px]">
+          <DiffSettingsProvider theme="springbok">
+            <PullRequestDiffOverview
+              aside
+              groups={themedGroups}
+              omitted={[]}
+              readingOrder={null}
+              readingOrderStatus="none"
+              displayOrder={null}
+              statuses={themedStatuses}
+              onFilePress={noop}
+            />
+          </DiffSettingsProvider>
         </View>
       </Story.Section>
       <Story.Section title="git statuses on the names">
@@ -396,4 +425,22 @@ export const VariantsStory: StoryObj<typeof PullRequestDiffOverview> = {
       </Story.Section>
     </Story>
   ),
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("treeitem", {
+        name: "packages/sdk/src/cart/fixture.json, Not in the diff: too large",
+      }),
+    ).toBeVisible();
+
+    const addedLetter = within(
+      canvas.getByRole("treeitem", {
+        name: "packages/themed/src/added.ts, Added",
+      }),
+    ).getByText("A");
+    await waitFor(async () => {
+      await expect(springbokAddedColors).toContain(
+        getComputedStyle(addedLetter).color,
+      );
+    });
+  },
 };

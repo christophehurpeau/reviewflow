@@ -2,15 +2,23 @@ import type {
   DiffGroup,
   DiffImpactsResponse,
   DiffOmittedFile,
+  DiffOmittedReason,
   DiffReadingOrderResponse,
 } from "@reviewflow/sdk";
 import { isAttachablePath, pluralOf, subjectsOf } from "@reviewflow/sdk";
 import { DensityScope, Icon, PressableBox, Text, View } from "alouette";
-import type { FileOutlineEntry, FileOutlineFile } from "alouette-file-tree";
+import type {
+  FileOutlineEntry,
+  FileOutlineFile,
+  FileTreeDecoration,
+} from "alouette-file-tree";
 import { FileOutline, FileTypeIcon } from "alouette-file-tree";
 import { PackageDuotoneIcon } from "alouette-icons/phosphor-icons/Package";
 import type { ReactNode } from "react";
 import { Platform } from "react-native";
+import { useDiffSettings } from "./branch-diff/use-diff-settings.tsx";
+import { useDiffThemeStatusColors } from "./branch-diff/use-diff-theme-status-colors.ts";
+import { leftOutLabel } from "./omission-label.ts";
 import { PullRequestDiffImpactsSummary } from "./pull-request-diff-impacts-summary.tsx";
 import type { ImpactsStatus } from "./pull-request-diff-impacts.ts";
 import type { DiffTreeFileStatus } from "./pull-request-diff-tree-files.ts";
@@ -300,17 +308,29 @@ const outlineFilesOf = (names: readonly OverviewName[]): FileOutlineEntry[] => {
   return entries;
 };
 
-const outlineNotesOf = (
+const outlineDecorationOf = (
   { path, entry, shown }: OverviewName,
   viewedPaths: ReadonlySet<string>,
-): string[] => [
-  ...(entry ? ["entry"] : []),
-  ...(shown ? [] : ["left out"]),
-  ...(shown && viewedPaths.has(path) ? ["viewed"] : []),
-];
+  omissions: ReadonlyMap<string, DiffOmittedReason>,
+): FileTreeDecoration | null => {
+  const entryNotes = entry ? ["entry"] : [];
+  if (!shown) {
+    const reason = omissions.get(path);
+    return {
+      parts: [{ text: [...entryNotes, "left out"].join(" · ") }],
+      label:
+        reason === undefined
+          ? undefined
+          : [...entryNotes, leftOutLabel(reason)].join(", "),
+    };
+  }
+  const notes = [...entryNotes, ...(viewedPaths.has(path) ? ["viewed"] : [])];
+  return notes.length === 0 ? null : { parts: [{ text: notes.join(" · ") }] };
+};
 
 interface OverviewOutlineProps {
   workspaces: readonly OverviewWorkspace[];
+  omitted: readonly DiffOmittedFile[];
   statuses: ReadonlyMap<string, DiffTreeFileStatus>;
   viewedPaths: readonly string[];
   currentPath: string | null;
@@ -320,16 +340,20 @@ interface OverviewOutlineProps {
 /**
  * Beside the diff: every file, under its workspace, which folds, its tests a
  * level below it. The file the diff is scrolled to is selected, and kept in
- * view in the column.
+ * view in the column. The statuses take the git colors of the diff's theme.
  */
 function OverviewOutline({
   workspaces,
+  omitted,
   statuses,
   viewedPaths,
   currentPath,
   onFilePress,
 }: OverviewOutlineProps): ReactNode {
+  const { theme } = useDiffSettings();
+  const statusColors = useDiffThemeStatusColors(theme);
   const viewed = new Set(viewedPaths);
+  const omissions = new Map(omitted.map(({ path, reason }) => [path, reason]));
   const names = workspaces.flatMap((workspace) => workspace.names);
   return (
     <DensityScope density={Platform.OS === "web" ? "compact" : "comfortable"}>
@@ -351,12 +375,11 @@ function OverviewOutline({
         )}
         decorations={Object.fromEntries(
           names.flatMap((name) => {
-            const notes = outlineNotesOf(name, viewed);
-            return notes.length === 0
-              ? []
-              : [[name.path, { parts: [{ text: notes.join(" · ") }] }]];
+            const decoration = outlineDecorationOf(name, viewed, omissions);
+            return decoration === null ? [] : [[name.path, decoration]];
           }),
         )}
+        statusColors={statusColors}
         groupRowClassName="bg-screen web:sticky web:top-0 web:z-1"
         selectedPath={currentPath}
         onSelect={onFilePress}
@@ -454,6 +477,7 @@ export function PullRequestDiffOverview({
         {aside ? (
           <OverviewOutline
             workspaces={workspaces}
+            omitted={omitted}
             statuses={statuses}
             viewedPaths={viewedPaths}
             currentPath={currentPath}

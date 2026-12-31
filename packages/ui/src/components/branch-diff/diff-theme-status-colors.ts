@@ -17,9 +17,12 @@ export const readDiffThemeStatusColors = async (
   const added = colors["gitDecoration.addedResourceForeground"];
   const modified = colors["gitDecoration.modifiedResourceForeground"];
   const deleted = colors["gitDecoration.deletedResourceForeground"];
+  const untracked =
+    colors["gitDecoration.untrackedResourceForeground"] ?? added;
   return {
     ...(added === undefined ? {} : { added }),
     ...(modified === undefined ? {} : { modified }),
     ...(deleted === undefined ? {} : { deleted }),
+    ...(untracked === undefined ? {} : { untracked }),
   };
 };
