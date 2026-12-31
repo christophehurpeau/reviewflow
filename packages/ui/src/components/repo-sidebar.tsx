@@ -49,6 +49,7 @@ import {
   placeRepoSidebarRows,
   repoSidebarRowKey,
 } from "../services/repoSidebarRows.ts";
+import { worktreeLockLabel } from "../services/worktreeLockLabel.ts";
 import type { CheckoutRead } from "./checkout-view.tsx";
 import { PersonAvatar } from "./pull-request-conversation-person.tsx";
 
@@ -219,6 +220,7 @@ function WorktreeItem({
 }: WorktreeItemProps): ReactNode {
   const name = worktree.branch ?? "detached HEAD";
   const folder = folderName(worktree.path);
+  const lockLabel = worktreeLockLabel(worktree);
 
   if (worktree.prunable) {
     return (
@@ -245,7 +247,7 @@ function WorktreeItem({
         }
         parts={[
           ...(worktree.main ? ["main checkout"] : []),
-          ...(worktree.lock === null ? [] : ["locked"]),
+          ...(lockLabel === null ? [] : [lockLabel]),
           ...worktreeStatusParts(status),
           folder,
         ]}

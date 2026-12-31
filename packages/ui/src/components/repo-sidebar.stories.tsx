@@ -143,7 +143,23 @@ export const FilledStory: StoryObj<typeof RepoSidebar> = {
               base: { name: "main", ref: "origin/main", sha: "base" },
               worktrees: [
                 worktree("storefront", { main: true, branch: "main" }),
-                worktree("locked", { lock: "claude session" }),
+                worktree("locked", {
+                  lock: "claude session locked (pid 12)",
+                  lockSession: {
+                    name: "locked",
+                    lockedAt: "2026-11-06T09:30:00.000Z",
+                    running: true,
+                  },
+                }),
+                worktree("left-locked", {
+                  lock: "claude session left-locked (pid 13)",
+                  lockSession: {
+                    name: "left-locked",
+                    lockedAt: null,
+                    running: false,
+                  },
+                }),
+                worktree("on-a-disk", { lock: "on a removable disk" }),
                 worktree("detached", { branch: null }),
                 worktree("missing", { prunable: true }),
                 worktree("spent"),
