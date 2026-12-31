@@ -13,6 +13,7 @@ import {
 } from "./checkoutSync.ts";
 import { git, gitOrNull } from "./run.ts";
 import { toIsoDate } from "./toIsoDate.ts";
+import { withLockSessions } from "./worktreeLock.ts";
 
 interface ListedWorktree {
   path: string;
@@ -262,5 +263,5 @@ export const readBranches = async ({
   const branches = refs
     .filter(({ refname }) => refname.startsWith(headsPrefix))
     .map((ref) => toBranch(ref, merged));
-  return { base, worktrees, branches };
+  return { base, worktrees: await withLockSessions(worktrees), branches };
 };

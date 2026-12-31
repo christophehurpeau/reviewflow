@@ -2,6 +2,15 @@ import type { BranchDiffBase } from "../diff/types.ts";
 import type { IsoDateTime } from "../types/ids.ts";
 import type { CheckoutStatus } from "./sync.ts";
 
+/** The Claude Code session a worktree's lock names. */
+export interface WorktreeLockSession {
+  name: string;
+  /** null when it cannot be told */
+  lockedAt: IsoDateTime | null;
+  /** false: it ended without removing its lock; null when it cannot be told */
+  running: boolean | null;
+}
+
 /** One working tree of a repository, as `git worktree list` names it. */
 export interface CheckoutWorktree {
   path: string;
@@ -13,6 +22,8 @@ export interface CheckoutWorktree {
   headSha: string | null;
   /** why it is locked, `""` when no reason was given; null when it is not */
   lock: string | null;
+  /** who holds the lock, when it is a Claude Code session; read by `readBranches` alone */
+  lockSession?: WorktreeLockSession;
   /** its directory is gone: `git worktree prune` would drop it */
   prunable: boolean;
 }
