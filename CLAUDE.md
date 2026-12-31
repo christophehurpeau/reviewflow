@@ -94,11 +94,10 @@ they would be served to someone GitHub refuses. `webapp-server` imports
   update`. `packages/app` still keeps it under `pob` in its `package.json`,
   so pob leaves it alone: pob would rewrite its `files`, `.gitignore` and
   `start` script and drop the packed `client` directory. pob rewrites `pnpm-workspace.yaml` without comments, so
-  its settings are explained here: the `rollup` override to
-  `@rollup/wasm-node` is there because the native linux-x64 binary crashes
-  with SIGILL on the production server cpu (Xeon E3-1245 V2, x86-64-v2, no
-  AVX2); `allowBuilds.mongodb-memory-server: false` because the mongod binary
-  is downloaded on first use and cached, not at install.
+  its settings are explained here: `allowBuilds.mongodb-memory-server: false`
+  because the mongod binary is downloaded on first use and cached, not at
+  install. The production server cpu is a Xeon E3-1245 V2 (x86-64-v2, no AVX2):
+  a native binary built for a newer cpu crashes there with SIGILL.
 - **Bot**: probot on top of express for GitHub App webhooks, octokit (REST and
   GraphQL) for the GitHub api, commitlint for commit/title conventions, the Slack
   web api client for messages and app home, Sentry for error reporting.
