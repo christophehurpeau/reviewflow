@@ -61,6 +61,15 @@ export {
 } from "./git/checkoutBranches.ts";
 export type { ReadBranchesParams } from "./git/checkoutBranches.ts";
 export {
+  countUnsavedCommits,
+  deleteBranchAt,
+  restoreBranchAt,
+} from "./git/branchDeletion.ts";
+export type {
+  BranchAtCommit,
+  CountUnsavedCommitsParams,
+} from "./git/branchDeletion.ts";
+export {
   completeWorktreeRemoval,
   listProcessesInside,
   prepareWorktreeRemoval,

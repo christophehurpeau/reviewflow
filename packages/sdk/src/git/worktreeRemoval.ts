@@ -1,9 +1,7 @@
-import { execFile } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { lstat, readdir, unlink } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { pid } from "node:process";
-import { promisify } from "node:util";
 import type {
   LocalOnlyIgnored,
   ProcessInside,
@@ -20,9 +18,9 @@ import {
   worktreeRemovalRefusal,
 } from "../checkout/worktreeRemoval.ts";
 import { parseWorktreeList } from "./checkoutBranches.ts";
+import type { ProcessRow } from "./processTable.ts";
+import { readProcessTable, runForAnswer } from "./processTable.ts";
 import { git, gitOrNull } from "./run.ts";
-
-const execFileAsync = promisify(execFile);
 
 const realpathOrSelf = (path: string): string => {
   try {
@@ -166,7 +164,7 @@ const hasCommit = async (worktree: string, sha: string): Promise<boolean> =>
  * tip, or "Update branch" ran. A head that cannot be fetched is left out,
  * which only counts more commits as unpushed.
  */
-const readPullRequestHeads = async (
+export const readPullRequestHeads = async (
   worktree: string,
   heads: { number: number; sha: string }[],
 ): Promise<string[]> => {
@@ -230,63 +228,6 @@ const readLock = async (worktree: string): Promise<string | null> => {
   return own?.lock ?? null;
 };
 
-/**
- * `lsof` and `ps` exit 1 with a partial listing when some processes cannot be
- * read or have ended, which is still an answer.
- */
-const runForAnswer = async (
-  command: string,
-  args: string[],
-): Promise<string | null> =>
-  execFileAsync(command, args, {
-    timeout: 10_000,
-    maxBuffer: 16 * 1024 * 1024,
-  }).then(
-    ({ stdout }) => stdout,
-    (error: unknown) => {
-      if (
-        typeof error === "object" &&
-        error !== null &&
-        "stdout" in error &&
-        typeof error.stdout === "string" &&
-        error.stdout !== ""
-      ) {
-        return error.stdout;
-      }
-      return null;
-    },
-  );
-
-export interface ProcessRow {
-  parentPid: number;
-  elapsedSeconds: number;
-  /** a full path on macOS, the name alone on linux */
-  executable: string;
-}
-
-/** `pid ppid etime comm`, etime being `[[dd-]hh:]mm:ss` */
-const processRowPattern =
-  /^\s*(\d+)\s+(\d+)\s+(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+) +(\S.*)$/;
-
-/** Parses `ps -A -o pid=,ppid=,etime=,comm=`. */
-export const parseProcessTable = (stdout: string): Map<number, ProcessRow> => {
-  const table = new Map<number, ProcessRow>();
-  for (const line of stdout.split("\n")) {
-    const match = processRowPattern.exec(line);
-    if (match === null) continue;
-    const days = Number(match[3] ?? 0);
-    const hours = Number(match[4] ?? 0);
-    const minutes = Number(match[5]);
-    const seconds = Number(match[6]);
-    table.set(Number(match[1]), {
-      parentPid: Number(match[2]),
-      elapsedSeconds: ((days * 24 + hours) * 60 + minutes) * 60 + seconds,
-      executable: (match[7] ?? "").trim(),
-    });
-  }
-  return table;
-};
-
 const appBundlePattern = /\/([^/]+)\.app\//;
 
 /** A login shell is listed as `-zsh`. */
@@ -315,15 +256,6 @@ export const launcherOf = (
     parentPid = parent.parentPid;
   }
   return root === null ? null : processName(root.executable);
-};
-
-const readProcessTable = async (): Promise<Map<number, ProcessRow> | null> => {
-  const stdout = await runForAnswer("ps", [
-    "-A",
-    "-o",
-    "pid=,ppid=,etime=,comm=",
-  ]);
-  return stdout === null ? null : parseProcessTable(stdout);
 };
 
 const commandLinePattern = /^\s*(\d+) +(\S.*)$/;

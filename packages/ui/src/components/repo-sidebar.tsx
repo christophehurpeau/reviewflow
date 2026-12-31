@@ -9,24 +9,23 @@ import type {
   OpenPullRequestsResponse,
   SettledBranchPullRequest,
 } from "@reviewflow/sdk";
-import {
-  formatRelativeDate,
-  pluralOf,
-  pullRequestOfBranch,
-  pullRequestsWithoutBranch,
-} from "@reviewflow/sdk";
+import { formatRelativeDate, pluralOf } from "@reviewflow/sdk";
+import type { HeldEntry, SVGIconElement } from "alouette";
 import {
   Badge,
   Button,
-  Code,
-  Icon,
+  DensityScope,
+  HeldListItem,
   IndeterminateCircularProgress,
+  InputSearch,
+  ListHoldScope,
   PressableBox,
   SectionTitle,
   Text,
   TooltipIconButton,
   View,
   WarningMessage,
+  useHeldList,
 } from "alouette";
 import { ArrowsClockwiseRegularIcon } from "alouette-icons/phosphor-icons/ArrowsClockwise";
 import { BroomRegularIcon } from "alouette-icons/phosphor-icons/Broom";
@@ -40,11 +39,24 @@ import {
   branchTrackParts,
   checkoutSummaryParts,
 } from "../services/checkoutSummary.ts";
+import type {
+  PlacedRow,
+  RepoSidebarRow,
+  RepoSidebarSection,
+} from "../services/repoSidebarRows.ts";
+import {
+  matchesRepoSidebarSearch,
+  placeRepoSidebarRows,
+  repoSidebarRowKey,
+} from "../services/repoSidebarRows.ts";
+import { worktreeLockLabel } from "../services/worktreeLockLabel.ts";
 import type { CheckoutRead } from "./checkout-view.tsx";
 import { PersonAvatar } from "./pull-request-conversation-person.tsx";
 
-/** Past this many, the older branches wait behind a press. */
-const shownBranches = 20;
+const shownWorktrees = 8;
+const shownBranches = 12;
+const shownFinished = 5;
+const shownPullRequests = 8;
 
 /** What the screen beside the sidebar shows: a worktree's checkout, or a branch no worktree has out. */
 export type RepoSelection =
@@ -107,6 +119,7 @@ function OpenPullRequestBadge({
     <Badge
       accent={pullRequest.isDraft ? "neutral" : "success"}
       variant="outlined"
+      size="sm"
     >
       {`#${String(pullRequest.number)}${pullRequest.isDraft ? " draft" : ""}`}
     </Badge>
@@ -125,57 +138,69 @@ function SettledPullRequestBadge({
   const number = `#${String(pullRequest.number)}`;
   if (pullRequest.state === "MERGED") {
     return (
-      <Badge accent={mergedAccent} variant="outlined">
+      <Badge accent={mergedAccent} variant="outlined" size="sm">
         {`${number} merged`}
       </Badge>
     );
   }
   return (
-    <Badge accent={closedAccent} variant="outlined">
+    <Badge accent={closedAccent} variant="outlined" size="sm">
       {`${number} closed`}
     </Badge>
   );
 }
 
-interface WorktreeBadgesProps {
-  worktree: CheckoutWorktree;
+interface BranchPullRequestBadgeProps {
+  pullRequest: OpenPullRequest | null;
+  settledPullRequest: BranchPullRequest | null;
 }
 
-function WorktreeBadges({ worktree }: WorktreeBadgesProps): ReactNode {
-  return (
-    <>
-      {worktree.main ? (
-        <Badge accent="neutral" variant="outlined">
-          main
-        </Badge>
-      ) : null}
-      {worktree.lock === null ? null : (
-        <Badge accent="warning" variant="outlined">
-          locked
-        </Badge>
-      )}
-    </>
+function BranchPullRequestBadge({
+  pullRequest,
+  settledPullRequest,
+}: BranchPullRequestBadgeProps): ReactNode {
+  if (pullRequest !== null) {
+    return <OpenPullRequestBadge pullRequest={pullRequest} />;
+  }
+  return settledPullRequest === null ? null : (
+    <SettledPullRequestBadge pullRequest={settledPullRequest} />
   );
 }
 
-interface WorktreeStatusLineProps {
-  /** undefined while the statuses are read; null when git could not read it */
-  status: CheckoutStatus | null | undefined;
+interface BranchNameProps {
+  children: string;
 }
 
-function WorktreeStatusLine({ status }: WorktreeStatusLineProps): ReactNode {
-  const text = ((): string => {
-    if (status === undefined) return "reading status…";
-    if (status === null) return "status unreadable";
-    const parts = checkoutSummaryParts(status);
-    return parts.length === 0 ? "clean, up to date" : parts.join(" · ");
-  })();
+function BranchName({ children }: BranchNameProps): ReactNode {
   return (
-    <Text className="text-xs text-muted" numberOfLines={1}>
-      {text}
+    <Text className="font-mono-bold text-sm" numberOfLines={2}>
+      {children}
     </Text>
   );
 }
+
+interface RowDetailsProps {
+  badges?: ReactNode;
+  parts: string[];
+}
+
+function RowDetails({ badges, parts }: RowDetailsProps): ReactNode {
+  return (
+    <View className="flex-row items-center gap-xs">
+      {badges}
+      <Text className="min-w-0 flex-1 text-xs text-muted" numberOfLines={1}>
+        {parts.join(" · ")}
+      </Text>
+    </View>
+  );
+}
+
+const worktreeStatusParts = (
+  status: CheckoutStatus | null | undefined,
+): string[] => {
+  if (status === undefined) return [];
+  return status === null ? ["status unreadable"] : checkoutSummaryParts(status);
+};
 
 interface WorktreeItemProps {
   worktree: CheckoutWorktree;
@@ -193,28 +218,15 @@ function WorktreeItem({
   selected,
   onSelect,
 }: WorktreeItemProps): ReactNode {
-  const branchLine = (
-    <View className="flex-row flex-wrap items-center gap-xs">
-      <Icon icon={<GitBranchRegularIcon />} size={14} />
-      <Code className="text-sm">{worktree.branch ?? "detached HEAD"}</Code>
-      <WorktreeBadges worktree={worktree} />
-      {pullRequest === null ? null : (
-        <OpenPullRequestBadge pullRequest={pullRequest} />
-      )}
-    </View>
-  );
-  const folderLine = (
-    <Text className="font-mono text-xs text-muted" numberOfLines={1}>
-      {folderName(worktree.path)}
-    </Text>
-  );
+  const name = worktree.branch ?? "detached HEAD";
+  const folder = folderName(worktree.path);
+  const lockLabel = worktreeLockLabel(worktree);
 
   if (worktree.prunable) {
     return (
       <View className="gap-xxs px-sm py-xs opacity-60">
-        {branchLine}
-        <Text className="text-xs text-muted">directory gone</Text>
-        {folderLine}
+        <BranchName>{name}</BranchName>
+        <RowDetails parts={["directory gone", folder]} />
       </View>
     );
   }
@@ -226,9 +238,24 @@ function WorktreeItem({
         onSelect(worktree);
       }}
     >
-      {branchLine}
-      <WorktreeStatusLine status={status} />
-      {folderLine}
+      <BranchName>{name}</BranchName>
+      <RowDetails
+        badges={
+          pullRequest === null ? null : (
+            <OpenPullRequestBadge pullRequest={pullRequest} />
+          )
+        }
+        parts={[
+          ...(worktree.main ? ["main checkout"] : []),
+          ...worktreeStatusParts(status),
+          folder,
+        ]}
+      />
+      {lockLabel === null ? null : (
+        <Text className="text-xs text-muted" numberOfLines={2}>
+          {lockLabel}
+        </Text>
+      )}
     </SidebarRow>
   );
 }
@@ -248,11 +275,6 @@ function BranchItem({
   selected,
   onSelect,
 }: BranchItemProps): ReactNode {
-  const track = branchTrackParts(branch);
-  const details = [
-    ...track,
-    formatRelativeDate(branch.lastCommit.committedAt),
-  ].join(" · ");
   return (
     <SidebarRow
       selected={selected}
@@ -261,171 +283,22 @@ function BranchItem({
         onSelect(branch.name);
       }}
     >
-      <View className="flex-row flex-wrap items-center gap-xs">
-        <Code className="text-sm">{branch.name}</Code>
-        {pullRequest === null ? null : (
-          <OpenPullRequestBadge pullRequest={pullRequest} />
-        )}
-        {pullRequest === null && settledPullRequest !== null ? (
-          <SettledPullRequestBadge pullRequest={settledPullRequest} />
-        ) : null}
-        {branch.merged ? (
-          <Badge accent="success" variant="outlined">
-            merged
-          </Badge>
-        ) : null}
-        {branch.upstreamGone ? (
-          <Badge accent="warning" variant="outlined">
-            upstream gone
-          </Badge>
-        ) : null}
-      </View>
-      <Text className="text-xs text-muted" numberOfLines={1}>
-        {details}
-      </Text>
-    </SidebarRow>
-  );
-}
-
-interface BranchListProps {
-  ownerRepo: string;
-  branches: CheckoutBranch[];
-  pullRequests: OpenPullRequest[];
-  settledPullRequests: SettledBranchPullRequest[];
-  selectedBranch: string | null;
-  onSelectBranch: (branch: string) => void;
-}
-
-function BranchList({
-  ownerRepo,
-  branches,
-  pullRequests,
-  settledPullRequests,
-  selectedBranch,
-  onSelectBranch,
-}: BranchListProps): ReactNode {
-  return (
-    <View className="gap-xxs">
-      {branches.map((branch) => (
-        <BranchItem
-          key={branch.name}
-          branch={branch}
-          pullRequest={pullRequestOfBranch(
-            pullRequests,
-            ownerRepo,
-            branch.name,
-          )}
-          settledPullRequest={
-            settledPullRequests.find(
-              (settled) => settled.branch === branch.name,
-            )?.pullRequest ?? null
-          }
-          selected={selectedBranch === branch.name}
-          onSelect={onSelectBranch}
-        />
-      ))}
-    </View>
-  );
-}
-
-/**
- * Nothing is lost by deleting it: its commits are in the base, its remote
- * branch was deleted (as GitHub does after a merge), or its pull request is
- * settled.
- */
-const isSpent = (
-  branch: CheckoutBranch,
-  settledPullRequests: SettledBranchPullRequest[],
-): boolean =>
-  branch.merged ||
-  branch.upstreamGone ||
-  settledPullRequests.some((settled) => settled.branch === branch.name);
-
-interface BranchesSectionProps {
-  ownerRepo: string;
-  /** the local branches no openable worktree has out */
-  branches: CheckoutBranch[];
-  pullRequests: OpenPullRequest[];
-  settledPullRequests: SettledBranchPullRequest[];
-  selectedBranch: string | null;
-  onSelectBranch: (branch: string) => void;
-}
-
-/** The branches still in progress; the spent ones have their own section, to be cleaned up. */
-function BranchesSection({
-  ownerRepo,
-  branches,
-  pullRequests,
-  settledPullRequests,
-  selectedBranch,
-  onSelectBranch,
-}: BranchesSectionProps): ReactNode {
-  const [showsAll, setShowsAll] = useState(false);
-  const shown = showsAll ? branches : branches.slice(0, shownBranches);
-
-  return (
-    <View className="gap-xs">
-      <SectionTitle icon={<GitBranchRegularIcon />}>
-        {`Branches (${String(branches.length)})`}
-      </SectionTitle>
-      {branches.length === 0 ? (
-        <Text className="px-sm text-sm text-muted">
-          No branch in progress outside the worktrees.
-        </Text>
-      ) : null}
-      <BranchList
-        ownerRepo={ownerRepo}
-        branches={shown}
-        pullRequests={pullRequests}
-        settledPullRequests={settledPullRequests}
-        selectedBranch={selectedBranch}
-        onSelectBranch={onSelectBranch}
-      />
-      {shown.length < branches.length ? (
-        <View className="flex-row">
-          <Button
-            text={`Show the ${pluralOf(branches.length - shown.length, "older branch", "older branches")}`}
-            accent="neutral"
-            variant="soft"
-            size="sm"
-            onPress={() => {
-              setShowsAll(true);
-            }}
+      <BranchName>{branch.name}</BranchName>
+      <RowDetails
+        badges={
+          <BranchPullRequestBadge
+            pullRequest={pullRequest}
+            settledPullRequest={settledPullRequest}
           />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-/** Spent branches, all shown: they are listed to be deleted. */
-function CleanupSection({
-  ownerRepo,
-  branches,
-  pullRequests,
-  settledPullRequests,
-  selectedBranch,
-  onSelectBranch,
-}: BranchesSectionProps): ReactNode {
-  if (branches.length === 0) return null;
-  return (
-    <View className="gap-xs">
-      <SectionTitle icon={<BroomRegularIcon />}>
-        {`To clean up (${String(branches.length)})`}
-      </SectionTitle>
-      <Text className="px-sm text-xs text-muted">
-        Merged into the base, upstream deleted, or pull request merged or
-        closed.
-      </Text>
-      <BranchList
-        ownerRepo={ownerRepo}
-        branches={branches}
-        pullRequests={pullRequests}
-        settledPullRequests={settledPullRequests}
-        selectedBranch={selectedBranch}
-        onSelectBranch={onSelectBranch}
+        }
+        parts={[
+          ...(branch.merged ? ["merged"] : []),
+          ...(branch.upstreamGone ? ["remote branch deleted"] : []),
+          ...branchTrackParts(branch),
+          formatRelativeDate(branch.lastCommit.committedAt),
+        ]}
       />
-    </View>
+    </SidebarRow>
   );
 }
 
@@ -487,121 +360,259 @@ function PullRequestItem({
   );
 }
 
-interface PullRequestsSectionProps {
-  ownerRepo: string;
-  pulls: CheckoutRead<OpenPullRequestsResponse>;
-  branches: CheckoutBranch[];
-  selectedPullRequest: number | null;
-  onOpenPullRequest: (number: number) => void;
+type SidebarEntry = HeldEntry<PlacedRow>;
+
+interface SidebarRowsProps {
+  entries: SidebarEntry[];
+  /** past this many, the rest waits behind a press */
+  limit: number;
+  isSelected: (row: RepoSidebarRow) => boolean;
+  renderRow: (row: RepoSidebarRow) => ReactNode;
 }
 
-/** The open pull requests no local branch carries: the others show on their branch. */
-function PullRequestsSection({
+function SidebarRows({
+  entries,
+  limit,
+  isSelected,
+  renderRow,
+}: SidebarRowsProps): ReactNode {
+  const [showsAll, setShowsAll] = useState(false);
+  const shown = showsAll
+    ? entries
+    : entries.filter(
+        (entry, index) => index < limit || isSelected(entry.item.row),
+      );
+  const hidden = entries.length - shown.length;
+  return (
+    <>
+      <View className="gap-xxs">
+        {shown.map((entry) => (
+          <HeldListItem key={entry.key} entry={entry}>
+            {renderRow(entry.item.row)}
+          </HeldListItem>
+        ))}
+      </View>
+      {hidden === 0 ? null : (
+        <View className="flex-row">
+          <Button
+            text={`Show ${String(hidden)} more`}
+            accent="neutral"
+            variant="soft"
+            size="sm"
+            onPress={() => {
+              setShowsAll(true);
+            }}
+          />
+        </View>
+      )}
+    </>
+  );
+}
+
+interface SidebarSectionProps {
+  title: string;
+  icon: SVGIconElement;
+  action?: ReactNode;
+  children: ReactNode;
+}
+
+function SidebarSection({
+  title,
+  icon,
+  action,
+  children,
+}: SidebarSectionProps): ReactNode {
+  return (
+    <View className="gap-xs">
+      <View className="flex-row flex-wrap items-center justify-between gap-xs">
+        <SectionTitle icon={icon}>{title}</SectionTitle>
+        {action}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function SidebarHint({ children }: { children: string }): ReactNode {
+  return <Text className="px-sm text-sm text-muted">{children}</Text>;
+}
+
+interface SidebarSectionsProps {
+  ownerRepo: string;
+  rows: PlacedRow[];
+  bare: boolean;
+  search: string;
+  pulls: CheckoutRead<OpenPullRequestsResponse>;
+  selection: RepoSelection | null;
+  selectedPullRequest: number | null;
+  onSelectWorktree: (worktree: CheckoutWorktree) => void;
+  onSelectBranch: (branch: string) => void;
+  onOpenPullRequest: (number: number) => void;
+  cleanupAction?: ReactNode;
+}
+
+function SidebarSections({
   ownerRepo,
+  rows,
+  bare,
+  search,
   pulls,
-  branches,
+  selection,
   selectedPullRequest,
+  onSelectWorktree,
+  onSelectBranch,
   onOpenPullRequest,
-}: PullRequestsSectionProps): ReactNode {
-  const without =
-    pulls.value === null
-      ? []
-      : pullRequestsWithoutBranch(
-          pulls.value.pullRequests,
-          ownerRepo,
-          branches,
-        );
+  cleanupAction,
+}: SidebarSectionsProps): ReactNode {
+  const searching = search.trim() !== "";
+  const entries = useHeldList({
+    items: searching
+      ? rows.filter((row) => matchesRepoSidebarSearch(row, search))
+      : rows,
+    keyOf: repoSidebarRowKey,
+    placementOf: ({ section }) => section,
+  });
+  const entriesOf = (section: RepoSidebarSection): SidebarEntry[] =>
+    entries.filter(({ placement }) => placement === section);
+  const worktrees = entriesOf("worktrees");
+  const branches = entriesOf("branches");
+  const cleanup = entriesOf("cleanup");
+  const pullRequests = entriesOf("pullRequests");
   const unlisted =
     pulls.value === null
       ? 0
       : pulls.value.totalCount - pulls.value.pullRequests.length;
 
-  return (
-    <View className="gap-xs">
-      <SectionTitle icon={<GitPullRequestRegularIcon />}>
-        Pull requests without a local branch
-      </SectionTitle>
-      {pulls.error === null ? null : (
-        <WarningMessage>
-          {`Could not read the open pull requests: ${pulls.error}`}
-        </WarningMessage>
-      )}
-      {pulls.value === null && pulls.error === null ? (
-        <Loading expectedDurationMs={1000} />
-      ) : null}
-      {pulls.value !== null && without.length === 0 ? (
-        <Text className="px-sm text-sm text-muted">
-          Every open pull request has its branch here.
-        </Text>
-      ) : null}
-      <View className="gap-xxs">
-        {without.map((pullRequest) => (
-          <PullRequestItem
-            key={pullRequest.number}
-            ownerRepo={ownerRepo}
-            pullRequest={pullRequest}
-            selected={selectedPullRequest === pullRequest.number}
-            onOpen={onOpenPullRequest}
-          />
-        ))}
-      </View>
-      {unlisted > 0 ? (
-        <Text className="px-sm text-xs text-muted">
-          {`${pluralOf(unlisted, "older pull request")} not listed`}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
-
-interface WorktreesSectionProps {
-  overview: CheckoutBranchesResponse;
-  /** null while they are read */
-  statuses: CheckoutWorktreeStatus[] | null;
-  pullRequests: OpenPullRequest[];
-  ownerRepo: string;
-  selectedPath: string | null;
-  onSelectWorktree: (worktree: CheckoutWorktree) => void;
-}
-
-function WorktreesSection({
-  overview,
-  statuses,
-  pullRequests,
-  ownerRepo,
-  selectedPath,
-  onSelectWorktree,
-}: WorktreesSectionProps): ReactNode {
-  const statusOf = (path: string): CheckoutStatus | null | undefined => {
-    if (statuses === null) return undefined;
-    return statuses.find((entry) => entry.path === path)?.status ?? null;
+  const isSelected = (row: RepoSidebarRow): boolean => {
+    if (row.kind === "pullRequest") {
+      return selectedPullRequest === row.pullRequest.number;
+    }
+    if (row.kind === "worktree") {
+      return (
+        selection?.kind === "worktree" && selection.path === row.worktree.path
+      );
+    }
+    return selection?.kind === "branch" && selection.name === row.branch.name;
   };
+  const renderRow = (row: RepoSidebarRow): ReactNode => {
+    if (row.kind === "worktree") {
+      return (
+        <WorktreeItem
+          worktree={row.worktree}
+          status={row.status}
+          pullRequest={row.pullRequest}
+          selected={isSelected(row)}
+          onSelect={onSelectWorktree}
+        />
+      );
+    }
+    if (row.kind === "branch") {
+      return (
+        <BranchItem
+          branch={row.branch}
+          pullRequest={row.pullRequest}
+          settledPullRequest={row.settledPullRequest}
+          selected={isSelected(row)}
+          onSelect={onSelectBranch}
+        />
+      );
+    }
+    return (
+      <PullRequestItem
+        ownerRepo={ownerRepo}
+        pullRequest={row.pullRequest}
+        selected={isSelected(row)}
+        onOpen={onOpenPullRequest}
+      />
+    );
+  };
+  const rowsProps = { isSelected, renderRow };
+
+  if (searching && entries.length === 0) {
+    return (
+      <SidebarHint>No worktree, branch or pull request matches.</SidebarHint>
+    );
+  }
+
   return (
-    <View className="gap-xs">
-      <SectionTitle icon={<FolderSimpleRegularIcon />}>
-        {`Worktrees (${String(overview.worktrees.length)})`}
-      </SectionTitle>
-      {overview.worktrees.length === 0 ? (
-        <Text className="px-sm text-sm text-muted">
-          This repository is bare: no checkout has its files.
-        </Text>
-      ) : null}
-      <View className="gap-xxs">
-        {overview.worktrees.map((worktree) => (
-          <WorktreeItem
-            key={worktree.path}
-            worktree={worktree}
-            status={statusOf(worktree.path)}
-            pullRequest={
-              worktree.branch === null
-                ? null
-                : pullRequestOfBranch(pullRequests, ownerRepo, worktree.branch)
-            }
-            selected={selectedPath === worktree.path}
-            onSelect={onSelectWorktree}
+    <View className="gap-l">
+      {searching && worktrees.length === 0 ? null : (
+        <SidebarSection
+          title={`Worktrees (${String(worktrees.length)})`}
+          icon={<FolderSimpleRegularIcon />}
+        >
+          {bare ? (
+            <SidebarHint>
+              This repository is bare: no checkout has its files.
+            </SidebarHint>
+          ) : null}
+          <SidebarRows
+            entries={worktrees}
+            limit={searching ? Infinity : shownWorktrees}
+            {...rowsProps}
           />
-        ))}
-      </View>
+        </SidebarSection>
+      )}
+      {searching && branches.length === 0 ? null : (
+        <SidebarSection
+          title={`Branches (${String(branches.length)})`}
+          icon={<GitBranchRegularIcon />}
+        >
+          {branches.length === 0 ? (
+            <SidebarHint>
+              No branch in progress outside the worktrees.
+            </SidebarHint>
+          ) : null}
+          <SidebarRows
+            entries={branches}
+            limit={searching ? Infinity : shownBranches}
+            {...rowsProps}
+          />
+        </SidebarSection>
+      )}
+      {cleanup.length === 0 ? null : (
+        <SidebarSection
+          title={`Finished (${String(cleanup.length)})`}
+          icon={<BroomRegularIcon />}
+          action={cleanupAction}
+        >
+          <SidebarRows
+            entries={cleanup}
+            limit={searching ? Infinity : shownFinished}
+            {...rowsProps}
+          />
+        </SidebarSection>
+      )}
+      {searching && pullRequests.length === 0 ? null : (
+        <SidebarSection
+          title="Pull requests without a local branch"
+          icon={<GitPullRequestRegularIcon />}
+        >
+          {pulls.error === null ? null : (
+            <WarningMessage>
+              {`Could not read the open pull requests: ${pulls.error}`}
+            </WarningMessage>
+          )}
+          {pulls.value === null && pulls.error === null ? (
+            <Loading expectedDurationMs={1000} />
+          ) : null}
+          {pulls.value !== null && pullRequests.length === 0 ? (
+            <SidebarHint>
+              Every open pull request has its branch here.
+            </SidebarHint>
+          ) : null}
+          <SidebarRows
+            entries={pullRequests}
+            limit={searching ? Infinity : shownPullRequests}
+            {...rowsProps}
+          />
+          {unlisted > 0 ? (
+            <SidebarHint>
+              {`${pluralOf(unlisted, "older pull request")} not listed`}
+            </SidebarHint>
+          ) : null}
+        </SidebarSection>
+      )}
     </View>
   );
 }
@@ -628,13 +639,15 @@ export interface RepoSidebarProps {
   headerStart?: ReactNode;
   /** under the title, e.g. what the last removal left behind */
   notices?: ReactNode;
+  /** beside the title of the finished branches, e.g. `BranchCleanupButton` */
+  cleanupAction?: ReactNode;
 }
 
 /**
  * A repository as the disk has it, for picking what to work on: its
- * worktrees, the local branches no worktree has out (the spent ones grouped
- * apart), and the open pull requests no local branch carries. Each row selects;
- * what changes the disk lives on the selected checkout.
+ * worktrees, the local branches no worktree has out, what is finished,
+ * worktrees included, then the open pull requests no local branch carries. Held
+ * still under the pointer: a commit or a fetch moves rows while it is on screen.
  */
 export function RepoSidebar({
   ownerRepo,
@@ -650,76 +663,30 @@ export function RepoSidebar({
   onReload,
   headerStart,
   notices,
+  cleanupAction,
 }: RepoSidebarProps): ReactNode {
+  const [search, setSearch] = useState("");
   const overview = branches.value;
-  const pullRequests = pulls.value?.pullRequests ?? [];
-  const body = ((): ReactNode => {
-    if (overview === null) {
-      return branches.error === null ? (
-        <Loading expectedDurationMs={100} />
-      ) : null;
-    }
-    const openablePaths = new Set(
-      overview.worktrees
-        .filter(({ prunable }) => !prunable)
-        .map(({ path }) => path),
-    );
-    const withoutWorktree = overview.branches.filter(
-      ({ worktreePath }) =>
-        worktreePath === null || !openablePaths.has(worktreePath),
-    );
-    const branchProps = {
-      ownerRepo,
-      pullRequests,
-      settledPullRequests,
-      selectedBranch: selection?.kind === "branch" ? selection.name : null,
-      onSelectBranch,
-    };
-    return (
-      <>
-        <WorktreesSection
-          overview={overview}
-          statuses={worktreeStatuses}
-          pullRequests={pullRequests}
-          ownerRepo={ownerRepo}
-          selectedPath={selection?.kind === "worktree" ? selection.path : null}
-          onSelectWorktree={onSelectWorktree}
-        />
-        <BranchesSection
-          branches={withoutWorktree.filter(
-            (branch) => !isSpent(branch, settledPullRequests),
-          )}
-          {...branchProps}
-        />
-        <CleanupSection
-          branches={withoutWorktree.filter((branch) =>
-            isSpent(branch, settledPullRequests),
-          )}
-          {...branchProps}
-        />
-        <PullRequestsSection
-          ownerRepo={ownerRepo}
-          pulls={pulls}
-          branches={overview.branches}
-          selectedPullRequest={selectedPullRequest}
-          onOpenPullRequest={onOpenPullRequest}
-        />
-      </>
-    );
-  })();
+  const [owner = "", name = ""] = ownerRepo.split("/");
 
   return (
     <View className="gap-l">
       <View className="flex-row items-center gap-sm">
         {headerStart}
-        <Text
-          role="heading"
-          aria-level={1}
-          className="min-w-0 flex-1 font-heading-extrabold text-xl"
-          numberOfLines={1}
-        >
-          {ownerRepo}
-        </Text>
+        <View className="min-w-0 flex-1">
+          <Text className="text-xs text-muted" numberOfLines={1}>
+            {owner}
+          </Text>
+          <Text
+            role="heading"
+            aria-level={1}
+            aria-label={ownerRepo}
+            className="font-heading-extrabold text-xl"
+            numberOfLines={1}
+          >
+            {name}
+          </Text>
+        </View>
         <TooltipIconButton
           icon={<ArrowsClockwiseRegularIcon />}
           size="sm"
@@ -734,7 +701,42 @@ export function RepoSidebar({
       {branches.error === null ? null : (
         <WarningMessage>{branches.error}</WarningMessage>
       )}
-      {body}
+      {overview === null && branches.error === null ? (
+        <Loading expectedDurationMs={100} />
+      ) : null}
+      {overview === null ? null : (
+        <>
+          <DensityScope density="compact">
+            <InputSearch
+              aria-label="Search worktrees, branches and pull requests"
+              placeholder="Branch, folder or pull request"
+              value={search}
+              onValueChange={setSearch}
+            />
+          </DensityScope>
+          <ListHoldScope>
+            <SidebarSections
+              ownerRepo={ownerRepo}
+              rows={placeRepoSidebarRows({
+                ownerRepo,
+                overview,
+                statuses: worktreeStatuses,
+                pullRequests: pulls.value?.pullRequests ?? [],
+                settledPullRequests,
+              })}
+              bare={overview.worktrees.length === 0}
+              search={search}
+              pulls={pulls}
+              selection={selection}
+              selectedPullRequest={selectedPullRequest}
+              cleanupAction={cleanupAction}
+              onSelectWorktree={onSelectWorktree}
+              onSelectBranch={onSelectBranch}
+              onOpenPullRequest={onOpenPullRequest}
+            />
+          </ListHoldScope>
+        </>
+      )}
     </View>
   );
 }

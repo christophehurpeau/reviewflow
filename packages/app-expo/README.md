@@ -130,6 +130,14 @@ published), then the others by their last commit. Only the checkout itself is
 read: a row counts its other worktrees, whose own changes show once it is open.
 What there is to pull is as of the last fetch.
 
+Opened, a repository lists its worktrees, its branches and what is finished: in
+the base, its remote branch deleted, or its pull request settled. "Clean up"
+deletes the finished local branches and their worktrees, never a remote one. A
+branch is kept while one of its commits is in no remote branch and in no pull
+request, or while its worktree holds changes, is locked or has a process inside.
+A deleted branch can be restored at its commit until the notice is dismissed or
+the server stops; its worktree cannot.
+
 The scan is cached in `~/.reviewflow-app/cache/repositories.json`, read again
 until `repoPaths` changes, the screen opens on a scan older than 10 minutes, or
 its refresh button scans anew.

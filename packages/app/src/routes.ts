@@ -6,10 +6,13 @@
  * a port; `server.ts` only moves bytes.
  */
 import type {
+  BranchCleanupRequest,
+  BranchCleanupResultsResponse,
   BranchDiffScope,
   BranchPullRequest,
   BranchPullRequestCandidate,
   BranchPullRequestsResponse,
+  BranchRestoreRequest,
   CheckoutBranchDiffResponse,
   CheckoutBranchesResponse,
   CheckoutCommitsResponse,
@@ -43,7 +46,6 @@ import type {
   PullRequestRef,
   PullRequestRevisionsResponse,
   RepoPathSuggestionsResponse,
-  SettledBranchPullRequestsResponse,
   WorktreeRemovalRequest,
   WorktreeRemovalResult,
   WorktreeRemovalStatus,
@@ -58,6 +60,12 @@ import {
 import type { CheckoutRoots } from "@reviewflow/sdk/files";
 import { readEditableFile, saveEditableFile } from "@reviewflow/sdk/files";
 import type { RepoChange, WorktreeRemovalPlan } from "@reviewflow/sdk/git";
+import {
+  cleanUpBranches,
+  readBranchCleanup,
+  readSettledPullRequests,
+  restoreBranches,
+} from "./branchCleanup.ts";
 import type { ClonePlan } from "./clone.ts";
 import { planClone } from "./clone.ts";
 import {
@@ -81,7 +89,6 @@ import type {
   SetReviewflowTokenRequest,
 } from "./reviewflowService.ts";
 import { tokenRefusedCode } from "./reviewflowService.ts";
-import { settledCandidateOf } from "./settledPullRequests.ts";
 
 export const apiRoutes = {
   configFile: "/api/config/file",
@@ -103,6 +110,8 @@ export const apiRoutes = {
   repoWatch: "/api/repos/watch",
   repoWorktreeStatus: "/api/repos/worktree-status",
   repoWorktreeRemove: "/api/repos/worktree-remove",
+  repoBranchCleanup: "/api/repos/branch-cleanup",
+  repoBranchRestore: "/api/repos/branch-restore",
   repoFiles: "/api/repos/files",
   repoFile: "/api/repos/file",
   prDetail: "/api/prs/detail",
@@ -227,6 +236,21 @@ export interface PullRequestOperations {
   completeWorktreeRemoval: (
     plan: WorktreeRemovalPlan,
   ) => Promise<WorktreeRemovalResult>;
+  countUnsavedCommits: (params: {
+    cwd: string;
+    sha: string;
+    pullRequestHeads: { number: number; sha: string }[];
+  }) => Promise<number>;
+  deleteBranchAt: (branch: {
+    cwd: string;
+    name: string;
+    sha: string;
+  }) => Promise<void>;
+  restoreBranchAt: (branch: {
+    cwd: string;
+    name: string;
+    sha: string;
+  }) => Promise<void>;
   listCheckoutFiles: (checkout: string) => Promise<CheckoutFilesResponse>;
   readCheckoutFile: (
     roots: CheckoutRoots,
@@ -767,39 +791,73 @@ const handleBranchPulls: Handler = async (deps, request) => {
   });
 };
 
-/**
- * reviewflow's newest pull request of every local branch, one lookup for all,
- * kept when merged or closed and proven the branch's: a reused name's older
- * one is left out. No GitHub fallback: without a token, nothing is asked.
- */
 const handleRepoSettledPulls: Handler = async (deps, request) => {
   if (request.method !== "GET") return notAllowed();
   const checkout = await readListedCheckout(deps, request);
   if (typeof checkout !== "string") return checkout;
   const ownerRepo = request.query.get("repo") ?? "";
-  return gitAnswer(async (): Promise<SettledBranchPullRequestsResponse> => {
-    const { base, branches } = await deps.operations.readBranches(checkout);
-    const results = await deps.reviewflow.lookup(
-      branches.map(({ name }) => ({ ownerRepo, headRef: name })),
-    );
-    if (results === null) return { connected: false, branches: [] };
-    const settled = await Promise.all(
-      branches.map(async ({ name, sha }, index) => {
-        const result = results[index];
-        const candidate =
-          result === undefined ? null : settledCandidateOf(result);
-        if (candidate === null) return [];
-        const linked = await deps.operations.linkBranchPullRequests({
-          checkout,
-          branch: name,
-          pullRequests: [candidate],
-          tip: sha,
-          defaultBranch: base?.name,
-        });
-        return linked.map((pullRequest) => ({ branch: name, pullRequest }));
-      }),
-    );
-    return { connected: true, branches: settled.flat() };
+  return gitAnswer(async () =>
+    readSettledPullRequests({
+      deps,
+      ownerRepo,
+      checkout,
+      overview: await deps.operations.readBranches(checkout),
+    }),
+  );
+};
+
+const isBranchAtCommit = (
+  value: unknown,
+): value is BranchCleanupRequest["branches"][number] =>
+  typeof value === "object" &&
+  value !== null &&
+  "name" in value &&
+  typeof value.name === "string" &&
+  "sha" in value &&
+  typeof value.sha === "string";
+
+/** GET reads the spent branches and what deleting each would lose; POST deletes the named ones. */
+const handleRepoBranchCleanup: Handler = async (deps, request) => {
+  if (request.method !== "GET" && request.method !== "POST") {
+    return notAllowed();
+  }
+  const checkout = await readListedCheckout(deps, request);
+  if (typeof checkout !== "string") return checkout;
+  const cleanup = {
+    deps,
+    checkout,
+    ownerRepo: request.query.get("repo") ?? "",
+  };
+  if (request.method === "GET") {
+    return gitAnswer(() => readBranchCleanup(cleanup));
+  }
+  const payload =
+    (await request.readJson()) as Partial<BranchCleanupRequest> | null;
+  const branches: unknown = payload?.branches;
+  if (!Array.isArray(branches) || !branches.every(isBranchAtCommit)) {
+    return bad("branches must each have a name and a sha");
+  }
+  return gitAnswer(async (): Promise<BranchCleanupResultsResponse> => ({
+    results: await cleanUpBranches(cleanup, branches),
+  }));
+};
+
+const handleRepoBranchRestore: Handler = async (deps, request) => {
+  if (request.method !== "POST") return notAllowed();
+  const checkout = await readListedCheckout(deps, request);
+  if (typeof checkout !== "string") return checkout;
+  const payload =
+    (await request.readJson()) as Partial<BranchRestoreRequest> | null;
+  const names: unknown = payload?.names;
+  if (
+    !Array.isArray(names) ||
+    !names.every((name) => typeof name === "string")
+  ) {
+    return bad("names must be the branches to restore");
+  }
+  return gitAnswer(async () => {
+    await restoreBranches(deps, checkout, names);
+    return { names };
   });
 };
 
@@ -870,7 +928,7 @@ const handleWorktreeStatus: Handler = async (deps, request) => {
 };
 
 /**
- * The app's one destructive command, so the worktree must be named, be one
+ * A destructive command, so the worktree must be named, be one
  * `git worktree list` gives for a listed repository, and not be the main
  * checkout; every refusal is read again here, after the press. Answered once
  * git is done: the removal is uninterruptible, so a client that leaves does not
@@ -1226,6 +1284,8 @@ const handlers: Record<string, Handler> = {
   [apiRoutes.repoWatch]: handleRepoWatch,
   [apiRoutes.repoWorktreeStatus]: handleWorktreeStatus,
   [apiRoutes.repoWorktreeRemove]: handleWorktreeRemove,
+  [apiRoutes.repoBranchCleanup]: handleRepoBranchCleanup,
+  [apiRoutes.repoBranchRestore]: handleRepoBranchRestore,
   [apiRoutes.repoFiles]: handleRepoFiles,
   [apiRoutes.repoFile]: handleRepoFile,
   [apiRoutes.prDetail]: handlePrDetail,

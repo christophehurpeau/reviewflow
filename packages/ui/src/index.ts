@@ -72,6 +72,14 @@ export type {
   RepoSidebarProps,
 } from "./components/repo-sidebar.tsx";
 export { RepoSidebar } from "./components/repo-sidebar.tsx";
+export type {
+  BranchCleanupButtonProps,
+  BranchCleanupNoticeProps,
+} from "./components/branch-cleanup-button.tsx";
+export {
+  BranchCleanupButton,
+  BranchCleanupNotice,
+} from "./components/branch-cleanup-button.tsx";
 export type { RepoListProps } from "./components/repo-list.tsx";
 export { RepoList } from "./components/repo-list.tsx";
 export type { RepoListItem } from "./services/repoListSections.ts";

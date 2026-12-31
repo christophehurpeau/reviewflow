@@ -119,6 +119,9 @@ const makeDeps = (
     readWorktreeRemovalStatus: vi.fn(async () => ({ main: false })),
     prepareWorktreeRemoval: vi.fn(async () => ({ path: "plan" })),
     completeWorktreeRemoval: vi.fn(async () => ({ branchError: null })),
+    countUnsavedCommits: vi.fn(async () => 0),
+    deleteBranchAt: vi.fn(async () => undefined),
+    restoreBranchAt: vi.fn(async () => undefined),
     listCheckoutFiles: vi.fn(async () => ({
       paths: ["a.ts", "src/b.ts"],
       statuses: { "a.ts": "modified" },
@@ -593,6 +596,26 @@ describe("repos", () => {
       ).toEqual({ status: 200, body: { connected: false, branches: [] } });
       expect(deps.operations.linkBranchPullRequests).not.toHaveBeenCalled();
     });
+  });
+
+  test("refuses a cleanup or a restore that does not name its branches", async () => {
+    const deps = makeDeps();
+    for (const [path, body] of [
+      ["branch-cleanup", null],
+      ["branch-cleanup", { branches: [{ name: "feat" }] }],
+      ["branch-restore", { names: [1] }],
+      ["branch-restore", { names: ["never-deleted"] }],
+    ] as const) {
+      const answer = await call(
+        deps,
+        "POST",
+        `/api/repos/${path}?repo=christophehurpeau/widgets`,
+        body,
+      );
+      expect(answer?.status).toBe(400);
+    }
+    expect(deps.operations.deleteBranchAt).not.toHaveBeenCalled();
+    expect(deps.operations.restoreBranchAt).not.toHaveBeenCalled();
   });
 
   test("reads what removing a worktree would lose, every head kept, only the branch's own listed", async () => {
