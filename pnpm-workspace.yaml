@@ -41,8 +41,6 @@ minimumReleaseAgeExclude:
   - alouette-file-tree
   - liwi-*
 nodeLinker: hoisted
-overrides:
-  rollup: npm:@rollup/wasm-node@5.2.1
 packages:
   - packages/*
 savePrefix: ""
