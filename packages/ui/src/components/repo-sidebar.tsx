@@ -247,11 +247,15 @@ function WorktreeItem({
         }
         parts={[
           ...(worktree.main ? ["main checkout"] : []),
-          ...(lockLabel === null ? [] : [lockLabel]),
           ...worktreeStatusParts(status),
           folder,
         ]}
       />
+      {lockLabel === null ? null : (
+        <Text className="text-xs text-muted" numberOfLines={2}>
+          {lockLabel}
+        </Text>
+      )}
     </SidebarRow>
   );
 }
