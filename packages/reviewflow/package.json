@@ -53,7 +53,7 @@
     "liwi-resources-websocket-server": "17.0.0",
     "liwi-store": "17.0.0",
     "lock": "1.1.0",
-    "nightingale-logger": "19.0.0",
+    "nightingale-logger": "19.0.1",
     "probot": "14.3.7",
     "slackify-markdown": "5.0.0",
     "varlock": "1.26.0"
