@@ -1,5 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { env } from "node:process";
@@ -25,6 +34,53 @@ export interface CreateGitRepoOptions {
   initialCommit?: boolean;
   branch?: string;
 }
+
+/** A directory held in memory: a null content is a directory. */
+type DirectorySnapshot = [path: string, content: Buffer | null][];
+
+const readSnapshot = (directory: string): DirectorySnapshot =>
+  readdirSync(directory, { recursive: true, withFileTypes: true })
+    .map((entry): DirectorySnapshot[number] => {
+      const path = join(entry.parentPath, entry.name);
+      return [
+        path.slice(directory.length + 1),
+        entry.isDirectory() ? null : readFileSync(path),
+      ];
+    })
+    // a directory before what it contains
+    .toSorted(([a], [b]) => (a < b ? -1 : 1));
+
+const writeSnapshot = (
+  directory: string,
+  snapshot: DirectorySnapshot,
+): void => {
+  mkdirSync(directory, { recursive: true });
+  for (const [path, content] of snapshot) {
+    if (content === null) mkdirSync(join(directory, path));
+    else writeFileSync(join(directory, path), content);
+  }
+};
+
+const snapshots = new Map<string, DirectorySnapshot>();
+
+/**
+ * What `create` makes in an empty directory, run once per test file: the
+ * processes git takes to create a repository cost more than most of the tests
+ * reading it.
+ */
+const createFromSnapshot = (
+  key: string,
+  directory: string,
+  create: () => void,
+): void => {
+  const snapshot = snapshots.get(key);
+  if (snapshot === undefined) {
+    create();
+    snapshots.set(key, readSnapshot(directory));
+  } else {
+    writeSnapshot(directory, snapshot);
+  }
+};
 
 /**
  * A throwaway repository shaped like a real one. Identity and signing
@@ -54,17 +110,6 @@ export const createGitRepo = ({
       env: extraEnv === undefined ? env : { ...env, ...extraEnv },
     });
 
-  git([
-    "init",
-    "--quiet",
-    `--initial-branch=${branch}`,
-    `--template=${template}`,
-  ]);
-  git(["config", "user.name", testIdentity.name]);
-  git(["config", "user.email", testIdentity.email]);
-  git(["config", "commit.gpgsign", "false"]);
-  if (remote !== null) git(["remote", "add", "origin", remote]);
-
   // a repository nested in a worktree has a config of its own: the identity
   // and signing set above do not reach it
   const commit = (cwd: string = path, committedAt?: string): void => {
@@ -89,7 +134,27 @@ export const createGitRepo = ({
     );
   };
 
-  if (initialCommit) commit();
+  createFromSnapshot(`${branch} ${String(initialCommit)}`, path, () => {
+    git([
+      "init",
+      "--quiet",
+      `--initial-branch=${branch}`,
+      `--template=${template}`,
+    ]);
+    git(["config", "user.name", testIdentity.name]);
+    git(["config", "user.email", testIdentity.email]);
+    git(["config", "commit.gpgsign", "false"]);
+    // each commit would start another process to find nothing to collect
+    git(["config", "maintenance.auto", "false"]);
+    if (initialCommit) commit();
+  });
+  // what `git remote add` writes, without its process
+  if (remote !== null) {
+    appendFileSync(
+      join(path, ".git/config"),
+      `[remote "origin"]\n\turl = ${JSON.stringify(remote)}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n`,
+    );
+  }
 
   return {
     path,
@@ -120,14 +185,16 @@ export const createBareRemote = (): BareRemoteFixture => {
   const git = (args: string[], cwd: string = root): string =>
     execFileSync("git", args, { cwd, encoding: "utf8", env });
 
-  git([
-    "init",
-    "--quiet",
-    "--bare",
-    "--initial-branch=main",
-    `--template=${template}`,
-    path,
-  ]);
+  createFromSnapshot("bare", path, () => {
+    git([
+      "init",
+      "--quiet",
+      "--bare",
+      "--initial-branch=main",
+      `--template=${template}`,
+      path,
+    ]);
+  });
 
   return {
     path,
