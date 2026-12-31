@@ -35,7 +35,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Platform, useWindowDimensions } from "react-native";
+import { Platform } from "react-native";
 import type { PullRequestDiffRefusal } from "../dataSource.ts";
 import { usePullRequestDataSource } from "../dataSource.ts";
 import { usePullRequestReviewDraft } from "../services/PullRequestReviewDraftProvider.tsx";
@@ -83,6 +83,7 @@ import {
   groupsOfPatch,
 } from "./pull-request-walkthrough.tsx";
 import { cssVariableOf, scrollToTopOf } from "./scroll-parent.ts";
+import { useScrollportHeight } from "./use-scrollport-height.ts";
 
 const PullRequestDiffViewer = lazy(
   () => import("./pull-request-diff-viewer.tsx"),
@@ -91,8 +92,8 @@ const PullRequestDiffViewer = lazy(
 /** only the web has a tree: elsewhere it is a flat list, of no use beside the diff */
 const diffTreeAvailable = Platform.OS === "web";
 
-/** what the sticky file list leaves free under it, at the bottom of the window */
-const asideBottomMargin = 64;
+/** what the sticky columns leave free under them, at the bottom of what scrolls */
+const asideBottomMargin = 16;
 /** the Reading order / Tree tabs above the tree, which takes the rest of the list's height */
 const asideTabsHeight = 64;
 
@@ -190,6 +191,8 @@ interface PullRequestDiffViewProps {
   orderEnd?: ReactNode;
   /** a line of the toolbar under its buttons, sticking with them; absent: none */
   toolbarRow?: ReactNode;
+  /** a column right of the diff, once it is wide enough for one: the `renderReviewAside` slot */
+  renderEndAside?: () => ReactNode;
   /** absent: read-only, no threads, no commenting */
   review?: PullRequestDiffReview;
   /** set: the diff is read step by step, in place of its files' order */
@@ -226,6 +229,7 @@ export function PullRequestDiffView({
   toolbarEnd,
   orderEnd,
   toolbarRow,
+  renderEndAside,
   review,
   walkthrough = null,
 }: PullRequestDiffViewProps): ReactNode {
@@ -233,11 +237,11 @@ export function PullRequestDiffView({
   const [toolbarHeight, setToolbarHeight] = useState(0);
   const pinnedHeight = usePinnedHeight();
   const stickyTop = pinnedHeight + toolbarHeight;
-  const { height: windowHeight } = useWindowDimensions();
-  const asideMaxHeight = windowHeight - stickyTop - asideBottomMargin;
   const fileElements = useMemo(createDiffFileElements, []);
   const highlightProbe = useRef<ComponentRef<typeof View>>(null);
   const toolbar = useRef<ComponentRef<typeof View>>(null);
+  const asideMaxHeight =
+    useScrollportHeight(toolbar) - stickyTop - asideBottomMargin;
   // a JS breakpoint rather than `xl:` classes: the sticky offset is the measured toolbar's
   const aside = useCurrentBreakpointNameFiltered(["base", "wide"]) === "wide";
   const whitespace = useWhitespaceToggle();
@@ -394,6 +398,8 @@ export function PullRequestDiffView({
     if (color !== "") fileElements.highlight(path, color);
   };
 
+  const endAside = aside ? (renderEndAside?.() ?? null) : null;
+
   return (
     <View
       className={
@@ -518,223 +524,249 @@ export function PullRequestDiffView({
           </View>
         )}
       </View>
-      {error === null ? null : <WarningMessage>{error}</WarningMessage>}
-      {ordered && readingOrder.error !== null ? (
-        <WarningMessage>
-          {`Files are in package order: the reading order failed (${readingOrder.error})`}
-        </WarningMessage>
-      ) : null}
-      {refused === null ? null : <DiffRefused refused={refused} />}
-      {(() => {
-        if (shownDiff === null) {
-          if (refused !== null || error !== null) return null;
-          return <DiffLoading step={step} />;
-        }
-        const renderPart = (
-          patch: string,
-          partStickyTop: number,
-          partReadingOrder: DiffReadingOrderResponse | null,
-          partReview: PullRequestDiffReview | undefined,
-          partCollapse: PullRequestCollapse,
-        ): ReactNode => (
-          <Suspense fallback={<DiffLoading />}>
-            <DiffFileElementsContext value={fileElements}>
-              <PullRequestDiffViewer
-                pullRequest={range}
-                patch={patch}
-                groups={groupsOfPatch(shownDiff.groups, patch)}
-                readingOrder={partReadingOrder}
-                impacts={impacts.value}
-                sides={shownDiff.sides}
-                whitespace={shownDiff.whitespace}
-                diffStyle={diffStyle}
-                theme={theme}
-                themeType={mode}
-                fontFamily={fontFamily}
-                wordWrap={wordWrap}
-                stickyTop={partStickyTop}
-                collapse={partCollapse}
-                review={partReview}
-                commitComposer={shownCommitComposer}
-                onCommitComposerChange={onCommitComposerChange}
-              />
-            </DiffFileElementsContext>
-          </Suspense>
-        );
-        const stepped = ((): ReactNode => {
-          if (walkthrough !== null) {
-            return (
-              <PullRequestWalkthroughDiff
-                display={walkthrough}
-                review={review}
-                collapse={collapse}
-                viewedPaths={viewedPaths}
-                partMarks={
-                  partMarks.walkthroughKey === walkthroughKey
-                    ? partMarks.marks
-                    : noViewedPartMarks
-                }
-                patch={shownDiff.patch}
-                aside={aside}
-                stickyTop={stickyTop}
-                renderDiff={(patch, partStickyTop, partReview, partCollapse) =>
-                  renderPart(
-                    patch,
-                    partStickyTop,
-                    null,
-                    partReview,
-                    partCollapse,
-                  )
-                }
-                onPartMarksChange={(marks) => {
-                  setPartMarks({ walkthroughKey, marks });
-                }}
-              />
+      {/* a row even without the column: opening it must not remount the diff */}
+      <View className="flex-row items-start gap-xl">
+        <View className="min-w-0 flex-1 gap-m">
+          {error === null ? null : <WarningMessage>{error}</WarningMessage>}
+          {ordered && readingOrder.error !== null ? (
+            <WarningMessage>
+              {`Files are in package order: the reading order failed (${readingOrder.error})`}
+            </WarningMessage>
+          ) : null}
+          {refused === null ? null : <DiffRefused refused={refused} />}
+          {(() => {
+            if (shownDiff === null) {
+              if (refused !== null || error !== null) return null;
+              return <DiffLoading step={step} />;
+            }
+            const renderPart = (
+              patch: string,
+              partStickyTop: number,
+              partReadingOrder: DiffReadingOrderResponse | null,
+              partReview: PullRequestDiffReview | undefined,
+              partCollapse: PullRequestCollapse,
+            ): ReactNode => (
+              <Suspense fallback={<DiffLoading />}>
+                <DiffFileElementsContext value={fileElements}>
+                  <PullRequestDiffViewer
+                    pullRequest={range}
+                    patch={patch}
+                    groups={groupsOfPatch(shownDiff.groups, patch)}
+                    readingOrder={partReadingOrder}
+                    impacts={impacts.value}
+                    sides={shownDiff.sides}
+                    whitespace={shownDiff.whitespace}
+                    diffStyle={diffStyle}
+                    theme={theme}
+                    themeType={mode}
+                    fontFamily={fontFamily}
+                    wordWrap={wordWrap}
+                    stickyTop={partStickyTop}
+                    collapse={partCollapse}
+                    review={partReview}
+                    commitComposer={shownCommitComposer}
+                    onCommitComposerChange={onCommitComposerChange}
+                  />
+                </DiffFileElementsContext>
+              </Suspense>
             );
-          }
-          if (readingSteps !== null) {
+            const stepped = ((): ReactNode => {
+              if (walkthrough !== null) {
+                return (
+                  <PullRequestWalkthroughDiff
+                    display={walkthrough}
+                    review={review}
+                    collapse={collapse}
+                    viewedPaths={viewedPaths}
+                    partMarks={
+                      partMarks.walkthroughKey === walkthroughKey
+                        ? partMarks.marks
+                        : noViewedPartMarks
+                    }
+                    patch={shownDiff.patch}
+                    aside={aside}
+                    stickyTop={stickyTop}
+                    renderDiff={(
+                      patch,
+                      partStickyTop,
+                      partReview,
+                      partCollapse,
+                    ) =>
+                      renderPart(
+                        patch,
+                        partStickyTop,
+                        null,
+                        partReview,
+                        partCollapse,
+                      )
+                    }
+                    onPartMarksChange={(marks) => {
+                      setPartMarks({ walkthroughKey, marks });
+                    }}
+                  />
+                );
+              }
+              if (readingSteps !== null) {
+                return (
+                  <PullRequestReadingSteps
+                    key={rangeKey}
+                    readingOrder={readingSteps}
+                    impacts={impacts.value}
+                    viewedPaths={viewedPaths}
+                    patch={shownDiff.patch}
+                    aside={aside}
+                    stickyTop={stickyTop}
+                    renderDiff={(patch, partReadingOrder, partStickyTop) =>
+                      renderPart(
+                        patch,
+                        partStickyTop,
+                        partReadingOrder,
+                        wholeFilesReview,
+                        collapse,
+                      )
+                    }
+                  />
+                );
+              }
+              return null;
+            })();
             return (
-              <PullRequestReadingSteps
-                key={rangeKey}
-                readingOrder={readingSteps}
-                impacts={impacts.value}
-                viewedPaths={viewedPaths}
-                patch={shownDiff.patch}
-                aside={aside}
-                stickyTop={stickyTop}
-                renderDiff={(patch, partReadingOrder, partStickyTop) =>
-                  renderPart(
-                    patch,
-                    partStickyTop,
-                    partReadingOrder,
-                    wholeFilesReview,
-                    collapse,
-                  )
-                }
-              />
-            );
-          }
-          return null;
-        })();
-        return (
-          <View className="gap-m">
-            <DiffSource diff={shownDiff} asked={whitespace.whitespace} />
-            {stepped === null ? (
-              <View className={aside ? "flex-row items-start gap-xl" : "gap-l"}>
-                <View
-                  className={
-                    aside
-                      ? "w-[280px] shrink-0 gap-sm web:sticky web:overflow-y-auto"
-                      : ""
-                  }
-                  style={
-                    aside
-                      ? {
-                          top: stickyTop,
-                          maxHeight:
-                            Platform.OS === "web" ? asideMaxHeight : undefined,
-                        }
-                      : undefined
-                  }
-                >
-                  {aside && diffTreeAvailable ? (
-                    <Tabs
-                      aria-label="Files listed"
-                      value={asideView}
-                      onValueChange={(value) => {
-                        setRequestedAsideView(value as AsideView);
-                      }}
-                    >
-                      {ordered ? listTab : null}
-                      <Tab value="tree" label="Tree" />
-                      {ordered ? null : listTab}
-                    </Tabs>
-                  ) : null}
-                  {aside && asideView === "tree" ? (
-                    // a height of its own: the tree virtualizes, and grows to every row without one
+              <View className="gap-m">
+                <DiffSource diff={shownDiff} asked={whitespace.whitespace} />
+                {stepped === null ? (
+                  <View
+                    className={aside ? "flex-row items-start gap-xl" : "gap-l"}
+                  >
                     <View
+                      className={
+                        aside
+                          ? "w-[280px] shrink-0 gap-sm web:sticky web:overflow-y-auto"
+                          : ""
+                      }
                       style={
-                        Platform.OS === "web"
-                          ? { height: asideMaxHeight - asideTabsHeight }
+                        aside
+                          ? {
+                              top: stickyTop,
+                              maxHeight:
+                                Platform.OS === "web"
+                                  ? asideMaxHeight
+                                  : undefined,
+                            }
                           : undefined
                       }
                     >
-                      <PullRequestDiffTree
-                        files={treeFiles}
-                        viewedPaths={viewedPaths}
-                        theme={theme}
-                        onFilePress={goToFile}
-                      />
-                    </View>
-                  ) : (
-                    <PullRequestDiffOverview
-                      groups={shownDiff.groups}
-                      omitted={shownDiff.omitted}
-                      readingOrder={readingOrder.value}
-                      readingOrderStatus={overviewStatus}
-                      impacts={impacts.value}
-                      impactsStatus={impactsStatus}
-                      displayOrder={
-                        (aside && diffTreeAvailable) || ordered
-                          ? readingOrder.value
-                          : null
-                      }
-                      statuses={statuses}
-                      viewedPaths={viewedPaths}
-                      currentPath={fileInView}
-                      aside={aside}
-                      onFilePress={goToFile}
-                    />
-                  )}
-                  {/* the file header is pierre's shadow DOM, which no accent
-                    class reaches: the color is read here and handed to it */}
-                  <AccentScope accent="info">
-                    <View ref={highlightProbe} className="hidden" />
-                  </AccentScope>
-                </View>
-                <View className="min-w-0 flex-1 gap-m">
-                  <OmittedFiles omitted={shownDiff.omitted} />
-                  {shownDiff.patch === "" ? (
-                    <Text className="text-muted">no changes</Text>
-                  ) : (
-                    <Suspense fallback={<DiffLoading />}>
-                      <DiffFileElementsContext value={fileElements}>
-                        <PullRequestDiffViewer
-                          pullRequest={range}
-                          patch={shownDiff.patch}
+                      {aside && diffTreeAvailable ? (
+                        <Tabs
+                          aria-label="Files listed"
+                          value={asideView}
+                          onValueChange={(value) => {
+                            setRequestedAsideView(value as AsideView);
+                          }}
+                        >
+                          {ordered ? listTab : null}
+                          <Tab value="tree" label="Tree" />
+                          {ordered ? null : listTab}
+                        </Tabs>
+                      ) : null}
+                      {aside && asideView === "tree" ? (
+                        // a height of its own: the tree virtualizes, and grows to every row without one
+                        <View
+                          style={
+                            Platform.OS === "web"
+                              ? { height: asideMaxHeight - asideTabsHeight }
+                              : undefined
+                          }
+                        >
+                          <PullRequestDiffTree
+                            files={treeFiles}
+                            viewedPaths={viewedPaths}
+                            theme={theme}
+                            onFilePress={goToFile}
+                          />
+                        </View>
+                      ) : (
+                        <PullRequestDiffOverview
                           groups={shownDiff.groups}
-                          readingOrder={ordered ? readingOrder.value : null}
+                          omitted={shownDiff.omitted}
+                          readingOrder={readingOrder.value}
+                          readingOrderStatus={overviewStatus}
                           impacts={impacts.value}
-                          sides={shownDiff.sides}
-                          whitespace={shownDiff.whitespace}
-                          diffStyle={diffStyle}
-                          theme={theme}
-                          themeType={mode}
-                          fontFamily={fontFamily}
-                          wordWrap={wordWrap}
-                          stickyTop={stickyTop}
-                          collapse={collapse}
-                          review={wholeFilesReview}
-                          commitComposer={shownCommitComposer}
-                          onCommitComposerChange={onCommitComposerChange}
+                          impactsStatus={impactsStatus}
+                          displayOrder={
+                            (aside && diffTreeAvailable) || ordered
+                              ? readingOrder.value
+                              : null
+                          }
+                          statuses={statuses}
+                          viewedPaths={viewedPaths}
+                          currentPath={fileInView}
+                          aside={aside}
+                          onFilePress={goToFile}
                         />
-                      </DiffFileElementsContext>
-                    </Suspense>
-                  )}
-                </View>
+                      )}
+                      {/* the file header is pierre's shadow DOM, which no accent
+                    class reaches: the color is read here and handed to it */}
+                      <AccentScope accent="info">
+                        <View ref={highlightProbe} className="hidden" />
+                      </AccentScope>
+                    </View>
+                    <View className="min-w-0 flex-1 gap-m">
+                      <OmittedFiles omitted={shownDiff.omitted} />
+                      {shownDiff.patch === "" ? (
+                        <Text className="text-muted">no changes</Text>
+                      ) : (
+                        <Suspense fallback={<DiffLoading />}>
+                          <DiffFileElementsContext value={fileElements}>
+                            <PullRequestDiffViewer
+                              pullRequest={range}
+                              patch={shownDiff.patch}
+                              groups={shownDiff.groups}
+                              readingOrder={ordered ? readingOrder.value : null}
+                              impacts={impacts.value}
+                              sides={shownDiff.sides}
+                              whitespace={shownDiff.whitespace}
+                              diffStyle={diffStyle}
+                              theme={theme}
+                              themeType={mode}
+                              fontFamily={fontFamily}
+                              wordWrap={wordWrap}
+                              stickyTop={stickyTop}
+                              collapse={collapse}
+                              review={wholeFilesReview}
+                              commitComposer={shownCommitComposer}
+                              onCommitComposerChange={onCommitComposerChange}
+                            />
+                          </DiffFileElementsContext>
+                        </Suspense>
+                      )}
+                    </View>
+                  </View>
+                ) : (
+                  <>
+                    {/* the file header is pierre's shadow DOM: see the probe of the side column */}
+                    <AccentScope accent="info">
+                      <View ref={highlightProbe} className="hidden" />
+                    </AccentScope>
+                    {stepped}
+                  </>
+                )}
               </View>
-            ) : (
-              <>
-                {/* the file header is pierre's shadow DOM: see the probe of the side column */}
-                <AccentScope accent="info">
-                  <View ref={highlightProbe} className="hidden" />
-                </AccentScope>
-                {stepped}
-              </>
-            )}
+            );
+          })()}
+        </View>
+        {endAside === null || endAside === false ? null : (
+          <View
+            className="shrink-0 web:sticky"
+            style={
+              Platform.OS === "web"
+                ? { top: stickyTop, height: asideMaxHeight }
+                : undefined
+            }
+          >
+            {endAside}
           </View>
-        );
-      })()}
+        )}
+      </View>
     </View>
   );
 }

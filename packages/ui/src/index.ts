@@ -17,10 +17,12 @@ export {
   usePullRequestDataSource,
 } from "./dataSource.ts";
 export type {
+  AskAgentProps,
   MarkdownEditorProps,
   PullRequestSlots,
   QuestionWaitingProps,
   RepositoryRefusalReason,
+  ReviewAsideProps,
   WalkthroughWritingProps,
 } from "./slots.tsx";
 export { PullRequestSlotsProvider, usePullRequestSlots } from "./slots.tsx";
@@ -36,6 +38,8 @@ export type { PullRequestSideCardProps } from "./components/pull-request-side-ca
 export { PullRequestSideCard } from "./components/pull-request-side-card.tsx";
 export { PullRequestTimeline } from "./components/pull-request-timeline.tsx";
 export { PullRequestFiles } from "./components/pull-request-files.tsx";
+export type { QuestionDraft } from "./components/pull-request-questions.tsx";
+export { useQuestionDraft } from "./components/pull-request-questions.tsx";
 export { PullRequestReview } from "./components/pull-request-review.tsx";
 export { PullRequestCommits } from "./components/pull-request-commits.tsx";
 export { DiffRefused } from "./components/pull-request-diff-view.tsx";

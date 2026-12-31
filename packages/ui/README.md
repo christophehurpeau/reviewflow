@@ -97,6 +97,12 @@ a pull request keeps its object from one answer of `useBoard` to the next until
 it changes. `PullRequestSlotsProvider` (or the `slots` prop)
 replaces the markdown editor or adds an action to the "no checkout" notice.
 
+With `useQuestions` and `askQuestion`, the Review tab asks an agent about the
+pull request in a dialog. An app that shows the questions beside the diff
+instead renders them in the `renderReviewAside` slot (a column in sight as the
+diff scrolls, which the app opens, sizes and closes), its field on
+`useQuestionDraft`, and what opens it in `renderAskAgentButton`.
+
 ## A pull request in a side column
 
 `PullRequestSideCard` is the screen's title, status, size, labels, merge,

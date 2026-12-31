@@ -1,8 +1,4 @@
-import type {
-  PullRequestQuestion,
-  PullRequestQuestionRequest,
-  PullRequestRef,
-} from "@reviewflow/sdk";
+import type { PullRequestQuestion, PullRequestRef } from "@reviewflow/sdk";
 import { formatRelativeDate, questionLocation } from "@reviewflow/sdk";
 import {
   ActionButton,
@@ -17,9 +13,9 @@ import {
 } from "alouette";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import type { PullRequestShas } from "../dataSource.ts";
 import { useDraftText } from "../services/PullRequestDraftsProvider.tsx";
 import { errorToMessage } from "../services/errorToMessage.ts";
+import type { AskAgentProps } from "../slots.tsx";
 import { usePullRequestSlots } from "../slots.tsx";
 import { MarkdownText } from "./markdown-text.tsx";
 import { PullRequestMarkdownInput } from "./pull-request-markdown-input.tsx";
@@ -93,30 +89,91 @@ export function QuestionCard({
   );
 }
 
-export interface PullRequestQuestionsButtonProps {
-  pullRequest: PullRequestRef;
-  /** the range a question on the whole pull request is asked on */
-  shas: PullRequestShas;
-  questions: readonly PullRequestQuestion[];
-  /** why the questions could not be read */
-  error: string | null;
-  ask: (question: PullRequestQuestionRequest) => Promise<void>;
+export interface QuestionDraft {
+  text: string;
+  setText: (text: string) => void;
+  /** why it cannot be asked yet; null when it can */
+  disabledReason: string | null;
+  /** Rejects with the source's refusal, the text then kept. */
+  ask: () => Promise<void>;
 }
 
 /**
- * Asks the agent about the pull request as a whole, and lists every question,
- * those on lines included: one asked on a range since left is on no line of
- * the diff any more. The dialog stays open once asked: the answer comes there.
+ * The question being written on the pull request as a whole, for a host with a
+ * field of its own inside the screen's slots: it is the screen's draft, so the
+ * dialog and that field show the same text.
  */
-export function PullRequestQuestionsButton({
-  pullRequest,
+export const useQuestionDraft = ({
   shas,
+  ask,
+}: Pick<AskAgentProps, "ask" | "shas">): QuestionDraft => {
+  const { text, setText, discard } = useDraftText("question");
+  return {
+    text,
+    setText,
+    disabledReason: text.trim() === "" ? "Write a question first" : null,
+    ask: async () => {
+      await ask({ head: shas.head, base: shas.base, anchor: null, text });
+      discard(text);
+    },
+  };
+};
+
+function AskButton(props: Pick<AskAgentProps, "ask" | "shas">): ReactNode {
+  const draft = useQuestionDraft(props);
+  return (
+    <ActionButton
+      expectedDurationMs={1000}
+      text="Ask"
+      disabledReason={draft.disabledReason}
+      errorMessageVariant="flat"
+      errorToMessage={errorToMessage}
+      onPress={draft.ask}
+    />
+  );
+}
+
+function QuestionsAndField({
+  pullRequest,
   questions,
   error,
-  ask,
-}: PullRequestQuestionsButtonProps): ReactNode {
-  const [open, setOpen] = useState(false);
+}: Pick<AskAgentProps, "error" | "pullRequest" | "questions">): ReactNode {
   const draft = useDraftText("question");
+  return (
+    <View className="gap-l">
+      {error === null ? null : (
+        <WarningMessage variant="flat">{error}</WarningMessage>
+      )}
+      {questions.map((question) => (
+        <QuestionCard
+          key={question.id}
+          showLocation
+          pullRequest={pullRequest}
+          question={question}
+        />
+      ))}
+      <View className="gap-xs">
+        <Text className="text-sm text-muted">
+          On the pull request as a whole. To ask about some lines, select them
+          in the diff.
+        </Text>
+        <PullRequestMarkdownInput
+          aria-label="Question"
+          value={draft.text}
+          onChange={draft.setText}
+        />
+      </View>
+    </View>
+  );
+}
+
+/** The dialog stays open once asked: the answer comes there. */
+function AskAgentDialogButton({
+  shas,
+  ask,
+  ...props
+}: AskAgentProps): ReactNode {
+  const [open, setOpen] = useState(false);
   const close = (): void => {
     setOpen(false);
   };
@@ -126,9 +183,9 @@ export function PullRequestQuestionsButton({
         size="sm"
         accent="neutral"
         text={
-          questions.length === 0
+          props.questions.length === 0
             ? "Ask the agent"
-            : `Ask the agent (${String(questions.length)})`
+            : `Ask the agent (${String(props.questions.length)})`
         }
         onPress={() => {
           setOpen(true);
@@ -141,57 +198,21 @@ export function PullRequestQuestionsButton({
         footer={
           <DecisionBar
             dismissText="Close"
-            primary={
-              <ActionButton
-                expectedDurationMs={1000}
-                text="Ask"
-                disabledReason={
-                  draft.text.trim() === "" ? "Write a question first" : null
-                }
-                errorMessageVariant="flat"
-                errorToMessage={errorToMessage}
-                onPress={async () => {
-                  const text = draft.text;
-                  await ask({
-                    head: shas.head,
-                    base: shas.base,
-                    anchor: null,
-                    text,
-                  });
-                  draft.discard(text);
-                }}
-              />
-            }
+            primary={<AskButton shas={shas} ask={ask} />}
             onDismiss={close}
           />
         }
         onClose={close}
       >
-        <View className="gap-l">
-          {error === null ? null : (
-            <WarningMessage variant="flat">{error}</WarningMessage>
-          )}
-          {questions.map((question) => (
-            <QuestionCard
-              key={question.id}
-              showLocation
-              pullRequest={pullRequest}
-              question={question}
-            />
-          ))}
-          <View className="gap-xs">
-            <Text className="text-sm text-muted">
-              On the pull request as a whole. To ask about some lines, select
-              them in the diff.
-            </Text>
-            <PullRequestMarkdownInput
-              aria-label="Question"
-              value={draft.text}
-              onChange={draft.setText}
-            />
-          </View>
-        </View>
+        <QuestionsAndField {...props} />
       </Modal>
     </>
   );
+}
+
+/** The host's own way to the questions when it has one, else a dialog. */
+export function AskAgentButton(props: AskAgentProps): ReactNode {
+  const { renderAskAgentButton } = usePullRequestSlots();
+  if (renderAskAgentButton !== undefined) return renderAskAgentButton(props);
+  return <AskAgentDialogButton {...props} />;
 }
