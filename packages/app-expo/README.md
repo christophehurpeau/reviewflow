@@ -124,10 +124,15 @@ shape or the file changed on disk since the editor opened it (reload, or keep
 editing); a missing path, a checkout of another repository or a folder that is
 not a directory is saved with a warning.
 
-The Repositories screen lists the checkouts directly under `repoPaths`. The
-scan is cached in `~/.reviewflow-app/cache/repositories.json`, read again until
-`repoPaths` changes or the screen's refresh button scans anew: a checkout
-cloned since the last scan shows only after a refresh.
+The Repositories screen lists the checkouts directly under `repoPaths`, first
+those holding work that exists nowhere else (uncommitted, not pushed, never
+published), then the others by their last commit. Only the checkout itself is
+read: a row counts its other worktrees, whose own changes show once it is open.
+What there is to pull is as of the last fetch.
+
+The scan is cached in `~/.reviewflow-app/cache/repositories.json`, read again
+until `repoPaths` changes, the screen opens on a scan older than 10 minutes, or
+its refresh button scans anew.
 
 ## Environment
 

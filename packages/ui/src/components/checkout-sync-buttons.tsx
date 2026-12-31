@@ -6,15 +6,53 @@ import { CloudArrowUpRegularIcon } from "alouette-icons/phosphor-icons/CloudArro
 import type { ReactNode } from "react";
 import { errorToMessage } from "../services/errorToMessage.ts";
 
-export interface CheckoutSyncButtonsProps {
+const runThen = async (
+  action: () => Promise<void>,
+  onDone: () => void,
+): Promise<void> => {
+  try {
+    await action();
+  } finally {
+    onDone();
+  }
+};
+
+export interface CheckoutPullButtonProps {
   status: CheckoutStatus;
-  hasOrigin: boolean;
   /** what the user calls this checkout, so each label names one of several */
   name: string;
   onPull: () => Promise<void>;
-  onPush: () => Promise<void>;
   /** after every press, succeeded or not: git state moved either way, or may have */
   onDone: () => void;
+}
+
+/** Shown only when `pullRefusal` would not refuse it; see `CheckoutSyncButtons`. */
+export function CheckoutPullButton({
+  status,
+  name,
+  onPull,
+  onDone,
+}: CheckoutPullButtonProps): ReactNode {
+  if (pullRefusal(status) !== null) return null;
+  return (
+    <ActionButton
+      expectedDurationMs={1000}
+      text={`Pull ${String(status.behind)}`}
+      icon={<CloudArrowDownRegularIcon />}
+      accent="brand"
+      variant="tonal"
+      size="sm"
+      aria-label={`Pull ${name}`}
+      errorMessageVariant="flat"
+      errorToMessage={errorToMessage}
+      onPress={() => runThen(onPull, onDone)}
+    />
+  );
+}
+
+export interface CheckoutSyncButtonsProps extends CheckoutPullButtonProps {
+  hasOrigin: boolean;
+  onPush: () => Promise<void>;
 }
 
 /**
@@ -31,30 +69,14 @@ export function CheckoutSyncButtons({
   onPush,
   onDone,
 }: CheckoutSyncButtonsProps): ReactNode {
-  const run = async (action: () => Promise<void>): Promise<void> => {
-    try {
-      await action();
-    } finally {
-      onDone();
-    }
-  };
-
   return (
     <>
-      {pullRefusal(status) === null ? (
-        <ActionButton
-          expectedDurationMs={1000}
-          text={`Pull ${String(status.behind)}`}
-          icon={<CloudArrowDownRegularIcon />}
-          accent="brand"
-          variant="tonal"
-          size="sm"
-          aria-label={`Pull ${name}`}
-          errorMessageVariant="flat"
-          errorToMessage={errorToMessage}
-          onPress={() => run(onPull)}
-        />
-      ) : null}
+      <CheckoutPullButton
+        status={status}
+        name={name}
+        onPull={onPull}
+        onDone={onDone}
+      />
       {pushRefusal(status, hasOrigin) === null ? (
         <ActionButton
           expectedDurationMs={1000}
@@ -70,7 +92,7 @@ export function CheckoutSyncButtons({
           aria-label={`Push ${name}`}
           errorMessageVariant="flat"
           errorToMessage={errorToMessage}
-          onPress={() => run(onPush)}
+          onPress={() => runThen(onPush, onDone)}
         />
       ) : null}
     </>

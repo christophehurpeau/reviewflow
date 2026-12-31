@@ -170,6 +170,7 @@ describe("repos", () => {
             path: discovered,
             configured: false,
             branch: "feature",
+            linkedWorktrees: 0,
             problem: null,
           },
           {
@@ -177,6 +178,7 @@ describe("repos", () => {
             path: repo,
             configured: true,
             branch: "feature",
+            linkedWorktrees: 0,
             problem: null,
           },
         ],

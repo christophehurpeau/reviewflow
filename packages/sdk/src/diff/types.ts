@@ -109,6 +109,8 @@ export interface CheckoutRepo {
   configured: boolean;
   /** null on a detached HEAD, or when `problem` is set */
   branch: string | null;
+  /** the worktrees beside this checkout, those whose directory is gone included */
+  linkedWorktrees: number;
   /** why the path cannot be used (missing, not this repository); null when it can */
   problem: string | null;
 }
