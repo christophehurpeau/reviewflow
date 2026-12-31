@@ -4,6 +4,7 @@ import type {
   CheckoutBranchDiffResponse,
   CheckoutBranchesResponse,
   CheckoutCommitsResponse,
+  CheckoutRepo,
   CheckoutReposResponse,
   CheckoutSyncResponse,
   CheckoutWorktreeStatusesResponse,
@@ -18,9 +19,15 @@ import type {
   WorktreeRemovalResult,
   WorktreeRemovalStatusResponse,
 } from "@reviewflow/sdk";
-import type { WorktreeRemovalCheck } from "@reviewflow/ui";
+import type { RepoListItem, WorktreeRemovalCheck } from "@reviewflow/ui";
 import type { QueryClient, UseQueryResult } from "@tanstack/react-query";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  queryOptions,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { getJson, postJson } from "./api.ts";
 import { repoAttachmentKey } from "./configApi.ts";
 
@@ -146,11 +153,11 @@ export const useCommitDiff = ({
  * remote has now, one network call when the screen opens and on each reload.
  * `local`: as of the last fetch, answered at once.
  */
-export const useRepoStatus = (
+const repoStatusOptions = (
   checkout: CheckoutRef,
   source: "fetched" | "local",
-): UseQueryResult<CheckoutSyncResponse> =>
-  useQuery({
+) =>
+  queryOptions({
     queryKey: ["repoStatus", checkout.ownerRepo, checkout.worktree, source],
     queryFn: ({ signal }) =>
       getJson<CheckoutSyncResponse>(
@@ -161,6 +168,32 @@ export const useRepoStatus = (
         signal,
       ),
   });
+
+export const useRepoStatus = (
+  checkout: CheckoutRef,
+  source: "fetched" | "local",
+): UseQueryResult<CheckoutSyncResponse> =>
+  useQuery(repoStatusOptions(checkout, source));
+
+/** Each listed checkout with its status as of the last fetch: no network call. */
+export const useRepoListItems = (repos: CheckoutRepo[]): RepoListItem[] => {
+  const statuses = useQueries({
+    queries: repos.map((repo) => ({
+      ...repoStatusOptions(
+        { ownerRepo: repo.ownerRepo, worktree: null },
+        "local",
+      ),
+      enabled: repo.problem === null,
+    })),
+  });
+  return repos.map((repo, index) => {
+    const read = statuses[index];
+    return {
+      repo,
+      status: read?.data?.status ?? (read?.isError === true ? null : undefined),
+    };
+  });
+};
 
 /**
  * The local status a mounted screen reads for `checkout`, never read from
@@ -335,6 +368,32 @@ export const refreshRepos = async (client: QueryClient): Promise<void> => {
     refresh: "1",
   });
   client.setQueryData(reposQueryKey, answer);
+};
+
+/** Past this age, a visit scans the folders again: a clone made in a terminal shows. */
+const scanMaxAgeMs = 10 * 60_000;
+
+const isScanOutdated = (scannedAt: string): boolean =>
+  Date.now() - Date.parse(scannedAt) > scanMaxAgeMs;
+
+/**
+ * Scans the folders again in the background when the listing shown comes from
+ * an old scan; `refetch` scans on demand.
+ */
+export const useReposScan = (
+  listing: CheckoutReposResponse | undefined,
+): UseQueryResult<true> => {
+  const client = useQueryClient();
+  return useQuery({
+    queryKey: ["reposScan"],
+    queryFn: async () => {
+      await refreshRepos(client);
+      return true as const;
+    },
+    enabled: listing !== undefined && isScanOutdated(listing.scannedAt),
+    staleTime: scanMaxAgeMs,
+    retry: false,
+  });
 };
 
 /** The folders of the home directory holding checkouts that `repoPaths` does not list. */

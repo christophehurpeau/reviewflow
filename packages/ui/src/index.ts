@@ -72,6 +72,10 @@ export type {
   RepoSidebarProps,
 } from "./components/repo-sidebar.tsx";
 export { RepoSidebar } from "./components/repo-sidebar.tsx";
+export type { RepoListProps } from "./components/repo-list.tsx";
+export { RepoList } from "./components/repo-list.tsx";
+export type { RepoListItem } from "./services/repoListSections.ts";
+export { matchesRepoSearch } from "./services/repoListSections.ts";
 export type {
   CloseProcessesOption,
   DiscardFilesChoiceProps,
@@ -102,8 +106,14 @@ export type {
   CommitSteps,
 } from "./components/commit-list.tsx";
 export { CommitHeader, CommitList } from "./components/commit-list.tsx";
-export type { CheckoutSyncButtonsProps } from "./components/checkout-sync-buttons.tsx";
-export { CheckoutSyncButtons } from "./components/checkout-sync-buttons.tsx";
+export type {
+  CheckoutPullButtonProps,
+  CheckoutSyncButtonsProps,
+} from "./components/checkout-sync-buttons.tsx";
+export {
+  CheckoutPullButton,
+  CheckoutSyncButtons,
+} from "./components/checkout-sync-buttons.tsx";
 // DiffViewer is the `@reviewflow/ui/diff-viewer` subpath (default export), to be loaded lazily:
 // it imports @pierre/diffs. Only its types come from here.
 export type {
