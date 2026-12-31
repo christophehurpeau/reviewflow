@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import path from "node:path";
+import { moduleWorkersPlugin } from "@reviewflow/ui/vite-module-workers";
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vite";
@@ -12,7 +13,10 @@ const dirname = import.meta.dirname;
  * aliasing, so nothing here needs to know about react-native.
  */
 export default defineConfig({
-  plugins: [storybookTest({ configDir: path.join(dirname, ".storybook-web") })],
+  plugins: [
+    storybookTest({ configDir: path.join(dirname, ".storybook-web") }),
+    moduleWorkersPlugin(),
+  ],
   // the package exports point at its rollup build: load the sources instead,
   // so the stories never render against a stale build
   resolve: {
@@ -29,9 +33,6 @@ export default defineConfig({
   },
   test: {
     name: "webapp-storybook",
-    // as in the root config, which projects do not inherit: a story takes past
-    // the browser default of 15s on a busy ci runner
-    testTimeout: 30_000,
     browser: {
       enabled: true,
       headless: true,

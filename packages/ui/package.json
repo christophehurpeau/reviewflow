@@ -59,6 +59,10 @@
     "./palette": {
       "types": "./src/palette.ts",
       "default": "./src/palette.ts"
+    },
+    "./vite-module-workers": {
+      "types": "./src/components/branch-diff/vite-module-workers.ts",
+      "default": "./src/components/branch-diff/vite-module-workers.ts"
     }
   },
   "publishConfig": {
