@@ -119,6 +119,7 @@ const makeDeps = (
     readWorktreeRemovalStatus: vi.fn(async () => ({ main: false })),
     prepareWorktreeRemoval: vi.fn(async () => ({ path: "plan" })),
     completeWorktreeRemoval: vi.fn(async () => ({ branchError: null })),
+    commitFiles: vi.fn(async () => ({ sha: other })),
     countUnsavedCommits: vi.fn(async () => 0),
     deleteBranchAt: vi.fn(async () => undefined),
     restoreBranchAt: vi.fn(async () => undefined),
@@ -596,6 +597,37 @@ describe("repos", () => {
       ).toEqual({ status: 200, body: { connected: false, branches: [] } });
       expect(deps.operations.linkBranchPullRequests).not.toHaveBeenCalled();
     });
+  });
+
+  test("commits the files named in the worktree asked for, refusing a malformed request", async () => {
+    const deps = makeDeps();
+    const url =
+      "/api/repos/commit-files?repo=christophehurpeau/widgets&worktree=/elsewhere/widgets-fix";
+    const request = {
+      message: "feat: x",
+      headSha: other,
+      branch: null,
+      files: [{ path: "a.ts", fingerprint: "1" }],
+    };
+    expect(await call(deps, "POST", url, request)).toEqual({
+      status: 200,
+      body: { sha: other },
+    });
+    expect(deps.operations.commitFiles).toHaveBeenCalledExactlyOnceWith({
+      ...request,
+      cwd: "/elsewhere/widgets-fix",
+    });
+
+    for (const malformed of [
+      null,
+      { ...request, message: undefined },
+      { ...request, headSha: "main" },
+      { ...request, branch: undefined },
+      { ...request, files: [{ path: "a.ts" }] },
+    ]) {
+      expect((await call(deps, "POST", url, malformed))?.status).toBe(400);
+    }
+    expect(deps.operations.commitFiles).toHaveBeenCalledOnce();
   });
 
   test("refuses a cleanup or a restore that does not name its branches", async () => {

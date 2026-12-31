@@ -99,6 +99,12 @@ export interface CheckoutBranchDiffResponse {
    * order, each once. Absent from a server older than this field.
    */
   files?: DiffFileStat[];
+  /**
+   * Under `uncommitted`, by path, the version of each file of `files` the diff
+   * shows, a rename's previous path included: opaque, for `commit-files`. A
+   * file written while it was read has none.
+   */
+  fingerprints?: Record<string, string>;
 }
 
 /** A checkout the app's config names, and the branch it has out. */

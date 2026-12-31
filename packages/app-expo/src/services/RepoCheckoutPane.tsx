@@ -22,6 +22,7 @@ import {
 } from "#/services/filesApi.ts";
 import type { CheckoutRef } from "#/services/reposApi.ts";
 import {
+  commitFiles,
   invalidateBranchPulls,
   invalidateRepo,
   syncRepo,
@@ -192,6 +193,11 @@ export function RepoCheckoutPane({
           />
         </>
       }
+      onCommit={async (request) => {
+        const answer = await commitFiles(checkout, request);
+        invalidateRepo(client, checkout.ownerRepo).catch(() => undefined);
+        return answer;
+      }}
       onReload={() => {
         // a failed read is the query's error, shown in place
         invalidateRepo(client, checkout.ownerRepo).catch(() => undefined);
