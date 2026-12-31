@@ -51,6 +51,14 @@ export type {
   CheckoutViewProps,
 } from "./components/checkout-view.tsx";
 export { CheckoutView } from "./components/checkout-view.tsx";
+export type {
+  CreateWorktreeButtonProps,
+  WorktreeCreatedNoticeProps,
+} from "./components/create-worktree-button.tsx";
+export {
+  CreateWorktreeButton,
+  WorktreeCreatedNotice,
+} from "./components/create-worktree-button.tsx";
 export type { CommitFilesPanelProps } from "./components/commit-files-panel.tsx";
 export { CommitFilesPanel } from "./components/commit-files-panel.tsx";
 export type { ChangedFilesTreeProps } from "./components/changed-files-tree.tsx";

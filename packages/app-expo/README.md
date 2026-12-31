@@ -138,6 +138,14 @@ request, or while its worktree holds changes, is locked or has a process inside.
 A deleted branch can be restored at its commit until the notice is dismissed or
 the server stops; its worktree cannot.
 
+"Create worktree", on a branch or an open pull request with none, checks it out
+in `.claude/worktrees/<branch>` of the checkout, a folder added to the
+repository's `.git/info/exclude` unless it is already ignored. The repository's
+`post-checkout` hook runs, which is where it can install the dependencies. A
+fork's pull request is checked out without a branch, in
+`.claude/worktrees/pr-<number>`, and no hook runs then, since it could run the
+fork's code.
+
 "Commit files", under a checkout's Uncommitted tab, commits the files checked
 there and nothing else: what is staged beside them stays staged. The
 repository's hooks run. A checked file is the version that was on screen: one
