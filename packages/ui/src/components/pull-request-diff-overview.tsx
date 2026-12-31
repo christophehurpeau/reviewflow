@@ -5,29 +5,16 @@ import type {
   DiffReadingOrderResponse,
 } from "@reviewflow/sdk";
 import { isAttachablePath, pluralOf, subjectsOf } from "@reviewflow/sdk";
-import { Icon, PressableBox, Text, View } from "alouette";
-import { CaretDownRegularIcon } from "alouette-icons/phosphor-icons/CaretDown";
-import { CaretRightRegularIcon } from "alouette-icons/phosphor-icons/CaretRight";
+import { DensityScope, Icon, PressableBox, Text, View } from "alouette";
+import type { FileOutlineEntry, FileOutlineFile } from "alouette-file-tree";
+import { FileOutline, FileTypeIcon } from "alouette-file-tree";
 import { PackageDuotoneIcon } from "alouette-icons/phosphor-icons/Package";
-import type { ComponentRef, ReactNode } from "react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { FileTypeIcon } from "./file-type-icon.tsx";
+import type { ReactNode } from "react";
+import { Platform } from "react-native";
 import { PullRequestDiffImpactsSummary } from "./pull-request-diff-impacts-summary.tsx";
 import type { ImpactsStatus } from "./pull-request-diff-impacts.ts";
-import type { OverviewTreeRow } from "./pull-request-diff-overview-tree.ts";
-import {
-  fileIdOf,
-  overviewTreeActionOf,
-  workspaceIdOf,
-} from "./pull-request-diff-overview-tree.ts";
 import type { DiffTreeFileStatus } from "./pull-request-diff-tree-files.ts";
-import {
-  statusAccents,
-  statusLetters,
-} from "./pull-request-diff-tree-files.ts";
-import { revealWithinScrollParent } from "./scroll-parent.ts";
-
-type ViewInstance = ComponentRef<typeof View>;
+import { statusAccents } from "./pull-request-diff-tree-files.ts";
 
 /** Past this many names over the range, the rows carry their counts only. */
 export const maxOverviewNames = 50;
@@ -216,17 +203,6 @@ const relativeTo = (workspace: string, path: string): string =>
     ? path.slice(workspace.length + 1)
     : path;
 
-/** A test listed under its subject is named from the subject's directory. */
-const labelOf = (
-  workspace: string,
-  path: string,
-  subject: string | null,
-): string => {
-  if (subject === null) return relativeTo(workspace, path);
-  const directory = subject.slice(0, subject.lastIndexOf("/"));
-  return relativeTo(directory, path);
-};
-
 const splitLabel = (label: string): { name: string; directory: string } => {
   const slash = label.lastIndexOf("/");
   return {
@@ -306,351 +282,86 @@ function OverviewChip({
   );
 }
 
-/** A vertical line under the icon of each ancestor row, as the tree draws them. */
-function IndentGuides({ level }: { level: 2 | 3 }): ReactNode {
-  return (
-    <>
-      <View className="absolute inset-y-0 left-[15px] w-px bg-border-muted" />
-      {level === 3 ? (
-        <View className="absolute inset-y-0 left-[31px] w-px bg-border-muted" />
-      ) : null}
-    </>
-  );
-}
-
-interface TreeRowFocus {
-  /** the one row the Tab key reaches: the others are reached with the arrows */
-  tabbable: boolean;
-  onFocus: () => void;
-  rowRef: (node: ViewInstance | null) => () => void;
-}
-
-interface TreeWorkspaceRowProps extends TreeRowFocus {
-  name: string;
-  files: number;
-  tests: number;
-  expanded: boolean;
-  onToggle: () => void;
-}
-
-/** Pinned at the top of the column while its files scroll under it. */
-function TreeWorkspaceRow({
-  name,
-  files,
-  tests,
-  expanded,
-  onToggle,
-  tabbable,
-  onFocus,
-  rowRef,
-}: TreeWorkspaceRowProps): ReactNode {
-  const label = name === "" ? "Root" : name;
-  const counts = countsOf(files, tests);
-  return (
-    <View className="bg-screen web:sticky mt-xs web:top-0 web:z-[1]">
-      <PressableBox
-        ref={rowRef}
-        variant="soft"
-        accent="neutral"
-        role="treeitem"
-        aria-level={1}
-        aria-expanded={expanded}
-        aria-label={`${label}, ${counts}`}
-        tabIndex={tabbable ? 0 : -1}
-        className="h-[30px] flex-row items-center gap-xxs rounded-sm px-xs"
-        onFocus={onFocus}
-        onPress={onToggle}
-      >
-        <Icon
-          icon={expanded ? <CaretDownRegularIcon /> : <CaretRightRegularIcon />}
-          size={12}
-          className="text-muted"
-        />
-        <Icon icon={<PackageDuotoneIcon />} size={16} className="text-accent" />
-        <Text
-          numberOfLines={1}
-          className="min-w-0 shrink font-body-bold text-sm text-sharp"
-        >
-          {label}
-        </Text>
-        <Text numberOfLines={1} className="ml-auto shrink-0 text-xs text-muted">
-          {counts}
-        </Text>
-      </PressableBox>
-    </View>
-  );
-}
-
-interface TreeFileRowProps extends TreeRowFocus {
-  path: string;
-  label: string;
-  level: 2 | 3;
-  entry: boolean;
-  status: DiffTreeFileStatus | null;
-  viewed: boolean;
-  /** the file the diff is scrolled to */
-  current: boolean;
-  /** null: not in the diff below (an omitted file), nothing to go to */
-  onPress: (() => void) | null;
-}
-
-/**
- * One line, as a tree row: the name in its status's color, the directory
- * after it, cut first when the column is narrow, then what is said of the
- * file (entry, viewed, left out) and its status letter, at the right edge.
- */
-function TreeFileRow({
-  path,
-  label,
-  level,
-  entry,
-  status,
-  viewed,
-  current,
-  onPress,
-  tabbable,
-  onFocus,
-  rowRef,
-}: TreeFileRowProps): ReactNode {
-  const { name, directory } = splitLabel(label);
-  const accent = status === null ? undefined : statusAccents[status];
-  const notes = [
-    entry ? "entry" : null,
-    onPress === null ? "left out" : null,
-    viewed && onPress !== null ? "viewed" : null,
-  ].filter((note) => note !== null);
-  const description = [status, ...notes].filter((part) => part !== null);
-  return (
-    <View
-      className={current ? "rounded-sm bg-interactive-soft-active" : undefined}
-    >
-      <PressableBox
-        ref={rowRef}
-        variant="soft"
-        accent="neutral"
-        role="treeitem"
-        aria-level={level}
-        aria-selected={current}
-        aria-label={[
-          onPress === null ? path : `Go to ${path}`,
-          ...description,
-        ].join(", ")}
-        disabled={onPress === null}
-        tabIndex={tabbable ? 0 : -1}
-        className={
-          level === 2
-            ? "h-[26px] flex-row items-center gap-xxs rounded-sm pl-[24px] pr-xs"
-            : "h-[26px] flex-row items-center gap-xxs rounded-sm pl-[40px] pr-xs"
-        }
-        onFocus={onFocus}
-        onPress={onPress ?? undefined}
-      >
-        <IndentGuides level={level} />
-        <FileTypeIcon path={path} size={12} />
-        <Text numberOfLines={1} className="min-w-0 shrink text-xs">
-          <Text
-            accent={accent}
-            className={((): string => {
-              const weight = entry ? "font-body-bold" : "font-body";
-              if (accent !== undefined) return `${weight} text-accent`;
-              return onPress === null
-                ? `${weight} text-muted`
-                : `${weight} text-sharp`;
-            })()}
-          >
-            {name}
-          </Text>
-          {directory === "" ? null : (
-            <Text className="font-body text-xs text-muted">{`  ${directory}`}</Text>
-          )}
-        </Text>
-        <View className="ml-auto shrink-0 flex-row items-center gap-xxs">
-          {notes.length === 0 ? null : (
-            <Text className="text-xs text-muted">{notes.join(" · ")}</Text>
-          )}
-          {status === null ? null : (
-            <Text
-              accent={accent}
-              className="w-[10px] text-center font-body-bold text-xs text-accent"
-            >
-              {statusLetters[status]}
-            </Text>
-          )}
-        </View>
-      </PressableBox>
-    </View>
-  );
-}
-
-const focusRow = (node: ViewInstance | undefined): void => {
-  if (typeof HTMLElement !== "undefined" && node instanceof HTMLElement) {
-    node.focus();
+/** The files of a workspace as the outline takes them: a test within its subject. */
+const outlineFilesOf = (names: readonly OverviewName[]): FileOutlineEntry[] => {
+  const nestedOf = new Map<string, FileOutlineFile[]>();
+  const entries: FileOutlineEntry[] = [];
+  for (const { path, shown, subject } of names) {
+    const file = { path, disabled: !shown };
+    if (subject === null) {
+      const nested: FileOutlineFile[] = [];
+      nestedOf.set(path, nested);
+      entries.push({ ...file, nested });
+    } else {
+      // always listed after its subject (`withTests`)
+      nestedOf.get(subject)?.push(file);
+    }
   }
+  return entries;
 };
 
-/** Leaves room for the pinned workspace row above the row revealed. */
-const pinnedRowHeight = 32;
+const outlineNotesOf = (
+  { path, entry, shown }: OverviewName,
+  viewedPaths: ReadonlySet<string>,
+): string[] => [
+  ...(entry ? ["entry"] : []),
+  ...(shown ? [] : ["left out"]),
+  ...(shown && viewedPaths.has(path) ? ["viewed"] : []),
+];
 
-interface OverviewTreeProps {
+interface OverviewOutlineProps {
   workspaces: readonly OverviewWorkspace[];
   statuses: ReadonlyMap<string, DiffTreeFileStatus>;
-  viewedPaths: ReadonlySet<string>;
+  viewedPaths: readonly string[];
   currentPath: string | null;
   onFilePress: (path: string) => void;
 }
 
 /**
- * Beside the diff: every file as a tree row, under its workspace, which folds;
- * its tests a level below it. One row takes the Tab key and the arrows move
- * between rows (`overviewTreeActionOf`); the file the diff is scrolled to is
- * lit, and kept in view in the column.
+ * Beside the diff: every file, under its workspace, which folds, its tests a
+ * level below it. The file the diff is scrolled to is selected, and kept in
+ * view in the column.
  */
-function OverviewTree({
+function OverviewOutline({
   workspaces,
   statuses,
   viewedPaths,
   currentPath,
   onFilePress,
-}: OverviewTreeProps): ReactNode {
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-  const [focusedId, setFocusedId] = useState<string | null>(null);
-  const treeRef = useRef<ViewInstance>(null);
-  const rowNodes = useRef(new Map<string, ViewInstance>());
-
-  const rows: OverviewTreeRow[] = workspaces.flatMap(({ name, names }) => {
-    const id = workspaceIdOf(name);
-    const expanded = !collapsed.has(id);
-    return [
-      { id, kind: "workspace", level: 1, parent: null, expanded },
-      ...(expanded
-        ? names.map(({ path, subject }): OverviewTreeRow => ({
-            id: fileIdOf(path),
-            kind: "file",
-            level: subject === null ? 2 : 3,
-            parent: subject === null ? id : fileIdOf(subject),
-            expanded: false,
-          }))
-        : []),
-    ];
-  });
-  const listed = new Set(rows.map(({ id }) => id));
-  const currentId = currentPath === null ? null : fileIdOf(currentPath);
-  const tabbableId = ((): string | undefined => {
-    if (focusedId !== null && listed.has(focusedId)) return focusedId;
-    if (currentId !== null && listed.has(currentId)) return currentId;
-    return rows[0]?.id;
-  })();
-  const shownPaths = new Set(
-    workspaces.flatMap(({ names }) =>
-      names.filter(({ shown }) => shown).map(({ path }) => path),
-    ),
-  );
-
-  const toggle = (id: string): void => {
-    setCollapsed((previous) => {
-      const next = new Set(previous);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  };
-  const press = (id: string): void => {
-    if (id.startsWith("workspace:")) {
-      toggle(id);
-      return;
-    }
-    const path = id.slice("file:".length);
-    if (shownPaths.has(path)) onFilePress(path);
-  };
-  const focusOf = (id: string): TreeRowFocus => ({
-    tabbable: id === tabbableId,
-    onFocus: () => {
-      setFocusedId(id);
-    },
-    rowRef: (node) => {
-      if (node !== null) rowNodes.current.set(id, node);
-      return () => {
-        if (rowNodes.current.get(id) === node) rowNodes.current.delete(id);
-      };
-    },
-  });
-
-  const onKeyDown = useEffectEvent((event: KeyboardEvent): void => {
-    if (tabbableId === undefined) return;
-    const action = overviewTreeActionOf(rows, tabbableId, event.key);
-    if (action === null) return;
-    event.preventDefault();
-    if (action.type === "focus") focusRow(rowNodes.current.get(action.id));
-    else if (action.type === "toggle") toggle(action.id);
-    else press(action.id);
-  });
-
-  // a DOM listener: react-native's View has no keyboard events to type it with
-  useEffect(() => {
-    const node = treeRef.current;
-    if (typeof HTMLElement === "undefined" || !(node instanceof HTMLElement)) {
-      return undefined;
-    }
-    const listener = (event: KeyboardEvent): void => {
-      onKeyDown(event);
-    };
-    node.addEventListener("keydown", listener);
-    return () => {
-      node.removeEventListener("keydown", listener);
-    };
-  }, []);
-
-  // follows the diff's scroll, which is not a press in this column
-  useEffect(() => {
-    if (currentId === null) return;
-    const node = rowNodes.current.get(currentId);
-    if (typeof HTMLElement !== "undefined" && node instanceof HTMLElement) {
-      revealWithinScrollParent(node, pinnedRowHeight);
-    }
-  }, [currentId]);
-
+}: OverviewOutlineProps): ReactNode {
+  const viewed = new Set(viewedPaths);
+  const names = workspaces.flatMap((workspace) => workspace.names);
   return (
-    <View ref={treeRef} role="tree" aria-label="Files in reading order">
-      {workspaces.map(({ name, files, tests, names }) => {
-        const id = workspaceIdOf(name);
-        const expanded = !collapsed.has(id);
-        return (
-          <View key={name}>
-            <TreeWorkspaceRow
-              name={name}
-              files={files}
-              tests={tests}
-              expanded={expanded}
-              onToggle={() => {
-                toggle(id);
-              }}
-              {...focusOf(id)}
-            />
-            {expanded
-              ? names.map(({ path, entry, shown, subject }) => (
-                  <TreeFileRow
-                    key={path}
-                    path={path}
-                    label={labelOf(name, path, subject)}
-                    level={subject === null ? 2 : 3}
-                    entry={entry}
-                    status={shown ? (statuses.get(path) ?? null) : null}
-                    viewed={viewedPaths.has(path)}
-                    current={path === currentPath}
-                    onPress={
-                      shown
-                        ? () => {
-                            onFilePress(path);
-                          }
-                        : null
-                    }
-                    {...focusOf(fileIdOf(path))}
-                  />
-                ))
-              : null}
-          </View>
-        );
-      })}
-    </View>
+    <DensityScope density={Platform.OS === "web" ? "compact" : "comfortable"}>
+      <FileOutline
+        aria-label="Files in reading order"
+        groups={workspaces.map(({ name, files, tests, names: listed }) => ({
+          id: name,
+          title: name === "" ? "Root" : name,
+          icon: <PackageDuotoneIcon />,
+          description: countsOf(files, tests),
+          folder: name,
+          files: outlineFilesOf(listed),
+        }))}
+        statuses={Object.fromEntries(
+          names.flatMap(({ path, shown }) => {
+            const status = shown ? statuses.get(path) : undefined;
+            return status === undefined ? [] : [[path, status]];
+          }),
+        )}
+        decorations={Object.fromEntries(
+          names.flatMap((name) => {
+            const notes = outlineNotesOf(name, viewed);
+            return notes.length === 0
+              ? []
+              : [[name.path, { parts: [{ text: notes.join(" · ") }] }]];
+          }),
+        )}
+        groupRowClassName="bg-screen web:sticky web:top-0 web:z-1"
+        selectedPath={currentPath}
+        onSelect={onFilePress}
+      />
+    </DensityScope>
   );
 }
 
@@ -741,10 +452,10 @@ export function PullRequestDiffOverview({
           </Text>
         </View>
         {aside ? (
-          <OverviewTree
+          <OverviewOutline
             workspaces={workspaces}
             statuses={statuses}
-            viewedPaths={new Set(viewedPaths)}
+            viewedPaths={viewedPaths}
             currentPath={currentPath}
             onFilePress={onFilePress}
           />
@@ -772,7 +483,7 @@ export function PullRequestDiffOverview({
                     <OverviewChip
                       key={path}
                       path={path}
-                      label={labelOf(name, path, null)}
+                      label={relativeTo(name, path)}
                       entry={entry}
                       status={shown ? (statuses.get(path) ?? null) : null}
                       onPress={

@@ -40,13 +40,6 @@ export const statusAccents: Record<DiffTreeFileStatus, Accent> = {
   deleted: "danger",
 };
 
-export const statusLetters: Record<DiffTreeFileStatus, string> = {
-  added: "A",
-  modified: "M",
-  renamed: "R",
-  deleted: "D",
-};
-
 const statusOfBlock = (block: string): DiffTreeFileStatus => {
   const lines = blockHeaderLines(block);
   const has = (prefix: string): boolean =>
