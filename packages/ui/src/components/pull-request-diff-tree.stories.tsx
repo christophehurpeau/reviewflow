@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { expect, fn } from "storybook/test";
 import { Story } from "../stories/Story.tsx";
 import type { DiffTreeFile } from "./pull-request-diff-tree-files.ts";
-import PullRequestDiffTree from "./pull-request-diff-tree.tsx";
+import { PullRequestDiffTree } from "./pull-request-diff-tree.tsx";
 
 /** the aside column's width; the tree virtualizes, so it needs a height */
 function AsideFrame({ children }: { children: ReactNode }): ReactNode {
@@ -127,7 +127,7 @@ export const FileReplacedByFolderStory: StoryObj<typeof PullRequestDiffTree> = {
   },
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByRole("button", { name: "bin/cli/index.ts, added" }),
+      await canvas.findByRole("button", { name: "bin/cli/index.ts, Added" }),
     ).toBeVisible();
   },
 };

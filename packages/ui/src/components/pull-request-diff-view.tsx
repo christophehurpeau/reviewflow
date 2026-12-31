@@ -65,6 +65,7 @@ import type { Composer } from "./pull-request-diff-lines.ts";
 import type { OverviewReadingOrderStatus } from "./pull-request-diff-overview.tsx";
 import { PullRequestDiffOverview } from "./pull-request-diff-overview.tsx";
 import { diffTreeFilesOf } from "./pull-request-diff-tree-files.ts";
+import { PullRequestDiffTree } from "./pull-request-diff-tree.tsx";
 import type {
   DiffStyle,
   PullRequestDiffReview,
@@ -87,9 +88,7 @@ const PullRequestDiffViewer = lazy(
   () => import("./pull-request-diff-viewer.tsx"),
 );
 
-const PullRequestDiffTree = lazy(() => import("./pull-request-diff-tree.tsx"));
-
-/** the tree renders DOM in a shadow root */
+/** only the web has a tree: elsewhere it is a flat list, of no use beside the diff */
 const diffTreeAvailable = Platform.OS === "web";
 
 /** what the sticky file list leaves free under it, at the bottom of the window */
@@ -373,9 +372,14 @@ export function PullRequestDiffView({
       ),
     [treeFiles],
   );
-  const viewedPaths = (review?.files ?? [])
-    .filter(({ viewed }) => viewed === "viewed")
-    .map(({ path }) => path);
+  const reviewedFiles = review?.files;
+  const viewedPaths = useMemo(
+    () =>
+      (reviewedFiles ?? [])
+        .filter(({ viewed }) => viewed === "viewed")
+        .map(({ path }) => path),
+    [reviewedFiles],
+  );
   const fileInView = useFileInView(
     fileElements,
     toolbar,
@@ -655,14 +659,12 @@ export function PullRequestDiffView({
                           : undefined
                       }
                     >
-                      <Suspense fallback={<DiffLoading />}>
-                        <PullRequestDiffTree
-                          files={treeFiles}
-                          viewedPaths={viewedPaths}
-                          theme={theme}
-                          onFilePress={goToFile}
-                        />
-                      </Suspense>
+                      <PullRequestDiffTree
+                        files={treeFiles}
+                        viewedPaths={viewedPaths}
+                        theme={theme}
+                        onFilePress={goToFile}
+                      />
                     </View>
                   ) : (
                     <PullRequestDiffOverview

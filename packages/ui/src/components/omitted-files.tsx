@@ -1,13 +1,7 @@
 import type { DiffOmittedFile } from "@reviewflow/sdk";
 import { Code, Text, View } from "alouette";
 import type { ReactNode } from "react";
-
-export const omissionLabel = (reason: DiffOmittedFile["reason"]): string => {
-  if (reason === "binary") return "binary";
-  if (reason === "tooLarge") return "too large";
-  if (reason === "whitespace") return "only whitespace changed";
-  return "over the diff budget";
-};
+import { omissionLabel } from "./omission-label.ts";
 
 interface OmittedFilesProps {
   omitted: DiffOmittedFile[];

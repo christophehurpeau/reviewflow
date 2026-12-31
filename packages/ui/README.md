@@ -30,11 +30,13 @@ transformed by your bundler like your own files.
   `withAlouetteConfig`; metro transforms TypeScript in `node_modules` and bundles
   the diff worker from its `new Worker(new URL(...))` call.
 - **Tailwind**: classes are only emitted for files tailwind scans. Add this
-  package's sources to your css entry, next to alouette's:
+  package's sources to your css entry, next to alouette's, with those of the
+  file trees, `alouette-file-tree`:
 
   ```css
   @import "alouette/core.css";
   @source "../node_modules/@reviewflow/ui/src/**/*.{ts,tsx}";
+  @source "../node_modules/alouette-file-tree/src/**/*.{ts,tsx}";
   ```
 
   The path is relative to the css file; adjust it to where `node_modules` is.

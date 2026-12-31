@@ -262,7 +262,7 @@ function OverviewChip({
   const content = (
     <View className="flex-row items-start gap-xs">
       <View className="pt-[2px]">
-        <FileTypeIcon path={path} test={test} size={16} />
+        <FileTypeIcon path={path} size={16} />
       </View>
       <View className="min-w-0 shrink gap-[1px]">
         {/* one Text, so "entry" sits on the name's baseline */}
@@ -446,7 +446,7 @@ function TreeFileRow({
         onPress={onPress ?? undefined}
       >
         <IndentGuides level={level} />
-        <FileTypeIcon path={path} test={isAttachablePath(path)} size={12} />
+        <FileTypeIcon path={path} size={12} />
         <Text numberOfLines={1} className="min-w-0 shrink text-xs">
           <Text
             accent={accent}

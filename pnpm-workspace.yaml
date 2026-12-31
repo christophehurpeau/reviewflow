@@ -22,6 +22,7 @@ minimumReleaseAgeExclude:
   - nightingale-types
   - alouette
   - alouette-editor
+  - alouette-file-tree
   - alouette-icons
   - extended-json
   - liwi-mongo

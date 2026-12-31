@@ -6,6 +6,8 @@ import type {
 } from "@reviewflow/sdk";
 import { blockHeaderLines, patchBlocks, pathOfBlock } from "@reviewflow/sdk";
 import type { Accent } from "alouette";
+import type { FileTreeDecoration, FileTreeProps } from "alouette-file-tree";
+import { omissionLabel } from "./omission-label.ts";
 
 export type DiffTreeFileStatus = DiffFileStatus;
 
@@ -27,10 +29,10 @@ export interface DiffTreeFile {
 }
 
 /** The patch leaves it out: the diff viewer has nothing to show for it. */
-export const isOmittedFile = ({ status, omitted }: DiffTreeFile): boolean =>
+const isOmittedFile = ({ status, omitted }: DiffTreeFile): boolean =>
   status === null || omitted !== undefined;
 
-/** The tree's git colors where the diff theme has none (`PullRequestDiffTree`). */
+/** The colors `PullRequestDiffTree` gives the statuses when the diff theme has none. */
 export const statusAccents: Record<DiffTreeFileStatus, Accent> = {
   added: "success",
   modified: "info",
@@ -69,19 +71,6 @@ export const fileStatusesOf = (
     statuses.set(path, statuses.has(path) ? "modified" : statusOfBlock(block));
   }
   return statuses;
-};
-
-/**
- * Whether a path is also the folder of another: a file replaced by a folder
- * of its name.
- */
-export const hasFileAsFolder = (paths: readonly string[]): boolean => {
-  const files = new Set(paths);
-  return paths.some((path) =>
-    [...path.matchAll(/\//g)].some(({ index }) =>
-      files.has(path.slice(0, index)),
-    ),
-  );
 };
 
 /**
@@ -128,4 +117,54 @@ export const changedFilesOf = (diff: ChangedFilesSource): DiffTreeFile[] => {
       ? { path, status, additions, deletions }
       : { path, status, omitted: reason, additions, deletions };
   });
+};
+
+/** A file with no status, left out of the patch, has none in the tree either. */
+export const treeStatusesOf = (
+  files: readonly DiffTreeFile[],
+): NonNullable<FileTreeProps["statuses"]> =>
+  Object.fromEntries(
+    files.flatMap(({ path, status }) =>
+      status === null ? [] : [[path, status]],
+    ),
+  );
+
+const treeDecorationOf = (
+  file: DiffTreeFile,
+  viewed: boolean,
+): FileTreeDecoration | null => {
+  if (isOmittedFile(file)) {
+    return {
+      parts: [{ text: "left out" }],
+      label:
+        file.omitted === undefined
+          ? "Not in the diff: listed above it"
+          : `Not in the diff: ${omissionLabel(file.omitted)}`,
+    };
+  }
+  if (viewed) return { parts: [{ text: "viewed" }], label: "Marked viewed" };
+  const { additions, deletions } = file;
+  if (additions == null || deletions == null) return null;
+  return {
+    parts: [
+      { text: `+${String(additions)}`, status: "added" },
+      { text: " " },
+      { text: `\u2212${String(deletions)}`, status: "deleted" },
+    ],
+    label: `${String(additions)} added, ${String(deletions)} removed`,
+  };
+};
+
+/** What ends a file's row: left out, else viewed, else its line counts when it carries them. */
+export const treeDecorationsOf = (
+  files: readonly DiffTreeFile[],
+  viewedPaths: readonly string[],
+): NonNullable<FileTreeProps["decorations"]> => {
+  const viewed = new Set(viewedPaths);
+  return Object.fromEntries(
+    files.flatMap((file) => {
+      const decoration = treeDecorationOf(file, viewed.has(file.path));
+      return decoration === null ? [] : [[file.path, decoration]];
+    }),
+  );
 };
