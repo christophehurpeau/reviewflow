@@ -14,6 +14,7 @@ import {
   saveCheckoutFile,
 } from "@reviewflow/sdk/files";
 import {
+  commitFiles,
   completeWorktreeRemoval,
   countUnsavedCommits,
   createBindingsCache,
@@ -83,6 +84,7 @@ export const operations: PullRequestOperations = {
   readWorktreeRemovalStatus,
   prepareWorktreeRemoval,
   completeWorktreeRemoval,
+  commitFiles,
   countUnsavedCommits,
   deleteBranchAt,
   restoreBranchAt,

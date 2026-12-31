@@ -20,6 +20,7 @@ import {
   worktreeRemovalRefusal,
 } from "../checkout/worktreeRemoval.ts";
 import { parseWorktreeList } from "./checkoutBranches.ts";
+import { readFileStamp } from "./fileStamp.ts";
 import { git, gitOrNull } from "./run.ts";
 
 const execFileAsync = promisify(execFile);
@@ -86,17 +87,6 @@ const byPath = (a: { path: string }, b: { path: string }): number =>
 
 /** The fields before the path in a `--porcelain=v2` entry: `1` is a change, `u` a conflict. */
 const trackedEntry = /^(?:1(?: \S+){7}|u(?: \S+){9}) /;
-
-/**
- * What git's own index compares to tell a file was written, without reading it.
- * `missing` for a deleted one; null for a directory.
- */
-const readFileStamp = async (path: string): Promise<string | null> => {
-  const stats = await lstat(path, { bigint: true }).catch(() => null);
-  if (stats === null) return "missing";
-  if (stats.isDirectory()) return null;
-  return [stats.ino, stats.size, stats.mtimeNs, stats.ctimeNs].join(":");
-};
 
 /**
  * `--no-renames` so a rename is a deletion and an addition, each a file of its

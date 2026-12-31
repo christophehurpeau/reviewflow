@@ -29,6 +29,9 @@ import type {
   CloneRepositoryRequest,
   CloneRepositoryResponse,
   CommitDiffResponse,
+  CommitFilesRequest,
+  CommitFilesResponse,
+  CommittedFile,
   DiffImpactsResponse,
   DiffReadingOrderResponse,
   DiffStep,
@@ -110,6 +113,7 @@ export const apiRoutes = {
   repoWatch: "/api/repos/watch",
   repoWorktreeStatus: "/api/repos/worktree-status",
   repoWorktreeRemove: "/api/repos/worktree-remove",
+  repoCommitFiles: "/api/repos/commit-files",
   repoBranchCleanup: "/api/repos/branch-cleanup",
   repoBranchRestore: "/api/repos/branch-restore",
   repoFiles: "/api/repos/files",
@@ -236,6 +240,9 @@ export interface PullRequestOperations {
   completeWorktreeRemoval: (
     plan: WorktreeRemovalPlan,
   ) => Promise<WorktreeRemovalResult>;
+  commitFiles: (
+    params: CommitFilesRequest & { cwd: string },
+  ) => Promise<CommitFilesResponse>;
   countUnsavedCommits: (params: {
     cwd: string;
     sha: string;
@@ -647,6 +654,43 @@ const handleRepoCommit: Handler = async (
   if (typeof checkout !== "string") return checkout;
   return gitAnswer(() =>
     operations.readCommitDiff({ checkout, sha, whitespace }),
+  );
+};
+
+const isCommittedFile = (value: unknown): value is CommittedFile =>
+  typeof value === "object" &&
+  value !== null &&
+  "path" in value &&
+  typeof value.path === "string" &&
+  "fingerprint" in value &&
+  typeof value.fingerprint === "string";
+
+const handleRepoCommitFiles: Handler = async (deps, request) => {
+  if (request.method !== "POST") return notAllowed();
+  const checkout = await readListedCheckout(deps, request);
+  if (typeof checkout !== "string") return checkout;
+  const payload =
+    (await request.readJson()) as Partial<CommitFilesRequest> | null;
+  const { message, headSha, branch } = payload ?? {};
+  const files: unknown = payload?.files;
+  if (typeof message !== "string") return bad("message must be a string");
+  if (typeof headSha !== "string" || !isSha(headSha)) {
+    return bad("headSha must be a commit sha");
+  }
+  if (branch !== null && typeof branch !== "string") {
+    return bad("branch must be a name, or null on a detached HEAD");
+  }
+  if (!Array.isArray(files) || !files.every(isCommittedFile)) {
+    return bad("files must each have a path and a fingerprint");
+  }
+  return gitAnswer(() =>
+    deps.operations.commitFiles({
+      cwd: checkout,
+      message,
+      headSha,
+      branch,
+      files,
+    }),
   );
 };
 
@@ -1284,6 +1328,7 @@ const handlers: Record<string, Handler> = {
   [apiRoutes.repoWatch]: handleRepoWatch,
   [apiRoutes.repoWorktreeStatus]: handleWorktreeStatus,
   [apiRoutes.repoWorktreeRemove]: handleWorktreeRemove,
+  [apiRoutes.repoCommitFiles]: handleRepoCommitFiles,
   [apiRoutes.repoBranchCleanup]: handleRepoBranchCleanup,
   [apiRoutes.repoBranchRestore]: handleRepoBranchRestore,
   [apiRoutes.repoFiles]: handleRepoFiles,

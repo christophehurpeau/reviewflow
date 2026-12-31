@@ -60,6 +60,8 @@ export {
   readWorktreeStatuses,
 } from "./git/checkoutBranches.ts";
 export type { ReadBranchesParams } from "./git/checkoutBranches.ts";
+export { commitFiles } from "./git/commitFiles.ts";
+export type { CommitFilesParams } from "./git/commitFiles.ts";
 export {
   countUnsavedCommits,
   deleteBranchAt,

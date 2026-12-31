@@ -15,6 +15,8 @@ import type {
   CloneRepositoryRequest,
   CloneRepositoryResponse,
   CommitDiffResponse,
+  CommitFilesRequest,
+  CommitFilesResponse,
   DiffWhitespace,
   OpenPullRequestsResponse,
   RepoPathSuggestionsResponse,
@@ -314,6 +316,15 @@ export const syncRepo = async (
     {},
   );
 };
+
+export const commitFiles = (
+  checkout: CheckoutRef,
+  request: CommitFilesRequest,
+): Promise<CommitFilesResponse> =>
+  postJson<CommitFilesResponse>(
+    `/api/repos/commit-files?${new URLSearchParams(checkoutQuery(checkout))}`,
+    request,
+  );
 
 /**
  * What removing the worktree would lose, read again on every confirmation. A

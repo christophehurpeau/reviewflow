@@ -138,6 +138,12 @@ request, or while its worktree holds changes, is locked or has a process inside.
 A deleted branch can be restored at its commit until the notice is dismissed or
 the server stops; its worktree cannot.
 
+"Commit files", under a checkout's Uncommitted tab, commits the files checked
+there and nothing else: what is staged beside them stays staged. The
+repository's hooks run. A checked file is the version that was on screen: one
+written again since, by an agent for example, is unchecked, and the commit is
+refused if a file, the branch or HEAD changed in between.
+
 The scan is cached in `~/.reviewflow-app/cache/repositories.json`, read again
 until `repoPaths` changes, the screen opens on a scan older than 10 minutes, or
 its refresh button scans anew.

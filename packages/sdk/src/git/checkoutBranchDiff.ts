@@ -1,10 +1,13 @@
+import { join } from "node:path";
 import { groupDiffPaths } from "../diff/groupDiffPaths.ts";
 import type {
   BranchDiffBase,
   BranchDiffScope,
   CheckoutBranchDiffResponse,
+  DiffFileStat,
   DiffWhitespace,
 } from "../diff/types.ts";
+import { readSettledFileStamp } from "./fileStamp.ts";
 import { packagesOnDisk } from "./packages.ts";
 import type { DiffLimits } from "./readBranchDiff.ts";
 import { readBranchDiff } from "./readBranchDiff.ts";
@@ -152,6 +155,32 @@ const readScopeStart = async ({
   return resolveDiffBase(cwd, name, head);
 };
 
+interface FingerprintsParams {
+  cwd: string;
+  files: readonly DiffFileStat[];
+  /** when the diff's read started, epoch ms */
+  since: number;
+}
+
+const readFingerprints = async ({
+  cwd,
+  files,
+  since,
+}: FingerprintsParams): Promise<Record<string, string>> => {
+  const expected = files.flatMap(({ path, previousPath, status }) => [
+    { path, deleted: status === "deleted" },
+    ...(previousPath === null ? [] : [{ path: previousPath, deleted: true }]),
+  ]);
+  const read = await Promise.all(
+    expected.map(async ({ path, deleted }) => {
+      const stamp = await readSettledFileStamp(join(cwd, path), since);
+      const matchesDiff = (stamp === "missing") === deleted;
+      return stamp === null || !matchesDiff ? [] : [[path, stamp] as const];
+    }),
+  );
+  return Object.fromEntries(read.flat());
+};
+
 /**
  * The checked-out branch, or `branch`, since it left its base (`committed`),
  * or the working tree since `HEAD` (`uncommitted`), grouped by package. The
@@ -170,6 +199,7 @@ export const readCheckoutBranchDiff = async ({
       `${branchName} is not checked out here: it has nothing uncommitted`,
     );
   }
+  const since = Date.now();
   const head = await resolveReadHead(cwd, branchName);
   const [start, headSha] = await Promise.all([
     readScopeStart({ cwd, scope, baseName, head: head.ref }),
@@ -191,6 +221,15 @@ export const readCheckoutBranchDiff = async ({
     base: start?.base ?? null,
     mergeBase: start?.mergeBase ?? null,
     ...diff,
+    ...(scope === "uncommitted"
+      ? {
+          fingerprints: await readFingerprints({
+            cwd,
+            files: diff.files,
+            since,
+          }),
+        }
+      : {}),
     groups: groupDiffPaths(packagesOnDisk(cwd), paths),
   };
 };
