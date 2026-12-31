@@ -19,6 +19,7 @@
       --color-interactive-filled-pressable: #740fd5;
       --color-interactive-filled-hover: #8914f9;
       --color-interactive-filled-active: #9a5cf6;
+      --color-interactive-soft-pressable: #ded6f100;
       --color-interactive-soft-hover: #efecf7;
       --color-interactive-soft-active: #ded6f1;
       --color-interactive-outlined-pressable: #740fd5;
@@ -53,6 +54,7 @@
       --color-interactive-filled-pressable: #56209b;
       --color-interactive-filled-hover: #7828d6;
       --color-interactive-filled-active: #7828d6;
+      --color-interactive-soft-pressable: #56209b00;
       --color-interactive-soft-hover: #421d77;
       --color-interactive-soft-active: #56209b;
       --color-interactive-outlined-pressable: #7828d6;
@@ -87,6 +89,7 @@
       --color-interactive-filled-pressable: #740fd5;
       --color-interactive-filled-hover: #8914f9;
       --color-interactive-filled-active: #9a5cf6;
+      --color-interactive-soft-pressable: #ded6f100;
       --color-interactive-soft-hover: #efecf7;
       --color-interactive-soft-active: #ded6f1;
       --color-interactive-outlined-pressable: #740fd5;
@@ -122,6 +125,7 @@
         --color-interactive-filled-pressable: #56209b;
         --color-interactive-filled-hover: #7828d6;
         --color-interactive-filled-active: #7828d6;
+        --color-interactive-soft-pressable: #56209b00;
         --color-interactive-soft-hover: #421d77;
         --color-interactive-soft-active: #56209b;
         --color-interactive-outlined-pressable: #7828d6;
@@ -161,6 +165,7 @@
       --color-interactive-filled-pressable: oklch(0.48 0.2615 297.4);
       --color-interactive-filled-hover: oklch(0.54 0.2938 297.7);
       --color-interactive-filled-active: oklch(0.62 0.2371 298.1);
+      --color-interactive-soft-pressable: oklch(0.89 0.0414 299.45 / 0);
       --color-interactive-soft-hover: oklch(0.948 0.0177 299.74);
       --color-interactive-soft-active: oklch(0.89 0.0414 299.45);
       --color-interactive-outlined-pressable: oklch(0.48 0.2615 297.4);
@@ -195,6 +200,7 @@
       --color-interactive-filled-pressable: oklch(0.4 0.189 297);
       --color-interactive-filled-hover: oklch(0.5 0.247 297.5);
       --color-interactive-filled-active: oklch(0.5 0.247 297.5);
+      --color-interactive-soft-pressable: oklch(0.4 0.189 297 / 0);
       --color-interactive-soft-hover: oklch(0.34 0.1494 296.7);
       --color-interactive-soft-active: oklch(0.4 0.189 297);
       --color-interactive-outlined-pressable: oklch(0.5 0.247 297.5);
@@ -229,6 +235,7 @@
       --color-interactive-filled-pressable: oklch(0.48 0.2615 297.4);
       --color-interactive-filled-hover: oklch(0.54 0.2938 297.7);
       --color-interactive-filled-active: oklch(0.62 0.2371 298.1);
+      --color-interactive-soft-pressable: oklch(0.89 0.0414 299.45 / 0);
       --color-interactive-soft-hover: oklch(0.948 0.0177 299.74);
       --color-interactive-soft-active: oklch(0.89 0.0414 299.45);
       --color-interactive-outlined-pressable: oklch(0.48 0.2615 297.4);
@@ -264,6 +271,7 @@
         --color-interactive-filled-pressable: oklch(0.4 0.189 297);
         --color-interactive-filled-hover: oklch(0.5 0.247 297.5);
         --color-interactive-filled-active: oklch(0.5 0.247 297.5);
+        --color-interactive-soft-pressable: oklch(0.4 0.189 297 / 0);
         --color-interactive-soft-hover: oklch(0.34 0.1494 296.7);
         --color-interactive-soft-active: oklch(0.4 0.189 297);
         --color-interactive-outlined-pressable: oklch(0.5 0.247 297.5);

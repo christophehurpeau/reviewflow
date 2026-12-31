@@ -12,7 +12,7 @@ request board. Built on [alouette](https://github.com/christophehurpeau/alouette
 npm install @reviewflow/ui @reviewflow/sdk
 ```
 
-Peer dependencies your app provides: `alouette` `^25.0.0` (and what it
+Peer dependencies your app provides: `alouette` `^27.7.0` (and what it
 requires: `alouette-icons`, `nativewind`, `tailwindcss`, `react-native-svg`),
 `react` `^19.2.3` and `react-native`. On web, `react-dom` too.
 
