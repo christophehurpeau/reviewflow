@@ -34,7 +34,6 @@ interface UnusableRepoRowProps {
   repo: CheckoutRepo;
 }
 
-/** A checkout that cannot be read says why, and opens nothing. */
 function UnusableRepoRow({ repo }: UnusableRepoRowProps): ReactNode {
   return (
     <Box className="surface surface-sm gap-xxs">
@@ -44,7 +43,7 @@ function UnusableRepoRow({ repo }: UnusableRepoRowProps): ReactNode {
   );
 }
 
-/** What the Pull button says is not said twice. */
+/** `behind` is left out: the Pull button says it. */
 const rowSummaryParts = (
   repo: CheckoutRepo,
   status: CheckoutStatus | null | undefined,
@@ -116,32 +115,34 @@ function RepoRow({
   );
 }
 
-interface SectionHeading {
-  key: RepoListSectionKey;
+type RepoEntry = HeldEntry<RepoListItem>;
+
+interface RepoSectionProps {
   title: string;
   icon: SVGIconElement;
+  entries: RepoEntry[];
+  renderRow: (entry: RepoEntry) => ReactNode;
 }
 
-const sectionHeadings: SectionHeading[] = [
-  {
-    key: "inProgress",
-    title: "In progress",
-    icon: <PencilSimpleLineRegularIcon />,
-  },
-  {
-    key: "others",
-    title: "Other repositories",
-    icon: <FolderSimpleRegularIcon />,
-  },
-  {
-    key: "unusable",
-    title: "Cannot be opened",
-    icon: <WarningRegularIcon />,
-  },
-];
+function RepoSection({
+  title,
+  icon,
+  entries,
+  renderRow,
+}: RepoSectionProps): ReactNode {
+  if (entries.length === 0) return null;
+  return (
+    <View className="gap-xs">
+      <SectionTitle icon={icon}>
+        {`${title} (${String(entries.length)})`}
+      </SectionTitle>
+      {entries.map(renderRow)}
+    </View>
+  );
+}
 
-/** Every row, before the statuses that sort them are read. */
 const unsorted = "unsorted";
+type Placement = RepoListSectionKey | typeof unsorted;
 
 export interface RepoListProps {
   items: RepoListItem[];
@@ -165,12 +166,12 @@ function RepoSections({ items, ...rowProps }: RepoListProps): ReactNode {
     keyOf: ({ repo }) => repo.ownerRepo,
     placementOf: (item) => (sorted ? repoListSectionOf(item) : unsorted),
   });
-  const renderRow = (entry: HeldEntry<RepoListItem>): ReactNode => (
+  const renderRow = (entry: RepoEntry): ReactNode => (
     <HeldListItem key={entry.key} entry={entry}>
       <RepoRow {...entry.item} {...rowProps} />
     </HeldListItem>
   );
-  const entriesOf = (placement: string): HeldEntry<RepoListItem>[] =>
+  const entriesOf = (placement: Placement): RepoEntry[] =>
     entries.filter((entry) => entry.placement === placement);
   const unsortedEntries = entriesOf(unsorted);
 
@@ -179,18 +180,24 @@ function RepoSections({ items, ...rowProps }: RepoListProps): ReactNode {
       {unsortedEntries.length === 0 ? null : (
         <View className="gap-xs">{unsortedEntries.map(renderRow)}</View>
       )}
-      {sectionHeadings.map(({ key, title, icon }) => {
-        const sectionEntries = entriesOf(key);
-        if (sectionEntries.length === 0) return null;
-        return (
-          <View key={key} className="gap-xs">
-            <SectionTitle icon={icon}>
-              {`${title} (${String(sectionEntries.length)})`}
-            </SectionTitle>
-            {sectionEntries.map(renderRow)}
-          </View>
-        );
-      })}
+      <RepoSection
+        title="In progress"
+        icon={<PencilSimpleLineRegularIcon />}
+        entries={entriesOf("inProgress")}
+        renderRow={renderRow}
+      />
+      <RepoSection
+        title="Other repositories"
+        icon={<FolderSimpleRegularIcon />}
+        entries={entriesOf("others")}
+        renderRow={renderRow}
+      />
+      <RepoSection
+        title="Cannot be opened"
+        icon={<WarningRegularIcon />}
+        entries={entriesOf("unusable")}
+        renderRow={renderRow}
+      />
     </View>
   );
 }
