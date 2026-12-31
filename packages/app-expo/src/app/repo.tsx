@@ -3,8 +3,11 @@ import type {
   CheckoutBranchesResponse,
   CheckoutWorktree,
   CheckoutWorktreeStatus,
+  WorktreeCreationRequest,
+  WorktreeCreationResult,
   WorktreeRemovalResult,
 } from "@reviewflow/sdk";
+import { worktreeCreationOf } from "@reviewflow/sdk";
 import type {
   CheckoutRead,
   PullRequestTab,
@@ -13,10 +16,12 @@ import type {
 import {
   BranchCleanupButton,
   BranchCleanupNotice,
+  CreateWorktreeButton,
   DiffSettingsProvider,
   PullRequestSlotsProvider,
   RemoveWorktreeButton,
   RepoSidebar,
+  WorktreeCreatedNotice,
   isPullRequestTab,
 } from "@reviewflow/ui";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -45,6 +50,7 @@ import { useRepoWatch } from "#/services/repoWatch.ts";
 import type { CheckoutRef } from "#/services/reposApi.ts";
 import {
   cleanUpBranches,
+  createWorktree,
   invalidateRepo,
   readBranchCleanup,
   readWorktreeRemovalCheck,
@@ -122,6 +128,7 @@ interface SelectedPaneProps {
   /** shown on a narrow screen only, where the sidebar is hidden behind the pane */
   backToSidebar: ReactNode;
   onRemoved: (result: WorktreeRemovalResult) => void;
+  onCreateWorktree: (request: WorktreeCreationRequest) => Promise<void>;
   onOpenPullRequest: (number: number) => void;
 }
 
@@ -135,6 +142,7 @@ function SelectedPane({
   overview,
   backToSidebar,
   onRemoved,
+  onCreateWorktree,
   onOpenPullRequest,
 }: SelectedPaneProps): ReactNode {
   const { settings, loaded } = useDiffPreferences();
@@ -150,6 +158,11 @@ function SelectedPane({
           branchName={selection.name}
           initialWhitespace={initialWhitespace}
           headerStart={backToSidebar}
+          headerExtra={
+            <CreateWorktreeButton
+              onCreate={() => onCreateWorktree({ branch: selection.name })}
+            />
+          }
           onOpenPullRequest={onOpenPullRequest}
         />
       );
@@ -218,6 +231,8 @@ interface PullRequestPaneProps {
   pullRequest: OpenPullRequest;
   /** back to the worktree or branch it was opened from, or to the sidebar */
   back: ReactNode;
+  /** at the end of the top line, e.g. the creation of a worktree */
+  headerEnd: ReactNode;
   onChange: (next: { tab?: PullRequestTab; commit?: string | null }) => void;
 }
 
@@ -225,6 +240,7 @@ function PullRequestPane({
   ownerRepo,
   pullRequest,
   back,
+  headerEnd,
   onChange,
 }: PullRequestPaneProps): ReactNode {
   return (
@@ -235,6 +251,7 @@ function PullRequestPane({
         number={pullRequest.number}
         tab={pullRequest.tab}
         headerStart={back}
+        headerEnd={headerEnd}
         openCommit={pullRequest.commit}
         onOpenCommitChange={(oid) => {
           onChange({ commit: oid });
@@ -305,6 +322,7 @@ function RepoWorkspace({
   const pulls = useRepoPulls(ownerRepo);
   const settledPulls = useRepoSettledPulls(ownerRepo);
   const [removal, setRemoval] = useState<WorktreeRemovalResult | null>(null);
+  const [created, setCreated] = useState<WorktreeCreationResult | null>(null);
   const [cleaned, setCleaned] = useState<BranchCleanupResult[]>([]);
   const watched = checkoutOf(ownerRepo, selection, branches.data);
   useRepoWatch(watched);
@@ -331,6 +349,23 @@ function RepoWorkspace({
       prCommit: undefined,
     });
   };
+
+  const onCreateWorktree = async (
+    request: WorktreeCreationRequest,
+  ): Promise<void> => {
+    const result = await createWorktree(client, ownerRepo, request);
+    setCreated(result);
+    select({ kind: "worktree", path: result.path });
+    invalidateRepo(client, ownerRepo).catch(() => undefined);
+  };
+
+  const openedPullRequest = pulls.data?.pullRequests.find(
+    ({ number }) => number === pullRequest?.number,
+  );
+  const pullRequestWorktree =
+    openedPullRequest === undefined || branches.data === undefined
+      ? null
+      : worktreeCreationOf(ownerRepo, openedPullRequest, branches.data);
 
   const onCleaned = (results: BranchCleanupResult[]): void => {
     setCleaned(results);
@@ -399,6 +434,13 @@ function RepoWorkspace({
           ownerRepo={ownerRepo}
           pullRequest={pullRequest}
           back={closePullRequest}
+          headerEnd={
+            pullRequestWorktree === null ? null : (
+              <CreateWorktreeButton
+                onCreate={() => onCreateWorktree(pullRequestWorktree)}
+              />
+            )
+          }
           onChange={(next) => {
             router.setParams({
               prTab: next.tab ?? pullRequest.tab,
@@ -432,8 +474,10 @@ function RepoWorkspace({
         overview={branches.data}
         backToSidebar={backToSidebar}
         onOpenPullRequest={openPullRequest}
+        onCreateWorktree={onCreateWorktree}
         onRemoved={(result) => {
           setRemoval(result);
+          setCreated(null);
           select(null);
           invalidateRepo(client, ownerRepo).catch(() => undefined);
         }}
@@ -474,6 +518,14 @@ function RepoWorkspace({
             }
             notices={
               <>
+                {created === null ? null : (
+                  <WorktreeCreatedNotice
+                    created={created}
+                    onDismiss={() => {
+                      setCreated(null);
+                    }}
+                  />
+                )}
                 {removal === null ? null : (
                   <RemovalNotice
                     removal={removal}

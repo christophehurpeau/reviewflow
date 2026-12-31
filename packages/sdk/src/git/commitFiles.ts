@@ -1,26 +1,13 @@
 import { join } from "node:path";
-import { stripVTControlCharacters } from "node:util";
 import type {
   CommitFilesRequest,
   CommitFilesResponse,
   CommittedFile,
 } from "../checkout/commitFiles.ts";
 import { readHeadBranch, readHeadSha } from "./checkoutBranchDiff.ts";
+import { failureOutputOf } from "./failureOutput.ts";
 import { readFileStamp } from "./fileStamp.ts";
 import { git, gitOrNull } from "./run.ts";
-
-const maxReasonLength = 2000;
-
-/** What a refusing hook printed: its end, where the failure is. */
-const reasonOf = (error: unknown): string => {
-  const cause = error instanceof Error ? error.cause : undefined;
-  const output =
-    typeof cause === "object" && cause !== null && "stderr" in cause
-      ? stripVTControlCharacters(String(cause.stderr)).trim()
-      : "";
-  if (output !== "") return output.slice(-maxReasonLength);
-  return error instanceof Error ? error.message : String(error);
-};
 
 /** `:(literal)` rather than `--literal-pathspecs`, which the hooks would inherit through the environment. */
 const literal = ({ path }: CommittedFile): string => `:(literal)${path}`;
@@ -116,7 +103,7 @@ export const commitFiles = async ({
     if (added.length > 0) {
       await gitOrNull(cwd, ["reset", "--quiet", "--", ...added.map(literal)]);
     }
-    throw new Error(reasonOf(error), { cause: error });
+    throw new Error(failureOutputOf(error), { cause: error });
   }
   return { sha: await readHeadSha(cwd) };
 };

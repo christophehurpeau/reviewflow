@@ -21,6 +21,8 @@ import type {
   OpenPullRequestsResponse,
   RepoPathSuggestionsResponse,
   SettledBranchPullRequestsResponse,
+  WorktreeCreationRequest,
+  WorktreeCreationResult,
   WorktreeRemovalRequest,
   WorktreeRemovalResult,
   WorktreeRemovalStatusResponse,
@@ -361,6 +363,20 @@ export const removeWorktree = (
 
 const repoUrl = (path: string, ownerRepo: string): string =>
   `${path}?${new URLSearchParams({ repo: ownerRepo })}`;
+
+/** Answered once the branches are read again, so the new worktree can be opened. */
+export const createWorktree = async (
+  client: QueryClient,
+  ownerRepo: string,
+  request: WorktreeCreationRequest,
+): Promise<WorktreeCreationResult> => {
+  const created = await postJson<WorktreeCreationResult>(
+    repoUrl("/api/repos/worktree-create", ownerRepo),
+    request,
+  );
+  await client.refetchQueries({ queryKey: ["repoBranches", ownerRepo] });
+  return created;
+};
 
 export const readBranchCleanup = (
   ownerRepo: string,
