@@ -1130,10 +1130,13 @@ const viewerLastReview = (
       pullRequest.decisions,
       latest && decisionStates.has(latest.state) ? latest : null,
     ) ??
-    newestOfViewer(
-      pullRequest.comments,
-      latest?.state === "COMMENTED" ? latest : null,
-    );
+    // a comment could stand after a refused decision, and hide what came between
+    (pullRequest.decisions === null
+      ? undefined
+      : newestOfViewer(
+          pullRequest.comments,
+          latest?.state === "COMMENTED" ? latest : null,
+        ));
   const oid = review?.commit?.oid;
   if (review === undefined || oid === undefined) return null;
   return { oid, submittedAt: review.submittedAt };
@@ -1278,6 +1281,8 @@ const reviewerCandidates = (
 interface PartParseParams<GhPart> {
   data: PullRequestPartData<GhPart> | null;
   errors: string[];
+  /** see `GhGraphqlResult` */
+  errorPaths?: string[];
   ownerRepo: string;
   number: number;
   fetchedAt: string;
@@ -1321,6 +1326,23 @@ const readPart = <GhPart>({
   return { pullRequest, repository };
 };
 
+const isUnder = (path: string | undefined, field: string): boolean =>
+  path === field || (path?.startsWith(`${field}.`) ?? false);
+
+/**
+ * Without the refusals of the base branch's protections, read only to offer
+ * merging a blocked pull request as an admin: a user's token is refused them on
+ * a protected branch, and the page does without.
+ */
+const withoutOptionalRefusals = ({
+  errors,
+  errorPaths,
+}: Pick<PartParseParams<unknown>, "errorPaths" | "errors">): string[] =>
+  errors.filter(
+    (_, index) =>
+      !isUnder(errorPaths?.[index], "repository.pullRequest.baseRef"),
+  );
+
 export const parsePullRequestDetail = (
   params: PartParseParams<GhPullRequestDetail>,
 ): PullRequestDetailResponse => {
@@ -1329,7 +1351,7 @@ export const parsePullRequestDetail = (
     pullRequest: toDetail(pullRequest, repository, params.ownerRepo),
     viewer: params.data?.viewer?.login ?? "",
     images: imageProxiesOf(pullRequest.bodyHTML),
-    ...gitHubRead(params),
+    ...gitHubRead({ ...params, errors: withoutOptionalRefusals(params) }),
   };
 };
 
@@ -1354,13 +1376,37 @@ export const parsePullRequestCommits = (
   ...gitHubRead(params),
 });
 
+const lastReviewFields = ["decisions", "comments", "viewerLatestReview"].map(
+  (field) => `repository.pullRequest.${field}`,
+);
+
+/** A refused connection is null, and a refused `viewerLatestReview` only named. */
+const toLastReview = (
+  pullRequest: GhPullRequestFiles,
+  errorPaths: string[] = [],
+): Pick<PullRequestFilesResponse, "lastReviewUnread" | "viewerLastReview"> => {
+  const lastReview = viewerLastReview(pullRequest);
+  const refused =
+    pullRequest.decisions === null ||
+    pullRequest.comments === null ||
+    errorPaths.some((path) =>
+      lastReviewFields.some((field) => isUnder(path, field)),
+    );
+  return {
+    viewerLastReview: lastReview,
+    ...(lastReview === null &&
+      refused &&
+      !pullRequest.viewerDidAuthor && { lastReviewUnread: true }),
+  };
+};
+
 export const parsePullRequestFiles = (
   params: PartParseParams<GhPullRequestFiles>,
 ): PullRequestFilesResponse => {
   const { pullRequest } = readPart(params);
   return {
     files: toFiles(pullRequest),
-    viewerLastReview: viewerLastReview(pullRequest),
+    ...toLastReview(pullRequest, params.errorPaths),
     ...gitHubRead(params),
   };
 };
@@ -1373,17 +1419,13 @@ const readGitHub = async <GhPart, Response>(
 ): Promise<Response> => {
   const split = splitOwnerRepo(ownerRepo);
   if (split === null) throw new Error(`${ownerRepo} is not owner/repo`);
-  const { data, errors } = await transport.graphql<PullRequestPartData<GhPart>>(
-    query,
-    {
-      owner: split.owner,
-      name: split.name,
-      number,
-    },
-  );
+  const { data, errors, errorPaths } = await transport.graphql<
+    PullRequestPartData<GhPart>
+  >(query, { owner: split.owner, name: split.name, number });
   return parse({
     data,
     errors,
+    errorPaths,
     ownerRepo,
     number,
     fetchedAt: new Date().toISOString(),

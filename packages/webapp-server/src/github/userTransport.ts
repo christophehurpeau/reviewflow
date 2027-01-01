@@ -152,5 +152,26 @@ const sendAsUser = async (
 };
 
 /** GitHub as the signed-in user: their rights, and their rate limit */
-export const createUserTransport = (accessToken: string): GitHubTransport =>
-  createGitHubTransport((request) => sendAsUser(accessToken, request));
+export const createUserTransport = (accessToken: string): GitHubTransport => {
+  const transport = createGitHubTransport((request) =>
+    sendAsUser(accessToken, request),
+  );
+  return {
+    ...transport,
+    graphql: async <Data>(
+      query: string,
+      variables?: Record<string, unknown>,
+    ) => {
+      const result = await transport.graphql<Data>(query, variables);
+      // what a part does without is not shown, so the log names it: field paths
+      // only, never GitHub's sentence, which can quote values
+      if (result.errorPaths !== undefined) {
+        logger.warn("GitHub refused fields", {
+          request: /\b(?:query|mutation) (\w+)/.exec(query)?.[1],
+          paths: result.errorPaths,
+        });
+      }
+      return result;
+    },
+  };
+};

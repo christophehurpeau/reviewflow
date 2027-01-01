@@ -25,6 +25,21 @@ describe("interpretGraphql", () => {
     });
   });
 
+  it("names the field each error refused", () => {
+    expect(
+      interpretGraphql({
+        status: 200,
+        body: JSON.stringify({
+          data: {},
+          errors: [
+            { message: "refused", path: ["repository", "reviews", 0] },
+            { message: "unnamed field" },
+          ],
+        }),
+      }).errorPaths,
+    ).toEqual(["repository.reviews.0", ""]);
+  });
+
   it("raises GitHub's message when no data came back", () => {
     expect(() =>
       interpretGraphql({

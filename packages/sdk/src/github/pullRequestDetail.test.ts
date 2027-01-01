@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type {
   GhPullRequestDetail,
+  GhPullRequestFiles,
   GhPullRequestTimeline,
   PullRequestCandidatesData,
   PullRequestPartData,
@@ -953,6 +954,55 @@ describe("parsePullRequestDetail", () => {
 
     it("is absent without a review", () => {
       expect(lastReview({})).toBeNull();
+    });
+  });
+
+  describe("fields GitHub refuses", () => {
+    const files = (part: Partial<GhPullRequestFiles>, errorPaths?: string[]) =>
+      parsePullRequestFiles({
+        ...answer<GhPullRequestFiles>({
+          files: { nodes: [] },
+          viewerDidAuthor: false,
+          decisions: { nodes: [] },
+          comments: { nodes: [] },
+          viewerLatestReview: null,
+          ...part,
+        }),
+        errorPaths,
+      });
+    const comment = {
+      viewerDidAuthor: true,
+      submittedAt: "2026-10-02T00:00:00Z",
+      commit: { oid: "reply" },
+    };
+
+    it("tells refused reviews from none", () => {
+      expect(files({}).lastReviewUnread).toBeUndefined();
+      expect(files({ decisions: null }).lastReviewUnread).toBe(true);
+      expect(files({ comments: null }).lastReviewUnread).toBe(true);
+      expect(
+        files({}, ["repository.pullRequest.viewerLatestReview"])
+          .lastReviewUnread,
+      ).toBe(true);
+    });
+
+    it("never starts from a comment when the decisions are refused", () => {
+      expect(
+        files({ decisions: null, comments: { nodes: [comment] } }),
+      ).toMatchObject({ viewerLastReview: null, lastReviewUnread: true });
+    });
+
+    it("leaves the base branch's protections out of the errors shown", () => {
+      const detail = parsePullRequestDetail({
+        ...answer(pullRequest()),
+        errors: ["protections", "team"],
+        errorPaths: [
+          "repository.pullRequest.baseRef.branchProtectionRule",
+          "repository.pullRequest.reviewRequests.nodes.0",
+        ],
+      });
+
+      expect(detail.errors).toEqual(["team"]);
     });
   });
 

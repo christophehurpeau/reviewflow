@@ -407,6 +407,8 @@ export interface PullRequestFilesResponse extends PullRequestRead {
   /** up to the first page; `changedFiles` is the total */
   files: PullRequestFile[];
   viewerLastReview: PullRequestViewerLastReview | null;
+  /** GitHub refused the reviews: a null `viewerLastReview` then says nothing */
+  lastReviewUnread?: boolean;
 }
 
 export interface PullRequestPartResponses {

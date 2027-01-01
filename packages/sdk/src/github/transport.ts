@@ -30,6 +30,11 @@ export interface GhGraphqlResult<Data> {
   /** null when the whole query failed; partial when some aliases resolved */
   data: Data | null;
   errors: string[];
+  /**
+   * The field each of `errors` refused, dotted (`repository.pullRequest.baseRef`),
+   * "" where GitHub names none. Absent when it names none at all.
+   */
+  errorPaths?: string[];
 }
 
 export type GhRestMethod = "DELETE" | "PATCH" | "POST" | "PUT";
@@ -77,7 +82,7 @@ export const interpretGraphql = <Data>({
 }: HttpAnswer): GhGraphqlResult<Data> => {
   const parsed = parseJson<{
     data?: Data | null;
-    errors?: { message?: string }[];
+    errors?: { message?: string; path?: (number | string)[] }[];
     message?: string;
   }>(body);
 
@@ -88,11 +93,15 @@ export const interpretGraphql = <Data>({
     );
   }
 
+  const errors = parsed.errors ?? [];
   return {
     data: parsed.data ?? null,
-    errors: (parsed.errors ?? []).map(
+    errors: errors.map(
       ({ message }) => message ?? "github returned an unnamed error",
     ),
+    ...(errors.some(({ path }) => path !== undefined) && {
+      errorPaths: errors.map(({ path }) => path?.join(".") ?? ""),
+    }),
   };
 };
 
