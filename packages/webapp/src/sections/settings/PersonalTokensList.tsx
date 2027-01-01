@@ -257,7 +257,7 @@ export function PersonalTokensList({
   return (
     <View className="gap-l">
       <View className="gap-m">
-        <Text className="text-muted">
+        <Text className="text-sm text-muted">
           Read-only access for tools like vigie. A token reads what you can
           read: your account, and the organizations you belong to that allow
           personal tokens.
@@ -280,7 +280,7 @@ export function PersonalTokensList({
         </View>
       </View>
       {tokens.length === 0 ? (
-        <Text>No token yet.</Text>
+        <Text className="text-sm">No token yet.</Text>
       ) : (
         <ListHoldScope>
           <PersonalTokenRows
