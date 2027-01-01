@@ -3,6 +3,7 @@ import { app, dialog, session } from "electron";
 import { createAppServer } from "./appServer.ts";
 import { setUpApplicationMenu } from "./applicationMenu.ts";
 import { setUpBridge } from "./bridge.ts";
+import { createCommandQueue } from "./commandQueue.ts";
 import { log, openLog } from "./log.ts";
 import { createMainWindow } from "./mainWindow.ts";
 import { offerNativeApp } from "./nativeAppNotice.ts";
@@ -49,9 +50,18 @@ const start = async (): Promise<void> => {
       await server.start();
     },
   });
-  setUpApplicationMenu({ mainWindow, updates, pageUrl: server.url });
+  const commands = createCommandQueue((command) => {
+    window.webContents.send("command", command);
+  });
+  setUpApplicationMenu({
+    mainWindow,
+    commands,
+    updates,
+    pageUrl: server.url,
+  });
   setUpBridge({
-    webContents: window.webContents,
+    window,
+    commands,
     pageUrl: server.url,
     updates,
   });

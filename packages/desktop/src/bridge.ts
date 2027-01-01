@@ -1,10 +1,12 @@
-import type { IpcMainInvokeEvent, WebContents } from "electron";
+import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent } from "electron";
 import { ipcMain } from "electron";
+import type { CommandQueue } from "./commandQueue.ts";
 import { isSameOrigin } from "./origin.ts";
 import type { Updates } from "./updates.ts";
 
 export interface BridgeOptions {
-  webContents: WebContents;
+  window: BrowserWindow;
+  commands: CommandQueue;
   /** of the server, the only page which is answered */
   pageUrl: () => string | null;
   updates: Updates;
@@ -12,20 +14,25 @@ export interface BridgeOptions {
 
 /** The other side of `preload.cjs`. */
 export const setUpBridge = ({
-  webContents,
+  window,
+  commands,
   pageUrl,
   updates,
 }: BridgeOptions): void => {
-  const checkSender = ({ senderFrame }: IpcMainInvokeEvent): void => {
+  const { webContents } = window;
+  const isOurs = ({
+    senderFrame,
+  }: IpcMainEvent | IpcMainInvokeEvent): boolean => {
     const url = pageUrl();
-    if (
-      senderFrame === null ||
-      senderFrame !== webContents.mainFrame ||
-      url === null ||
-      !isSameOrigin(senderFrame.url, url)
-    ) {
-      throw new Error("Refused");
-    }
+    return (
+      senderFrame !== null &&
+      senderFrame === webContents.mainFrame &&
+      url !== null &&
+      isSameOrigin(senderFrame.url, url)
+    );
+  };
+  const checkSender = (event: IpcMainInvokeEvent): void => {
+    if (!isOurs(event)) throw new Error("Refused");
   };
 
   ipcMain.handle("get-update", (event) => {
@@ -41,5 +48,15 @@ export const setUpBridge = ({
     } catch (error) {
       return error instanceof Error ? error.message : String(error);
     }
+  });
+  ipcMain.on("listen-to-commands", (event, isListening: unknown) => {
+    if (isOurs(event)) commands.setListening(isListening === true);
+  });
+  // the page which listened is gone
+  webContents.on("did-start-navigation", ({ isMainFrame, isSameDocument }) => {
+    if (isMainFrame && !isSameDocument) commands.setListening(false);
+  });
+  webContents.on("render-process-gone", () => {
+    commands.setListening(false);
   });
 };

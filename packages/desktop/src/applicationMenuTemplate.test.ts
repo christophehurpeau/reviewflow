@@ -5,6 +5,8 @@ import { applicationMenuTemplate } from "./applicationMenuTemplate.ts";
 
 const createActions = (): ApplicationMenuActions => ({
   checkForUpdates: vi.fn(),
+  openSettings: vi.fn(),
+  openPullRequest: vi.fn(),
   openInBrowser: vi.fn(),
   openFindBar: vi.fn(),
   findStep: vi.fn(),
@@ -37,6 +39,8 @@ describe.each([
     }
     for (const name of [
       "checkForUpdates",
+      "openSettings",
+      "openPullRequest",
       "openInBrowser",
       "openFindBar",
       "reload",

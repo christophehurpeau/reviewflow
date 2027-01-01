@@ -2,6 +2,8 @@ import type { MenuItemConstructorOptions } from "electron";
 
 export interface ApplicationMenuActions {
   checkForUpdates: () => void;
+  openSettings: () => void;
+  openPullRequest: () => void;
   openInBrowser: () => void;
   openFindBar: () => void;
   findStep: (forward: boolean) => void;
@@ -35,9 +37,16 @@ export const applicationMenuTemplate = (
     label: "Check for Updates…",
     click: actions.checkForUpdates,
   };
+  const settings: MenuItemConstructorOptions = {
+    label: "Settings…",
+    accelerator: "CmdOrCtrl+,",
+    click: actions.openSettings,
+  };
   const appMenu: Items = [
     about,
     checkForUpdates,
+    separator,
+    settings,
     separator,
     { role: "services" },
     separator,
@@ -53,9 +62,16 @@ export const applicationMenuTemplate = (
     {
       label: "File",
       submenu: [
+        {
+          label: "Open Pull Request…",
+          accelerator: "CmdOrCtrl+O",
+          click: actions.openPullRequest,
+        },
         { label: "Open in Browser", click: actions.openInBrowser },
         separator,
-        isMac ? { role: "close" } : { role: "quit" },
+        ...(isMac
+          ? [{ role: "close" } as const]
+          : [settings, separator, { role: "quit" } as const]),
       ],
     },
     {
