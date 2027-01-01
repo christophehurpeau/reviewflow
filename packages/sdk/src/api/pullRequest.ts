@@ -391,7 +391,10 @@ export interface PullRequestCommitsResponse extends PullRequestRead {
   commits: PullRequestCommit[];
 }
 
-/** The viewer's newest submitted review, whatever its verdict. */
+/**
+ * The viewer's newest decision, else their newest comment; never on their own
+ * pull request.
+ */
 export interface PullRequestViewerLastReview {
   /** the head it was submitted on: "changes since my last review" start there */
   oid: string;

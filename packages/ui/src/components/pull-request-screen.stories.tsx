@@ -1,4 +1,8 @@
-import type { PullRequestEdit, ReviewflowPrResponse } from "@reviewflow/sdk";
+import type {
+  DiffWalkthrough,
+  PullRequestEdit,
+  ReviewflowPrResponse,
+} from "@reviewflow/sdk";
 import type { Meta, StoryObj } from "@storybook/react-native";
 import {
   Box,
@@ -610,6 +614,22 @@ const lastReview = {
   submittedAt: "2026-11-05T09:05:00.000Z",
 };
 
+const emptyWalkthrough: DiffWalkthrough = {
+  version: 2,
+  head: fixtures.headSha,
+  base: fixtures.baseSha,
+  writtenAt: "2026-11-05T12:00:00.000Z",
+  title: "Cache the cart's totals",
+  ticket: null,
+  problem: {
+    text: "The totals are computed at each render.",
+    sources: [],
+  },
+  weaknesses: [],
+  chapters: [],
+  hunks: {},
+};
+
 export const ReviewSinceLastReviewStory: Story = {
   name: "PullRequestScreen Review, opened since the last review",
   render: () => (
@@ -617,21 +637,7 @@ export const ReviewSinceLastReviewStory: Story = {
       openSinceLastReview
       initialTab="review"
       viewerLastReview={lastReview}
-      walkthrough={{
-        version: 2,
-        head: fixtures.headSha,
-        base: fixtures.baseSha,
-        writtenAt: "2026-11-05T12:00:00.000Z",
-        title: "Cache the cart's totals",
-        ticket: null,
-        problem: {
-          text: "The totals are computed at each render.",
-          sources: [],
-        },
-        weaknesses: [],
-        chapters: [],
-        hunks: {},
-      }}
+      walkthrough={emptyWalkthrough}
     />
   ),
   play: async ({ canvasElement }) => {
@@ -653,6 +659,30 @@ export const ReviewSinceLastReviewStory: Story = {
         "true",
       ),
     );
+  },
+};
+
+export const ReviewSinceLastReviewUnavailableStory: Story = {
+  name: "PullRequestScreen Review, opened since a last review there is not",
+  render: () => (
+    <ScreenCase
+      openSinceLastReview
+      initialTab="review"
+      walkthrough={emptyWalkthrough}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByRole(
+        "tab",
+        { name: "Walkthrough" },
+        { timeout: 10_000 },
+      ),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(
+      canvas.queryByRole("tab", { name: "Since your last review" }),
+    ).toBeNull();
   },
 };
 

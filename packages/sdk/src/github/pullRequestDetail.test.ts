@@ -341,7 +341,9 @@ describe("parsePullRequestDetail", () => {
   it("reads files with their change and the viewer's viewed mark", () => {
     const { files } = parsePullRequestFiles(
       answer({
-        reviews: { nodes: [] },
+        viewerDidAuthor: false,
+        decisions: { nodes: [] },
+        comments: { nodes: [] },
         viewerLatestReview: null,
         files: {
           nodes: [
@@ -840,10 +842,14 @@ describe("parsePullRequestDetail", () => {
       commit: { oid },
     });
     const lastReview = ({
-      reviews = [],
+      viewerDidAuthor = false,
+      decisions = [],
+      comments = [],
       viewerLatestReview = null,
     }: Partial<{
-      reviews: ReturnType<typeof review>[];
+      viewerDidAuthor: boolean;
+      decisions: ReturnType<typeof review>[];
+      comments: ReturnType<typeof review>[];
       viewerLatestReview: {
         state: string;
         submittedAt: string | null;
@@ -853,7 +859,9 @@ describe("parsePullRequestDetail", () => {
       parsePullRequestFiles(
         answer({
           files: { nodes: [] },
-          reviews: { nodes: reviews },
+          viewerDidAuthor,
+          decisions: { nodes: decisions },
+          comments: { nodes: comments },
           viewerLatestReview,
         }),
       ).viewerLastReview;
@@ -861,7 +869,7 @@ describe("parsePullRequestDetail", () => {
     it("is the newest the viewer submitted, not someone else's", () => {
       expect(
         lastReview({
-          reviews: [
+          decisions: [
             review("first", 1),
             review("mine", 2),
             review("other", 3, false),
@@ -870,10 +878,38 @@ describe("parsePullRequestDetail", () => {
       ).toEqual({ oid: "mine", submittedAt: "2026-10-02T00:00:00Z" });
     });
 
+    it("starts from their decision, not from a later comment", () => {
+      expect(
+        lastReview({
+          decisions: [review("decided", 1)],
+          comments: [review("reply", 2)],
+          viewerLatestReview: { state: "COMMENTED", ...review("reply", 2) },
+        }),
+      ).toEqual({ oid: "decided", submittedAt: "2026-10-01T00:00:00Z" });
+    });
+
+    it("starts from their newest comment without a decision", () => {
+      expect(
+        lastReview({
+          decisions: [review("other", 3, false)],
+          comments: [review("first", 1), review("reply", 2)],
+        }),
+      ).toEqual({ oid: "reply", submittedAt: "2026-10-02T00:00:00Z" });
+    });
+
+    it("is absent for the pull request's author, whose replies are reviews", () => {
+      expect(
+        lastReview({
+          viewerDidAuthor: true,
+          comments: [review("reply", 2)],
+        }),
+      ).toBeNull();
+    });
+
     it("falls back to viewerLatestReview for a review past the last ones", () => {
       expect(
         lastReview({
-          reviews: [review("other", 3, false)],
+          decisions: [review("other", 3, false)],
           viewerLatestReview: { state: "APPROVED", ...review("old", 1) },
         }),
       ).toEqual({ oid: "old", submittedAt: "2026-10-01T00:00:00Z" });

@@ -280,8 +280,9 @@ export const pullRequestCommitsQuery = pullRequestQuery({
 
 /**
  * The viewed marks change with no event on the pull request: read with the tab.
- * The viewer's last review is found among the last 100 submitted reviews, not
+ * The viewer's last review is found among the last 100 of each kind, not
  * `latestReviews`, from which GitHub usually drops a reviewer asked again.
+ * Decisions are read apart from comments, which would push them out of reach.
  * `viewerLatestReview`, sometimes null where a review exists, covers a review
  * older than those. `reviews(author:)` would take a login, known only from
  * another request's answer.
@@ -292,7 +293,11 @@ export const pullRequestFilesQuery = pullRequestQuery({
       files(first: 100) {
         nodes { path additions deletions changeType viewerViewedState }
       }
-      reviews(last: 100, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]) {
+      viewerDidAuthor
+      decisions: reviews(last: 100, states: [APPROVED, CHANGES_REQUESTED, DISMISSED]) {
+        nodes { viewerDidAuthor submittedAt commit { oid } }
+      }
+      comments: reviews(last: 100, states: [COMMENTED]) {
         nodes { viewerDidAuthor submittedAt commit { oid } }
       }
       viewerLatestReview { state submittedAt commit { oid } }`,
@@ -553,7 +558,13 @@ interface GhViewerReview {
   commit: { oid: string } | null;
 }
 
+interface GhReviewsWithAuthor {
+  nodes: ((GhViewerReview & { viewerDidAuthor: boolean }) | null)[] | null;
+}
+
 export interface GhPullRequestFiles {
+  /** whether the viewer is the pull request's author */
+  viewerDidAuthor: boolean;
   files: {
     nodes:
       | ({
@@ -565,10 +576,9 @@ export interface GhPullRequestFiles {
         } | null)[]
       | null;
   } | null;
-  reviews: {
-    nodes: ((GhViewerReview & { viewerDidAuthor: boolean }) | null)[] | null;
-  } | null;
-  /** the only one of the two which can be pending */
+  decisions: GhReviewsWithAuthor | null;
+  comments: GhReviewsWithAuthor | null;
+  /** of any state, pending included */
   viewerLatestReview: (GhViewerReview & { state: string }) | null;
 }
 
@@ -1089,18 +1099,39 @@ const toCommit = ({ commit }: { commit: GhCommit }): PullRequestCommit => ({
   committedAt: commit.committedDate,
 });
 
+const decisionStates = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
+
+const newestOfViewer = (
+  reviews: GhReviewsWithAuthor | null,
+  latest: GhViewerReview | null,
+): GhViewerReview | undefined =>
+  [
+    ...present(reviews?.nodes).filter(({ viewerDidAuthor }) => viewerDidAuthor),
+    ...(latest === null ? [] : [latest]),
+  ].toSorted((a, b) =>
+    (b.submittedAt ?? "").localeCompare(a.submittedAt ?? ""),
+  )[0];
+
+/**
+ * Their newest decision (GitHub dismisses nothing else), and their newest
+ * comment only without one: a reply to a thread is recorded as a review of the
+ * head of that moment, which says nothing of what was read. None for the
+ * author, who reviews nothing.
+ */
 const viewerLastReview = (
   pullRequest: GhPullRequestFiles,
 ): PullRequestViewerLastReview | null => {
+  if (pullRequest.viewerDidAuthor) return null;
   const latest = pullRequest.viewerLatestReview;
-  const [review] = [
-    ...present(pullRequest.reviews?.nodes).filter(
-      ({ viewerDidAuthor }) => viewerDidAuthor,
-    ),
-    ...(latest && latest.state !== "PENDING" ? [latest] : []),
-  ].toSorted((a, b) =>
-    (b.submittedAt ?? "").localeCompare(a.submittedAt ?? ""),
-  );
+  const review =
+    newestOfViewer(
+      pullRequest.decisions,
+      latest && decisionStates.has(latest.state) ? latest : null,
+    ) ??
+    newestOfViewer(
+      pullRequest.comments,
+      latest?.state === "COMMENTED" ? latest : null,
+    );
   const oid = review?.commit?.oid;
   if (review === undefined || oid === undefined) return null;
   return { oid, submittedAt: review.submittedAt };
