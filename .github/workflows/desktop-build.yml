@@ -123,7 +123,7 @@ jobs:
   smoke-mac-x64:
     name: mac on Intel
     needs: build
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
