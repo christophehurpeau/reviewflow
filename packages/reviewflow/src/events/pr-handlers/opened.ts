@@ -61,7 +61,12 @@ export default function opened(app: Probot, appContext: AppContext): void {
         !pullRequest.draft &&
           (!isFromBot || !hasLabelInPR(pullRequestLabels, autoApproveLabel)) &&
           !checkIsAutoApproveLabelPullRequest(repoContext, pullRequest) &&
-          autoAddReviewers(pullRequest, context, repoContext),
+          autoAddReviewers({
+            pullRequest,
+            context,
+            repoContext,
+            reviewflowPr: reviewflowPrContext.reviewflowPr,
+          }),
 
         getChecksAndStatusesForPullRequest(context, pullRequest) // get required (pending) statuses or checks
           .then(async (checksAndStatuses) => {

@@ -7,6 +7,7 @@ import { ExcludesFalsy } from "../../../utils/Excludes.ts";
 import { getReviewsState } from "../../../utils/github/pullRequest/reviews.ts";
 import type { ProbotEvent } from "../../probot-types";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData";
+import { hasDeclinedReview } from "./utils/hasDeclinedReview.ts";
 import {
   checkIsMissingRestrictedApprobation,
   getRestrictedReviewersToRequest,
@@ -38,7 +39,7 @@ export const requestRestrictedApprovalReviewers = async <
       .filter(ExcludesFalsy)
       .map((reviewer) => ("id" in reviewer ? Number(reviewer.id) : undefined))
       .filter(ExcludesFalsy),
-  });
+  }).filter(({ id }) => !hasDeclinedReview(reviewflowPr, id));
 
   if (reviewers.length === 0) return;
 

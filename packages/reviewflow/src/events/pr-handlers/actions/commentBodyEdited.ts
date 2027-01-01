@@ -10,7 +10,6 @@ import type { ProbotEvent } from "../../probot-types";
 import type { PullRequestFromRestEndpoint } from "../utils/PullRequestData";
 import type { ReviewflowPrContext } from "../utils/createPullRequestContext";
 import { getFailedOrWaitingChecksAndStatuses } from "../utils/getFailedOrWaitingChecksAndStatuses.ts";
-import { groupReviewsState } from "../utils/groupReviewsWithState.ts";
 import { editOpenedPR } from "./editOpenedPR.ts";
 import { disableGithubAutoMerge } from "./enableGithubAutoMerge.ts";
 import { storeReviewFacts } from "./storeReviewFacts.ts";
@@ -19,6 +18,7 @@ import { updateBranch } from "./updateBranch.ts";
 import { syncAutoMergeCommitMessage } from "./updatePr.ts";
 import { updatePrCommentBodyIfNeeded } from "./updatePrCommentBody.ts";
 import { updateReviewStatus } from "./updateReviewStatus.ts";
+import { updateReviews } from "./updateReviews.ts";
 import { updateStatusCheckFromStepsState } from "./updateStatusCheckFromStepsState.ts";
 import type { ActionKeys } from "./utils/body/prActions.ts";
 import { calcDefaultOptions } from "./utils/body/prOptions.ts";
@@ -211,11 +211,12 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
         repoContext,
         reviewsState,
       });
-      reviewflowPrContext.reviewflowPr.reviews = groupReviewsState(
+      await updateReviews({
+        appContext,
+        reviewflowPr: reviewflowPrContext.reviewflowPr,
         reviewsState,
-        reviewflowPrContext.reviewflowPr.reviews,
         countedReviewerIds,
-      );
+      });
       reviewflowPrContext.reviewflowPr.checksConclusion =
         checksAndStatuses.checksConclusionRecord;
       reviewflowPrContext.reviewflowPr.statusesConclusion =

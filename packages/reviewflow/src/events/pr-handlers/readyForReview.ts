@@ -54,7 +54,12 @@ export default function readyForReview(
         await Promise.all([
           (!isFromBot || !hasLabelInPR(pullRequest.labels, autoApproveLabel)) &&
             !checkIsAutoApproveLabelPullRequest(repoContext, pullRequest) &&
-            autoAddReviewers(pullRequest, context, repoContext),
+            autoAddReviewers({
+              pullRequest,
+              context,
+              repoContext,
+              reviewflowPr: reviewflowPrContext.reviewflowPr,
+            }),
 
           updateReviewStatus(
             pullRequest,

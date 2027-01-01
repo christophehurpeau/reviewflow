@@ -52,15 +52,6 @@ export default function reviewRequestRemoved(
           reviewflowPrContext,
           reviewsState,
         );
-
-        if (
-          requestedReviewer &&
-          reviewflowPr?.reviewDeclines?.[requestedReviewer.id]
-        ) {
-          await appContext.mongoStores.prs.partialUpdateOne(reviewflowPr, {
-            $unset: { [`reviewDeclines.${requestedReviewer.id}`]: true },
-          });
-        }
       }
 
       // don't send notification when PR is still in draft. Notifications will be send when the PR is ready to review.

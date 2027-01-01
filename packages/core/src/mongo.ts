@@ -347,7 +347,8 @@ export interface ReviewflowPr extends MongoBaseModel {
   }[];
   /**
    * By reviewer id, when they posted why they decline the review asked from
-   * them by name. Removed with their request, see `hasPostedDeclineReason`.
+   * them by name. Kept once their request is removed: the bot does not ask
+   * them by itself. Ended when a person asks them by name again.
    */
   reviewDeclines?: Record<User["_id"], Date>;
   creator?: BasicUser;

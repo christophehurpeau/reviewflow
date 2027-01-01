@@ -16,6 +16,7 @@ import {
   decideAutoApprovalReviewRequests,
 } from "./utils/autoApprovalReviewRequests.ts";
 import { isTargetingDefaultBranch } from "./utils/autoApproveLabelChanges.ts";
+import { hasDeclinedReview } from "./utils/hasDeclinedReview.ts";
 import hasLabelInPR from "./utils/labels/hasLabelInPR.ts";
 import {
   checkIsAutoApprovedForHead,
@@ -93,7 +94,9 @@ const getAwaitedReviewers = ({
           !restrictedReviewers.some((reviewer) => reviewer.id === id),
       );
 
-  return [...restrictedReviewers, ...missingAutoReviewers];
+  return [...restrictedReviewers, ...missingAutoReviewers].filter(
+    ({ id }) => !hasDeclinedReview(reviewflowPr, id),
+  );
 };
 
 interface SyncAutoApprovalReviewRequestsParams<

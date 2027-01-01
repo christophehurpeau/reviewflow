@@ -4,6 +4,7 @@ import pullRequestOpened from "../../__fixtures__/pull_request_30.opened.json";
 import type { TeamSlack } from "../../context/slack/TeamSlack.ts";
 import { voidTeamSlack } from "../../context/slack/voidTeamSlack.ts";
 import {
+  fixturesAccountOptions,
   initializeProbotApp,
   mockAccessToken,
   mockLabels,
@@ -25,6 +26,11 @@ nock.disableNetConnect();
 const { payload } = pullRequestOpened;
 const thisBot = { id: 1001, login: "reviewflow-dev[bot]", type: "Bot" };
 const reviewer = { ...payload.sender, id: 42, login: "reviewer" };
+const otherApprover = { id: 43, login: "other-approver" };
+const automergeLabel = {
+  id: 1_285_313_520,
+  name: ":vertical_traffic_light: automerge",
+};
 const requestedAt = new Date("2026-12-07T09:00:00Z");
 const sinceRequest = new Date("2026-12-07T10:00:00Z");
 const beforeRequest = new Date("2026-12-01T10:00:00Z");
@@ -33,6 +39,7 @@ describe("review request removed", (): void => {
   let probot: Probot;
   const findOnePr = vi.fn();
   const partialUpdateOnePr = vi.fn();
+  const requestReviewers = vi.fn();
 
   const receiveRemoval = async (
     sender: object,
@@ -70,6 +77,19 @@ describe("review request removed", (): void => {
     vi.clearAllMocks();
     probot = await initializeProbotApp({
       prs: { findOne: findOnePr, partialUpdateOne: partialUpdateOnePr },
+      accountOptions: {
+        findByKey: (id: number) =>
+          Promise.resolve({
+            _id: id,
+            accountType: "Organization",
+            options: {
+              ...fixturesAccountOptions,
+              restrictAutoMergeTo: [reviewer, otherApprover].map(
+                ({ id: approverId, login }) => ({ id: approverId, login }),
+              ),
+            },
+          }),
+      },
     });
     mockAccessToken();
     mockLabels();
@@ -82,13 +102,22 @@ describe("review request removed", (): void => {
       .get(/\/status/)
       .reply(200, { statuses: [] })
       .get(/\/pulls\/30$/)
-      .reply(200, payload.pull_request)
+      .reply(200, {
+        ...payload.pull_request,
+        labels: [automergeLabel],
+        requested_reviewers: [],
+      })
       .get(/\/pulls\/30\/commits/)
       .reply(200, [])
       .get(/\/(reviews|requested_reviewers)/)
       .reply(200, [])
       .patch(/.*/)
       .reply(200, {})
+      .post(/\/requested_reviewers$/)
+      .reply(201, async (request: Request) => {
+        requestReviewers(await request.json());
+        return {};
+      })
       .post(/\/labels$/)
       .reply(200, [])
       .post(/.*/)
@@ -97,16 +126,25 @@ describe("review request removed", (): void => {
       .reply(200, {});
   });
 
-  const clearDecline = { $unset: { "reviewDeclines.42": true } };
-
-  test("does not tell a reviewer of the request they declined", async () => {
+  test("does not tell a reviewer of the request they declined, nor ask them again", async () => {
     await receiveRemoval(thisBot, { 42: sinceRequest });
 
     expect(postMessage).not.toHaveBeenCalled();
-    expect(partialUpdateOnePr).toHaveBeenCalledWith(
+    expect(requestReviewers).toHaveBeenCalledExactlyOnceWith({
+      reviewers: ["other-approver"],
+    });
+    expect(partialUpdateOnePr).not.toHaveBeenCalledWith(
       expect.anything(),
-      clearDecline,
+      expect.objectContaining({ $unset: expect.anything() }),
     );
+  });
+
+  test("asks again a reviewer whose request someone removed without a decline", async () => {
+    await receiveRemoval(payload.sender, undefined);
+
+    expect(requestReviewers).toHaveBeenCalledExactlyOnceWith({
+      reviewers: ["reviewer", "other-approver"],
+    });
   });
 
   test.each([

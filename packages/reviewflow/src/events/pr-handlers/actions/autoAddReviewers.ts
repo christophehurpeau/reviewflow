@@ -1,13 +1,23 @@
 import type { EmitterWebhookEventName } from "@octokit/webhooks";
+import type { ReviewflowPr } from "@reviewflow/core";
 import type { RepoContext } from "../../../context/repoContext";
 import type { ProbotEvent } from "../../probot-types";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData";
+import { hasDeclinedReview } from "./utils/hasDeclinedReview.ts";
 
-export const autoAddReviewers = async <Name extends EmitterWebhookEventName>(
-  pullRequest: PullRequestWithDecentData,
-  context: ProbotEvent<Name>,
-  repoContext: RepoContext,
-): Promise<void> => {
+interface AutoAddReviewersOptions<Name extends EmitterWebhookEventName> {
+  pullRequest: PullRequestWithDecentData;
+  context: ProbotEvent<Name>;
+  repoContext: RepoContext;
+  reviewflowPr: ReviewflowPr;
+}
+
+export const autoAddReviewers = async <Name extends EmitterWebhookEventName>({
+  pullRequest,
+  context,
+  repoContext,
+  reviewflowPr,
+}: AutoAddReviewersOptions<Name>): Promise<void> => {
   if (
     !pullRequest.requested_reviewers ||
     pullRequest.requested_reviewers.length > 0
@@ -16,7 +26,11 @@ export const autoAddReviewers = async <Name extends EmitterWebhookEventName>(
   }
 
   const autoReviewers = repoContext.options.autoReviewers
-    .filter(({ id }) => Number(pullRequest.user?.id) !== id)
+    .filter(
+      ({ id }) =>
+        Number(pullRequest.user?.id) !== id &&
+        !hasDeclinedReview(reviewflowPr, id),
+    )
     .map(({ login }) => login);
 
   if (autoReviewers.length === 0) return;
