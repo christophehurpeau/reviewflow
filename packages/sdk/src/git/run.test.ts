@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { catFiles, git } from "./run.ts";
+import { catFiles, git, guardExecutableSearch } from "./run.ts";
 import type { GitRepoFixture } from "./test/gitRepo.ts";
 import { createGitRepo } from "./test/gitRepo.ts";
 
@@ -92,5 +92,19 @@ describe("catFiles", () => {
     } finally {
       rmSync(notARepo, { recursive: true, force: true });
     }
+  });
+});
+
+describe("guardExecutableSearch", () => {
+  it("keeps Windows from running a git.exe of the checkout", () => {
+    const environment: NodeJS.ProcessEnv = {};
+    guardExecutableSearch("win32", environment);
+    expect(environment).toEqual({ NoDefaultCurrentDirectoryInExePath: "1" });
+  });
+
+  it("leaves the other systems' environment alone", () => {
+    const environment: NodeJS.ProcessEnv = {};
+    guardExecutableSearch("linux", environment);
+    expect(environment).toEqual({});
   });
 });

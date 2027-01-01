@@ -89,8 +89,9 @@ const readImportsWith = async (
 
 const readImports = async (
   params: ReadImportsParams,
+  signal: AbortSignal | undefined,
 ): Promise<Map<string, string[]>> => {
-  const parser = createBindingsParser();
+  const parser = createBindingsParser({ signal });
   try {
     return await readImportsWith(parser, params);
   } finally {
@@ -129,6 +130,8 @@ export interface ReadingOrderRequest {
   checkout: string;
   head: string;
   base: string;
+  /** stops the fetch and the parsing when the caller no longer wants the answer */
+  signal?: AbortSignal;
 }
 
 /**
@@ -141,11 +144,12 @@ export const readReadingOrder = async ({
   checkout,
   head,
   base,
+  signal,
 }: ReadingOrderRequest): Promise<DiffReadingOrderResponse> => {
   if (!isSha(head) || !isSha(base)) {
     throw new Error("head and base must be commit shas");
   }
-  await ensureCommits(checkout, [head, base], undefined);
+  await ensureCommits(checkout, [head, base], undefined, signal);
   const mergeBaseOutput = await git(checkout, ["merge-base", base, head]);
   const mergeBase = mergeBaseOutput.trim();
   const numstat = await readNumstat(checkout, [mergeBase, head], []);
@@ -158,14 +162,10 @@ export const readReadingOrder = async ({
   const imports =
     changed.length > maxOrderedFiles
       ? new Map<string, string[]>()
-      : await readImports({
-          checkout,
-          head,
-          changed,
-          exists,
-          isPackage,
-          manifests,
-        });
+      : await readImports(
+          { checkout, head, changed, exists, isPackage, manifests },
+          signal,
+        );
   return {
     groups: orderForReading({
       groups: groupDiffPaths(isPackage, changed),

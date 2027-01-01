@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { env, kill } from "node:process";
+import { env, kill, platform } from "node:process";
 import { reasonLine } from "@reviewflow/sdk/git";
 import { resolveGh } from "./githubTransport.ts";
 
@@ -83,9 +83,29 @@ const noPromptEnv = (): NodeJS.ProcessEnv => ({
 });
 
 /**
+ * Windows has no process group to signal: `taskkill /T` ends the tree, and
+ * git then leaves its half-written directory behind.
+ */
+export const killProcessTree = (
+  processId: number,
+  system: NodeJS.Platform = platform,
+  run: typeof spawn = spawn,
+  signal: typeof kill = kill,
+): void => {
+  if (system === "win32") {
+    run("taskkill", ["/pid", String(processId), "/T", "/F"], {
+      stdio: "ignore",
+      windowsHide: true,
+    }).on("error", () => {});
+    return;
+  }
+  signal(-processId, "SIGTERM");
+};
+
+/**
  * `gh repo clone`, so the clone follows the user's `gh` login and git
  * protocol (ssh or https) as a clone they typed would. Run in its own process
- * group: a timeout stops gh and the git it started together, and git removes
+ * group (not on Windows, where detaching opens consoles): a timeout stops gh and the git it started together, and git removes
  * its half-written directory on that signal.
  */
 export const cloneWithGh = ({ ownerRepo, target }: ClonePlan): Promise<void> =>
@@ -94,14 +114,15 @@ export const cloneWithGh = ({ ownerRepo, target }: ClonePlan): Promise<void> =>
       resolveGh(),
       ["repo", "clone", ownerRepo, target, "--", "--quiet"],
       {
-        detached: true,
+        detached: platform !== "win32",
         stdio: ["ignore", "ignore", "pipe"],
         env: noPromptEnv(),
+        windowsHide: true,
       },
     );
     let stderr = "";
     const timer = setTimeout(() => {
-      if (child.pid !== undefined) kill(-child.pid, "SIGTERM");
+      if (child.pid !== undefined) killProcessTree(child.pid);
     }, cloneTimeoutMs);
     child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
       stderr += chunk;

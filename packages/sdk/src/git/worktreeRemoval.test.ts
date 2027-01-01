@@ -205,7 +205,7 @@ describe("readWorktreeRemovalStatus", () => {
       { kind: "directory", path: "ios", files: 1 },
       { kind: "directory", path: "notes", files: 2 },
       { kind: "file", path: "plan.local" },
-      { kind: "regenerable", path: join("ios", "Pods") },
+      { kind: "regenerable", path: "ios/Pods" },
       { kind: "regenerable", path: "node_modules" },
     ]);
   });

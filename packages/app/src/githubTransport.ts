@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { Agent, request } from "node:https";
-import { join } from "node:path";
-import { env } from "node:process";
+import { posix, win32 } from "node:path";
+import { env, platform } from "node:process";
 import { createGunzip } from "node:zlib";
 import type {
   GitHubTransport,
@@ -25,21 +25,52 @@ export const ghMissingCode = "ERR_GH_MISSING";
  */
 const fallbackDirectories = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"];
 
+/** where the installer, winget, scoop and chocolatey put `gh.exe` */
+const windowsFallbackDirectories = (environment: NodeJS.ProcessEnv): string[] =>
+  (
+    [
+      ["ProgramFiles", "GitHub CLI"],
+      ["ProgramFiles(x86)", "GitHub CLI"],
+      ["LOCALAPPDATA", "Programs\\GitHub CLI"],
+      ["LOCALAPPDATA", "Microsoft\\WinGet\\Links"],
+      ["USERPROFILE", "scoop\\shims"],
+      ["ProgramData", "chocolatey\\bin"],
+    ] as const
+  ).flatMap(([variable, directory]) => {
+    const base = environment[variable];
+    return base ? [win32.join(base, directory)] : [];
+  });
+
+export const ghCandidates = (
+  system: NodeJS.Platform,
+  environment: NodeJS.ProcessEnv,
+): string[] => {
+  const override = environment.REVIEWFLOW_APP_GH_PATH;
+  if (override !== undefined && override !== "") return [override];
+  if (system !== "win32") {
+    return [
+      ...(environment.PATH?.split(":").filter(Boolean) ?? []),
+      ...fallbackDirectories,
+    ].map((directory) => posix.join(directory, "gh"));
+  }
+  const path = environment.PATH ?? environment.Path ?? "";
+  return [
+    ...path
+      .split(";")
+      .map((directory) => directory.replaceAll('"', ""))
+      .filter(Boolean),
+    ...windowsFallbackDirectories(environment),
+  ].map((directory) => win32.join(directory, "gh.exe"));
+};
+
 let resolvedGhPath: string | null = null;
 
 export const resolveGh = (): string => {
-  if (resolvedGhPath !== null) return resolvedGhPath;
+  if (resolvedGhPath !== null && existsSync(resolvedGhPath)) {
+    return resolvedGhPath;
+  }
 
-  const override = env.REVIEWFLOW_APP_GH_PATH;
-  const candidates =
-    override === undefined || override === ""
-      ? [
-          ...(env.PATH?.split(":").filter(Boolean) ?? []),
-          ...fallbackDirectories,
-        ].map((directory) => join(directory, "gh"))
-      : [override];
-
-  for (const candidate of candidates) {
+  for (const candidate of ghCandidates(platform, env)) {
     if (existsSync(candidate)) {
       resolvedGhPath = candidate;
       return candidate;
@@ -63,6 +94,7 @@ const spawnGh = (
   new Promise((resolve, reject) => {
     const child = spawn(resolveGh(), args, {
       stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
     });
     let stdout = "";
     let stderr = "";
