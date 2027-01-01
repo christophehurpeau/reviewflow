@@ -3,6 +3,7 @@ import type {
   PullRequestDetail,
   PullRequestDetailResponse,
   PullRequestEdit,
+  PullRequestFilesResponse,
   PullRequestRef,
   PullRequestThread,
   PullRequestViewerLastReview,
@@ -357,6 +358,28 @@ const useCommitByCommit = ({
   };
 };
 
+/**
+ * Why a page opened on "since your last review" shows all the changes; null
+ * when it does not, or when a review in progress holds an older head, which
+ * `MovedOnNotice` says.
+ */
+const sinceUnavailableReason = (
+  { viewerLastReview: lastReview, lastReviewUnread }: PullRequestFilesResponse,
+  shownHead: string,
+  head: string,
+): string | null => {
+  if (lastReviewUnread) {
+    return "All changes are shown: GitHub did not give your last review.";
+  }
+  if (lastReview === null) {
+    return "All changes are shown: you have no earlier review on this pull request.";
+  }
+  if (lastReview.oid === head && shownHead === head) {
+    return "All changes are shown: nothing was pushed since your last review.";
+  }
+  return null;
+};
+
 type ReadAs = "files" | "walkthrough";
 
 const elapsedTickMs = 15_000;
@@ -547,8 +570,8 @@ export interface PullRequestFilesTabProps {
   onEdited: (edit: PullRequestEdit) => Promise<void>;
   /**
    * Opens on the files "since your last review", over a walkthrough too, until
-   * the reader chooses otherwise. Ignored with no earlier review, or nothing
-   * pushed since.
+   * the reader chooses otherwise. With no earlier review, or nothing pushed
+   * since, all the changes are shown and a message says why.
    */
   openSinceLastReview?: boolean;
 }
@@ -579,6 +602,21 @@ export function PullRequestFiles({
   const [requestedRowOpen, setRequestedRowOpen] = useState<boolean | null>(
     null,
   );
+  // undefined until the last review is read: decided once, so that a review
+  // sent from this page raises no message
+  const [sinceNotice, setSinceNotice] = useState<string | null | undefined>(
+    openSinceLastReview ? undefined : null,
+  );
+  if (
+    sinceNotice === undefined &&
+    shas !== null &&
+    files.value !== null &&
+    !files.cached
+  ) {
+    setSinceNotice(
+      sinceUnavailableReason(files.value, shas.head, pullRequest.headSha),
+    );
+  }
   const hasWalkthrough = walkthrough.value?.walkthrough != null;
   // a walkthrough on the range keeps its line, which switches to the files;
   // one being written or outdated opens it until the reader closes it
@@ -648,6 +686,16 @@ export function PullRequestFiles({
         <PullRequestPartReading reading={files.reading || timeline.reading} />
       )}
       <MovedOnNotice movedOn={movedOn} follow={follow} />
+      {sinceNotice == null ? null : (
+        <InfoMessage
+          dismissIconAriaLabel="Dismiss"
+          onDismiss={() => {
+            setSinceNotice(null);
+          }}
+        >
+          {sinceNotice}
+        </InfoMessage>
+      )}
       {shownWalkthrough === null &&
       byCommit.automatic &&
       byCommit.stepped.length > 1 &&

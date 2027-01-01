@@ -648,6 +648,9 @@ export const ReviewSinceLastReviewStory: Story = {
       { timeout: 10_000 },
     );
     await expect(since).toHaveAttribute("aria-selected", "true");
+    await expect(
+      canvas.queryByText("All changes are shown", { exact: false }),
+    ).toBeNull();
     await expect(canvas.getByRole("tab", { name: "Files" })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -663,7 +666,7 @@ export const ReviewSinceLastReviewStory: Story = {
 };
 
 export const ReviewSinceLastReviewUnavailableStory: Story = {
-  name: "PullRequestScreen Review, opened since a last review there is not",
+  name: "PullRequestScreen Review, opened since a last review, without one",
   render: () => (
     <ScreenCase
       openSinceLastReview
@@ -683,6 +686,54 @@ export const ReviewSinceLastReviewUnavailableStory: Story = {
     await expect(
       canvas.queryByRole("tab", { name: "Since your last review" }),
     ).toBeNull();
+    const notice = "you have no earlier review on this pull request";
+    await expect(
+      await canvas.findByText(notice, { exact: false }),
+    ).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Dismiss" }));
+    await waitFor(() =>
+      expect(canvas.queryByText(notice, { exact: false })).toBeNull(),
+    );
+  },
+};
+
+export const ReviewSinceLastReviewNothingPushedStory: Story = {
+  name: "PullRequestScreen Review, opened since the last review, nothing pushed",
+  render: () => (
+    <ScreenCase
+      openSinceLastReview
+      initialTab="review"
+      viewerLastReview={{ ...lastReview, oid: fixtures.headSha }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByText(
+        "nothing was pushed since your last review",
+        { exact: false },
+        { timeout: 10_000 },
+      ),
+    ).toBeVisible();
+    await expect(
+      canvas.queryByRole("tab", { name: "Since your last review" }),
+    ).toBeNull();
+  },
+};
+
+export const ReviewSinceLastReviewUnreadStory: Story = {
+  name: "PullRequestScreen Review, opened since a last review GitHub refused",
+  render: () => (
+    <ScreenCase openSinceLastReview lastReviewUnread initialTab="review" />
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(
+      await within(canvasElement).findByText(
+        "GitHub did not give your last review",
+        { exact: false },
+        { timeout: 10_000 },
+      ),
+    ).toBeVisible();
   },
 };
 

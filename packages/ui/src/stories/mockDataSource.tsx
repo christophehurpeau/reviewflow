@@ -75,6 +75,8 @@ export interface MockDataSourceOptions {
   onEdit?: (edit: PullRequestEdit) => void;
   /** the viewer's last review, over the fixture's files; absent: none */
   viewerLastReview?: PullRequestViewerLastReview;
+  /** GitHub refused the reviews the last one is read from */
+  lastReviewUnread?: boolean;
   /** the walkthrough `useWalkthrough` answers; absent: no such hook */
   walkthrough?: DiffWalkthrough;
 }
@@ -106,6 +108,7 @@ export const createMockDataSource = ({
   onEdit,
   viewerLastReview = fixtures.files.viewerLastReview ?? undefined,
   walkthrough,
+  lastReviewUnread,
 }: MockDataSourceOptions = {}): PullRequestDataSource => {
   const parts: PullRequestPartResponses = {
     detail,
@@ -115,6 +118,7 @@ export const createMockDataSource = ({
     files: {
       ...fixtures.files,
       viewerLastReview: viewerLastReview ?? null,
+      lastReviewUnread,
     },
   };
   return {
