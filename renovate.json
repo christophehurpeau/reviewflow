@@ -7,6 +7,12 @@
   ],
   "packageRules": [
     {
+      "description": "the smoke test on Intel (desktop-build.yml) is the only check of the desktop app on macOS 15, macos-latest being macOS 26: remove this rule once GitHub announces the removal of the macos-15-intel image",
+      "matchDatasources": ["github-runners"],
+      "matchPackageNames": ["macos"],
+      "allowedVersions": "/^15-intel$/"
+    },
+    {
       "description": "@commitlint/config-conventional depends on conventional-changelog-conventionalcommits, and both are pinned in packages/reviewflow: check-package-dependencies fails when one moves alone, so update them together",
       "groupName": "conventional commits",
       "matchPackageNames": [
