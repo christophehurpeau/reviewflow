@@ -50,12 +50,16 @@ import {
 import { CheckLine, PullRequestChecksSummary } from "./pull-request-checks.tsx";
 import { PullRequestCommits } from "./pull-request-commits.tsx";
 import { PersonAvatar } from "./pull-request-conversation-person.tsx";
+import { PullRequestMergeBar } from "./pull-request-merge-bar.tsx";
 import {
   PullRequestPartError,
   PullRequestPartPending,
   PullRequestPartReading,
 } from "./pull-request-part-notice.tsx";
-import { PullRequestPinnedBar } from "./pull-request-pinned-bar.tsx";
+import {
+  CoveredBottomContext,
+  PullRequestPinnedBar,
+} from "./pull-request-pinned-bar.tsx";
 import { RepoName } from "./pull-request-repo-name.tsx";
 import { PullRequestReview } from "./pull-request-review.tsx";
 import { Reviewers } from "./pull-request-reviewers.tsx";
@@ -621,16 +625,30 @@ function TimelineTab({ detail, onEdited }: EditableProps): ReactNode {
 }
 
 /** Beside the tabs, so the merge and the reopen are in reach from every tab. */
-function PullRequestActions({ detail, onEdited }: EditableProps): ReactNode {
+function PullRequestActions({
+  detail,
+  onEdited,
+  mergeAsked,
+}: EditableProps & {
+  /** the merge bar holds it: one way to merge on screen */
+  mergeAsked: boolean;
+}): ReactNode {
   const onEdit = useEditAndRefresh({ detail, onEdited });
   // what GitHub allows the viewer is not in reviewflow's copy
   if (detail.source === "reviewflow") return null;
   return (
     <View className="flex-row flex-wrap items-center gap-xs">
       <PullRequestReopen detail={detail} onEdit={onEdit} />
-      <PullRequestMergeButton detail={detail} onEdit={onEdit} />
+      {mergeAsked ? null : (
+        <PullRequestMergeButton detail={detail} onEdit={onEdit} />
+      )}
     </View>
   );
+}
+
+export interface MergeConfirmation {
+  /** the bar was dismissed, or did what it was asked */
+  onClose: () => void;
 }
 
 export interface PullRequestPanelProps extends EditableProps {
@@ -644,6 +662,8 @@ export interface PullRequestPanelProps extends EditableProps {
   onOpenCommitChange?: (oid: string | null) => void;
   /** opens the Review tab's files on the changes since the viewer's last review */
   openSinceLastReview?: boolean;
+  /** see `PullRequestScreenProps` */
+  mergeConfirmation?: MergeConfirmation;
   /** at the start of the title pinned while scrolling: a back button */
   pinnedStart?: ReactNode;
   /** at the end of the title pinned while scrolling */
@@ -667,6 +687,7 @@ export function PullRequestPanel({
   openCommit,
   onOpenCommitChange,
   openSinceLastReview,
+  mergeConfirmation,
   pinnedStart,
   pinnedEnd,
 }: PullRequestPanelProps): ReactNode {
@@ -682,6 +703,7 @@ export function PullRequestPanel({
     "checks",
   ).value;
   const viewerIsAuthor = isViewerAuthor(detail);
+  const [mergeBarHeight, setMergeBarHeight] = useState(0);
   const tab = tabProp ?? (viewerIsAuthor ? "timeline" : "review");
   const reviewTab = (
     <Tab
@@ -725,7 +747,13 @@ export function PullRequestPanel({
         status={status}
         number={pullRequest.number}
         title={pullRequest.title}
-        below={tabContent}
+        below={
+          <CoveredBottomContext
+            value={mergeConfirmation === undefined ? 0 : mergeBarHeight}
+          >
+            {tabContent}
+          </CoveredBottomContext>
+        }
       >
         <View className="flex-row flex-wrap items-center justify-between gap-sm">
           <Tabs
@@ -751,9 +779,20 @@ export function PullRequestPanel({
             />
             {viewerIsAuthor ? reviewTab : null}
           </Tabs>
-          <PullRequestActions detail={detail} onEdited={onEdited} />
+          <PullRequestActions
+            detail={detail}
+            mergeAsked={mergeConfirmation !== undefined}
+            onEdited={onEdited}
+          />
         </View>
       </PullRequestPinnedBar>
+      {mergeConfirmation === undefined ? null : (
+        <PullRequestMergeBar
+          pullRequest={pullRequest}
+          onClose={mergeConfirmation.onClose}
+          onHeightChange={setMergeBarHeight}
+        />
+      )}
     </View>
   );
 }

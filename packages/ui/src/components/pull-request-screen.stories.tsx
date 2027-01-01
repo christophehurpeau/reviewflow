@@ -651,11 +651,17 @@ export const ReviewSinceLastReviewStory: Story = {
     await expect(
       canvas.queryByText("All changes are shown", { exact: false }),
     ).toBeNull();
+    // said at the top, and gone once the reader chooses
+    const line = "Showing changes since your review on";
+    await expect(await canvas.findByText(line, { exact: false })).toBeVisible();
     await expect(canvas.getByRole("tab", { name: "Files" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    await userEvent.click(canvas.getByRole("tab", { name: "All changes" }));
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Show all changes" }),
+    );
+    await expect(canvas.queryByText(line, { exact: false })).toBeNull();
     await waitFor(() =>
       expect(canvas.getByRole("tab", { name: "All changes" })).toHaveAttribute(
         "aria-selected",

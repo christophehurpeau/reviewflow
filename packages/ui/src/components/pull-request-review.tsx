@@ -17,6 +17,7 @@ import {
 } from "alouette";
 import { XCircleRegularIcon } from "alouette-icons/phosphor-icons/XCircle";
 import type { ReactNode } from "react";
+import { useState } from "react";
 import {
   usePullRequestDataSource,
   useReviewflowPrRead,
@@ -24,11 +25,13 @@ import {
 import { mergeBlockerLines } from "./merge-blockers.ts";
 import { CheckLine } from "./pull-request-checks.tsx";
 import { PullRequestFiles } from "./pull-request-files.tsx";
+import type { ChangesScope } from "./pull-request-files.tsx";
 import {
   PullRequestDescription,
   PullRequestTimelineEntries,
   conversationCount,
 } from "./pull-request-timeline.tsx";
+import { SinceLastReviewLine } from "./since-last-review-line.tsx";
 
 const countText = (count: number, what: string): string =>
   `${String(count)} ${what}`;
@@ -182,8 +185,27 @@ export function PullRequestReview({
 }: PullRequestReviewProps): ReactNode {
   const { pullRequest } = detail;
   const conversationLabel = useConversationLabel(pullRequest);
+  const [scope, setScope] = useState<ChangesScope>(
+    openSinceLastReview ? "since" : "all",
+  );
+  const [saysSince, setSaysSince] = useState(openSinceLastReview ?? false);
+  const chooseScope = (next: ChangesScope): void => {
+    setScope(next);
+    setSaysSince(false);
+  };
   return (
     <View className="gap-l">
+      {saysSince ? (
+        <SinceLastReviewLine
+          pullRequest={pullRequest}
+          onShowAll={() => {
+            chooseScope("all");
+          }}
+          onClose={() => {
+            setSaysSince(false);
+          }}
+        />
+      ) : null}
       <MergeBlockers pullRequest={pullRequest} />
       <ChecksBlocker pullRequest={pullRequest} />
       <PullRequestDescription detail={detail} onEdited={onEdited} />
@@ -199,6 +221,11 @@ export function PullRequestReview({
       <PullRequestFiles
         detail={detail}
         openSinceLastReview={openSinceLastReview}
+        requestedScope={scope}
+        onRequestScope={chooseScope}
+        onChooseReadAs={() => {
+          setSaysSince(false);
+        }}
         onEdited={onEdited}
       />
     </View>

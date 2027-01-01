@@ -52,6 +52,7 @@ interface PullRequestViewProps extends PullRequestRef {
   openCommit: string | null;
   onOpenCommitChange: (oid: string | null) => void;
   openSinceLastReview?: boolean;
+  mergeConfirmation?: { onClose: () => void };
   headerStart: ReactNode;
   headerEnd?: ReactNode;
 }

@@ -1,33 +1,22 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { useLocalSearchParams } from "expo-router";
+import { Redirect, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
 import { LinkedPullRequestScreen } from "#/sections/prs/LinkedPullRequestScreen.tsx";
-import { MergeView } from "#/sections/prs/MergeView.tsx";
 import { useLinkedPullRequest } from "#/sections/prs/useLinkedPullRequest.ts";
-import { queryClient } from "#/sections/pull-request/pullRequestQueries.ts";
+import { pullRequestToMergeHref } from "#/sections/pull-request/mergeAsked.ts";
 
 /**
- * Where the "Merge" link of an approval's slack message lands: slack cannot
- * act as the user, whose github token lives in this app's session.
+ * Where the "Merge" link of an approval's slack message lands: the pull request,
+ * its diff under a bar confirming the merge. Only the link names it by id.
  */
 export default function MergePage(): ReactNode {
   const { prId } = useLocalSearchParams<{ prId?: string }>();
-  const { target, leaveToPullRequest } = useLinkedPullRequest(prId);
+  const { target } = useLinkedPullRequest(prId);
 
-  return (
-    <QueryClientProvider client={queryClient}>
-      {target.status === "loaded" ? (
-        <MergeView
-          pr={target.pr}
-          onLeave={() => {
-            leaveToPullRequest(target.pr);
-          }}
-        />
-      ) : (
-        <LinkedPullRequestScreen target={target}>
-          {() => null}
-        </LinkedPullRequestScreen>
-      )}
-    </QueryClientProvider>
+  return target.status === "loaded" ? (
+    <Redirect href={pullRequestToMergeHref(target.pr)} />
+  ) : (
+    <LinkedPullRequestScreen target={target}>
+      {() => null}
+    </LinkedPullRequestScreen>
   );
 }

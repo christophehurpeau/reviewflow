@@ -3,7 +3,6 @@ import type {
   PullRequestDetail,
   PullRequestDetailResponse,
   PullRequestEdit,
-  PullRequestFilesResponse,
   PullRequestRef,
   PullRequestThread,
   PullRequestViewerLastReview,
@@ -70,7 +69,7 @@ import { AskAgentButton } from "./pull-request-questions.tsx";
 import type { WalkthroughLayout } from "./pull-request-walkthrough.tsx";
 import { revealTopOf } from "./scroll-parent.ts";
 
-type Scope = "all" | "since";
+export type ChangesScope = "all" | "since";
 
 interface MovedOnNoticeProps {
   movedOn: PullRequestMovedOn | null;
@@ -115,7 +114,7 @@ function LastReviewRange({
   scope,
   lastReview,
 }: {
-  scope: Scope;
+  scope: ChangesScope;
   lastReview: PullRequestViewerLastReview | null;
 }): ReactNode {
   if (scope !== "since" || lastReview === null) return null;
@@ -358,28 +357,6 @@ const useCommitByCommit = ({
   };
 };
 
-/**
- * Why a page opened on "since your last review" shows all the changes; null
- * when it does not, or when a review in progress holds an older head, which
- * `MovedOnNotice` says.
- */
-const sinceUnavailableReason = (
-  { viewerLastReview: lastReview, lastReviewUnread }: PullRequestFilesResponse,
-  shownHead: string,
-  head: string,
-): string | null => {
-  if (lastReviewUnread) {
-    return "All changes are shown: GitHub did not give your last review.";
-  }
-  if (lastReview === null) {
-    return "All changes are shown: you have no earlier review on this pull request.";
-  }
-  if (lastReview.oid === head && shownHead === head) {
-    return "All changes are shown: nothing was pushed since your last review.";
-  }
-  return null;
-};
-
 type ReadAs = "files" | "walkthrough";
 
 const elapsedTickMs = 15_000;
@@ -570,22 +547,27 @@ export interface PullRequestFilesTabProps {
   onEdited: (edit: PullRequestEdit) => Promise<void>;
   /**
    * Opens on the files "since your last review", over a walkthrough too, until
-   * the reader chooses otherwise. With no earlier review, or nothing pushed
-   * since, all the changes are shown and a message says why.
+   * the reader chooses otherwise. Ignored with no earlier review, or nothing
+   * pushed since.
    */
   openSinceLastReview?: boolean;
+  /** the scope asked for; all the changes are shown while "since" has none */
+  requestedScope: ChangesScope;
+  onRequestScope: (scope: ChangesScope) => void;
+  /** the reader chose between the files and the walkthrough */
+  onChooseReadAs?: () => void;
 }
 
 export function PullRequestFiles({
   detail,
   onEdited,
   openSinceLastReview = false,
+  requestedScope,
+  onRequestScope,
+  onChooseReadAs,
 }: PullRequestFilesTabProps): ReactNode {
   const { pullRequest } = detail;
   const isAuthor = isViewerAuthor(detail);
-  const [requested, setRequested] = useState<Scope>(
-    openSinceLastReview ? "since" : "all",
-  );
   const [viewedError, setViewedError] = useState<string | null>(null);
   const [byCommitNoticeDismissed, setByCommitNoticeDismissed] = useState(false);
   const dataSource = usePullRequestDataSource();
@@ -602,21 +584,6 @@ export function PullRequestFiles({
   const [requestedRowOpen, setRequestedRowOpen] = useState<boolean | null>(
     null,
   );
-  // undefined until the last review is read: decided once, so that a review
-  // sent from this page raises no message
-  const [sinceNotice, setSinceNotice] = useState<string | null | undefined>(
-    openSinceLastReview ? undefined : null,
-  );
-  if (
-    sinceNotice === undefined &&
-    shas !== null &&
-    files.value !== null &&
-    !files.cached
-  ) {
-    setSinceNotice(
-      sinceUnavailableReason(files.value, shas.head, pullRequest.headSha),
-    );
-  }
   const hasWalkthrough = walkthrough.value?.walkthrough != null;
   // a walkthrough on the range keeps its line, which switches to the files;
   // one being written or outdated opens it until the reader closes it
@@ -639,12 +606,18 @@ export function PullRequestFiles({
   const shownWalkthrough =
     readAs === "walkthrough" ? (walkthrough.value?.walkthrough ?? null) : null;
   const sinceAvailable = shownWalkthrough === null && changedSinceReview;
-  const scope: Scope = sinceAvailable ? requested : "all";
+  const scope: ChangesScope = sinceAvailable ? requestedScope : "all";
   const byCommit = useCommitByCommit({
     pullRequest,
     head: shas?.head ?? null,
     since: scope === "since" ? (lastReview?.oid ?? null) : null,
   });
+  // another scope steps through other commits: from the first one
+  const [steppedScope, setSteppedScope] = useState(requestedScope);
+  if (steppedScope !== requestedScope) {
+    setSteppedScope(requestedScope);
+    byCommit.setIndex(0);
+  }
   // a walkthrough is written on the whole pull request, never on one commit
   const shownStep = shownWalkthrough === null ? byCommit.shown : null;
   const shownCommit = shownStep?.commit;
@@ -686,16 +659,6 @@ export function PullRequestFiles({
         <PullRequestPartReading reading={files.reading || timeline.reading} />
       )}
       <MovedOnNotice movedOn={movedOn} follow={follow} />
-      {sinceNotice == null ? null : (
-        <InfoMessage
-          dismissIconAriaLabel="Dismiss"
-          onDismiss={() => {
-            setSinceNotice(null);
-          }}
-        >
-          {sinceNotice}
-        </InfoMessage>
-      )}
       {shownWalkthrough === null &&
       byCommit.automatic &&
       byCommit.stepped.length > 1 &&
@@ -776,8 +739,7 @@ export function PullRequestFiles({
                       value={scope}
                       onValueChange={(value) => {
                         revealDiffTop();
-                        setRequested(value as Scope);
-                        byCommit.setIndex(0);
+                        onRequestScope(value as ChangesScope);
                       }}
                     >
                       <Tab value="all" label="All changes" />
@@ -834,6 +796,7 @@ export function PullRequestFiles({
                     onReadAsChange={(next) => {
                       revealDiffTop();
                       setRequestedReadAs(next);
+                      onChooseReadAs?.();
                     }}
                     onLayoutChange={(next) => {
                       revealDiffTop();

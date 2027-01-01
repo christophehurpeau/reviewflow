@@ -15,11 +15,14 @@ export const pullRequestHref = (
   {
     tab,
     sinceLastReview = false,
+    merge = false,
     list,
   }: {
     tab?: PullRequestTab;
     /** on the review tab: the files changed since the viewer's last review */
     sinceLastReview?: boolean;
+    /** with the bar confirming the merge */
+    merge?: boolean;
     list?: PrList;
   } = {},
 ) =>
@@ -31,6 +34,7 @@ export const pullRequestHref = (
       number: String(number),
       ...(tab === undefined ? {} : { tab }),
       ...(sinceLastReview ? { scope: "since" } : {}),
+      ...(merge ? { merge: "1" } : {}),
       ...(list === undefined ? {} : toPrListParams(list)),
     },
   }) as const;

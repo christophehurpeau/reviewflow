@@ -70,7 +70,10 @@ import type {
   DiffStyle,
   PullRequestDiffReview,
 } from "./pull-request-diff-viewer.tsx";
-import { usePinnedHeight } from "./pull-request-pinned-bar.tsx";
+import {
+  useCoveredBottom,
+  usePinnedHeight,
+} from "./pull-request-pinned-bar.tsx";
 import { PullRequestReadingSteps } from "./pull-request-reading-steps.tsx";
 import type { ViewedPartMarks } from "./pull-request-viewed-parts.ts";
 import {
@@ -237,11 +240,15 @@ export function PullRequestDiffView({
   const [toolbarHeight, setToolbarHeight] = useState(0);
   const pinnedHeight = usePinnedHeight();
   const stickyTop = pinnedHeight + toolbarHeight;
+  const coveredBottom = useCoveredBottom();
   const fileElements = useMemo(createDiffFileElements, []);
   const highlightProbe = useRef<ComponentRef<typeof View>>(null);
   const toolbar = useRef<ComponentRef<typeof View>>(null);
   const asideMaxHeight =
-    useScrollportHeight(toolbar) - stickyTop - asideBottomMargin;
+    useScrollportHeight(toolbar) -
+    stickyTop -
+    asideBottomMargin -
+    coveredBottom;
   // a JS breakpoint rather than `xl:` classes: the sticky offset is the measured toolbar's
   const aside = useCurrentBreakpointNameFiltered(["base", "wide"]) === "wide";
   const whitespace = useWhitespaceToggle();

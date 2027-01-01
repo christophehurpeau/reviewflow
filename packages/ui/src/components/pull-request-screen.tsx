@@ -30,7 +30,10 @@ import type { PullRequestSlots } from "../slots.tsx";
 import { PullRequestSlotsProvider } from "../slots.tsx";
 import type { DiffTheme } from "./branch-diff/diff-themes.ts";
 import { DiffSettingsProvider } from "./branch-diff/use-diff-settings.tsx";
-import type { PullRequestTab } from "./pull-request-panel.tsx";
+import type {
+  MergeConfirmation,
+  PullRequestTab,
+} from "./pull-request-panel.tsx";
 import {
   PullRequestPanel,
   PullRequestSummaryHeader,
@@ -73,6 +76,7 @@ interface PullRequestBodyProps {
   openCommit?: string | null;
   onOpenCommitChange?: (oid: string | null) => void;
   openSinceLastReview?: boolean;
+  mergeConfirmation?: MergeConfirmation;
   renderBelowHeader?: PullRequestScreenProps["renderBelowHeader"];
   renderHeaderActions?: PullRequestScreenProps["renderHeaderActions"];
 }
@@ -87,6 +91,7 @@ function PullRequestBody({
   openCommit,
   onOpenCommitChange,
   openSinceLastReview,
+  mergeConfirmation,
   renderBelowHeader,
   renderHeaderActions,
 }: PullRequestBodyProps): ReactNode {
@@ -201,6 +206,7 @@ function PullRequestBody({
                   pinnedStart={headerStart}
                   pinnedEnd={headerEnd}
                   openSinceLastReview={openSinceLastReview}
+                  mergeConfirmation={mergeConfirmation}
                   onEdited={onEdited}
                   onTabChange={onTabChange}
                   onOpenCommitChange={onOpenCommitChange}
@@ -234,6 +240,12 @@ export interface PullRequestScreenProps {
    * when there are some. Read when the tab opens.
    */
   openSinceLastReview?: boolean;
+  /**
+   * The merge was asked for from outside the screen: a bar stuck to the bottom
+   * holds the press, in place of the page's own merge button. Takes a data
+   * source with `useReviewflowPr`.
+   */
+  mergeConfirmation?: MergeConfirmation;
   /** at the start of the top line, before the read time: a back button */
   headerStart?: ReactNode;
   /**

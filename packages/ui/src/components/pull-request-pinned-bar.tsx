@@ -50,6 +50,14 @@ const useStuckAt = (bar: RefObject<unknown>, top: number): boolean => {
   return stuck;
 };
 
+/**
+ * How many pixels at the bottom of the scroll container a bar stuck there
+ * covers, for a column sticky beside the diff to end above it.
+ */
+export const CoveredBottomContext = createContext(0);
+
+export const useCoveredBottom = (): number => use(CoveredBottomContext);
+
 interface PinnedTitleProps {
   start?: ReactNode;
   end?: ReactNode;

@@ -8,6 +8,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { Screen } from "#/components/screen.tsx";
 import { PullRequestView } from "#/sections/pull-request/PullRequestView.tsx";
+import { mergeConfirmationOf } from "#/sections/pull-request/mergeAsked.ts";
 import { usePrListNavigation } from "#/sections/pull-request/usePrListNavigation.ts";
 
 export default function PullRequestPage(): ReactNode {
@@ -20,6 +21,8 @@ export default function PullRequestPage(): ReactNode {
     commit?: string;
     /** `since`: the files changed since the viewer's last review */
     scope?: string;
+    /** `1`: asked to merge, from slack */
+    merge?: string;
     list?: string;
   }>();
   const number = /^[1-9]\d{0,14}$/.test(params.number)
@@ -70,6 +73,7 @@ export default function PullRequestPage(): ReactNode {
       tab: undefined,
       commit: undefined,
       scope: undefined,
+      merge: undefined,
     });
   };
 
@@ -89,6 +93,9 @@ export default function PullRequestPage(): ReactNode {
       tab={tab}
       openCommit={commit}
       openSinceLastReview={openSinceLastReview}
+      mergeConfirmation={mergeConfirmationOf(params.merge, (next) => {
+        router.setParams(next);
+      })}
       headerStart={
         <IconButton
           icon={<ArrowLeftRegularIcon />}

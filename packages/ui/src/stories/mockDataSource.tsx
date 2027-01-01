@@ -75,6 +75,8 @@ export interface MockDataSourceOptions {
   onEdit?: (edit: PullRequestEdit) => void;
   /** the viewer's last review, over the fixture's files; absent: none */
   viewerLastReview?: PullRequestViewerLastReview;
+  /** how the detail is being read, over the answered fixture */
+  detailRead?: Partial<PullRequestReadState<PullRequestDetailResponse>>;
   /** GitHub refused the reviews the last one is read from */
   lastReviewUnread?: boolean;
   /** the walkthrough `useWalkthrough` answers; absent: no such hook */
@@ -109,6 +111,7 @@ export const createMockDataSource = ({
   viewerLastReview = fixtures.files.viewerLastReview ?? undefined,
   walkthrough,
   lastReviewUnread,
+  detailRead,
 }: MockDataSourceOptions = {}): PullRequestDataSource => {
   const parts: PullRequestPartResponses = {
     detail,
@@ -135,8 +138,11 @@ export const createMockDataSource = ({
     ...(reviewflowPrArrival === undefined
       ? {}
       : { useReviewflowPr: () => useArrival(reviewflowPrArrival) }),
-    usePart: (_ref, part) =>
-      loading ? pending() : answered(parts[part] as never),
+    usePart: (_ref, part) => {
+      if (loading) return pending();
+      const state = answered(parts[part] as never);
+      return part === "detail" ? Object.assign(state, detailRead) : state;
+    },
     useCandidates: () => (loading ? pending() : answered(fixtures.candidates)),
     useRevisions: () =>
       answered({
