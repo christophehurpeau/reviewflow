@@ -17,6 +17,7 @@ const reviewflowBot = { id: 41_898_282, login: "reviewflow-dev[bot]" };
 const autoApproveLabel = { id: 1, name: ":white_check_mark: bot approval" };
 
 const requestReviewers = vi.fn(() => Promise.resolve({}));
+const findPr = vi.fn();
 const removeRequestedReviewers = vi.fn(() => Promise.resolve({}));
 
 const context = {
@@ -31,6 +32,7 @@ const context = {
 
 const createRepoContext = (approvers: (typeof chris)[]): RepoContext =>
   ({
+    appContext: { mongoStores: { prs: { findByKey: findPr } } },
     options: {
       ...defaultAccountOptions,
       restrictAutoMergeTo: approvers,
@@ -64,9 +66,10 @@ const sync = ({
   approvers = [chris],
   reviewDeclines,
 }: Scenario): Promise<void> => {
+  // stored after the pull request was loaded
+  findPr.mockResolvedValue({ reviewDeclines });
   const reviewflowPrContext = {
     reviewflowPr: {
-      reviewDeclines,
       reviews: {
         ...createEmptyReviews(),
         reviewRequested,
@@ -117,6 +120,7 @@ describe("syncAutoApprovalReviewRequests", () => {
     await sync({ isAutoApproveLabelChecked: false });
 
     expect(requestReviewers).not.toHaveBeenCalled();
+    expect(findPr).not.toHaveBeenCalled();
   });
 
   test("asks nobody once the checks passed while the approval holds", async () => {

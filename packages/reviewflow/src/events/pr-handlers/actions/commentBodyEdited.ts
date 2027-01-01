@@ -213,6 +213,7 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
       });
       await updateReviews({
         appContext,
+        pullRequest,
         reviewflowPr: reviewflowPrContext.reviewflowPr,
         reviewsState,
         countedReviewerIds,

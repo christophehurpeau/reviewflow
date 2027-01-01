@@ -76,7 +76,11 @@ describe("review request removed", (): void => {
     nock.cleanAll();
     vi.clearAllMocks();
     probot = await initializeProbotApp({
-      prs: { findOne: findOnePr, partialUpdateOne: partialUpdateOnePr },
+      prs: {
+        findOne: findOnePr,
+        findByKey: findOnePr,
+        partialUpdateOne: partialUpdateOnePr,
+      },
       accountOptions: {
         findByKey: (id: number) =>
           Promise.resolve({

@@ -182,6 +182,7 @@ export const initializeProbotApp = async (
           assignees: [],
           unresolvedThreads: [],
         }),
+      findByKey: () => Promise.resolve(undefined),
       partialUpdateOne: () => Promise.resolve(),
       partialUpdateByKey: () => Promise.resolve(),
       partialUpdateMany: () => Promise.resolve(),

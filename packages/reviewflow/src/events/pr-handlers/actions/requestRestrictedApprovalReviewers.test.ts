@@ -8,15 +8,18 @@ import { requestRestrictedApprovalReviewers } from "./requestRestrictedApprovalR
 const jane = { id: 42, login: "jane" };
 const bob = { id: 43, login: "bob" };
 const requestReviewers = vi.fn(() => Promise.resolve({}));
+const findPr = vi.fn();
 
 const requestApproval = (
-  reviewDeclines: ReviewflowPr["reviewDeclines"],
-): Promise<void> =>
-  requestRestrictedApprovalReviewers({
+  storedDeclines: ReviewflowPr["reviewDeclines"],
+  requested: (typeof jane)[] = [],
+): Promise<void> => {
+  findPr.mockResolvedValue({ reviewDeclines: storedDeclines });
+  return requestRestrictedApprovalReviewers({
     pullRequest: {
       number: 30,
       user: { id: 1, login: "author" },
-      requested_reviewers: [],
+      requested_reviewers: requested,
     } as unknown as PullRequestWithDecentData,
     context: {
       octokit: {
@@ -26,10 +29,13 @@ const requestApproval = (
       repo: (params: object) => params,
     } as unknown as ProbotEvent<"check_run.completed">,
     repoContext: {
+      appContext: { mongoStores: { prs: { findByKey: findPr } } },
       options: { restrictAutoMergeTo: [jane, bob] },
     } as unknown as RepoContext,
-    reviewflowPr: { reviewDeclines } as unknown as ReviewflowPr,
+    // loaded before the declines were stored
+    reviewflowPr: { _id: "pr-id" } as unknown as ReviewflowPr,
   });
+};
 
 describe("requestRestrictedApprovalReviewers", () => {
   beforeEach(() => {
@@ -48,6 +54,13 @@ describe("requestRestrictedApprovalReviewers", () => {
   test("asks nobody once everyone declined", async () => {
     await requestApproval({ [jane.id]: new Date(), [bob.id]: new Date() });
 
+    expect(requestReviewers).not.toHaveBeenCalled();
+  });
+
+  test("reads no decline when there is nobody to ask", async () => {
+    await requestApproval(undefined, [jane, bob]);
+
+    expect(findPr).not.toHaveBeenCalled();
     expect(requestReviewers).not.toHaveBeenCalled();
   });
 });

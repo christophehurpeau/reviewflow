@@ -75,6 +75,27 @@ export const readReviewDecline = async (
   return decline;
 };
 
+const storeDecline = async (
+  mongoStores: MongoStores,
+  pr: ReviewflowPr,
+  userId: number,
+): Promise<void> => {
+  try {
+    await mongoStores.prs.partialUpdateOne(pr, {
+      $set: { [`reviewDeclines.${userId}`]: new Date() } as any,
+    });
+  } catch (error) {
+    logger.error(
+      "The reason of a decline is posted on github but could not be stored: declining again posts it again",
+      {
+        prId: pr._id,
+        message: error instanceof Error ? error.message : undefined,
+      },
+    );
+    throw error;
+  }
+};
+
 /**
  * The bot removes the request: GitHub may refuse it to a reviewer who can only
  * read the repository. The reason is recorded once posted, so declining again
@@ -96,9 +117,7 @@ export const declineReviewForUser = async (
       throw new ResourcesServerError("BAD_REQUEST", "A reason is required");
     }
     await postDeclineReasonAsUser(user.accessToken, pr, reason);
-    await mongoStores.prs.partialUpdateOne(pr, {
-      $set: { [`reviewDeclines.${user.id}`]: new Date() } as any,
-    });
+    await storeDecline(mongoStores, pr, user.id);
   } else if (decline.state !== "reason-posted") {
     return decline;
   }

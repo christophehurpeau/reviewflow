@@ -3,7 +3,7 @@ import type { ReviewflowPr } from "@reviewflow/core";
 import type { RepoContext } from "../../../context/repoContext";
 import type { ProbotEvent } from "../../probot-types";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData";
-import { hasDeclinedReview } from "./utils/hasDeclinedReview.ts";
+import { excludeDeclinedReviewers } from "./utils/excludeDeclinedReviewers.ts";
 
 interface AutoAddReviewersOptions<Name extends EmitterWebhookEventName> {
   pullRequest: PullRequestWithDecentData;
@@ -25,20 +25,20 @@ export const autoAddReviewers = async <Name extends EmitterWebhookEventName>({
     return;
   }
 
-  const autoReviewers = repoContext.options.autoReviewers
-    .filter(
-      ({ id }) =>
-        Number(pullRequest.user?.id) !== id &&
-        !hasDeclinedReview(reviewflowPr, id),
-    )
-    .map(({ login }) => login);
+  const autoReviewers = await excludeDeclinedReviewers(
+    repoContext,
+    reviewflowPr,
+    repoContext.options.autoReviewers.filter(
+      ({ id }) => Number(pullRequest.user?.id) !== id,
+    ),
+  );
 
   if (autoReviewers.length === 0) return;
 
   await context.octokit.rest.pulls.requestReviewers(
     context.pullRequest({
       pull_number: pullRequest.number,
-      reviewers: autoReviewers,
+      reviewers: autoReviewers.map(({ login }) => login),
     }),
   );
 };

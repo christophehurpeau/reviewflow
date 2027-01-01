@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { ReviewerRequest, ReviewflowPr } from "@reviewflow/core";
 import type { AppContext } from "../../../context/AppContext.ts";
+import type { PullRequestFromRestEndpoint } from "../utils/PullRequestData.ts";
 import { createEmptyReviews } from "../utils/groupReviewsWithState.ts";
 import { updateReviews } from "./updateReviews.ts";
 
@@ -13,12 +14,17 @@ const partialUpdateOne = vi.fn(() => Promise.resolve());
 interface Scenario {
   previous: ReviewerRequest[];
   isPending: boolean;
+  /** as just read from GitHub, where the event may be older */
+  isPendingOnGithub?: boolean;
+  reviewedAt?: Date;
   requestedNow?: { at: Date; isByThisBot: boolean };
 }
 
 const update = async ({
   previous,
   isPending,
+  isPendingOnGithub = isPending,
+  reviewedAt,
   requestedNow,
 }: Scenario): Promise<ReviewflowPr> => {
   const reviewflowPr = {
@@ -29,11 +35,18 @@ const update = async ({
     appContext: {
       mongoStores: { prs: { partialUpdateOne } },
     } as unknown as AppContext,
+    pullRequest: {
+      requested_reviewers: isPendingOnGithub ? [jane] : [],
+    } as unknown as PullRequestFromRestEndpoint,
     reviewflowPr,
     reviewsState: {
-      reviewersWithState: isPending
-        ? [{ ...jane, state: "REVIEW_REQUESTED" }]
-        : [],
+      reviewersWithState: [
+        {
+          ...jane,
+          ...(isPending && { state: "REVIEW_REQUESTED" }),
+          ...(reviewedAt && { review: { submittedAt: reviewedAt } }),
+        },
+      ],
       requestedReviewers: isPending ? [jane] : [],
       requestedTeam: [],
       submittedReviews: [],
@@ -69,6 +82,14 @@ describe("updateReviews", () => {
         requestedNow: { at: afterDecline, isByThisBot: true },
       },
     ],
+    [
+      "an event older than its removal",
+      { previous: [], isPending: true, isPendingOnGithub: false },
+    ],
+    [
+      "a review submitted before it",
+      { previous: [], isPending: false, reviewedAt: beforeDecline },
+    ],
   ])("keeps a decline through %s", async (_name, scenario) => {
     const { reviewDeclines } = await update(scenario);
 
@@ -78,7 +99,7 @@ describe("updateReviews", () => {
 
   test.each<[string, Scenario]>([
     [
-      "asking again",
+      "a person asking again",
       {
         previous: [],
         isPending: true,
@@ -86,7 +107,7 @@ describe("updateReviews", () => {
       },
     ],
     [
-      "asking again, the removal being lost",
+      "a person asking again, the removal being lost",
       {
         previous: [pending],
         isPending: true,
@@ -94,10 +115,14 @@ describe("updateReviews", () => {
       },
     ],
     [
-      "asking again, the event of the request being lost",
+      "a person asking again, the event of the request being lost",
       { previous: [], isPending: true },
     ],
-  ])("ends a decline once a person is %s", async (_name, scenario) => {
+    [
+      "its reviewer submitting a review",
+      { previous: [], isPending: false, reviewedAt: afterDecline },
+    ],
+  ])("ends a decline by %s", async (_name, scenario) => {
     const { reviewDeclines } = await update(scenario);
 
     expect(reviewDeclines).toEqual({ 7: declinedAt });

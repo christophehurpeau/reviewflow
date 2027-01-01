@@ -44,6 +44,7 @@ export async function updateAfterReviewChange<
   // calcStepsState reads the reviews from the context
   await updateReviews({
     appContext,
+    pullRequest,
     reviewflowPr: reviewflowPrContext.reviewflowPr,
     reviewsState,
     countedReviewerIds,

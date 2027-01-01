@@ -232,6 +232,16 @@ describe("declineReview", () => {
     expect(callBotApi).toHaveBeenCalledTimes(3);
   });
 
+  it("removes nothing when the decline could not be stored", async () => {
+    const { decline, partialUpdateOne } = createService(
+      buildPr(requestedByName),
+    );
+    partialUpdateOne.mockRejectedValue(new Error("mongo is down"));
+
+    await expect(decline()).rejects.toThrow("mongo is down");
+    expect(callBotApi).not.toHaveBeenCalled();
+  });
+
   it("posts the reason once for two sends at the same time", async () => {
     const { decline } = createService(buildPr(requestedByName));
 

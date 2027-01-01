@@ -8,25 +8,31 @@ import { autoAddReviewers } from "./autoAddReviewers.ts";
 const jane = { id: 42, login: "jane" };
 const bob = { id: 43, login: "bob" };
 const requestReviewers = vi.fn(() => Promise.resolve({}));
+const findPr = vi.fn();
 
 const addReviewers = (
-  reviewDeclines: ReviewflowPr["reviewDeclines"],
-): Promise<void> =>
-  autoAddReviewers({
+  storedDeclines: ReviewflowPr["reviewDeclines"],
+  requested: (typeof jane)[] = [],
+): Promise<void> => {
+  findPr.mockResolvedValue({ reviewDeclines: storedDeclines });
+  return autoAddReviewers({
     pullRequest: {
       number: 30,
       user: { id: 1, login: "author" },
-      requested_reviewers: [],
+      requested_reviewers: requested,
     } as unknown as PullRequestWithDecentData,
     context: {
       octokit: { rest: { pulls: { requestReviewers } } },
       pullRequest: (params: object) => params,
     } as unknown as ProbotEvent<"pull_request.ready_for_review">,
     repoContext: {
+      appContext: { mongoStores: { prs: { findByKey: findPr } } },
       options: { autoReviewers: [jane, bob] },
     } as unknown as RepoContext,
-    reviewflowPr: { reviewDeclines } as unknown as ReviewflowPr,
+    // loaded before the declines were stored
+    reviewflowPr: { _id: "pr-id" } as unknown as ReviewflowPr,
   });
+};
 
 describe("autoAddReviewers", () => {
   beforeEach(() => {
@@ -55,5 +61,12 @@ describe("autoAddReviewers", () => {
       pull_number: 30,
       reviewers: ["jane", "bob"],
     });
+  });
+
+  test("reads no decline when there is nobody to ask", async () => {
+    await addReviewers(undefined, [jane, bob]);
+
+    expect(findPr).not.toHaveBeenCalled();
+    expect(requestReviewers).not.toHaveBeenCalled();
   });
 });
