@@ -31,7 +31,10 @@ export const readMissingChecks = async <
   if (headSha !== pullRequest.head.sha) return;
 
   const { checksConclusionRecord, statusesConclusionRecord } =
-    await getChecksAndStatusesForPullRequest(context, pullRequest);
+    await getChecksAndStatusesForPullRequest(context, pullRequest, {
+      appContext,
+      reviewflowPr,
+    });
   const checks = {
     headSha,
     checksConclusion: checksConclusionRecord,

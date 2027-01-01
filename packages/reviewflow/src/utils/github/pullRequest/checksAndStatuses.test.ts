@@ -47,7 +47,7 @@ describe("getChecksAndStatusesForPullRequest", () => {
     };
 
     const { checksConclusionRecord, statusesConclusionRecord } =
-      await getChecksAndStatusesForPullRequest(context, pullRequest);
+      await getChecksAndStatusesForPullRequest(context, pullRequest, {} as any);
 
     expect(Object.keys(checksConclusionRecord)).toHaveLength(250);
     expect(Object.keys(statusesConclusionRecord)).toHaveLength(200);

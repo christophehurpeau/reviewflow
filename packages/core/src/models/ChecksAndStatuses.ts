@@ -5,9 +5,10 @@ type CheckRun =
 type CommitStatus =
   RestEndpointMethodTypes["repos"]["getCombinedStatusForRef"]["response"]["data"]["statuses"][number];
 
-/** `status`, `title` and `details_url` are absent on records stored before them */
+/** `status`, `completed_at`, `title` and `details_url` are absent on records stored before them */
 export interface StoredCheckRun extends Pick<CheckRun, "conclusion" | "name"> {
   status?: CheckRun["status"];
+  completed_at?: CheckRun["completed_at"];
   /** `output.title` */
   title?: string | null;
   details_url?: string | null;

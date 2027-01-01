@@ -39,7 +39,10 @@ export const getFailedChecksAndStatusesForMerge = async <
           checksConclusionRecord: checksConclusion,
           statusesConclusionRecord: statusesConclusion,
         }
-      : await getChecksAndStatusesForPullRequest(context, pullRequest);
+      : await getChecksAndStatusesForPullRequest(context, pullRequest, {
+          appContext: repoContext.appContext,
+          reviewflowPr: reviewflowPrContext.reviewflowPr,
+        });
 
   const { failedChecks, failedStatuses } = getFailedOrWaitingChecksAndStatuses(
     checksAndStatuses,

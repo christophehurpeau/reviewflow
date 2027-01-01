@@ -87,7 +87,10 @@ export const commentBodyEdited = async <Name extends EventsWithRepository>(
 
     const [checksAndStatuses, reviewsState] = await Promise.all([
       shouldUpdateChecks &&
-        getChecksAndStatusesForPullRequest(context, pullRequest),
+        getChecksAndStatusesForPullRequest(context, pullRequest, {
+          appContext,
+          reviewflowPr: reviewflowPrContext.reviewflowPr,
+        }),
       shouldUpdateChecks && getReviewsState(context, pullRequest),
     ]);
 
