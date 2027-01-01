@@ -14,5 +14,8 @@
 
     "resolveJsonModule": true
   },
-  "references": [{ "path": "../../packages/sdk/tsconfig.json" }]
+  "references": [
+    { "path": "../../packages/sdk/tsconfig.json" },
+    { "path": "../../packages/app/tsconfig.json" }
+  ]
 }
