@@ -1,22 +1,28 @@
-import { describe, expect, it } from "vitest";
-import { checksumsUrl, desktopSystems, visitorSystemOf } from "./downloads.ts";
+import { describe, expect, it, vi } from "vitest";
+import { desktopSystems, visitorSystemOf } from "./downloads.ts";
+
+// out of this package's typescript project, which refuses an import of them
+const releaseScripts = "../../../../../scripts/desktop-release";
 
 describe("desktopSystems", () => {
-  it("links every file of the desktop release, by its stable name", () => {
-    const release =
-      "https://github.com/christophehurpeau/reviewflow/releases/download/desktop";
-    expect(
-      Object.values(desktopSystems).flatMap(({ downloads }) =>
-        downloads.map(({ url }) => url),
-      ),
-    ).toEqual([
-      `${release}/reviewflow-mac-arm64.dmg`,
-      `${release}/reviewflow-mac-x64.dmg`,
-      `${release}/reviewflow-windows-x64-setup.exe`,
-      `${release}/reviewflow-linux-x64.deb`,
-      `${release}/reviewflow-linux-x64.AppImage`,
-    ]);
-    expect(checksumsUrl).toBe(`${release}/SHA256SUMS`);
+  it("links every installer the release publishes, and nothing else", async () => {
+    const { installers } = await vi.importActual<{ installers: string[] }>(
+      `${releaseScripts}/prepareFiles.ts`,
+    );
+    const { desktopTag } = await vi.importActual<{ desktopTag: string }>(
+      `${releaseScripts}/releases.ts`,
+    );
+    const urls = Object.values(desktopSystems).flatMap(({ downloads }) =>
+      downloads.map(({ url }) => url),
+    );
+    expect(urls.toSorted()).toEqual(
+      installers
+        .map(
+          (suffix) =>
+            `https://github.com/christophehurpeau/reviewflow/releases/download/${desktopTag}/reviewflow-${suffix}`,
+        )
+        .toSorted(),
+    );
   });
 });
 

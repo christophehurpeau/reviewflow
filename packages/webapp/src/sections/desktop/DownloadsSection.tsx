@@ -89,7 +89,7 @@ export function DownloadsSection(): ReactNode {
           download={<CopyableCodeBlock text={npxCommand} />}
         >
           <Paragraph className="text-sm">
-            On macOS and Linux, with node 24.14.1 or later. The same app, in
+            On macOS and Linux, with the latest node 24 or 26. The same app, in
             your browser.
           </Paragraph>
         </DownloadRow>

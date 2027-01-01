@@ -7,11 +7,15 @@ import {
 import Head from "expo-router/head";
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { Platform } from "react-native";
 // oxlint-disable-next-line import/extensions -- resolves clipboard.web.ts on web
 import { copyToClipboard } from "#/clipboard";
 import { ReviewflowBrand } from "#/components/app-chrome.tsx";
 import { DesktopScreen } from "#/sections/desktop/DesktopScreen.tsx";
-import { visitorSystemOf } from "#/sections/desktop/downloads.ts";
+import {
+  desktopPageUrl,
+  visitorSystemOf,
+} from "#/sections/desktop/downloads.ts";
 import { useColorModePreference } from "#/services/ColorModeProvider.tsx";
 
 /**
@@ -22,8 +26,10 @@ export default function DesktopPage(): ReactNode {
   const { preference, setPreference } = useColorModePreference();
   // oxlint-disable-next-line react/hook-use-state -- read once, never updated
   const [system] = useState(() =>
-    // oxlint-disable-next-line node-js/no-unsupported-features/node-builtins -- the browser navigator
-    visitorSystemOf(globalThis.navigator),
+    Platform.OS === "web"
+      ? // oxlint-disable-next-line node-js/no-unsupported-features/node-builtins -- the browser navigator
+        visitorSystemOf(globalThis.navigator)
+      : "mobile",
   );
 
   return (
@@ -53,7 +59,7 @@ export default function DesktopPage(): ReactNode {
         <DesktopScreen
           system={system}
           onCopyLink={async () => {
-            await copyToClipboard(globalThis.location.href);
+            await copyToClipboard(desktopPageUrl);
           }}
         />
       </AppLayout>
