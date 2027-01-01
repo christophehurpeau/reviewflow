@@ -24,6 +24,7 @@ import type {
   AutoMergeRequestVia,
   AutoMergeVia,
 } from "./auto-merge-offer.ts";
+import { enableAutoMergeEdit } from "./auto-merge-offer.ts";
 import { MenuSplitButton } from "./menu-split-button.tsx";
 import { useMenuSplitAction } from "./use-menu-split-action.ts";
 
@@ -31,33 +32,6 @@ const methodNames: Record<PullRequestMergeMethod, string> = {
   merge: "merge commit",
   rebase: "rebase",
   squash: "squash",
-};
-
-const enableEdit = (
-  via: AutoMergeRequestVia,
-  pullRequest: PullRequestDetail,
-  method: PullRequestMergeMethod,
-): PullRequestEdit => {
-  switch (via.kind) {
-    case "githubWithCommitMessage": {
-      return {
-        kind: "enableAutoMerge",
-        method: "squash",
-        expectedHeadSha: pullRequest.headSha,
-        commitMessage: via.commitMessage,
-      };
-    }
-    case "github": {
-      return {
-        kind: "enableAutoMerge",
-        method,
-        expectedHeadSha: pullRequest.headSha,
-      };
-    }
-    default: {
-      return via satisfies never;
-    }
-  }
 };
 
 const enableAriaLabel = (
@@ -132,7 +106,7 @@ function RequestAutoMergeButton({
       size="sm"
       errorMessageVariant="flat"
       errorToMessage={errorToMessage}
-      onPress={() => send(enableEdit(via, pullRequest, method))}
+      onPress={() => send(enableAutoMergeEdit(via, pullRequest, method))}
     />
   );
 }
@@ -174,7 +148,7 @@ function AutoMergeMenuButton({
           commitMessage: skipCi.commitMessage,
           addLabels: [skipCi.label],
         }
-      : enableEdit(via, pullRequest, method);
+      : enableAutoMergeEdit(via, pullRequest, method);
 
   return (
     <MenuSplitButton

@@ -3,6 +3,7 @@ import type {
   PullRequestDetail,
   PullRequestEdit,
   PullRequestMergeCommitMessage,
+  PullRequestMergeMethod,
   ReviewflowPrDetail,
 } from "@reviewflow/sdk";
 
@@ -129,7 +130,7 @@ const skipCiCommitMessage = (
  * The label decides over the message read, which the bot writes again only
  * once it heard of the label.
  */
-const requestVia = (
+export const autoMergeRequestVia = (
   pullRequest: Pick<
     PullRequestDetail,
     "labels" | "mergeMethods" | "number" | "title"
@@ -163,6 +164,34 @@ const requestVia = (
     commitMessage,
     skipCi: { kind: "available", label, commitMessage: withSkipCi },
   };
+};
+
+/** `method` is for an auto-merge without reviewflow, which squashes. */
+export const enableAutoMergeEdit = (
+  via: AutoMergeRequestVia,
+  pullRequest: Pick<PullRequestDetail, "headSha">,
+  method: PullRequestMergeMethod,
+): PullRequestEdit => {
+  switch (via.kind) {
+    case "githubWithCommitMessage": {
+      return {
+        kind: "enableAutoMerge",
+        method: "squash",
+        expectedHeadSha: pullRequest.headSha,
+        commitMessage: via.commitMessage,
+      };
+    }
+    case "github": {
+      return {
+        kind: "enableAutoMerge",
+        method,
+        expectedHeadSha: pullRequest.headSha,
+      };
+    }
+    default: {
+      return via satisfies never;
+    }
+  }
 };
 
 const canAskForAutoMerge = (
@@ -203,7 +232,7 @@ export const autoMergeOffer = ({
       kind: "requested",
       label,
       via: canAskForAutoMerge(pullRequest)
-        ? requestVia(pullRequest, reviewflowPr)
+        ? autoMergeRequestVia(pullRequest, reviewflowPr)
         : null,
     };
   }
@@ -213,7 +242,10 @@ export const autoMergeOffer = ({
   if (reviewflowReading) {
     return { kind: "unavailable", reason: "Reading reviewflow…" };
   }
-  return { kind: "available", via: requestVia(pullRequest, reviewflowPr) };
+  return {
+    kind: "available",
+    via: autoMergeRequestVia(pullRequest, reviewflowPr),
+  };
 };
 
 export interface ApprovalAutoMergeParams {

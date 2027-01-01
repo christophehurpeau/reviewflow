@@ -14,6 +14,7 @@ import { autoAssignBotPRToReviewer } from "./actions/autoAssignBotPRToReviewer.t
 import { syncAutoApproval } from "./actions/syncAutoApproval.ts";
 import { updateAfterReviewChange } from "./actions/updateAfterReviewChange.ts";
 import { updateSlackHomeForPr } from "./actions/utils/updateSlackHome.ts";
+import { checkIsReadyToMerge } from "./utils/checkIsReadyToMerge.ts";
 import type { ReviewflowPrContext } from "./utils/createPullRequestContext.ts";
 import { createPullRequestHandler } from "./utils/createPullRequestHandler.ts";
 import { fetchPr } from "./utils/fetchPr.ts";
@@ -127,6 +128,7 @@ export default function reviewSubmitted(
 
       if (!isReviewByOwner) {
         const merged = false;
+        let mergeLink: string | null = null;
 
         if (reviewflowPrContext && !repoContext.shouldIgnore) {
           if (state === "approved" && pullRequest.state === "open") {
@@ -147,12 +149,7 @@ export default function reviewSubmitted(
             getReviewsState(context, pullRequest),
           ]);
 
-          await Promise.all([
-            reviewflowPrContext.reviewflowPr.flowDates &&
-              appContext.mongoStores.prs.partialUpdateOne(
-                reviewflowPrContext.reviewflowPr,
-                { $set: { "flowDates.lastReviewSubmittedAt": new Date() } },
-              ),
+          const [{ wasMerged }] = await Promise.all([
             updateAfterReviewChange(
               updatedPr,
               context,
@@ -161,6 +158,11 @@ export default function reviewSubmitted(
               reviewflowPrContext,
               reviewsState,
             ),
+            reviewflowPrContext.reviewflowPr.flowDates &&
+              appContext.mongoStores.prs.partialUpdateOne(
+                reviewflowPrContext.reviewflowPr,
+                { $set: { "flowDates.lastReviewSubmittedAt": new Date() } },
+              ),
             autoAssignBotPRToReviewer({
               pullRequest: updatedPr,
               context,
@@ -178,6 +180,19 @@ export default function reviewSubmitted(
               appContext,
               reviewflowPrContext,
             });
+          }
+
+          if (
+            !wasMerged &&
+            checkIsReadyToMerge({
+              pullRequest: updatedPr,
+              reviewflowPr: reviewflowPrContext.reviewflowPr,
+              automergeLabel: repoContext.labels["merge/automerge"],
+            })
+          ) {
+            mergeLink = slackUtils.createMergeLink(
+              reviewflowPrContext.reviewflowPr._id,
+            );
           }
         }
 
@@ -210,6 +225,10 @@ export default function reviewSubmitted(
               toOwner ? ":clap: " : ""
             }:${emoji}: ${mention} approves ${ownerPart} ${prUrl}${
               merged ? " and PR is merged :tada:" : ""
+            }${
+              mergeLink !== null && (toOwner || isAssignedTo)
+                ? ` · ${mergeLink}`
+                : ""
             }\n> ${slackUtils.escapeText(pullRequest.title)}`;
           }
 

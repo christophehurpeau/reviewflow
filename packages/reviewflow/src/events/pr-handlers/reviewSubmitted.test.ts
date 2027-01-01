@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Probot } from "probot";
 import pullRequestOpened from "../../__fixtures__/pull_request_30.opened.json";
 import { reloadAccountOptions } from "../../context/accountContexts.ts";
+import type { TeamSlack } from "../../context/slack/TeamSlack.ts";
 import { voidTeamSlack } from "../../context/slack/voidTeamSlack.ts";
 import {
   fixturesAccountOptions,
@@ -13,8 +14,12 @@ import {
 } from "../../tests/setup.ts";
 import { createEmptyReviews } from "./utils/groupReviewsWithState.ts";
 
+const { postMessage } = vi.hoisted(() => ({
+  postMessage: vi.fn<TeamSlack["postMessage"]>(() => Promise.resolve(null)),
+}));
+
 vi.mock("../../context/slack/initTeamSlack", () => ({
-  initTeamSlack: () => Promise.resolve(voidTeamSlack()),
+  initTeamSlack: () => Promise.resolve({ ...voidTeamSlack(), postMessage }),
 }));
 
 nock.disableNetConnect();
@@ -468,6 +473,158 @@ describe("review submitted", (): void => {
 
       expect(assigned).toHaveBeenCalled();
       expectReviewProcessed();
+    });
+  });
+
+  describe("merge link of an approval", () => {
+    const { pull_request: pullRequest, sender } = pullRequestOpened.payload;
+    const reviewer = { ...sender, id: 42, login: "reviewer", type: "User" };
+    const assignee = { ...sender, id: 43, login: "assignee", type: "User" };
+    const follower = { ...sender, id: 44, login: "follower", type: "User" };
+    const automergeLabel = { id: 1_285_313_520, name: "automerge" };
+    const mergeLink = "/merge?prId=pr-id|Merge>";
+
+    interface ApproveOptions {
+      state?: "approved" | "changes_requested" | "commented";
+      overrides?: Record<string, unknown>;
+    }
+
+    /** the text sent to each account, by its id */
+    const approve = async ({
+      state = "approved",
+      overrides = {},
+    }: ApproveOptions = {}): Promise<Map<number, string>> => {
+      postMessage.mockClear();
+      const reviewedPr = {
+        ...pullRequest,
+        assignees: [assignee],
+        ...overrides,
+      };
+
+      // the mocks of the outer `beforeEach` would answer first
+      nock.cleanAll();
+      mockAccessToken();
+      mockLabels();
+      nock("https://api.github.com")
+        .persist()
+        .get(/\/pulls\/30$/)
+        .reply(200, reviewedPr as any)
+        .get(/\/pulls\/30\/reviews/)
+        .reply(200, [
+          {
+            id: 4,
+            user: follower,
+            state: "COMMENTED",
+            author_association: "MEMBER",
+            submitted_at: "2021-11-10T17:00:00Z",
+          },
+          {
+            id: 5,
+            user: reviewer,
+            state: state.toUpperCase(),
+            author_association: "MEMBER",
+            submitted_at: "2021-11-10T18:00:00Z",
+          },
+        ] as any)
+        .get(/\/collaborators\/reviewer\/permission$/)
+        .reply(200, { permission: "write" })
+        .get(/\/issues\/comments\/1/)
+        .reply(200, { id: 1, body: "### Progress\n\n### Options:\n" })
+        .get(/\/check-runs/)
+        .reply(200, { check_runs: [] })
+        .get(/\/status/)
+        .reply(200, { statuses: [] })
+        .get(/\/(commits|requested_reviewers)/)
+        .reply(200, [])
+        .post("/graphql")
+        .reply(200, {
+          data: {
+            repository: {
+              pullRequest: {
+                reviewThreads: {
+                  pageInfo: { hasNextPage: false, endCursor: null },
+                  nodes: [],
+                },
+              },
+            },
+          },
+        })
+        .patch(/.*/)
+        .reply(200, {})
+        .put(/.*/)
+        .reply(200, {})
+        .post(/\/labels$/)
+        .reply(200, [])
+        .post(/.*/)
+        .reply(200, {})
+        .delete(/.*/)
+        .reply(200, []);
+
+      findOnePr.mockResolvedValue({
+        ...storedPrIdentity,
+        _id: "pr-id",
+        commentId: 1,
+        reviews: createEmptyReviews(),
+        assignees: [],
+        unresolvedThreads: [],
+      });
+
+      await probot.receive({
+        id: "1",
+        name: "pull_request_review",
+        payload: {
+          ...pullRequestOpened.payload,
+          action: "submitted",
+          pull_request: reviewedPr,
+          sender: reviewer,
+          review: {
+            id: 5,
+            commit_id: "approved",
+            user: reviewer,
+            state,
+            body: null,
+            html_url: "https://github.com/reviewflow/reviewflow-test/pull/30",
+          },
+        } as any,
+      });
+
+      return new Map(
+        postMessage.mock.calls.map(([, user, message]) => [
+          user.id,
+          message.text,
+        ]),
+      );
+    };
+
+    test("is sent to the owner and the assignees, not to the followers", async () => {
+      const texts = await approve();
+
+      expect(texts.get(sender.id)).toContain(mergeLink);
+      expect(texts.get(assignee.id)).toContain(mergeLink);
+      expect(texts.get(follower.id)).toContain("approves");
+      expect(texts.get(follower.id)).not.toContain("/merge?");
+    });
+
+    test.each<[string, ApproveOptions]>([
+      ["the review only comments", { state: "commented" }],
+      ["the review requests changes", { state: "changes_requested" }],
+      [
+        "another review is still requested",
+        { overrides: { requested_reviewers: [follower] } },
+      ],
+      [
+        "reviewflow merges on this approval",
+        { overrides: { labels: [automergeLabel], mergeable_state: "clean" } },
+      ],
+      [
+        "GitHub's auto-merge is enabled",
+        { overrides: { auto_merge: { enabled_by: sender } } },
+      ],
+    ])("is left out when %s", async (_, options) => {
+      const texts = await approve(options);
+
+      expect(texts.get(sender.id)).toBeDefined();
+      expect([...texts.values()].join("\n")).not.toContain("/merge?");
     });
   });
 });
