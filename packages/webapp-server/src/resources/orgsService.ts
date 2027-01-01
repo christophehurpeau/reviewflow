@@ -139,6 +139,7 @@ export const createOrgsService = (
               _id: org._id,
               login: org.login,
               status: org.status,
+              installationId: org.installationId,
               allowPersonalTokens: orgAllowsPersonalTokens(org),
               paidEnabled: isPaidEnabled(org),
             }),

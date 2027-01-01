@@ -41,6 +41,7 @@ import { NotEnabledMessage } from "#/components/not-enabled-message.tsx";
 import { ResourceView } from "#/components/resource-view.tsx";
 import { Screen } from "#/components/screen.tsx";
 import { formatLogins } from "#/formatLogins.ts";
+import { installUrl } from "#/githubInstallation.ts";
 import { reviewflowName } from "#/reviewflowName.ts";
 import { getScreenLiveUpdatesPausedBy } from "#/services/getScreenLiveUpdatesPausedBy.ts";
 import { PrCycleTimesChart } from "./PrCycleTimesChart.tsx";
@@ -50,8 +51,6 @@ import { ReviewLoadChart } from "./ReviewLoadChart.tsx";
 import { StatsCalendarNote } from "./StatsCalendarNote.tsx";
 import { StatsFilters } from "./StatsFilters.tsx";
 import { WaitingPrsList } from "./WaitingPrsList.tsx";
-
-const installUrl = `https://github.com/apps/${reviewflowName}/installations/new`;
 
 export interface PrStatsPeriods {
   granularity: PrStatsGranularity;

@@ -12,6 +12,8 @@ export interface UserSummary {
   _id: number;
   login: string;
   installed: boolean;
+  /** of reviewflow on the account, for its page on GitHub; absent = not installed */
+  installationId?: number;
   paidEnabled: boolean;
   /** in every org where the user chose nothing else; absent = not chosen */
   mergeBy?: MergeBy;

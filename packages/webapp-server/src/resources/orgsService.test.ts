@@ -404,6 +404,27 @@ describe("queryMyOrgs", () => {
   });
 });
 
+describe("queryMyOrgs installation", () => {
+  it("gives the installation of an org, absent once uninstalled", async () => {
+    const { mongoStores, createQueryCollection } = createStores();
+
+    await fetchQuery(
+      createOrgsService({ mongoStores }, scopes).queries.queryMyOrgs(
+        {},
+        loggedInUser,
+      ),
+    );
+    const transformer = transformerOf(createQueryCollection);
+
+    expect(
+      transformer({ ...buildOrg({}), installationId: 621_300 }),
+    ).toMatchObject({ installationId: 621_300 });
+    expect(transformer(buildOrg({}))).toMatchObject({
+      installationId: undefined,
+    });
+  });
+});
+
 describe("queryOrgTeams", () => {
   const withOrgTeams = (mongoStores: MongoStores) => {
     const createTeamsQuery = vi.fn(fakeQuery);

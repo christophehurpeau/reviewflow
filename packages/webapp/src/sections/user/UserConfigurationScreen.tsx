@@ -13,14 +13,13 @@ import { ResourceView } from "#/components/resource-view.tsx";
 import { Screen } from "#/components/screen.tsx";
 import { SkeletonBlock } from "#/components/skeleton.tsx";
 import { errorToMessage } from "#/errorToMessage.ts";
+import { installUrl } from "#/githubInstallation.ts";
 import { reviewflowName } from "#/reviewflowName.ts";
 import type { AccountOptionsSectionsProps } from "#/sections/account-options/AccountOptionsSections.tsx";
 import {
   LoadedAccountOptionsSection,
   LoadedRepositorySyncSection,
 } from "#/sections/account-options/AccountOptionsSections.tsx";
-
-const userInstallUrl = `https://github.com/settings/apps/${reviewflowName}/installations/new`;
 
 interface InstallationStatusProps {
   installed: boolean;
@@ -56,8 +55,8 @@ function InstallationStatus({
       </WarningMessage>
       <View className="flex-row">
         <ExternalLinkButton
-          href={userInstallUrl}
-          text="Open github configuration"
+          href={installUrl}
+          text={`Install ${reviewflowName}`}
         />
       </View>
     </View>

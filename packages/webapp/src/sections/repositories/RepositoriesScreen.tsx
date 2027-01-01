@@ -4,6 +4,7 @@ import type {
 } from "@reviewflow/modules";
 import type { HeldEntry } from "alouette";
 import {
+  ExternalLinkButton,
   HeldListItem,
   InfoMessage,
   ListHoldScope,
@@ -87,20 +88,51 @@ function RepositoryLists({
   );
 }
 
+interface RepositoryAccessProps {
+  url: string;
+  isOrg: boolean;
+}
+
+/** reviewflow is not told which were left out: shown whatever the list holds */
+function RepositoryAccess({ url, isOrg }: RepositoryAccessProps): ReactNode {
+  return (
+    <View className="items-start gap-sm md:max-w-[560px]">
+      <Text className="text-sm text-muted">
+        {`A repository is missing? Choose on GitHub the ones reviewflow can access.${
+          isOrg
+            ? " It takes an owner of the organization, or an admin of the repository."
+            : ""
+        }`}
+      </Text>
+      <ExternalLinkButton
+        accent="neutral"
+        href={url}
+        text="Manage repositories on GitHub"
+      />
+    </View>
+  );
+}
+
 interface RepositoriesScreenProps {
   repositories: ResourceResult<
     RepositorySummary[],
     QueryAccountRepositoriesParams
   >;
+  /** where the repositories reviewflow can access are chosen on GitHub */
+  repositoryAccessUrl: string;
+  isOrg: boolean;
   onSelectRepository: (repository: RepositorySummary) => void;
 }
 
 export function RepositoriesScreen({
   repositories,
+  repositoryAccessUrl,
+  isOrg,
   onSelectRepository,
 }: RepositoriesScreenProps): ReactNode {
   return (
     <Screen title="Repositories">
+      <RepositoryAccess url={repositoryAccessUrl} isOrg={isOrg} />
       <ResourceView resource={repositories}>
         {(repositoryList) => {
           if (repositoryList.length === 0) {

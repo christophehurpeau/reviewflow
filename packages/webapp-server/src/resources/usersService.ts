@@ -60,6 +60,7 @@ export const createUsersService = (
           _id: account._id,
           login: account.login,
           installed: account.installationId != null,
+          installationId: account.installationId,
           paidEnabled: isPaidEnabled(account),
           mergeBy: account.mergeBy,
           openPullRequestsIn: account.openPullRequestsIn,

@@ -5,6 +5,8 @@ export interface OrgSummary {
   _id: number;
   login: string;
   status: "active" | "deleted" | "suspended";
+  /** of reviewflow on the account, for its page on GitHub; absent = not installed */
+  installationId?: number;
   allowPersonalTokens: boolean;
   /** the admin enabled the paid features (live updates, read API) for the org */
   paidEnabled: boolean;

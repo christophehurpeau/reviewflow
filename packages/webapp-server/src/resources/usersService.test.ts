@@ -179,6 +179,14 @@ describe("queryMe", () => {
     });
   });
 
+  it("gives the installation on the personal account", async () => {
+    const { summary } = await transformMe({
+      ...knownUser,
+      installationId: 621_300,
+    });
+    expect(summary).toMatchObject({ installed: true, installationId: 621_300 });
+  });
+
   it("leaves the setting absent when not chosen", async () => {
     const { summary } = await transformMe(knownUser);
     expect(summary).toMatchObject({ mergeBy: undefined });

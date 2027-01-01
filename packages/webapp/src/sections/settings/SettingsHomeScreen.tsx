@@ -22,9 +22,8 @@ import { ListSection } from "#/components/list-section.tsx";
 import { ResourceView } from "#/components/resource-view.tsx";
 import { Screen } from "#/components/screen.tsx";
 import { SkeletonList } from "#/components/skeleton.tsx";
+import { installUrl } from "#/githubInstallation.ts";
 import { reviewflowName } from "#/reviewflowName.ts";
-
-const installUrl = `https://github.com/apps/${reviewflowName}/installations/new`;
 
 interface OrgRowsProps {
   orgs: OrgSummary[];
@@ -151,7 +150,16 @@ export function SettingsHomeScreen({
                       </View>
                     </View>
                   ) : (
-                    <OrgRows orgs={orgList} onSelectOrg={onSelectOrg} />
+                    <View className="gap-m">
+                      <OrgRows orgs={orgList} onSelectOrg={onSelectOrg} />
+                      <View className="flex-row">
+                        <ExternalLinkButton
+                          accent="neutral"
+                          href={installUrl}
+                          text="Install on another account"
+                        />
+                      </View>
+                    </View>
                   )
                 }
               </ResourceView>

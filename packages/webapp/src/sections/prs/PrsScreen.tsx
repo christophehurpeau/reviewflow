@@ -28,6 +28,7 @@ import type { ReactNode } from "react";
 import type { ResourceResult } from "react-liwi";
 import { ResourceView } from "#/components/resource-view.tsx";
 import { Screen } from "#/components/screen.tsx";
+import { installUrl } from "#/githubInstallation.ts";
 import { reviewflowName } from "#/reviewflowName.ts";
 import { getScreenLiveUpdatesPausedBy } from "#/services/getScreenLiveUpdatesPausedBy.ts";
 import { PrBucketSection } from "./PrBucketSection.tsx";
@@ -42,8 +43,6 @@ import {
   prBucketRowKey,
   selectPrBucketRows,
 } from "./prBucketRows.ts";
-
-const installUrl = `https://github.com/apps/${reviewflowName}/installations/new`;
 
 interface PrsScreenProps {
   me: ResourceResult<UserSummary | null, Record<string, never>>;
