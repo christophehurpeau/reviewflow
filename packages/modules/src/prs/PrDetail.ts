@@ -69,6 +69,7 @@ export interface PrDetail extends Omit<
   | "checks"
   | "closedAt"
   | "isMerged"
+  | "isReadyToMerge"
   | "openedAt"
 > {
   accountId: number;

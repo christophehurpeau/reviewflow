@@ -106,7 +106,7 @@ export const mergeStep = (params: MergeStepParams): MergeStep => {
     return refused(notOpenReasons[pullRequest.state]);
   }
   if (pullRequest.headSha !== shownHeadSha) {
-    return refused("New commits were pushed since this page was opened.");
+    return refused("New commits were pushed since this was opened.");
   }
 
   const blockReason = mergeBlockReason({ pullRequest, reviewflowPr });

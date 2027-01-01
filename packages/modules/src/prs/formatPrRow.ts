@@ -174,7 +174,10 @@ const formatReviewRequests = (
 };
 
 export const selectPrRowStatus = (
-  pr: Omit<PrSummary, "autoMergeSkipCi" | "canEnableAutoMerge">,
+  pr: Omit<
+    PrSummary,
+    "autoMergeSkipCi" | "canEnableAutoMerge" | "isReadyToMerge"
+  >,
   {
     currentUserLogin,
     selfLabel = "you",

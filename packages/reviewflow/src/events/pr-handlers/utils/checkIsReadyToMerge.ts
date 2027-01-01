@@ -1,4 +1,5 @@
 import type { ReviewflowPr } from "@reviewflow/core";
+import { isReadyToMerge } from "@reviewflow/core";
 import type { LabelResponse } from "../../../context/initRepoLabels.ts";
 import type { PullRequestFromRestEndpoint } from "./fetchPr.ts";
 
@@ -13,21 +14,20 @@ interface CheckIsReadyToMergeOptions {
   automergeLabel: Pick<LabelResponse, "id"> | undefined;
 }
 
-/**
- * The "ready-to-merge" bucket (`prBucketCriteria.ts` in core), less the pull
- * requests an auto-merge is already requested for.
- */
+/** `isReadyToMerge`, on the state GitHub just answered rather than the stored one. */
 export const checkIsReadyToMerge = ({
   pullRequest,
-  reviewflowPr: { autoMergeRequestedBy, labels = [], reviews },
+  reviewflowPr: { autoMergeRequestedBy, labels, reviews },
   automergeLabel,
 }: CheckIsReadyToMergeOptions): boolean =>
-  pullRequest.state === "open" &&
-  !pullRequest.draft &&
   !pullRequest.auto_merge &&
-  !autoMergeRequestedBy &&
-  !labels.some(({ id }) => id === automergeLabel?.id) &&
-  reviews.approved.length > 0 &&
-  reviews.reviewRequested.length === 0 &&
-  reviews.teamReviewRequested.length === 0 &&
-  reviews.changesRequested.length === 0;
+  isReadyToMerge({
+    pr: {
+      autoMergeRequestedBy,
+      labels,
+      reviews,
+      isClosed: pullRequest.state !== "open",
+      isDraft: pullRequest.draft ?? false,
+    },
+    isAutomergeLabel: ({ id }) => id === automergeLabel?.id,
+  });

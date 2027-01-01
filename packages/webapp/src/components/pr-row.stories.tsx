@@ -35,6 +35,7 @@ const basePr: PrSummary = {
   unresolvedThreads: null,
   canEnableAutoMerge: false,
   autoMergeSkipCi: null,
+  isReadyToMerge: false,
   openedAt: new Date("2026-01-05T15:04:00Z"),
 };
 

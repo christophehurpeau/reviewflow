@@ -136,7 +136,7 @@ describe("mergeStep", () => {
     [
       "pushed to since",
       { shownHeadSha: fixtures.baseSha },
-      "New commits were pushed since this page was opened.",
+      "New commits were pushed since this was opened.",
     ],
     [
       "in conflict",

@@ -222,6 +222,7 @@ const buildWaitingPr = (number: number, waitDays: number): WaitingPr => {
     openedAt: readyAt,
     canEnableAutoMerge: false,
     autoMergeSkipCi: null,
+    isReadyToMerge: false,
     readyAt,
     daysOffMs: waitDays > 4 ? 2 * dayMs : 0,
   };

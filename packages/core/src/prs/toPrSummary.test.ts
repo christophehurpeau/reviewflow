@@ -500,3 +500,32 @@ describe("toPrSummary autoMergeSkipCi", () => {
     expect(skipCiOf({}, null)).toBeNull();
   });
 });
+
+describe("toPrSummary isReadyToMerge", () => {
+  const label = ":soon: automerge";
+  const isReady = (overrides: Partial<ReviewflowPr> = {}) =>
+    toPrSummary(
+      buildPr({
+        reviews: {
+          approved: [{ id: 1, login: "dan" }],
+          changesRequested: [],
+          commented: [],
+          dismissed: [],
+          reviewRequested: [],
+          teamReviewRequested: [],
+        },
+        ...overrides,
+      }),
+      {
+        automergeLabel: label,
+        skipCiLabel: null,
+        checksAllowedToFail: [],
+        autoMergeApproverIds: null,
+      },
+    ).isReadyToMerge;
+
+  it("is true once approved, until the account's automerge label is added", () => {
+    expect(isReady()).toBe(true);
+    expect(isReady({ labels: [{ id: 7, name: label }] })).toBe(false);
+  });
+});

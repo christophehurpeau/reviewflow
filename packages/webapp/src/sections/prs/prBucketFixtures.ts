@@ -7,6 +7,9 @@ import type {
 } from "./prBucketRows.ts";
 import { prBucketRowKey, selectPrBucketRows } from "./prBucketRows.ts";
 
+/** the viewer of the stories */
+export const currentUser = { _id: 1, login: "chris" };
+
 export const buildPr = (
   number: number,
   title: string,
@@ -32,11 +35,15 @@ export const buildPr = (
   requestedTeams: [],
   reRequestedReviewers: [],
   assignees: [],
-  creator: { id: 9, login: creatorLogin },
+  creator: {
+    id: creatorLogin === currentUser.login ? currentUser._id : 9,
+    login: creatorLogin,
+  },
   changes: { changedFiles: 5, additions: 120, deletions: 8, commits: 3 },
   unresolvedThreads: null,
   canEnableAutoMerge: false,
   autoMergeSkipCi: null,
+  isReadyToMerge: false,
   openedAt: new Date("2026-01-05T15:04:00Z"),
 });
 

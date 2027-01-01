@@ -108,4 +108,9 @@ export interface PrSummary {
    * such label.
    */
   autoMergeSkipCi: "available" | "on" | null;
+  /**
+   * Approved with nothing else awaited and no automerge requested: merging is
+   * all that is left. GitHub, read before merging, has the last word.
+   */
+  isReadyToMerge: boolean;
 }
