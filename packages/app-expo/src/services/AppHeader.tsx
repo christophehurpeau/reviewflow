@@ -12,6 +12,7 @@ import { ChecksRegularIcon } from "alouette-icons/phosphor-icons/Checks";
 import { Link, usePathname, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useColorModePreference } from "./ColorModeProvider.tsx";
+import { DesktopUpdateButton } from "./DesktopUpdateButton.tsx";
 import { LiveIndicator } from "./LiveIndicator.tsx";
 
 const pullRequestsHref = "/";
@@ -50,6 +51,7 @@ export function AppHeader(): ReactNode {
           <View className="items-center justify-center">
             <LiveIndicator />
           </View>
+          <DesktopUpdateButton />
           <ColorModePicker value={preference} onValueChange={setPreference} />
         </AppHeaderActions>
       }

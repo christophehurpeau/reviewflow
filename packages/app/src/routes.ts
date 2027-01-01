@@ -50,6 +50,7 @@ import type {
   PullRequestRef,
   PullRequestRevisionsResponse,
   RepoPathSuggestionsResponse,
+  ToolsStatusResponse,
   WorktreeCreationRequest,
   WorktreeCreationResult,
   WorktreeRemovalRequest,
@@ -141,6 +142,7 @@ export const apiRoutes = {
   reviewflowClosed: "/api/reviewflow/closed",
   reviewflowPr: "/api/reviewflow/pr",
   events: "/api/events",
+  toolsStatus: "/api/tools/status",
 } as const;
 
 /** What the routes call; wired to `@reviewflow/sdk` in `operations.ts`. */
@@ -184,11 +186,13 @@ export interface PullRequestOperations {
     checkout: string;
     head: string;
     base: string;
+    signal?: AbortSignal;
   }) => Promise<DiffReadingOrderResponse>;
   readImpacts: (params: {
     checkout: string;
     head: string;
     base: string;
+    signal?: AbortSignal;
   }) => Promise<DiffImpactsResponse>;
   readHeadBranch: (checkout: string) => Promise<string | null>;
   readCheckoutBranchDiff: (params: {
@@ -290,6 +294,7 @@ export interface PullRequestOperations {
     request: CheckoutFileSaveRequest,
   ) => Promise<CheckoutFileSaveResponse | { refused: string }>;
   cloneRepository: (plan: ClonePlan) => Promise<void>;
+  readToolsStatus: () => Promise<ToolsStatusResponse>;
   /** follows the repository's refs and `checkout`'s files; resolves with how it stops */
   watchCheckout: (params: {
     mainCheckout: string;
@@ -304,6 +309,8 @@ export interface RouteDeps {
   operations: PullRequestOperations;
   configPath: string;
   reviewflow: ReviewflowService;
+  /** aborted when the server closes: stops the parsing of the reads in flight */
+  closing?: AbortSignal;
 }
 
 export interface RouteRequest {
@@ -1250,7 +1257,7 @@ const handlePrFile: Handler = async ({ operations, configPath }, request) => {
 };
 
 const handlePrReadingOrder: Handler = async (
-  { operations, configPath },
+  { operations, configPath, closing },
   request,
 ) => {
   if (request.method !== "GET") return notAllowed();
@@ -1268,12 +1275,13 @@ const handlePrReadingOrder: Handler = async (
       checkout: resolved.checkout,
       head,
       base,
+      ...(closing === undefined ? {} : { signal: closing }),
     }),
   );
 };
 
 const handlePrImpacts: Handler = async (
-  { operations, configPath },
+  { operations, configPath, closing },
   request,
 ) => {
   if (request.method !== "GET") return notAllowed();
@@ -1291,8 +1299,14 @@ const handlePrImpacts: Handler = async (
       checkout: resolved.checkout,
       head,
       base,
+      ...(closing === undefined ? {} : { signal: closing }),
     }),
   );
+};
+
+const handleToolsStatus: Handler = async ({ operations }, request) => {
+  if (request.method !== "GET") return notAllowed();
+  return ok(await operations.readToolsStatus());
 };
 
 const handleReviewflowStatus: Handler = ({ reviewflow }, request) =>
@@ -1385,6 +1399,7 @@ const handleEvents: Handler = ({ reviewflow }, request) =>
   );
 
 const handlers: Record<string, Handler> = {
+  [apiRoutes.toolsStatus]: handleToolsStatus,
   [apiRoutes.configFile]: handleConfigFile,
   [apiRoutes.configRepo]: handleConfigRepo,
   [apiRoutes.configRepoPathSuggestions]: handleRepoPathSuggestions,

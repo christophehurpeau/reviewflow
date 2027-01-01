@@ -14,6 +14,7 @@ export const runForAnswer = async (
   execFileAsync(command, args, {
     timeout: 10_000,
     maxBuffer: 16 * 1024 * 1024,
+    windowsHide: true,
   }).then(
     ({ stdout }) => stdout,
     (error: unknown) => {

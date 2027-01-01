@@ -1,6 +1,6 @@
 /* oxlint-disable typescript/require-await */
 import { describe, expect, test, vi } from "vitest";
-import { createAuthenticatedSend } from "./githubTransport.ts";
+import { createAuthenticatedSend, ghCandidates } from "./githubTransport.ts";
 
 const request = {
   method: "GET",
@@ -43,4 +43,40 @@ describe("createAuthenticatedSend", () => {
     await expect(send(request)).rejects.toThrow("no token");
     await expect(send(request)).resolves.toEqual({ status: 200, body: "" });
   });
+});
+
+describe("ghCandidates", () => {
+  test("looks for gh in PATH, then in the usual folders", () => {
+    expect(ghCandidates("linux", { PATH: "/a::/b" })).toEqual([
+      "/a/gh",
+      "/b/gh",
+      "/opt/homebrew/bin/gh",
+      "/usr/local/bin/gh",
+      "/usr/bin/gh",
+    ]);
+  });
+
+  test("looks for gh.exe in the Path of Windows, quotes dropped, then in its installers' folders", () => {
+    expect(
+      ghCandidates("win32", {
+        Path: 'C:\\Windows;"C:\\My Tools";',
+        ProgramFiles: "C:\\Program Files",
+        USERPROFILE: "C:\\Users\\me",
+      }),
+    ).toEqual([
+      "C:\\Windows\\gh.exe",
+      "C:\\My Tools\\gh.exe",
+      "C:\\Program Files\\GitHub CLI\\gh.exe",
+      "C:\\Users\\me\\scoop\\shims\\gh.exe",
+    ]);
+  });
+
+  test.each(["darwin", "win32"] as const)(
+    "takes the override alone on %s",
+    (system) => {
+      expect(
+        ghCandidates(system, { PATH: "/a", REVIEWFLOW_APP_GH_PATH: "/x/gh" }),
+      ).toEqual(["/x/gh"]);
+    },
+  );
 });
