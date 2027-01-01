@@ -166,6 +166,26 @@ export const autoMergeRequestVia = (
   };
 };
 
+/**
+ * The message of the commit a merge with `method` writes: for a squash the one
+ * reviewflow prepared, else GitHub's default one. null: a rebase writes none.
+ */
+export const mergeCommitMessage = (
+  pullRequest: Pick<
+    PullRequestDetail,
+    "labels" | "mergeCommitMessages" | "mergeMethods" | "number" | "title"
+  >,
+  reviewflowPr: Parameters<typeof autoMergeRequestVia>[1],
+  method: PullRequestMergeMethod,
+): PullRequestMergeCommitMessage | null => {
+  if (method === "rebase") return null;
+  if (method === "squash") {
+    const via = autoMergeRequestVia(pullRequest, reviewflowPr);
+    if (via.kind === "githubWithCommitMessage") return via.commitMessage;
+  }
+  return pullRequest.mergeCommitMessages[method];
+};
+
 /** `method` is for an auto-merge without reviewflow, which squashes. */
 export const enableAutoMergeEdit = (
   via: AutoMergeRequestVia,

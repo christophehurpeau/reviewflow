@@ -10,6 +10,7 @@ import {
   autoMergeOffer,
   autoMergeRequestVia,
   enableAutoMergeEdit,
+  mergeCommitMessage,
 } from "./auto-merge-offer.ts";
 import type { MergeBlockersParams } from "./merge-blockers.ts";
 import { mergeBlockReason } from "./merge-blockers.ts";
@@ -83,15 +84,14 @@ const mergeCommitOf = ({
   pullRequest,
   reviewflowPr,
 }: MergeStepParams): MergeCommit => {
-  const via = autoMergeRequestVia(pullRequest, reviewflowPr);
-  if (via.kind === "githubWithCommitMessage") {
-    return { method: "squash", commitMessage: via.commitMessage };
-  }
-  const method = pullRequest.mergeMethods[0] ?? "squash";
+  const method =
+    autoMergeRequestVia(pullRequest, reviewflowPr).kind ===
+    "githubWithCommitMessage"
+      ? "squash"
+      : (pullRequest.mergeMethods[0] ?? "squash");
   return {
     method,
-    commitMessage:
-      method === "rebase" ? null : pullRequest.mergeCommitMessages[method],
+    commitMessage: mergeCommitMessage(pullRequest, reviewflowPr, method),
   };
 };
 

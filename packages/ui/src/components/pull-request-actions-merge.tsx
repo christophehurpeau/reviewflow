@@ -1,5 +1,4 @@
 import type {
-  PullRequestCommittingMergeMethod,
   PullRequestMergeCommitMessage,
   PullRequestMergeMethod,
 } from "@reviewflow/sdk";
@@ -21,7 +20,7 @@ import { useState } from "react";
 import { useReviewflowPrRead } from "../dataSource.ts";
 import { useOptionalPullRequestReviewDraft } from "../services/PullRequestReviewDraftProvider.tsx";
 import { errorToMessage } from "../services/errorToMessage.ts";
-import { autoMergeOffer } from "./auto-merge-offer.ts";
+import { autoMergeOffer, mergeCommitMessage } from "./auto-merge-offer.ts";
 import { mergeBlockReason } from "./merge-blockers.ts";
 import type { PullRequestActionProps } from "./pull-request-actions-review.tsx";
 import {
@@ -147,15 +146,16 @@ export function PullRequestMergeStatus({
   );
 }
 
-const isCommittingMergeMethod = (
-  method: PullRequestMergeMethod,
-): method is PullRequestCommittingMergeMethod => method !== "rebase";
-
 /** What the confirmation shows, and so what is merged once confirmed. */
 interface MergeToConfirm {
   headSha: string;
   /** null: a rebase writes none */
   commitMessage: PullRequestMergeCommitMessage | null;
+  /**
+   * reviewflow was not read yet and the fields are untouched: they take its
+   * message once it arrives
+   */
+  awaitsReviewflow: boolean;
 }
 
 interface MergeCommitMessageFieldsProps {
@@ -209,7 +209,8 @@ function MergeCommitMessageFields({
  * confirmation. The button is an affordance read from a state that may be
  * stale; GitHub's refusal, with the head sha of when the confirmation opened,
  * is the guard. The confirmation shows the commit GitHub would write, and what
- * it shows is what is sent. A blocked merge offers
+ * it shows is what is sent. A squash takes the message reviewflow prepared. A
+ * blocked merge offers
  * auto-merge beside it, with merging anyway in its menu for an admin: the same
  * request, whose protections GitHub lifts by itself for who may bypass them.
  * An auto-merge set or asked for takes its place;
@@ -258,13 +259,25 @@ export function PullRequestMergeButton({
     if (method === undefined) return;
     setToConfirm({
       headSha: pullRequest.headSha,
-      commitMessage: isCommittingMergeMethod(method)
-        ? pullRequest.mergeCommitMessages[method]
-        : null,
+      commitMessage: mergeCommitMessage(pullRequest, reviewflowPr, method),
+      awaitsReviewflow: method === "squash" && reviewflowRead?.value === null,
     });
     setAsAdmin(nextAsAdmin);
     setConfirming(true);
   };
+  // set while rendering, so that no frame shows the message being replaced
+  if (
+    confirming &&
+    method !== undefined &&
+    toConfirm?.awaitsReviewflow === true &&
+    reviewflowPr !== null
+  ) {
+    setToConfirm({
+      ...toConfirm,
+      commitMessage: mergeCommitMessage(pullRequest, reviewflowPr, method),
+      awaitsReviewflow: false,
+    });
+  }
   const ConfirmDialog = asAdmin ? WarningAlertDialog : QuestionAlertDialog;
   const commitMessage = toConfirm?.commitMessage ?? null;
   const pushedSinceShown =
@@ -326,13 +339,19 @@ export function PullRequestMergeButton({
               <MergeCommitMessageFields
                 value={commitMessage}
                 onChange={(edited) => {
-                  setToConfirm({ ...toConfirm, commitMessage: edited });
+                  setToConfirm({
+                    ...toConfirm,
+                    commitMessage: edited,
+                    awaitsReviewflow: false,
+                  });
                 }}
               />
             )
           }
           onConfirm={async () => {
             if (toConfirm === null) return;
+            // what was confirmed stays shown while it is sent, or refused
+            setToConfirm({ ...toConfirm, awaitsReviewflow: false });
             await onEdit({
               kind: "merge",
               method,

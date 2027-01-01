@@ -1,4 +1,4 @@
-import type { PullRequestEdit } from "@reviewflow/sdk";
+import type { PullRequestEdit, ReviewflowPrResponse } from "@reviewflow/sdk";
 import type { Meta, StoryObj } from "@storybook/react-native";
 import {
   Box,
@@ -10,7 +10,7 @@ import {
   View,
 } from "alouette";
 import { useState } from "react";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import type { DraftStore } from "../services/PullRequestDraftsProvider.tsx";
 import type { AskAgentProps } from "../slots.tsx";
@@ -947,6 +947,173 @@ export const MergeAfterPushStory: Story = {
         commitMessage: fixtures.detail.pullRequest.mergeCommitMessages.squash,
       }),
     );
+  },
+};
+
+const reviewflowMessage = {
+  title: "feat(cart): cache the totals per session (#482)",
+  body: "Closes #480",
+};
+
+const preparedByReviewflow = {
+  pr: {
+    ...fixtures.reviewflowPr,
+    autoMergeCommitMessage: reviewflowMessage,
+  },
+};
+
+const mergeableDetail = {
+  ...fixtures.detail,
+  pullRequest: {
+    ...fixtures.detail.pullRequest,
+    mergeState: "clean" as const,
+    mergeMethods: ["squash" as const, "merge" as const],
+  },
+};
+
+/** Opens the confirmation of the merge button labelled `name`. */
+const openMergeDialog = async (canvasElement: HTMLElement, name: string) => {
+  onMerge.mockClear();
+  await userEvent.click(
+    await within(canvasElement).findByRole("button", { name }),
+  );
+  return within(
+    await within(canvasElement.ownerDocument.body).findByRole("alertdialog", {
+      name: "Merge this pull request?",
+    }),
+  );
+};
+
+type MergeDialog = Awaited<ReturnType<typeof openMergeDialog>>;
+
+const expectMessage = async (
+  dialog: MergeDialog,
+  { title, body }: { title: string; body: string },
+) => {
+  await waitFor(() =>
+    expect(dialog.getByRole("textbox", { name: "Commit message" })).toHaveValue(
+      title,
+    ),
+  );
+  await expect(
+    dialog.getByRole("textbox", { name: "Extended description" }),
+  ).toHaveValue(body);
+};
+
+const confirmMerge = async (
+  dialog: MergeDialog,
+  name: string,
+  method: "merge" | "squash",
+  commitMessage: { title: string; body: string },
+) => {
+  // the dialog fades in
+  await waitFor(() =>
+    expect(dialog.getByRole("button", { name })).toBeVisible(),
+  );
+  await userEvent.click(dialog.getByRole("button", { name }));
+  await waitFor(() =>
+    expect(onMerge).toHaveBeenCalledWith({
+      kind: "merge",
+      method,
+      expectedHeadSha: fixtures.headSha,
+      commitMessage,
+    }),
+  );
+};
+
+export const MergeWithReviewflowMessageStory: Story = {
+  name: "PullRequestScreen Conversation, squash with reviewflow's message",
+  render: () => (
+    <ScreenCase
+      initialTab="timeline"
+      detail={mergeableDetail}
+      reviewflowPr={preparedByReviewflow}
+      onEdit={onMerge}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const dialog = await openMergeDialog(canvasElement, "Squash and merge");
+    await expectMessage(dialog, reviewflowMessage);
+    await confirmMerge(dialog, "Squash and merge", "squash", reviewflowMessage);
+  },
+};
+
+export const MergeCommitWithReviewflowStory: Story = {
+  name: "PullRequestScreen Conversation, merge commit keeps GitHub's message",
+  render: () => (
+    <ScreenCase
+      initialTab="timeline"
+      detail={{
+        ...mergeableDetail,
+        pullRequest: {
+          ...mergeableDetail.pullRequest,
+          mergeMethods: ["merge"],
+        },
+      }}
+      reviewflowPr={preparedByReviewflow}
+      onEdit={onMerge}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const { merge } = fixtures.detail.pullRequest.mergeCommitMessages;
+    const dialog = await openMergeDialog(
+      canvasElement,
+      "Create a merge commit",
+    );
+    await expectMessage(dialog, merge);
+    await confirmMerge(dialog, "Create a merge commit", "merge", merge);
+  },
+};
+
+let reviewflowArrival = Promise.withResolvers<ReviewflowPrResponse>();
+
+const renderReviewflowArriving = (): ReactElement => (
+  <ScreenCase
+    initialTab="timeline"
+    detail={mergeableDetail}
+    reviewflowPrArrival={reviewflowArrival.promise}
+    onEdit={onMerge}
+  />
+);
+
+const resetReviewflowArrival = (): void => {
+  reviewflowArrival = Promise.withResolvers();
+};
+
+export const MergeReviewflowArrivingStory: Story = {
+  name: "PullRequestScreen Conversation, reviewflow read while confirming a squash",
+  beforeEach: resetReviewflowArrival,
+  render: renderReviewflowArriving,
+  play: async ({ canvasElement }) => {
+    const dialog = await openMergeDialog(canvasElement, "Squash and merge");
+    await expectMessage(
+      dialog,
+      fixtures.detail.pullRequest.mergeCommitMessages.squash,
+    );
+    reviewflowArrival.resolve(preparedByReviewflow);
+    await expectMessage(dialog, reviewflowMessage);
+    await confirmMerge(dialog, "Squash and merge", "squash", reviewflowMessage);
+  },
+};
+
+export const MergeReviewflowArrivingAfterEditStory: Story = {
+  name: "PullRequestScreen Conversation, reviewflow read after the message was edited",
+  beforeEach: resetReviewflowArrival,
+  render: renderReviewflowArriving,
+  play: async ({ canvasElement }) => {
+    const dialog = await openMergeDialog(canvasElement, "Squash and merge");
+    const edited = { title: "feat: totals cache (#482)", body: "" };
+    const title = dialog.getByRole("textbox", { name: "Commit message" });
+    await userEvent.clear(title);
+    await userEvent.type(title, edited.title);
+    reviewflowArrival.resolve(preparedByReviewflow);
+    // the screen behind has taken reviewflow's copy
+    await reviewflowArrival.promise;
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
+    await expectMessage(dialog, edited);
+    await confirmMerge(dialog, "Squash and merge", "squash", edited);
   },
 };
 

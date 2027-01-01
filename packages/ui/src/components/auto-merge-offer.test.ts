@@ -8,6 +8,7 @@ import {
   approvalAutoMergeCommitMessage,
   autoMergeOffer,
   enableAutoMergeBeforeApproval,
+  mergeCommitMessage,
 } from "./auto-merge-offer.ts";
 
 const label = ":vertical_traffic_light: automerge";
@@ -401,5 +402,39 @@ describe("enableAutoMergeBeforeApproval", () => {
     ).rejects.toThrow(
       "Auto-merge could not be enabled in your name, so the approval was not sent: GitHub refused auto-merge: Head sha changed",
     );
+  });
+});
+
+describe("mergeCommitMessage", () => {
+  const githubMessages = {
+    squash: { title: "feat: add a thing (#12)", body: "* one commit" },
+    merge: { title: "Merge pull request #12", body: "feat: add a thing" },
+  };
+  const pullRequest = { ...blocked, mergeCommitMessages: githubMessages };
+  const reviewflowPr = {
+    autoMergeCommitMessage: commitMessage,
+    skipCiLabel: null,
+  };
+
+  it("takes reviewflow's message for a squash", () => {
+    expect(mergeCommitMessage(pullRequest, reviewflowPr, "squash")).toEqual(
+      commitMessage,
+    );
+  });
+
+  it("takes GitHub's default one without reviewflow", () => {
+    expect(mergeCommitMessage(pullRequest, null, "squash")).toEqual(
+      githubMessages.squash,
+    );
+  });
+
+  it("leaves a merge commit to GitHub", () => {
+    expect(mergeCommitMessage(pullRequest, reviewflowPr, "merge")).toEqual(
+      githubMessages.merge,
+    );
+  });
+
+  it("writes none for a rebase", () => {
+    expect(mergeCommitMessage(pullRequest, reviewflowPr, "rebase")).toBeNull();
   });
 });
