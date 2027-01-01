@@ -97,8 +97,8 @@ they would be served to someone GitHub refuses. `webapp-server` imports
   `start` script and drop the packed `client` directory. pob rewrites `pnpm-workspace.yaml` without comments, so
   its settings are explained here: `allowBuilds.mongodb-memory-server: false`
   because the mongod binary is downloaded on first use and cached, not at
-  install; the `minimatch@9` and `tar@7` overrides because electron-builder asks
-  for versions with known vulnerabilities, to drop once it no longer does. The
+  install; the `minimatch@9`, `semver@~7.7.3` and `tar@7` overrides because
+  electron-builder and electron-updater ask for versions with known vulnerabilities, to drop once it no longer does. The
   production server cpu is a Xeon E3-1245 V2 (x86-64-v2, no AVX2):
   a native binary built for a newer cpu crashes there with SIGILL.
 - **Bot**: probot on top of express for GitHub App webhooks, octokit (REST and

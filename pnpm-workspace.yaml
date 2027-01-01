@@ -44,6 +44,7 @@ minimumReleaseAgeExclude:
 nodeLinker: hoisted
 overrides:
   minimatch@9: 11.0.30
+  semver@~7.7.3: 7.8.6
   tar@7: 8.2.3
 packages:
   - packages/*
