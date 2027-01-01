@@ -22,6 +22,7 @@ import type {
 } from "../services/PullRequestSuggestionBatchProvider.tsx";
 import { useSuggestionBatch } from "../services/PullRequestSuggestionBatchProvider.tsx";
 import { errorToMessage } from "../services/errorToMessage.ts";
+import { useUnsavedEdit } from "../services/useUnsavedEdit.ts";
 import { SuggestedLines } from "./markdown-suggestion.tsx";
 
 const defaultHeadline = (count: number): string =>
@@ -120,6 +121,12 @@ export function SuggestionActions({
   const batch = useSuggestionBatch();
   const [message, setMessage] = useState<SuggestionCommitMessage | null>(null);
   const [committing, setCommitting] = useState<BatchedSuggestion[]>([]);
+  useUnsavedEdit(
+    () =>
+      message !== null &&
+      (message.body !== "" ||
+        message.headline !== defaultHeadline(committing.length)),
+  );
   const suggestions = parseSuggestions(comment.body);
   if (batch === null || suggestions.shownCount === 0) return null;
 

@@ -31,11 +31,11 @@ export function OpenPullRequestModal({
   const [input, setInput] = useState("");
   const [invalid, setInvalid] = useState(false);
 
-  const close = (): void => {
+  // dropped however it closed, the caller's own closing included
+  if (!visible && (input !== "" || invalid)) {
     setInput("");
     setInvalid(false);
-    onClose();
-  };
+  }
 
   const submit = (): void => {
     const ref = parsePullRequestInput(input);
@@ -43,8 +43,6 @@ export function OpenPullRequestModal({
       setInvalid(true);
       return;
     }
-    setInput("");
-    setInvalid(false);
     onOpen(ref);
   };
 
@@ -63,10 +61,10 @@ export function OpenPullRequestModal({
               onPress={submit}
             />
           }
-          onDismiss={close}
+          onDismiss={onClose}
         />
       }
-      onClose={close}
+      onClose={onClose}
     >
       <View className="gap-xs">
         <InputText

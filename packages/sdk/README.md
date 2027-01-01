@@ -11,7 +11,7 @@ from a local git checkout.
 npm install @reviewflow/sdk
 ```
 
-ESM only. The node entries need node `>=24.14.1`; the root entry also has a
+ESM only. The node entries need node `^24.24.0 || >=26.15.0`; the root entry also has a
 browser build.
 
 ## Entry points

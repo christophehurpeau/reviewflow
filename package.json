@@ -20,6 +20,7 @@
     "dedupe:check": "pnpm-dedupe --check",
     "dedupe:fix": "pnpm install && pnpm-dedupe",
     "dev": "pnpm -r --parallel --filter @reviewflow/modules --filter @reviewflow/core --filter @reviewflow/reviewflow --filter @reviewflow/webapp-server run dev",
+    "dev:desktop": "pnpm --filter @reviewflow/desktop run dev",
     "format": "oxfmt",
     "format:check": "oxfmt --check .",
     "lint": "pnpm run format && pnpm run lint:oxlint && pnpm run lint:eslint",

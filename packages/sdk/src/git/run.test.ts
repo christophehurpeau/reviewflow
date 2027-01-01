@@ -2,7 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { catFiles, git } from "./run.ts";
+import {
+  catFiles,
+  ensureGitOnPath,
+  git,
+  guardExecutableSearch,
+  uninterruptibleGitSettled,
+} from "./run.ts";
 import type { GitRepoFixture } from "./test/gitRepo.ts";
 import { createGitRepo } from "./test/gitRepo.ts";
 
@@ -92,5 +98,63 @@ describe("catFiles", () => {
     } finally {
       rmSync(notARepo, { recursive: true, force: true });
     }
+  });
+});
+
+describe("guardExecutableSearch", () => {
+  it("keeps Windows from running a git.exe of the checkout", () => {
+    const environment: NodeJS.ProcessEnv = {};
+    guardExecutableSearch("win32", environment);
+    expect(environment).toEqual({ NoDefaultCurrentDirectoryInExePath: "1" });
+  });
+
+  it("leaves the other systems' environment alone", () => {
+    const environment: NodeJS.ProcessEnv = {};
+    guardExecutableSearch("linux", environment);
+    expect(environment).toEqual({});
+  });
+});
+
+describe("ensureGitOnPath", () => {
+  const installed = "C:\\Program Files\\Git\\cmd";
+  const system = { ProgramFiles: "C:\\Program Files" };
+  const only =
+    (directory: string) =>
+    (path: string): boolean =>
+      path === `${directory}\\git.exe`;
+
+  it("adds the installer's folder when PATH holds no git", () => {
+    const environment = { ...system, Path: "C:\\Windows" };
+    ensureGitOnPath("win32", environment, only(installed));
+    expect(environment.Path).toBe(`C:\\Windows;${installed}`);
+  });
+
+  it("leaves a PATH holding git alone", () => {
+    const environment = { ...system, PATH: 'C:\\Windows;"C:\\My Git"' };
+    ensureGitOnPath("win32", environment, only("C:\\My Git"));
+    expect(environment.PATH).toBe('C:\\Windows;"C:\\My Git"');
+  });
+
+  it("does nothing elsewhere", () => {
+    const environment = { ...system, PATH: "/usr/bin" };
+    ensureGitOnPath("linux", environment, () => false);
+    expect(environment.PATH).toBe("/usr/bin");
+  });
+});
+
+describe("uninterruptibleGitSettled", () => {
+  it("waits for the uninterruptible commands running", async () => {
+    const fixture = createGitRepo();
+    let ended = false;
+    const running = git(fixture.path, ["rev-parse", "HEAD"], {
+      uninterruptible: true,
+    }).then(() => {
+      ended = true;
+    });
+
+    await uninterruptibleGitSettled();
+    await running;
+    expect(ended).toBe(true);
+    fixture.remove();
   });
 });

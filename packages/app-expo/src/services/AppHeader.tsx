@@ -1,5 +1,4 @@
 import {
-  AppHeader as AlouetteAppHeader,
   AppHeaderActions,
   AppHeaderBrand,
   BrandLogo,
@@ -12,7 +11,10 @@ import { ChecksRegularIcon } from "alouette-icons/phosphor-icons/Checks";
 import { Link, usePathname, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useColorModePreference } from "./ColorModeProvider.tsx";
+import { DesktopUpdateButton } from "./DesktopUpdateButton.tsx";
 import { LiveIndicator } from "./LiveIndicator.tsx";
+import { WindowHeader } from "./WindowHeader.tsx";
+import { useMacTitleBar } from "./useMacTitleBar.ts";
 
 const pullRequestsHref = "/";
 const reposHref = "/repos";
@@ -30,9 +32,11 @@ export function AppHeader(): ReactNode {
   const router = useRouter();
   const pathname = usePathname();
   const { preference, setPreference } = useColorModePreference();
+  const titleBar = useMacTitleBar();
 
   return (
-    <AlouetteAppHeader
+    <WindowHeader
+      titleBar={titleBar}
       brand={
         <AppHeaderBrand
           title="reviewflow"
@@ -50,6 +54,7 @@ export function AppHeader(): ReactNode {
           <View className="items-center justify-center">
             <LiveIndicator />
           </View>
+          <DesktopUpdateButton />
           <ColorModePicker value={preference} onValueChange={setPreference} />
         </AppHeaderActions>
       }
@@ -65,6 +70,6 @@ export function AppHeader(): ReactNode {
           <HeaderNavItem label="Settings" />
         </Link>
       </HeaderNav>
-    </AlouetteAppHeader>
+    </WindowHeader>
   );
 }

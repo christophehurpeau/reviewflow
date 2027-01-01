@@ -1,6 +1,6 @@
 import { type ColorModePreference, ScopedTheme } from "alouette";
 import type { ReactNode } from "react";
-import { createContext, use, useMemo } from "react";
+import { createContext, use, useLayoutEffect, useMemo } from "react";
 import { useStoredPreference } from "#/services/useStoredPreference.ts";
 
 const storageKey = "reviewflow:color-mode";
@@ -42,6 +42,15 @@ export function ColorModeProvider({
     isColorModePreference,
     "system",
   );
+
+  // what the browser draws itself: scrollbars, native controls
+  useLayoutEffect(() => {
+    // absent on native
+    const { document } = globalThis as { document?: Document };
+    if (document === undefined) return;
+    document.documentElement.style.colorScheme =
+      preference === "system" ? "light dark" : preference;
+  }, [preference]);
 
   const contextValue = useMemo<ColorModeContextValue>(
     () => ({ preference, setPreference }),

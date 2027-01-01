@@ -273,7 +273,8 @@ const describeCheckoutLink = (
   const target = readLinkTarget(join(checkout, relativePath));
   if (target === null) return null;
   return {
-    target,
+    // a relative target is a path of the repository, `/` separated as git has it
+    target: isAbsolute(target) ? target : target.split(sep).join("/"),
     path:
       realFilePath === null
         ? null

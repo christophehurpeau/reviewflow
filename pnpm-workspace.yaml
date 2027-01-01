@@ -1,5 +1,6 @@
 allowBuilds:
   bufferutil: true
+  electron-winstaller: false
   esbuild: true
   mongodb-memory-server: false
   unrs-resolver: true
@@ -41,6 +42,10 @@ minimumReleaseAgeExclude:
   - alouette-file-tree
   - liwi-*
 nodeLinker: hoisted
+overrides:
+  minimatch@9: 11.0.30
+  semver@~7.7.3: 7.8.6
+  tar@7: 8.2.3
 packages:
   - packages/*
 savePrefix: ""

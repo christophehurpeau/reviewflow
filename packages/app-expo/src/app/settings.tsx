@@ -8,7 +8,11 @@ import {
   readRepoPathsSetting,
   writeRepoPathsSetting,
 } from "@reviewflow/sdk";
-import { DiffSettingsSection, errorToMessage } from "@reviewflow/ui";
+import {
+  DiffSettingsSection,
+  GuardedEditableFile,
+  errorToMessage,
+} from "@reviewflow/ui";
 import type { QueryClient } from "@tanstack/react-query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -28,7 +32,6 @@ import {
   WarningAlertDialog,
   WarningMessage,
 } from "alouette";
-import { EditableFile } from "alouette-editor";
 import { ArrowLeftRegularIcon } from "alouette-icons/phosphor-icons/ArrowLeft";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
@@ -107,8 +110,8 @@ function ConnectionSection(): ReactNode {
       </View>
       <Text className="text-sm text-muted">
         The token is sent to the app server, checked against reviewflow, and
-        kept there (encrypted, key in the macOS keychain). It is never shown
-        again.
+        kept there encrypted, its key in the login keychain on macOS and in a
+        file only you can read elsewhere. It is never shown again.
       </Text>
 
       {status.data === undefined ? (
@@ -400,7 +403,7 @@ function CheckoutsEditor({
       : insertCheckoutEntry(file.source, add),
   );
   return (
-    <EditableFile
+    <GuardedEditableFile
       language="json"
       aria-label="config.json"
       path={file.path}

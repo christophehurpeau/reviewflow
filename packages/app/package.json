@@ -28,6 +28,12 @@
       "node": {
         "import": "./build/index-node.mjs"
       }
+    },
+    "./startAppServer": {
+      "types": "./src/startAppServer.ts",
+      "node": {
+        "import": "./build/startAppServer-node.mjs"
+      }
     }
   },
   "publishConfig": {
@@ -57,12 +63,13 @@
     "typescript": "npm:@typescript/typescript6@6.0.2"
   },
   "engines": {
-    "node": ">=24.14.1"
+    "node": "^24.24.0 || >=26.15.0"
   },
   "pob": {
     "bundler": "rollup-esbuild",
     "entries": [
-      "index"
+      "index",
+      "startAppServer"
     ],
     "envs": [
       {

@@ -7,6 +7,7 @@ import {
 import { ErrorMessage, RadioCard, RadioCardGroup, Text } from "alouette";
 import type { ReactNode } from "react";
 import { useId, useState } from "react";
+import { DesktopAppLink } from "#/components/desktop-app-link.tsx";
 import { SettingsSection } from "#/components/settings-section.tsx";
 import { errorToMessage } from "#/errorToMessage.ts";
 
@@ -48,9 +49,10 @@ export function OpenPullRequestsInSection({
         <RadioCard
           value="app"
           label="In the reviewflow app"
-          description={`Runs on your computer: start it with npx @reviewflow/app, on its default address ${localAppUrl}.`}
+          description={`Runs on your computer, and has to be open, on its default address ${localAppUrl}.`}
         />
       </RadioCardGroup>
+      <DesktopAppLink />
     </SettingsSection>
   );
 }

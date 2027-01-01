@@ -1,9 +1,11 @@
+import type { ChildProcess } from "node:child_process";
 import { spawn } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { env, kill } from "node:process";
-import { reasonLine } from "@reviewflow/sdk/git";
+import { env, kill, platform } from "node:process";
+import { ensureGitOnPath, reasonLine } from "@reviewflow/sdk/git";
 import { resolveGh } from "./githubTransport.ts";
+import { settledWithin } from "./settledWithin.ts";
 
 export interface ClonePlan {
   ownerRepo: string;
@@ -83,46 +85,119 @@ const noPromptEnv = (): NodeJS.ProcessEnv => ({
 });
 
 /**
+ * Windows has no process group to signal: `taskkill /T` ends the tree, and
+ * git then leaves its half-written directory behind.
+ */
+export const killProcessTree = (
+  processId: number,
+  system: NodeJS.Platform = platform,
+  run: typeof spawn = spawn,
+  signal: typeof kill = kill,
+): void => {
+  if (system === "win32") {
+    run("taskkill", ["/pid", String(processId), "/T", "/F"], {
+      stdio: "ignore",
+      windowsHide: true,
+    }).on("error", () => {});
+    return;
+  }
+  signal(-processId, "SIGTERM");
+};
+
+/**
  * `gh repo clone`, so the clone follows the user's `gh` login and git
  * protocol (ssh or https) as a clone they typed would. Run in its own process
- * group: a timeout stops gh and the git it started together, and git removes
- * its half-written directory on that signal.
+ * group (not on Windows, where detaching opens consoles): stopping it stops gh
+ * and the git it started together, and git removes its half-written directory
+ * on that signal.
  */
-export const cloneWithGh = ({ ownerRepo, target }: ClonePlan): Promise<void> =>
+const startGhClone = ({ ownerRepo, target }: ClonePlan): ChildProcess => {
+  ensureGitOnPath();
+  return spawn(
+    resolveGh(),
+    ["repo", "clone", ownerRepo, target, "--", "--quiet"],
+    {
+      detached: platform !== "win32",
+      stdio: ["ignore", "ignore", "pipe"],
+      env: noPromptEnv(),
+      windowsHide: true,
+    },
+  );
+};
+
+interface RunningClone {
+  stop: () => void;
+  ended: Promise<void>;
+}
+
+const runningClones = new Set<RunningClone>();
+
+const stopTimeoutMs = 5000;
+
+/** Stops every clone running, which would otherwise outlive the server. */
+export const stopRunningClones = async (): Promise<void> => {
+  const clones = [...runningClones];
+  for (const clone of clones) clone.stop();
+  await settledWithin(
+    clones.map(({ ended }) => ended),
+    stopTimeoutMs,
+  );
+};
+
+export const cloneWithGh = (
+  plan: ClonePlan,
+  start: (plan: ClonePlan) => ChildProcess = startGhClone,
+): Promise<void> =>
   new Promise((resolvePromise, reject) => {
-    const child = spawn(
-      resolveGh(),
-      ["repo", "clone", ownerRepo, target, "--", "--quiet"],
-      {
-        detached: true,
-        stdio: ["ignore", "ignore", "pipe"],
-        env: noPromptEnv(),
-      },
-    );
+    const child = start(plan);
     let stderr = "";
+    let stoppedBecause: string | null = null;
+    const stop = (reason: string): void => {
+      stoppedBecause = reason;
+      if (child.pid === undefined) return;
+      try {
+        killProcessTree(child.pid);
+      } catch {
+        // already ended
+      }
+    };
     const timer = setTimeout(() => {
-      if (child.pid !== undefined) kill(-child.pid, "SIGTERM");
+      stop(
+        `stopped after ${String(cloneTimeoutMs / 60_000)} minutes without finishing`,
+      );
     }, cloneTimeoutMs);
-    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+    let ended = (): void => {};
+    const running: RunningClone = {
+      stop: () => {
+        stop("stopped, the app closing");
+      },
+      ended: new Promise<void>((resolveEnded) => {
+        ended = resolveEnded;
+      }),
+    };
+    runningClones.add(running);
+    const settle = (): void => {
+      clearTimeout(timer);
+      runningClones.delete(running);
+      ended();
+    };
+    child.stderr?.setEncoding("utf8").on("data", (chunk: string) => {
       stderr += chunk;
     });
     child.on("error", (error) => {
-      clearTimeout(timer);
+      settle();
       reject(error);
     });
-    child.on("close", (code, signal) => {
-      clearTimeout(timer);
+    child.on("close", (code) => {
+      settle();
       if (code === 0) {
         resolvePromise();
         return;
       }
-      const reason =
-        signal === null
-          ? reasonLine(stderr)
-          : `stopped after ${String(cloneTimeoutMs / 60_000)} minutes without finishing`;
+      const reason = stoppedBecause ?? reasonLine(stderr);
       reject(
         new Error(
-          `gh repo clone ${ownerRepo} failed${reason === "" ? "" : `: ${reason}`}`,
+          `gh repo clone ${plan.ownerRepo} failed${reason === "" ? "" : `: ${reason}`}`,
         ),
       );
     });

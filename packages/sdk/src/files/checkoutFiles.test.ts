@@ -40,7 +40,9 @@ const createRepo = (): GitRepoFixture => {
 };
 
 const createOutside = (): string => {
-  outside = realpathSync(mkdtempSync(join(tmpdir(), "reviewflow-outside-")));
+  outside = realpathSync.native(
+    mkdtempSync(join(tmpdir(), "reviewflow-outside-")),
+  );
   return outside;
 };
 
@@ -346,13 +348,15 @@ describe("saveCheckoutFile", () => {
 describe("readCheckoutFileAtHead", () => {
   it("reads the committed text whatever the disk holds, and a new file as absent", async () => {
     const { path, git, commit } = createRepo();
-    writeFileSync(join(path, "a *.ts"), "committed\n");
+    // Windows has no `*` in a name: brackets are a pattern to git too
+    const globName = process.platform === "win32" ? "a [1].ts" : "a *.ts";
+    writeFileSync(join(path, globName), "committed\n");
     git(["add", "."]);
     commit();
-    writeFileSync(join(path, "a *.ts"), "edited\n");
+    writeFileSync(join(path, globName), "edited\n");
     writeFileSync(join(path, "new.ts"), "x\n");
 
-    expect(await readCheckoutFileAtHead(path, "a *.ts")).toEqual({
+    expect(await readCheckoutFileAtHead(path, globName)).toEqual({
       status: "text",
       source: "committed\n",
     });

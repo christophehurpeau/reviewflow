@@ -1,0 +1,49 @@
+{
+  "name": "@reviewflow/desktop",
+  "version": "8.8.0",
+  "private": true,
+  "description": "The reviewflow app and its server as a desktop app for macOS, Windows and Linux",
+  "homepage": "https://github.com/christophehurpeau/reviewflow",
+  "license": "ISC",
+  "author": "Christophe Hurpeau <christophe@hurpeau.com> (https://christophe.hurpeau.com)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/christophehurpeau/reviewflow.git",
+    "directory": "packages/desktop"
+  },
+  "type": "module",
+  "main": "./src/main.ts",
+  "scripts": {
+    "build:icon": "node scripts/buildIcon.ts",
+    "build:linux": "node scripts/build.ts --system=linux",
+    "build:mac": "node scripts/build.ts --system=darwin",
+    "build:windows": "node scripts/build.ts --system=win32",
+    "dev": "node scripts/dev.ts",
+    "lint": "pnpm run lint:oxlint && pnpm run lint:eslint",
+    "lint:eslint": "pnpm --dir '../..' exec eslint --quiet 'packages/desktop'",
+    "lint:oxlint": "pnpm --dir '../..' exec oxlint --quiet 'packages/desktop'",
+    "smoke": "node scripts/smoke.ts",
+    "start": "node scripts/bundleServer.ts && electron .",
+    "test": "pnpm run --dir '../..' test -- 'packages/desktop'",
+    "try": "node scripts/try.ts",
+    "tsc": "tsrs"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "@reviewflow/app": "workspace:*",
+    "@reviewflow/sdk": "workspace:*",
+    "@types/node": "24.12.4",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.1",
+    "tsrs": "7.1.0",
+    "typescript": "npm:@typescript/typescript6@6.0.2"
+  },
+  "engines": {
+    "node": "^24.24.0 || >=26.15.0"
+  },
+  "productName": "reviewflow"
+}

@@ -31,7 +31,10 @@
     "!src/**/test"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./build/bindings-worker-node.mjs",
+    "./src/bindings-worker.ts"
+  ],
   "main": "./build/index-node.mjs",
   "module": "./build/index-browser.es.js",
   "browser": "./build/index-browser.es.js",

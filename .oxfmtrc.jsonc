@@ -20,6 +20,7 @@
     "*.mobileprovision",
     "*.orig.*",
     "*.icon/",
+    "/packages/*/dist",
     "**/.claude/worktrees/",
     "CHANGELOG.md",
   ],

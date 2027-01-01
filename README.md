@@ -133,7 +133,10 @@ instead of being rendered by github.com.
 npx @reviewflow/app   # http://127.0.0.1:7450
 ```
 
-It runs on macOS and Linux, with node 24.14.1 or later and the
+It can also be installed as a desktop app on macOS, Windows and Linux:
+[download it](https://reviewflow.chapplications.com/desktop).
+
+`npx` runs on macOS and Linux, with node 24.14.1 or later and the
 [GitHub CLI](https://cli.github.com) logged in (`gh auth login`).
 
 Connected to reviewflow, it follows your pull requests in real time: the home
@@ -154,6 +157,7 @@ This repository is a monorepo using workspaces.
 | [@reviewflow/app](packages/app)                     | <a href="https://npmjs.org/package/@reviewflow/app"><img src="https://img.shields.io/npm/v/@reviewflow/app.svg?style=flat-square"></a> | reviewflow app: review any GitHub pull request locally (npx @reviewflow/app), a loopback server on 127.0.0.1:7450 over your gh login serving the expo app                                                                                                                             |
 | [@reviewflow/app-expo](packages/app-expo)           |                                                                                                                                        | Expo Router app that opens any GitHub pull request on its local server (@reviewflow/app): conversation, checks, commits and the git diff.                                                                                                                                             |
 | [@reviewflow/core](packages/core)                   |                                                                                                                                        | mongo stores, models and account configs shared by the reviewflow servers                                                                                                                                                                                                             |
+| [@reviewflow/desktop](packages/desktop)             |                                                                                                                                        | The reviewflow app and its server as a desktop app for macOS, Windows and Linux                                                                                                                                                                                                       |
 | [@reviewflow/modules](packages/modules)             |                                                                                                                                        | shared types and service contracts between the reviewflow server and the webapp                                                                                                                                                                                                       |
 | [@reviewflow/reviewflow](packages/reviewflow)       |                                                                                                                                        | 🚦 Open Source GitHub bot that improves PR flow from opening to merging.                                                                                                                                                                                                              |
 | [@reviewflow/sdk](packages/sdk)                     | <a href="https://npmjs.org/package/@reviewflow/sdk"><img src="https://img.shields.io/npm/v/@reviewflow/sdk.svg?style=flat-square"></a> | pull request model shared by the reviewflow app server and its ui: diff and api types, pure utils, the GitHub layer behind an injected transport, and (node only) reading a diff from a local checkout (@reviewflow/sdk/git) and editing a text file in place (@reviewflow/sdk/files) |

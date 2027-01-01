@@ -1,11 +1,5 @@
 import { execFileSync } from "node:child_process";
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -249,14 +243,11 @@ describe("checkCheckout", () => {
   test("reports git's failure rather than a missing origin", async () => {
     const path = join(root, "unreadable-config");
     createCheckout(path, "git@github.com:christophehurpeau/widgets.git");
-    const config = join(path, ".git", "config");
-    chmodSync(config, 0o000);
-    try {
-      const problem = await checkCheckout("christophehurpeau/widgets", path);
-      expect(problem).toContain(`git remote get-url origin failed in ${path}`);
-    } finally {
-      chmodSync(config, 0o644);
-    }
+    writeFileSync(join(path, ".git", "config"), "[unclosed\n");
+
+    const problem = await checkCheckout("christophehurpeau/widgets", path);
+
+    expect(problem).toContain(`git remote get-url origin failed in ${path}`);
   });
 });
 

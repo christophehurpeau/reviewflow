@@ -16,3 +16,43 @@
 @source "../../../node_modules/alouette/src/**/*.{ts,tsx,js}";
 @source "../../../node_modules/alouette-editor/src/**/*.{ts,tsx}";
 @source "../../../node_modules/alouette-file-tree/src/**/*.{ts,tsx}";
+
+/*
+ * The desktop app on macOS has no title bar, only the window buttons over the
+ * page (`useMacTitleBar`). `app-region` means nothing in a browser.
+ * `titlebar-area-*` is what the buttons take, with a value for a window which
+ * does not give it.
+ */
+.window-title-bar {
+  app-region: drag;
+}
+/* the controls of the header, and every overlay portalled over it */
+.window-title-bar :is(a, button, input, [role="button"], [tabindex]),
+body > :not(#root),
+body > :not(#root) * {
+  app-region: no-drag;
+}
+.window-drag-strip {
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(titlebar-area-height, 28px);
+  app-region: drag;
+}
+/* the header's content is centred: only what its margin lacks is taken */
+.window-buttons-space {
+  flex-shrink: 0;
+  width: max(
+    0px,
+    env(titlebar-area-x, 88px) - max(0px, (100vw - var(--container-page)) / 2) -
+      var(--spacing-m)
+  );
+}
+@media (width >= 768px) {
+  .window-buttons-space {
+    width: max(
+      0px,
+      env(titlebar-area-x, 88px) -
+        max(0px, (100vw - var(--container-page)) / 2) - var(--spacing-l)
+    );
+  }
+}

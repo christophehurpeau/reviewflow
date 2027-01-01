@@ -20,7 +20,8 @@ import { MagnifyingGlassRegularIcon } from "alouette-icons/phosphor-icons/Magnif
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
-import { OpenPullRequestModal } from "#/services/OpenPullRequestModal.tsx";
+import { useOpenPullRequestModal } from "#/services/OpenPullRequestProvider.tsx";
+import { ToolsNotice } from "#/services/ToolsNotice.tsx";
 import { createBoardDataSource } from "#/services/boardDataSource.tsx";
 import { toBoardListParams } from "#/services/boardListParams.ts";
 import { prefetchPullRequest } from "#/services/prefetchPullRequest.ts";
@@ -90,7 +91,7 @@ export default function HomePage(): ReactNode {
     review?: string;
     label?: string;
   }>();
-  const [opening, setOpening] = useState(false);
+  const openPullRequestModal = useOpenPullRequestModal();
   const client = useQueryClient();
   const boardSource = useMemo(() => createBoardDataSource(client), [client]);
   const [recent, setRecent] = useState(readRecentPullRequests);
@@ -113,6 +114,7 @@ export default function HomePage(): ReactNode {
   return (
     <ScreenScrollView>
       <View className="page-container gap-xl py-l">
+        <ToolsNotice />
         <BoardDataSourceProvider value={boardSource}>
           <PullRequestBoard
             filtering={{
@@ -132,9 +134,7 @@ export default function HomePage(): ReactNode {
                 icon={<MagnifyingGlassRegularIcon />}
                 accent="info"
                 size="sm"
-                onPress={() => {
-                  setOpening(true);
-                }}
+                onPress={openPullRequestModal}
               />
             }
             renderConnect={() => <ConnectReviewflow />}
@@ -144,16 +144,6 @@ export default function HomePage(): ReactNode {
 
         <RecentPullRequests recent={recent} onOpen={open} />
       </View>
-      <OpenPullRequestModal
-        visible={opening}
-        onClose={() => {
-          setOpening(false);
-        }}
-        onOpen={(ref) => {
-          setOpening(false);
-          open(ref);
-        }}
-      />
     </ScreenScrollView>
   );
 }

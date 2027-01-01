@@ -26,6 +26,7 @@ reverse proxy) and for deployment.
 | [packages/modules](packages/modules)             | shared lib    | Types and resource/service contracts shared by the servers and the webapp                              |
 | [packages/app](packages/app)                     | local server  | `npx @reviewflow/app`: loopback-only server, GitHub through the `gh` token, diffs from local checkouts |
 | [packages/app-expo](packages/app-expo)           | local app     | Expo client of the app opening any pull request to review it; the board when connected to reviewflow   |
+| [packages/desktop](packages/desktop)             | local app     | Electron app around `app` and the `app-expo` export ([docs/desktop.md](docs/desktop.md))               |
 | [packages/sdk](packages/sdk)                     | shared lib    | Pull request model, GitHub layer, git diff and reading order, reviewflow api client                    |
 | [packages/ui](packages/ui)                       | shared lib    | React Native pull request screens of the app and the webapp, as sources                                |
 
@@ -96,7 +97,9 @@ they would be served to someone GitHub refuses. `webapp-server` imports
   `start` script and drop the packed `client` directory. pob rewrites `pnpm-workspace.yaml` without comments, so
   its settings are explained here: `allowBuilds.mongodb-memory-server: false`
   because the mongod binary is downloaded on first use and cached, not at
-  install. The production server cpu is a Xeon E3-1245 V2 (x86-64-v2, no AVX2):
+  install; the `minimatch@9`, `semver@~7.7.3` and `tar@7` overrides because
+  electron-builder and electron-updater ask for versions with known vulnerabilities, to drop once it no longer does. The
+  production server cpu is a Xeon E3-1245 V2 (x86-64-v2, no AVX2):
   a native binary built for a newer cpu crashes there with SIGILL.
 - **Bot**: probot on top of express for GitHub App webhooks, octokit (REST and
   GraphQL) for the GitHub api, commitlint for commit/title conventions, the Slack
@@ -201,7 +204,14 @@ pnpm test                         # vitest, whole repo
 pnpm --filter @reviewflow/reviewflow run test # vitest, one package
 pnpm tsc                          # typecheck the whole build graph
 pnpm lint                         # oxfmt + eslint
+pnpm dev:desktop                  # the desktop app; its window takes the focus
 ```
+
+Desktop app: check the packaged app with `packages/desktop/scripts/try.ts`,
+never by starting Electron, which takes the user's focus. On an Apple silicon
+Mac, never run the Intel build. pob generates the config files of
+`packages/desktop` whose header says so; the `tsconfig.json` of
+`packages/app`, which it references, is edited by hand and must stay composite.
 
 ## UI language
 

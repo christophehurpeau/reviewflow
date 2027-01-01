@@ -8,6 +8,7 @@
     { "path": "packages/ui/tsconfig.json" },
     { "path": "packages/app-expo/tsconfig.json" },
     { "path": "packages/core/tsconfig.json" },
+    { "path": "packages/desktop/tsconfig.json" },
     { "path": "packages/webapp/tsconfig.json" },
     { "path": "packages/reviewflow/tsconfig.json" },
     { "path": "packages/webapp-server/tsconfig.json" },

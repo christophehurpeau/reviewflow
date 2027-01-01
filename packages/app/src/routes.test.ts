@@ -138,6 +138,11 @@ const makeDeps = (
       warnings: [],
     })),
     cloneRepository: vi.fn(async () => undefined),
+    readToolsStatus: vi.fn(async () => ({
+      gh: "ready",
+      git: "ready",
+      detail: null,
+    })),
     watchCheckout: vi.fn(async () => () => undefined),
     ...overrides,
   } as unknown as PullRequestOperations,
@@ -158,6 +163,19 @@ const call = async (
   });
   return routed === null ? null : await routed;
 };
+
+describe("tools status", () => {
+  test("answers what the probes say, to a GET alone", async () => {
+    const deps = makeDeps();
+    expect(await call(deps, "GET", "/api/tools/status")).toEqual({
+      status: 200,
+      body: { gh: "ready", git: "ready", detail: null },
+    });
+    expect(await call(deps, "POST", "/api/tools/status")).toMatchObject({
+      status: 405,
+    });
+  });
+});
 
 describe("repos", () => {
   test("lists the configured checkouts and the ones found under repoPaths", async () => {

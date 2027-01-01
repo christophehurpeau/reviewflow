@@ -170,6 +170,36 @@ export default defineConfig({
           include: ["src/**/*.test.ts?(x)"],
         },
       },
+      {
+        resolve,
+        test: {
+          // its stories are a project of their own, in its config
+          name: "webapp-unit",
+          root: "packages/webapp",
+          testTimeout,
+          hookTimeout,
+          include: ["src/**/*.test.ts?(x)"],
+        },
+      },
+      {
+        resolve,
+        test: {
+          name: "desktop",
+          root: "packages/desktop",
+          testTimeout,
+          hookTimeout,
+          include: ["{src,scripts}/**/*.test.ts"],
+        },
+      },
+      {
+        test: {
+          name: "desktop-release",
+          root: "scripts/desktop-release",
+          testTimeout,
+          hookTimeout,
+          include: ["*.test.ts"],
+        },
+      },
     ],
   },
 });

@@ -36,6 +36,7 @@ import { emojify } from "../services/emojify.ts";
 import { errorToMessage } from "../services/errorToMessage.ts";
 import { formatDataAge } from "../services/formatDataAge.ts";
 import { isViewerAuthor } from "../services/isViewerAuthor.ts";
+import { useUnsavedEdit } from "../services/useUnsavedEdit.ts";
 import { LabelPill } from "./label-pill.tsx";
 import {
   PullRequestConvertToDraft,
@@ -98,6 +99,7 @@ function TitleEditor({
 }: TitleEditorProps): ReactNode {
   const editAndRefresh = useEditAndRefresh({ detail, onEdited });
   const [title, setTitle] = useState(initial);
+  useUnsavedEdit(() => title !== initial);
   return (
     <View className="flex-row flex-wrap items-center gap-xs">
       <InputText

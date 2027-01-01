@@ -372,6 +372,9 @@ describe("readBranchDiff under the workingTree scope", () => {
   });
 });
 
+// Windows has no `:` in a file name
+const canNameColon = process.platform !== "win32";
+
 describe("readBranchDiff's files", () => {
   it("gives each committed file its status and counts, the omitted ones too", async () => {
     commitFile("edited.txt", "a\nb\n");
@@ -383,21 +386,22 @@ describe("readBranchDiff's files", () => {
       repo.git(["rm", "--quiet", "gone.txt"]);
       repo.git(["mv", "old name.txt", "new name.txt"]);
       write("new name.txt", `${"same\n".repeat(20)}more\n`);
-      write(":colon.txt", "x\n");
+      if (canNameColon) write(":colon.txt", "x\n");
       write("image.bin", "\0two");
       write("added.bin", Buffer.from([0, 1, 2, 0]));
       repo.git(["add", "-A"]);
       repo.commit();
     });
 
+    const colonFile = {
+      path: ":colon.txt",
+      previousPath: null,
+      status: "added",
+      additions: 1,
+      deletions: 0,
+    };
     expect(diff.files).toEqual([
-      {
-        path: ":colon.txt",
-        previousPath: null,
-        status: "added",
-        additions: 1,
-        deletions: 0,
-      },
+      ...(canNameColon ? [colonFile] : []),
       {
         path: "edited.txt",
         previousPath: null,

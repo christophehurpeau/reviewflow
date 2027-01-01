@@ -2,6 +2,7 @@ import type { MergeBy } from "@reviewflow/modules";
 import { ErrorMessage, RadioCard, RadioCardGroup, Text } from "alouette";
 import type { ReactNode } from "react";
 import { useId, useState } from "react";
+import { DesktopAppLink } from "#/components/desktop-app-link.tsx";
 import { SettingsSection } from "#/components/settings-section.tsx";
 import { errorToMessage } from "#/errorToMessage.ts";
 import { reviewflowName } from "#/reviewflowName.ts";
@@ -48,7 +49,7 @@ function SelfMergesCard({ audience }: MergeByCardProps): ReactNode {
       <RadioCard
         value="self"
         label="Always merged by me"
-        description={`The automerge label and checkbox no longer trigger a merge for you: ${reviewflowName} removes them and comments with how to merge. The reviewflow app (npx @reviewflow/app) enables auto-merge in your name with the right commit message, with nothing to copy. Copying the commit message only matters when you enable auto-merge from GitHub.`}
+        description={`The automerge label and checkbox no longer trigger a merge for you: ${reviewflowName} removes them and comments with how to merge. The reviewflow app enables auto-merge in your name with the right commit message, with nothing to copy. Copying the commit message only matters when you enable auto-merge from GitHub.`}
       />
     );
   }
@@ -56,7 +57,7 @@ function SelfMergesCard({ audience }: MergeByCardProps): ReactNode {
     <RadioCard
       value="self"
       label="Members merge themselves"
-      description={`For members who chose nothing, the automerge label and checkbox no longer trigger a merge: ${reviewflowName} removes them and comments with how to merge, or the member enables auto-merge from the reviewflow app (npx @reviewflow/app).`}
+      description={`For members who chose nothing, the automerge label and checkbox no longer trigger a merge: ${reviewflowName} removes them and comments with how to merge, or the member enables auto-merge from the reviewflow app.`}
     />
   );
 }
@@ -127,6 +128,7 @@ export function MergeBySection({
         <ReviewflowMergesCard audience={audience} />
         <SelfMergesCard audience={audience} />
       </RadioCardGroup>
+      <DesktopAppLink />
     </SettingsSection>
   );
 }

@@ -1,16 +1,13 @@
-import { env } from "node:process";
+import process, { env, platform } from "node:process";
+import { uninterruptibleGitSettled } from "@reviewflow/sdk/git";
 import { appLogger } from "nightingale-app-console";
 import { configPathOf } from "./config.ts";
-import { createGhTransport } from "./githubTransport.ts";
-import { operations } from "./operations.ts";
-import { createReviewflowService } from "./reviewflowService.ts";
-import { createAppServer } from "./server.ts";
-import { defaultDistDirectory } from "./static.ts";
+import { exitAfterGit } from "./exitAfterGit.ts";
+import { startAppServer } from "./startAppServer.ts";
 
 const logger = appLogger.child("server", "Server");
 
 const defaultPort = 7450;
-const host = "127.0.0.1";
 
 const readPort = (): number => {
   const raw = env.REVIEWFLOW_APP_PORT;
@@ -23,26 +20,31 @@ const readPort = (): number => {
 };
 
 const port = readPort();
-const configPath = configPathOf();
 
-const server = createAppServer({
-  transport: createGhTransport(),
-  operations,
-  configPath,
-  reviewflow: createReviewflowService(),
-  distDirectory: defaultDistDirectory,
-  allowDevOrigins: env.REVIEWFLOW_APP_DEV === "1",
+exitAfterGit({
+  system: platform,
+  target: {
+    once: (signal, listener) => process.once(signal, listener),
+    exit: () => {
+      // the server keeps the loop alive: nothing else ends the process.
+      // 130 is what a shell reports for a command ended by Ctrl+C
+      // oxlint-disable-next-line unicorn/no-process-exit
+      process.exit(130);
+    },
+  },
+  gitSettled: uninterruptibleGitSettled,
 });
 
-server.on("error", (error) => {
+try {
+  const { url } = await startAppServer({
+    port,
+    allowDevOrigins: env.REVIEWFLOW_APP_DEV === "1",
+  });
+  logger.info("reviewflow app server listening", {
+    url,
+    configPath: configPathOf(),
+  });
+} catch (error) {
   logger.error("server failed", { error });
   process.exitCode = 1;
-});
-
-// loopback only: the server writes to GitHub as the user
-server.listen(port, host, () => {
-  logger.info("reviewflow app server listening", {
-    url: `http://${host}:${String(port)}`,
-    configPath,
-  });
-});
+}
