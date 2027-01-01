@@ -22,6 +22,8 @@ const mark = /<g [^>]*>(.*)<\/g>/.exec(disc)?.[1];
 if (!green || !mark) throw new Error("The logo of the bot is not as expected");
 
 const markScale = 2.35;
+/** its square fills the canvas, where the one below leaves the margins of the grid */
+const composedMarkScale = (markScale * 1024) / 824;
 const roundedSquare = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 1024 1024">
   <defs>
     <linearGradient id="light" x1="0" y1="0" x2="0" y2="1">
@@ -33,6 +35,35 @@ const roundedSquare = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" h
   <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#light)"/>
   <g transform="translate(512 512) scale(${markScale}) translate(-128 -128)" fill="#ffffff">${mark}</g>
 </svg>`;
+
+/** For Icon Composer: macOS draws the square, and lights the mark. */
+const composed = path.join(assets, "icon.icon");
+mkdirSync(path.join(composed, "Assets"), { recursive: true });
+writeFileSync(
+  path.join(composed, "Assets/mark.svg"),
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><g transform="translate(512 512) scale(${composedMarkScale}) translate(-128 -128)" fill="#ffffff">${mark}</g></svg>\n`,
+);
+const greenChannels = [1, 3, 5].map((at) =>
+  (Number.parseInt(green.slice(at, at + 2), 16) / 255).toFixed(5),
+);
+writeFileSync(
+  path.join(composed, "icon.json"),
+  `${JSON.stringify(
+    {
+      fill: { "automatic-gradient": `srgb:${greenChannels.join(",")},1.00000` },
+      groups: [
+        {
+          layers: [{ "image-name": "mark.svg", name: "mark" }],
+          shadow: { kind: "neutral", opacity: 0.5 },
+          translucency: { enabled: false, value: 0.5 },
+        },
+      ],
+      "supported-platforms": { squares: ["macOS"] },
+    },
+    null,
+    2,
+  )}\n`,
+);
 
 const browser = await chromium.launch();
 try {

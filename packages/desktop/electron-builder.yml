@@ -43,7 +43,8 @@ electronFuses:
   onlyLoadAppFromAsar: true
   resetAdHocDarwinSignature: true
 mac:
-  icon: assets/icon-mac.png
+  # drawn for macOS 26, which gives it its glass. An icns for the others is made from it
+  icon: assets/icon.icon
   artifactName: reviewflow-${version}-mac-${arch}.${ext}
   category: public.app-category.developer-tools
   minimumSystemVersion: "13.0"
