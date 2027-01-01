@@ -57,7 +57,9 @@ export function MergeDialog({
 }: MergeDialogProps): ReactNode {
   const merge = usePullRequestMerge(pr, {
     dataSource,
-    onDone,
+    onDone: ({ kind }) => {
+      onDone({ kind: kind === "merge" ? "merge" : "enableAutoMerge" });
+    },
     shownHeadSha: pr.headSha,
   });
 

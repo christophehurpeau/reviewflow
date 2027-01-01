@@ -62,7 +62,12 @@ export function RequestReviewDialog({
 }: PullRequestActionDialogProps): ReactNode {
   const request = useReviewRequest(pr, {
     dataSource,
-    onDone,
+    onDone: (edit) => {
+      onDone({
+        kind: "requestReview",
+        logins: edit.kind === "reviewers" ? edit.add : [],
+      });
+    },
   });
 
   return (

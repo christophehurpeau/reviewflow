@@ -1,4 +1,4 @@
-import type { PullRequestEdit, PullRequestRef } from "@reviewflow/sdk";
+import type { PullRequestDoneAction, PullRequestRef } from "@reviewflow/sdk";
 import {
   ActionErrorMessage,
   Button,
@@ -20,8 +20,8 @@ export interface PullRequestActionDialogProps {
   dataSource: PullRequestConfirmDataSource;
   visible: boolean;
   onClose: () => void;
-  /** the edit confirmed is made: closes too */
-  onDone: (edit: PullRequestEdit) => void;
+  /** the action succeeded: closes too */
+  onDone: (action: PullRequestDoneAction) => void;
   onOpenPullRequest: () => void;
 }
 

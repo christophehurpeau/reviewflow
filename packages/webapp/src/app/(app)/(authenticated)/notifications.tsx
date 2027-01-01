@@ -3,15 +3,13 @@ import {
   parseNotificationType,
   parseNotificationsFilter,
 } from "@reviewflow/modules";
+import { useRecordDoneAction } from "@reviewflow/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useResource } from "react-liwi";
 import { NotificationsScreen } from "#/sections/notifications/NotificationsScreen.tsx";
 import { buildPrAccounts } from "#/sections/prs/prAccounts.ts";
-import {
-  useNotificationsWithDoneActions,
-  useRecordDoneAction,
-} from "#/sections/prs/useDoneActions.ts";
+import { useNotificationsWithDoneActions } from "#/sections/prs/useDoneActions.ts";
 import { useRowDialog } from "#/sections/prs/useRowDialog.tsx";
 import { usePullRequestOpener } from "#/sections/pull-request/usePullRequestOpener.ts";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";

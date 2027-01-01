@@ -1,4 +1,3 @@
-import { createDoneActionsStore } from "@reviewflow/modules";
 import type {
   NotificationSummary,
   NotificationsFilter,
@@ -9,7 +8,9 @@ import type {
   QueryMyNotificationsParams,
   QueryMyPrsParams,
 } from "@reviewflow/modules";
+import { createDoneActionsStore } from "@reviewflow/sdk";
 import type { PullRequestDetail } from "@reviewflow/sdk";
+import { DoneActionsContext, useRecordDoneAction } from "@reviewflow/ui";
 import type { Meta, StoryObj } from "@storybook/react-native";
 import { Button, ListHoldScope, ScreenScrollView } from "alouette";
 import { ResourcesServerError } from "liwi-resources-client";
@@ -32,10 +33,8 @@ import { PrBuckets } from "./PrBuckets.tsx";
 import { FakeServerProvider, createFakeServer } from "./fakeServer.tsx";
 import { buildPr, currentUser, loadedBuckets } from "./prBucketFixtures.ts";
 import {
-  DoneActionsContext,
   useNotificationsWithDoneActions,
   usePrsWithDoneActions,
-  useRecordDoneAction,
 } from "./useDoneActions.ts";
 import { useRowDialog } from "./useRowDialog.tsx";
 

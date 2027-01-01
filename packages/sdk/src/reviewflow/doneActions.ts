@@ -1,5 +1,5 @@
 /** what the viewer did on a pull request, which a list shows before the server does */
-export type PrDoneAction =
+export type PullRequestDoneAction =
   | { kind: "decline" }
   | { kind: "enableAutoMerge" }
   | { kind: "merge" }
@@ -9,7 +9,7 @@ export type PrDoneAction =
 /** One action done; `action` is an object of its own each time, even repeated. */
 export interface DoneAction {
   prId: string;
-  action: PrDoneAction;
+  action: PullRequestDoneAction;
   /**
    * The server showed its effect: what it lists is then shown as it is, even the
    * same pull request back for another reason.
@@ -27,9 +27,9 @@ export interface DoneActionsList<Row> {
   /**
    * The row once the action is done: null when it leaves the list, and the row
    * itself when it shows the effect already, which is how the server is known
-   * to have it. Otherwise the same object for the same row and action.
+   * to have it. What it changes of a row is the same in every list.
    */
-  apply: (row: Row, action: PrDoneAction) => Row | null;
+  apply: (row: Row, action: PullRequestDoneAction) => Row | null;
 }
 
 interface FollowDoneActionsOptions<Row> {
@@ -86,8 +86,27 @@ export const followDoneActions = <Row>({
     : next;
 };
 
+const editedRows = new WeakMap<
+  object,
+  WeakMap<PullRequestDoneAction, object>
+>();
+
+/** One object per row and action: a list takes another one for a change. */
+const keepEdited = <Row extends object>(
+  row: Row,
+  action: PullRequestDoneAction,
+  edited: Row,
+): Row => {
+  const byAction =
+    editedRows.get(row) ?? new WeakMap<PullRequestDoneAction, object>();
+  editedRows.set(row, byAction);
+  const kept = byAction.get(action) ?? edited;
+  byAction.set(action, kept);
+  return kept as Row;
+};
+
 /** The rows to show: the server's, with what was done and it does not show yet. */
-export const applyDoneActions = <Row>(
+export const applyDoneActions = <Row extends object>(
   { rows = [], prIdOf, apply }: DoneActionsList<Row>,
   done: readonly DoneAction[],
 ): Row[] =>
@@ -95,14 +114,19 @@ export const applyDoneActions = <Row>(
     let shown: Row | null = row;
     for (const { prId, action, isOver } of done) {
       if (shown === null) break;
-      if (!isOver && prId === prIdOf(row)) shown = apply(shown, action);
+      if (isOver || prId !== prIdOf(row)) continue;
+      const edited = apply(shown, action);
+      shown =
+        edited === null || edited === shown
+          ? edited
+          : keepEdited(shown, action, edited);
     }
     return shown === null ? [] : [shown];
   });
 
 export interface DoneActionsStore {
   /** `scope`: the one of the list it was done from */
-  record: (prId: string, action: PrDoneAction, scope: string) => void;
+  record: (prId: string, action: PullRequestDoneAction, scope: string) => void;
   /** keeps what `followDoneActions` found, for the lists mounted later */
   follow: (followed: readonly DoneAction[]) => void;
   /** the same array until one is recorded, moves or expires */

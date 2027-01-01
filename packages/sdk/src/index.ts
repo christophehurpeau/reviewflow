@@ -66,6 +66,7 @@ export * from "./reviewflow/answeredReviews.ts";
 export * from "./reviewflow/board.ts";
 export * from "./reviewflow/boardFacts.ts";
 export * from "./reviewflow/boardFilters.ts";
+export * from "./reviewflow/doneActions.ts";
 export * from "./reviewflow/follow.ts";
 export * from "./reviewflow/provisionalDetail.ts";
 export type * from "./reviewflow/status.ts";

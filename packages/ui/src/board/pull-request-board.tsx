@@ -27,6 +27,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { errorToMessage } from "../services/errorToMessage.ts";
 import { formatDataAge } from "../services/formatDataAge.ts";
+import { useRecordDoneAction } from "../services/useDoneActions.ts";
 import { BoardFiltersBar } from "./board-filters.tsx";
 import { useBoardDataSource } from "./dataSource.ts";
 import {
@@ -39,6 +40,10 @@ import { extraSectionGroupKey } from "./heldBoard.ts";
 import type { BoardList } from "./pull-request-list-navigation.tsx";
 import type { BoardRowInfo } from "./pull-request-row.tsx";
 import { useBoardRowDialog } from "./use-board-row-dialog.tsx";
+import {
+  boardDoneActionsScope,
+  useGroupsWithDoneActions,
+} from "./use-groups-with-done-actions.ts";
 
 /**
  * Pull requests the app lists under reviewflow's own buckets, in the board's
@@ -136,6 +141,9 @@ export function PullRequestBoard({
   const status = source.useReviewflowStatus();
   const [refreshing, setRefreshing] = useState(false);
 
+  // before the filters and the held rows: the counts and the empty states follow
+  const boardGroups = useGroupsWithDoneActions(board.value?.board?.groups);
+
   const notConfigured = status.value?.configured === false;
   const data = board.value?.board ?? null;
   const filters = filtering?.value ?? defaultBoardFilters;
@@ -156,6 +164,7 @@ export function PullRequestBoard({
   const { dialog, openDialog } = useBoardRowDialog(
     source.pullRequests,
     openPullRequest,
+    useRecordDoneAction(boardDoneActionsScope),
   );
 
   const refresh = (): void => {
@@ -166,8 +175,8 @@ export function PullRequestBoard({
   };
 
   const groups =
-    data?.groups
-      .map((group) => ({
+    boardGroups
+      ?.map((group) => ({
         ...group,
         buckets: group.buckets
           .map((bucket) => ({ ...bucket, prs: bucket.prs.filter(matches) }))
@@ -182,7 +191,7 @@ export function PullRequestBoard({
   const loadedPrs = closedView
     ? (closed.value?.prs ?? [])
     : [
-        ...(data?.groups.flatMap((group) =>
+        ...(boardGroups?.flatMap((group) =>
           group.buckets.flatMap((bucket) => bucket.prs),
         ) ?? []),
         ...(extraSections ?? []).flatMap((section) => section.rows),

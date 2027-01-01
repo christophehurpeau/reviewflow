@@ -10,15 +10,13 @@ import {
   prFiltersForAccount,
   toPrFilterParams,
 } from "@reviewflow/modules";
+import { useRecordDoneAction } from "@reviewflow/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useResource } from "react-liwi";
 import { PrsScreen } from "#/sections/prs/PrsScreen.tsx";
 import { buildPrAccounts } from "#/sections/prs/prAccounts.ts";
-import {
-  usePrsWithDoneActions,
-  useRecordDoneAction,
-} from "#/sections/prs/useDoneActions.ts";
+import { usePrsWithDoneActions } from "#/sections/prs/useDoneActions.ts";
 import { useRowDialog } from "#/sections/prs/useRowDialog.tsx";
 import { usePullRequestOpener } from "#/sections/pull-request/usePullRequestOpener.ts";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";

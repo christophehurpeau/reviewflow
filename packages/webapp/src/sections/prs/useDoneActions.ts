@@ -1,68 +1,21 @@
 import {
-  applyDoneActions,
   applyNotificationDoneAction,
   applyPrDoneAction,
-  createDoneActionsStore,
-  followDoneActions,
   prBucketsInOrder,
 } from "@reviewflow/modules";
 import type {
-  DoneActionsList,
   NotificationSummary,
   NotificationsFilter,
   PrBucket,
-  PrDoneAction,
   PrSummary,
 } from "@reviewflow/modules";
-import { useReportGesture } from "alouette";
+import type { DoneActionsList } from "@reviewflow/sdk";
+import { useApplyDoneActions } from "@reviewflow/ui";
 import type { QueryParams } from "liwi-resources-client";
-import {
-  createContext,
-  use,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useState } from "react";
 import type { ResourceResult } from "react-liwi";
 import type { NotificationsResource } from "#/sections/notifications/NotificationsScreen.tsx";
 import type { PrBucketResource } from "./prBucketRows.ts";
-
-/** Outlives the screens: one left and opened again still shows what was done. */
-export const DoneActionsContext = createContext(createDoneActionsStore());
-
-/**
- * To call once GitHub or the server answered, from the list of this scope. The
- * viewer's own gesture: the lists apply it at once, even held under the
- * pointer, with what they held back.
- */
-export const useRecordDoneAction = (
-  scope: string,
-): ((prId: string, action: PrDoneAction) => void) => {
-  const store = use(DoneActionsContext);
-  const reportGesture = useReportGesture();
-  return (prId, action) => {
-    store.record(prId, action, scope);
-    reportGesture();
-  };
-};
-
-/**
- * What the lists show of what was just done. `scope` names what the server was
- * asked for: a row missing from another scope tells nothing.
- */
-const useApplyDoneActions = <Row>(
-  lists: readonly DoneActionsList<Row>[],
-  scope: string,
-): ((list: DoneActionsList<Row>) => Row[]) => {
-  const store = use(DoneActionsContext);
-  const stored = useSyncExternalStore(store.subscribe, store.get, store.get);
-  // followed during render, so that no frame hides a row the server just changed
-  const done = followDoneActions({ lists, scope, done: stored });
-  useEffect(() => {
-    store.follow(done);
-  }, [store, done]);
-  return (list) => applyDoneActions(list, done);
-};
 
 /**
  * Whether the rows are those of this scope. Once its params changed, react-liwi

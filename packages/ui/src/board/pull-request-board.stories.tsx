@@ -11,6 +11,7 @@ import { BoardDataSourceProvider } from "./dataSource.ts";
 import * as fixtures from "./fixtures.ts";
 import type { MockBoardOptions, MockBoardUpdate } from "./mockDataSource.tsx";
 import {
+  FreshDoneActions,
   MockBoardSourceProvider,
   createLiveMockBoard,
   createMockBoardPullRequests,
@@ -334,33 +335,35 @@ function LiveBoard({ onOpenPullRequest, board }: LiveBoardProps): ReactNode {
   };
 
   return (
-    <BoardDataSourceProvider value={live.source}>
-      <ScreenScrollView className="bg-screen">
-        <View className="page-container gap-l py-l">
-          <View className="flex-row flex-wrap gap-xs">
-            <LiveEventButton
-              label={liveEvents.move}
-              onPress={pushOnPress(fixtures.withPrMovedBucket)}
-            />
-            <LiveEventButton
-              label={liveEvents.add}
-              onPress={pushOnPress(fixtures.withPrAdded)}
-            />
-            <LiveEventButton
-              label={liveEvents.remove}
-              onPress={pushOnPress(fixtures.withPrRemoved)}
-            />
-            <LiveEventButton
-              label={liveEvents.readError}
-              onPress={() => {
-                live.pushError(readErrorMessage);
-              }}
-            />
+    <FreshDoneActions>
+      <BoardDataSourceProvider value={live.source}>
+        <ScreenScrollView className="bg-screen">
+          <View className="page-container gap-l py-l">
+            <View className="flex-row flex-wrap gap-xs">
+              <LiveEventButton
+                label={liveEvents.move}
+                onPress={pushOnPress(fixtures.withPrMovedBucket)}
+              />
+              <LiveEventButton
+                label={liveEvents.add}
+                onPress={pushOnPress(fixtures.withPrAdded)}
+              />
+              <LiveEventButton
+                label={liveEvents.remove}
+                onPress={pushOnPress(fixtures.withPrRemoved)}
+              />
+              <LiveEventButton
+                label={liveEvents.readError}
+                onPress={() => {
+                  live.pushError(readErrorMessage);
+                }}
+              />
+            </View>
+            <PullRequestBoard onOpenPullRequest={onOpenPullRequest} />
           </View>
-          <PullRequestBoard onOpenPullRequest={onOpenPullRequest} />
-        </View>
-      </ScreenScrollView>
-    </BoardDataSourceProvider>
+        </ScreenScrollView>
+      </BoardDataSourceProvider>
+    </FreshDoneActions>
   );
 }
 

@@ -4,9 +4,11 @@ import type {
   ReviewflowClosedPullRequestsResponse,
   ReviewflowConnectionStatus,
 } from "@reviewflow/sdk";
+import { createDoneActionsStore } from "@reviewflow/sdk";
 import type { ReactNode } from "react";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { fn } from "storybook/test";
+import { DoneActionsContext } from "../services/useDoneActions.ts";
 import * as pullRequestFixtures from "../stories/fixtures.ts";
 import type { MockDataSourceOptions } from "../stories/mockDataSource.tsx";
 import { createMockDataSource } from "../stories/mockDataSource.tsx";
@@ -136,13 +138,31 @@ export const createLiveMockBoard = (
   };
 };
 
+interface FreshDoneActionsProps {
+  /** how long an action is shown without news from the board */
+  lifetimeMs?: number;
+  children: ReactNode;
+}
+
+/** What one story did shows in no other. */
+export function FreshDoneActions({
+  lifetimeMs,
+  children,
+}: FreshDoneActionsProps): ReactNode {
+  // oxlint-disable-next-line react/hook-use-state -- created once, never replaced
+  const [store] = useState(() => createDoneActionsStore({ lifetimeMs }));
+  return <DoneActionsContext value={store}>{children}</DoneActionsContext>;
+}
+
 export function MockBoardSourceProvider({
   children,
   ...options
 }: MockBoardOptions & { children: ReactNode }): ReactNode {
   return (
-    <BoardDataSourceProvider value={createMockBoardSource(options)}>
-      {children}
-    </BoardDataSourceProvider>
+    <FreshDoneActions>
+      <BoardDataSourceProvider value={createMockBoardSource(options)}>
+        {children}
+      </BoardDataSourceProvider>
+    </FreshDoneActions>
   );
 }

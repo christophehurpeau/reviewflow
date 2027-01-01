@@ -1,4 +1,8 @@
-import type { PullRequestRef, ReviewflowBoardPr } from "@reviewflow/sdk";
+import type {
+  PullRequestDoneAction,
+  PullRequestRef,
+  ReviewflowBoardPr,
+} from "@reviewflow/sdk";
 import type { ReactNode } from "react";
 import { MergeDialog } from "../components/merge-dialog.tsx";
 import type { PullRequestActionDialogProps } from "../components/pull-request-dialog.tsx";
@@ -46,6 +50,8 @@ interface BoardRowDialogState {
 export const useBoardRowDialog = (
   pullRequests: BoardPullRequests | undefined,
   onOpenPullRequest: (ref: PullRequestRef, bucketKey: string) => void,
+  /** once the action succeeded */
+  onDone: (prId: string, action: PullRequestDoneAction) => void,
 ): BoardRowDialogState => {
   const { opened, open, close } = useSubjectDialog<DialogSubject>();
 
@@ -59,7 +65,10 @@ export const useBoardRowDialog = (
           visible={opened.visible}
           pullRequests={pullRequests}
           onClose={close}
-          onDone={close}
+          onDone={(action) => {
+            close();
+            onDone(opened.subject.pr.id, action);
+          }}
           onOpenPullRequest={() => {
             const { pr, bucketKey } = opened.subject;
             close();

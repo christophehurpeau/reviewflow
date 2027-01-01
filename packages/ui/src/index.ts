@@ -209,6 +209,11 @@ export type {
 export { createExpiringDraftStore } from "./services/expiringDraftStore.ts";
 export { PullRequestSuggestionBatchProvider } from "./services/PullRequestSuggestionBatchProvider.tsx";
 export { emojify } from "./services/emojify.ts";
+export {
+  DoneActionsContext,
+  useApplyDoneActions,
+  useRecordDoneAction,
+} from "./services/useDoneActions.ts";
 export { errorToMessage } from "./services/errorToMessage.ts";
 export { isViewerAuthor } from "./services/isViewerAuthor.ts";
 export { prStatusAccents } from "./prStatus.ts";

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
+import type { PullRequestDoneAction } from "@reviewflow/sdk";
 import type { NotificationSummary } from "../notifications/NotificationsService.ts";
 import type { MyPrsList, PrSummary } from "./Pr.ts";
 import {
   applyNotificationDoneAction,
   applyPrDoneAction,
 } from "./applyPrDoneAction.ts";
-import type { PrDoneAction } from "./doneActions.ts";
 
 const alice = { id: 1, login: "alice" };
 const bob = { id: 2, login: "bob" };
@@ -40,13 +40,13 @@ const buildPr = (overrides: Partial<PrSummary> = {}): PrSummary => ({
   ...overrides,
 });
 
-const requestReview = (...logins: string[]): PrDoneAction => ({
+const requestReview = (...logins: string[]): PullRequestDoneAction => ({
   kind: "requestReview",
   logins,
 });
 
 const apply = (
-  action: PrDoneAction,
+  action: PullRequestDoneAction,
   bucket: MyPrsList,
   pr = buildPr(),
 ): PrSummary | null => applyPrDoneAction(pr, bucket, action);
@@ -87,7 +87,7 @@ describe("applyPrDoneAction", () => {
     });
   });
 
-  it.each<[string, PrDoneAction, Partial<PrSummary>]>([
+  it.each<[string, PullRequestDoneAction, Partial<PrSummary>]>([
     [
       "the auto-merge",
       { kind: "enableAutoMerge" },
@@ -103,18 +103,6 @@ describe("applyPrDoneAction", () => {
     const pr = buildPr(overrides);
 
     expect(apply(action, "changes-requested", pr)).toBe(pr);
-  });
-
-  it("gives the same object back for the same row and action", () => {
-    const pr = buildPr();
-    const action = requestReview("alice");
-
-    expect(apply(action, "changes-requested", pr)).toBe(
-      apply(action, "changes-requested", pr),
-    );
-    expect(apply(requestReview("alice"), "changes-requested", pr)).not.toBe(
-      apply(action, "changes-requested", pr),
-    );
   });
 });
 
@@ -134,7 +122,7 @@ describe("applyNotificationDoneAction", () => {
   };
 
   it("ends a declined one, listed among the done ones only", () => {
-    const decline: PrDoneAction = { kind: "decline" };
+    const decline: PullRequestDoneAction = { kind: "decline" };
 
     expect(applyNotificationDoneAction(notification, "todo", decline)).toBe(
       null,

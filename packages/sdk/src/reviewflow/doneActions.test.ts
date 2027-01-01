@@ -114,6 +114,18 @@ describe("done actions", () => {
       followDoneActions({ lists: [listOf([row])], scope, done: actions }),
     ).toBe(actions);
   });
+
+  it("gives the same object back for a row it changed", () => {
+    const list: DoneActionsList<Row> = {
+      ...listOf([row]),
+      apply: (item) => ({ ...item, changesRequested: false }),
+    };
+    const again = { ...done, action: { ...done.action } };
+
+    const [changed] = applyDoneActions(list, [done]);
+    expect(applyDoneActions(list, [done])[0]).toBe(changed);
+    expect(applyDoneActions(list, [again])[0]).not.toBe(changed);
+  });
 });
 
 describe("createDoneActionsStore", () => {
