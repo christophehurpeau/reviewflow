@@ -1,5 +1,6 @@
 import type {
   DiffReadingOrderResponse,
+  DiffWalkthrough,
   PullRequestDetailResponse,
   PullRequestDiffResponse,
   PullRequestEdit,
@@ -7,6 +8,7 @@ import type {
   PullRequestQuestion,
   PullRequestQuestionRequest,
   PullRequestSummary,
+  PullRequestViewerLastReview,
   ReviewflowPrResponse,
 } from "@reviewflow/sdk";
 import { useEffect, useState } from "react";
@@ -71,6 +73,10 @@ export interface MockDataSourceOptions {
   onAsk?: (question: PullRequestQuestionRequest) => void;
   /** told of each edit sent; they all succeed */
   onEdit?: (edit: PullRequestEdit) => void;
+  /** the viewer's last review, over the fixture's files; absent: none */
+  viewerLastReview?: PullRequestViewerLastReview;
+  /** the walkthrough `useWalkthrough` answers; absent: no such hook */
+  walkthrough?: DiffWalkthrough;
 }
 
 const useArrival = <T,>(arrival: Promise<T>): PullRequestReadState<T> => {
@@ -98,13 +104,18 @@ export const createMockDataSource = ({
   questions,
   onAsk,
   onEdit,
+  viewerLastReview = fixtures.files.viewerLastReview ?? undefined,
+  walkthrough,
 }: MockDataSourceOptions = {}): PullRequestDataSource => {
   const parts: PullRequestPartResponses = {
     detail,
     checks: fixtures.checks,
     timeline: fixtures.timeline,
     commits: fixtures.commits,
-    files: fixtures.files,
+    files: {
+      ...fixtures.files,
+      viewerLastReview: viewerLastReview ?? null,
+    },
   };
   return {
     readsFromGitHubOnly,
@@ -167,6 +178,12 @@ export const createMockDataSource = ({
             onAsk?.(question);
             return Promise.resolve();
           },
+        }),
+    ...(walkthrough === undefined
+      ? {}
+      : {
+          useWalkthrough: () =>
+            answered({ walkthrough, requestedAt: null, older: null }),
         }),
     readFileAtSha: () => Promise.resolve(""),
     edit: fn((_ref, edit) => {

@@ -341,7 +341,10 @@ describe("parsePullRequestDetail", () => {
   it("reads files with their change and the viewer's viewed mark", () => {
     const { files } = parsePullRequestFiles(
       answer({
-        latestReviews: { nodes: [] },
+        viewerDidAuthor: false,
+        decisions: { nodes: [] },
+        comments: { nodes: [] },
+        viewerLatestReview: null,
         files: {
           nodes: [
             {
@@ -807,17 +810,6 @@ describe("parsePullRequestDetail", () => {
         },
       }),
     );
-    const lastReview = (
-      nodes: {
-        viewerDidAuthor: boolean;
-        submittedAt: string | null;
-        commit: { oid: string } | null;
-      }[],
-    ) =>
-      parsePullRequestFiles(
-        answer({ files: { nodes: [] }, latestReviews: { nodes } }),
-      ).viewerLastReview;
-
     expect(
       parse({ commits: { totalCount: 120 } }).pullRequest.commitsTotal,
     ).toBe(120);
@@ -841,24 +833,103 @@ describe("parsePullRequestDetail", () => {
         committedAt: "2026-10-01T00:00:00Z",
       },
     ]);
-    expect(
-      lastReview([
-        {
-          viewerDidAuthor: false,
-          submittedAt: "2026-10-03T00:00:00Z",
-          commit: { oid: "other" },
-        },
-        {
+  });
+
+  describe("viewer's last review", () => {
+    const review = (oid: string, day: number, viewerDidAuthor = true) => ({
+      viewerDidAuthor,
+      submittedAt: `2026-10-0${String(day)}T00:00:00Z`,
+      commit: { oid },
+    });
+    const lastReview = ({
+      viewerDidAuthor = false,
+      decisions = [],
+      comments = [],
+      viewerLatestReview = null,
+    }: Partial<{
+      viewerDidAuthor: boolean;
+      decisions: ReturnType<typeof review>[];
+      comments: ReturnType<typeof review>[];
+      viewerLatestReview: {
+        state: string;
+        submittedAt: string | null;
+        commit: { oid: string } | null;
+      } | null;
+    }>) =>
+      parsePullRequestFiles(
+        answer({
+          files: { nodes: [] },
+          viewerDidAuthor,
+          decisions: { nodes: decisions },
+          comments: { nodes: comments },
+          viewerLatestReview,
+        }),
+      ).viewerLastReview;
+
+    it("is the newest the viewer submitted, not someone else's", () => {
+      expect(
+        lastReview({
+          decisions: [
+            review("first", 1),
+            review("mine", 2),
+            review("other", 3, false),
+          ],
+        }),
+      ).toEqual({ oid: "mine", submittedAt: "2026-10-02T00:00:00Z" });
+    });
+
+    it("starts from their decision, not from a later comment", () => {
+      expect(
+        lastReview({
+          decisions: [review("decided", 1)],
+          comments: [review("reply", 2)],
+          viewerLatestReview: { state: "COMMENTED", ...review("reply", 2) },
+        }),
+      ).toEqual({ oid: "decided", submittedAt: "2026-10-01T00:00:00Z" });
+    });
+
+    it("starts from their newest comment without a decision", () => {
+      expect(
+        lastReview({
+          decisions: [review("other", 3, false)],
+          comments: [review("first", 1), review("reply", 2)],
+        }),
+      ).toEqual({ oid: "reply", submittedAt: "2026-10-02T00:00:00Z" });
+    });
+
+    it("is absent for the pull request's author, whose replies are reviews", () => {
+      expect(
+        lastReview({
           viewerDidAuthor: true,
-          submittedAt: "2026-10-02T00:00:00Z",
-          commit: { oid: "mine" },
-        },
-      ]),
-    ).toEqual({ oid: "mine", submittedAt: "2026-10-02T00:00:00Z" });
-    expect(
-      lastReview([{ viewerDidAuthor: true, submittedAt: null, commit: null }]),
-    ).toBeNull();
-    expect(lastReview([])).toBeNull();
+          comments: [review("reply", 2)],
+        }),
+      ).toBeNull();
+    });
+
+    it("falls back to viewerLatestReview for a review past the last ones", () => {
+      expect(
+        lastReview({
+          decisions: [review("other", 3, false)],
+          viewerLatestReview: { state: "APPROVED", ...review("old", 1) },
+        }),
+      ).toEqual({ oid: "old", submittedAt: "2026-10-01T00:00:00Z" });
+    });
+
+    it("ignores a pending review", () => {
+      expect(
+        lastReview({
+          viewerLatestReview: {
+            state: "PENDING",
+            submittedAt: null,
+            commit: { oid: "draft" },
+          },
+        }),
+      ).toBeNull();
+    });
+
+    it("is absent without a review", () => {
+      expect(lastReview({})).toBeNull();
+    });
   });
 
   it("raises GitHub's reason when there is no pull request to show", () => {

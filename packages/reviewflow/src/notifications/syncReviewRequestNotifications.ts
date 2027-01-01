@@ -11,6 +11,7 @@ import type { PullRequestFromRestEndpoint } from "../events/pr-handlers/utils/Pu
 import {
   createPrChangesInformationFromPullRequestRest,
   createPrLink,
+  createReviewChangesLink,
   createStartReviewLink,
   escapeText,
 } from "../slack/utils.ts";
@@ -182,6 +183,22 @@ interface CreateRequestTextOptions extends SyncReviewRequestNotificationsOptions
   change: NotificationChange;
 }
 
+/**
+ * Approved, requested changes or was dismissed, whatever their login was then;
+ * `endedAt` is kept through a new request. A comment alone does not count:
+ * "Start the review" posts one before anything is read.
+ */
+const hasDecided = (reviewflowPr: ReviewflowPr, id: number): boolean => {
+  // absent on the oldest documents
+  const reviews = reviewflowPr.reviews as
+    | Partial<ReviewersGroupedByState>
+    | undefined;
+  return (
+    reviews?.reviewed?.some((review) => review.id === id && !!review.endedAt) ??
+    false
+  );
+};
+
 const createRequestText = ({
   repoContext,
   pullRequest,
@@ -190,7 +207,7 @@ const createRequestText = ({
   teams,
   reviewers,
   change: {
-    current: { teamIds },
+    current: { recipient, teamIds },
   },
 }: CreateRequestTextOptions): string => {
   const sender = payload.sender!;
@@ -219,7 +236,10 @@ const createRequestText = ({
     createPrChangesInformationFromPullRequestRest(
       pullRequest as PullRequestFromRestEndpoint,
     ),
-    reviewflowPr && createStartReviewLink(reviewflowPr._id),
+    reviewflowPr &&
+      (hasDecided(reviewflowPr, recipient.id)
+        ? createReviewChangesLink(repoContext.repoFullName, pullRequest.number)
+        : createStartReviewLink(reviewflowPr._id)),
   ].filter(ExcludesNullish);
 
   return `${details.join(" · ")}\n> ${escapeText(pullRequest.title)}`;

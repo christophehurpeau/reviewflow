@@ -41,6 +41,7 @@ interface Step {
   teams?: (typeof web)[];
   pullRequest?: Partial<ReviewRequestsPullRequest>;
   payload?: ReviewRequestsPayload;
+  reviewed?: { id: number; login: string; endedAt?: Date | null }[];
 }
 
 describe("syncReviewRequestNotifications", () => {
@@ -62,6 +63,7 @@ describe("syncReviewRequestNotifications", () => {
     teams = [],
     pullRequest = {},
     payload = { action: "labeled", sender: author },
+    reviewed = [],
   }: Step = {}): Promise<void> =>
     syncReviewRequestNotifications({
       appContext: { mongoStores: stores } as unknown as AppContext,
@@ -81,6 +83,7 @@ describe("syncReviewRequestNotifications", () => {
           ...createEmptyReviews(),
           reviewRequested: reviewers,
           teamReviewRequested: teams,
+          reviewed,
         },
       } as unknown as ReviewflowPr,
     });
@@ -139,6 +142,44 @@ describe("syncReviewRequestNotifications", () => {
         slack: expect.objectContaining({ channel: "D1", ts: "ts-1" }),
       }),
     ]);
+  });
+
+  it.each([
+    ["a first request", [], "start-review?prId=pr-id|Start the review>"],
+    [
+      "someone else's review",
+      [{ id: bob.id, login: jane.login, endedAt: new Date("2026-12-01") }],
+      "start-review?prId=pr-id|Start the review>",
+    ],
+    [
+      "a request after they only commented",
+      [{ id: jane.id, login: jane.login }],
+      "start-review?prId=pr-id|Start the review>",
+    ],
+    [
+      // as read back from mongo, which stores an undefined date as null
+      "a request after a comment read from the store",
+      [{ id: jane.id, login: jane.login, endedAt: null }],
+      "start-review?prId=pr-id|Start the review>",
+    ],
+    [
+      "a request after their decision, under a former login",
+      [{ id: jane.id, login: "jane-before", endedAt: new Date("2026-12-01") }],
+      "/pr/reviewflow/api/30?tab=review&scope=since|Review changes>",
+    ],
+  ])("links %s to its page", async (_name, reviewed, link) => {
+    await sync({
+      reviewers: [jane],
+      payload: requestedByAuthor(jane),
+      reviewed,
+    });
+
+    expect(slack.postMessage).toHaveBeenCalledExactlyOnceWith(
+      "pr-review",
+      jane,
+      { text: expect.stringContaining(link) },
+      [],
+    );
   });
 
   it("strikes the message once reviewed", async () => {
