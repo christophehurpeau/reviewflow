@@ -177,6 +177,10 @@ which lists the ones a member can set for the webapp. A member's Slack settings
 and webapp settings are apart, in the same `userDmSettings` document; the
 account's `defaultDmSettings` is the default of both.
 
+A GitHub write asked from Slack opens a webapp page that confirms it with the
+user's session, as `/start-review` does: their GitHub token lives in that
+session and nowhere else.
+
 ## Bot: identifying GitHub accounts
 
 A login can be renamed, then registered by another account, and GitHub sends
@@ -198,6 +202,11 @@ pnpm --filter @reviewflow/reviewflow run test # vitest, one package
 pnpm tsc                          # typecheck the whole build graph
 pnpm lint                         # oxfmt + eslint
 ```
+
+## UI language
+
+The UI is in English, Slack messages included: quote labels and messages in
+English, in proposals too, whatever the language of the conversation.
 
 ## Webapp UI (alouette)
 
