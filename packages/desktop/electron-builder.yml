@@ -48,6 +48,13 @@ mac:
   artifactName: reviewflow-${version}-mac-${arch}.${ext}
   category: public.app-category.developer-tools
   minimumSystemVersion: "13.0"
+  # the texts of Electron, for what this app never asks
+  extendInfo:
+    NSAudioCaptureUsageDescription: null
+    NSBluetoothAlwaysUsageDescription: null
+    NSBluetoothPeripheralUsageDescription: null
+    NSCameraUsageDescription: null
+    NSMicrophoneUsageDescription: null
   files:
     - from: ../sdk/node_modules/@oxc-parser/binding-darwin-${arch}
       to: node_modules/@oxc-parser/binding-darwin-${arch}
