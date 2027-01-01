@@ -41,3 +41,49 @@ describe("getFailedOrWaitingChecksAndStatuses", () => {
     expect(getState("action_required", ["ci/*"])).toBe("passed");
   });
 });
+
+describe("failedChecksAndStatuses", () => {
+  test("carries the url of each failed check and status", () => {
+    const { failedChecksAndStatuses } = getFailedOrWaitingChecksAndStatuses(
+      {
+        checksConclusionRecord: {
+          a: {
+            name: "build",
+            conclusion: "failure",
+            details_url: "https://ci.example/1",
+          },
+          b: {
+            name: "build",
+            conclusion: "failure",
+            details_url: "https://ci.example/2",
+          },
+          c: { name: "lint", conclusion: "failure", details_url: null },
+          d: { name: "test", conclusion: "failure" },
+          e: {
+            name: "passed",
+            conclusion: "success",
+            details_url: "https://ci.example/3",
+          },
+        },
+        statusesConclusionRecord: {
+          f: {
+            context: "netlify",
+            state: "error",
+            target_url: "https://netlify.example/1",
+          },
+          g: { context: "codecov", state: "failure" },
+        },
+      },
+      [],
+    );
+
+    expect(failedChecksAndStatuses).toEqual([
+      { name: "build", url: "https://ci.example/1" },
+      { name: "build", url: "https://ci.example/2" },
+      { name: "lint", url: null },
+      { name: "test", url: null },
+      { name: "netlify", url: "https://netlify.example/1" },
+      { name: "codecov", url: null },
+    ]);
+  });
+});

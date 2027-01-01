@@ -1,8 +1,23 @@
-import { describe, expect, it } from "vitest";
-import type { ReviewflowPr } from "@reviewflow/core";
+import { describe, expect, it, vi } from "vitest";
+import type { ReviewflowPr, SlackSentMessage } from "@reviewflow/core";
 import { defaultAccountOptions } from "@reviewflow/modules";
-import type { RepoContext } from "../../../context/repoContext.ts";
-import { getChecksAndStatusesState } from "./calcAndUpdateChecksAndStatuses.ts";
+import type { AppContext } from "../../../context/AppContext.ts";
+import type {
+  EventsWithRepository,
+  RepoContext,
+} from "../../../context/repoContext.ts";
+import { voidTeamSlack } from "../../../context/slack/voidTeamSlack.ts";
+import type { ProbotEvent } from "../../probot-types.ts";
+import type { PullRequestFromRestEndpoint } from "../utils/PullRequestData.ts";
+import type { ReviewflowPrContext } from "../utils/createPullRequestContext.ts";
+import {
+  calcAndUpdateChecksAndStatuses,
+  getChecksAndStatusesState,
+} from "./calcAndUpdateChecksAndStatuses.ts";
+
+vi.mock("./utils/syncLabel.ts", () => ({
+  syncLabels: () => Promise.resolve([]),
+}));
 
 const repoContext: RepoContext = {
   config: {},
@@ -91,5 +106,85 @@ describe("getChecksAndStatusesState", () => {
 
     expect(getChecksAndStatusesState(before, repoContext)).toBe("pending");
     expect(getChecksAndStatusesState(after, repoContext)).toBe("failed");
+  });
+});
+
+describe("failed checks slack message", () => {
+  const owner = { id: 10, login: "owner", type: "User" };
+  const prLink =
+    "<https://github.com/reviewflow/reviewflow-test/pull/30|reviewflow/reviewflow-test#30>";
+
+  it("links each failed check to its url, and strikes the links once passed", async () => {
+    const sentMessages: SlackSentMessage[] = [];
+    const appContext = {
+      mongoStores: {
+        slackSentMessages: {
+          findAll: vi.fn(() => Promise.resolve([...sentMessages])),
+          insertOne: vi.fn((message: SlackSentMessage) => {
+            sentMessages.push(message);
+            return Promise.resolve(message);
+          }),
+          partialUpdateMany: vi.fn(() => Promise.resolve()),
+        },
+      },
+    } as unknown as AppContext;
+    const slack = {
+      ...voidTeamSlack(),
+      postMessage: vi.fn(() =>
+        Promise.resolve({ ts: "ts", channel: "dm", user: owner }),
+      ),
+      updateMessage: vi.fn(() => Promise.resolve(null)),
+    };
+    const slackRepoContext = {
+      ...repoContext,
+      slack,
+      labels: {},
+      repoEmbed: { id: 2, name: "reviewflow-test" },
+      accountEmbed: { id: 1, login: "reviewflow", type: "Organization" },
+      repoFullName: "reviewflow/reviewflow-test",
+    } as unknown as RepoContext;
+    const pullRequest = {
+      id: 300,
+      number: 30,
+      html_url: "https://github.com/reviewflow/reviewflow-test/pull/30",
+      closed_at: null,
+      user: owner,
+      assignees: [owner],
+      labels: [],
+    } as unknown as PullRequestFromRestEndpoint;
+    const update = (conclusion: "failure" | "success") =>
+      calcAndUpdateChecksAndStatuses(
+        {} as unknown as ProbotEvent<EventsWithRepository>,
+        appContext,
+        slackRepoContext,
+        pullRequest,
+        {
+          reviewflowPr: buildPr({
+            headSha: "sha",
+            checksConclusion: {
+              a: {
+                name: "build",
+                conclusion,
+                details_url: "https://ci.example/1",
+              },
+              b: { name: "lint", conclusion },
+            },
+          }),
+        } as unknown as ReviewflowPrContext,
+        false,
+      );
+
+    await update("failure");
+    const text = `:red_circle: Checks <https://ci.example/1|\`build\`>, \`lint\` failed on your PR ${prLink}`;
+    expect(slack.postMessage).toHaveBeenCalledWith(
+      "pr-checksAndStatuses",
+      expect.objectContaining({ id: 10 }),
+      { text },
+    );
+
+    await update("success");
+    expect(slack.updateMessage).toHaveBeenCalledWith(owner, "ts", "dm", {
+      text: `~${text}~`,
+    });
   });
 });

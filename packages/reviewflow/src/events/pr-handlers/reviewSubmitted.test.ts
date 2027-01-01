@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Probot } from "probot";
 import pullRequestOpened from "../../__fixtures__/pull_request_30.opened.json";
 import { reloadAccountOptions } from "../../context/accountContexts.ts";
+import type { TeamSlack } from "../../context/slack/TeamSlack.ts";
 import { voidTeamSlack } from "../../context/slack/voidTeamSlack.ts";
 import {
   fixturesAccountOptions,
@@ -13,8 +14,12 @@ import {
 } from "../../tests/setup.ts";
 import { createEmptyReviews } from "./utils/groupReviewsWithState.ts";
 
+const { postMessage } = vi.hoisted(() => ({
+  postMessage: vi.fn<TeamSlack["postMessage"]>(() => Promise.resolve(null)),
+}));
+
 vi.mock("../../context/slack/initTeamSlack", () => ({
-  initTeamSlack: () => Promise.resolve(voidTeamSlack()),
+  initTeamSlack: () => Promise.resolve({ ...voidTeamSlack(), postMessage }),
 }));
 
 nock.disableNetConnect();
@@ -23,6 +28,7 @@ describe("review submitted", (): void => {
   let probot: Probot;
   const partialUpdateOnePr = vi.fn();
   const findOnePr = vi.fn();
+  const insertOneSlackSentMessage = vi.fn();
   const flowDates = {
     createdAt: new Date("2021-11-10T16:18:08Z"),
     openedAt: new Date("2021-11-10T16:18:08Z"),
@@ -64,11 +70,13 @@ describe("review submitted", (): void => {
   beforeEach(async () => {
     partialUpdateOnePr.mockClear();
     findOnePr.mockReset();
+    insertOneSlackSentMessage.mockClear();
     graphqlRequests.mockReset();
     approverThreads = [];
     accountOptions = fixturesAccountOptions;
     probot = await initializeProbotApp({
       prs: { findOne: findOnePr, partialUpdateOne: partialUpdateOnePr },
+      slackSentMessages: { insertOne: insertOneSlackSentMessage },
       orgMembers: { findOne: () => Promise.resolve(undefined) },
       accountOptions: {
         findByKey: (id: number) =>
@@ -468,6 +476,220 @@ describe("review submitted", (): void => {
 
       expect(assigned).toHaveBeenCalled();
       expectReviewProcessed();
+    });
+  });
+
+  describe("links of a review message", () => {
+    const { pull_request: pullRequest, sender } = pullRequestOpened.payload;
+    const reviewer = { ...sender, id: 42, login: "reviewer", type: "User" };
+    const assignee = { ...sender, id: 43, login: "assignee", type: "User" };
+    const follower = { ...sender, id: 44, login: "follower", type: "User" };
+    const automergeLabel = { id: 1_285_313_520, name: "automerge" };
+    const mergeLink = "/merge?prId=pr-id|Merge>";
+    const requestReviewLink = "/request-review?prId=pr-id|Re-request review>";
+
+    interface ApproveOptions {
+      state?: "approved" | "changes_requested" | "commented";
+      overrides?: Record<string, unknown>;
+      reviewerType?: "Bot" | "User";
+    }
+
+    /** the text sent to each account, by its id */
+    const approve = async ({
+      state = "approved",
+      overrides = {},
+      reviewerType = "User",
+    }: ApproveOptions = {}): Promise<Map<number, string>> => {
+      postMessage.mockClear();
+      const reviewedBy = { ...reviewer, type: reviewerType };
+      const reviewedPr = {
+        ...pullRequest,
+        assignees: [assignee],
+        ...overrides,
+      };
+
+      // the mocks of the outer `beforeEach` would answer first
+      nock.cleanAll();
+      mockAccessToken();
+      mockLabels();
+      nock("https://api.github.com")
+        .persist()
+        .get(/\/pulls\/30$/)
+        .reply(200, reviewedPr as any)
+        .get(/\/pulls\/30\/reviews/)
+        .reply(200, [
+          {
+            id: 4,
+            user: follower,
+            state: "COMMENTED",
+            author_association: "MEMBER",
+            submitted_at: "2021-11-10T17:00:00Z",
+          },
+          {
+            id: 5,
+            user: reviewedBy,
+            state: state.toUpperCase(),
+            author_association: "MEMBER",
+            submitted_at: "2021-11-10T18:00:00Z",
+          },
+        ] as any)
+        .get(/\/collaborators\/reviewer\/permission$/)
+        .reply(200, { permission: "write" })
+        .get(/\/issues\/comments\/1/)
+        .reply(200, { id: 1, body: "### Progress\n\n### Options:\n" })
+        .get(/\/check-runs/)
+        .reply(200, { check_runs: [] })
+        .get(/\/status/)
+        .reply(200, { statuses: [] })
+        .get(/\/(commits|requested_reviewers)/)
+        .reply(200, [])
+        .post("/graphql")
+        .reply(200, {
+          data: {
+            repository: {
+              pullRequest: {
+                reviewThreads: {
+                  pageInfo: { hasNextPage: false, endCursor: null },
+                  nodes: [],
+                },
+              },
+            },
+          },
+        })
+        .patch(/.*/)
+        .reply(200, {})
+        .put(/.*/)
+        .reply(200, {})
+        .post(/\/labels$/)
+        .reply(200, [])
+        .post(/.*/)
+        .reply(200, {})
+        .delete(/.*/)
+        .reply(200, []);
+
+      findOnePr.mockResolvedValue({
+        ...storedPrIdentity,
+        _id: "pr-id",
+        commentId: 1,
+        reviews: createEmptyReviews(),
+        assignees: [],
+        unresolvedThreads: [],
+      });
+
+      await probot.receive({
+        id: "1",
+        name: "pull_request_review",
+        payload: {
+          ...pullRequestOpened.payload,
+          action: "submitted",
+          pull_request: reviewedPr,
+          sender: reviewedBy,
+          review: {
+            id: 5,
+            commit_id: "approved",
+            user: reviewedBy,
+            state,
+            body: null,
+            html_url: "https://github.com/reviewflow/reviewflow-test/pull/30",
+          },
+        } as any,
+      });
+
+      return new Map(
+        postMessage.mock.calls.map(([, user, message]) => [
+          user.id,
+          message.text,
+        ]),
+      );
+    };
+
+    test("is sent to the owner and the assignees, not to the followers", async () => {
+      const texts = await approve();
+
+      expect(texts.get(sender.id)).toContain(mergeLink);
+      expect(texts.get(assignee.id)).toContain(mergeLink);
+      expect(texts.get(follower.id)).toContain("approves");
+      expect(texts.get(follower.id)).not.toContain("/merge?");
+    });
+
+    test.each<[string, ApproveOptions]>([
+      ["the review only comments", { state: "commented" }],
+      ["the review requests changes", { state: "changes_requested" }],
+      [
+        "another review is still requested",
+        { overrides: { requested_reviewers: [follower] } },
+      ],
+      [
+        "reviewflow merges on this approval",
+        { overrides: { labels: [automergeLabel], mergeable_state: "clean" } },
+      ],
+      [
+        "GitHub's auto-merge is enabled",
+        { overrides: { auto_merge: { enabled_by: sender } } },
+      ],
+    ])("is left out when %s", async (_, options) => {
+      const texts = await approve(options);
+
+      expect(texts.get(sender.id)).toBeDefined();
+      expect([...texts.values()].join("\n")).not.toContain("/merge?");
+    });
+
+    /** the texts kept to edit the stored messages, by recipient */
+    const storedTexts = () =>
+      new Map(
+        insertOneSlackSentMessage.mock.calls.map(
+          ([{ sentTo, reRequestReviewTexts }]) => [
+            sentTo[0].user.id,
+            reRequestReviewTexts,
+          ],
+        ),
+      );
+
+    const storedSentMessages = () => {
+      postMessage.mockImplementation((_, user) =>
+        Promise.resolve({ ts: "1", channel: "D1", user }),
+      );
+    };
+
+    test("keeps the link of a changes request for later, but not for followers", async () => {
+      storedSentMessages();
+
+      const texts = await approve({ state: "changes_requested" });
+
+      expect([...texts.values()].join("\n")).not.toContain("/request-review?");
+      for (const id of [sender.id, assignee.id]) {
+        expect(storedTexts().get(id)).toEqual({
+          withoutLink: texts.get(id),
+          withLink: expect.stringContaining(requestReviewLink),
+        });
+      }
+      expect(storedTexts().has(follower.id)).toBe(true);
+      expect(storedTexts().get(follower.id)).toBeUndefined();
+      expect(partialUpdateOnePr).toHaveBeenCalledWith(expect.anything(), {
+        $set: {
+          reRequestReviewMessages: [
+            { reviewId: 5, reviewerId: 42, isLinkShown: false },
+          ],
+        },
+      });
+    });
+
+    test.each<[string, ApproveOptions]>([
+      ["the review approves", { state: "approved" }],
+      [
+        "the reviewer is a bot",
+        { state: "changes_requested", reviewerType: "Bot" },
+      ],
+      ["the review only comments", { state: "commented" }],
+    ])("keeps no link when %s", async (_, options) => {
+      storedSentMessages();
+
+      await approve(options);
+
+      expect([...storedTexts().values()].filter(Boolean)).toEqual([]);
+      expect(partialUpdateOnePr).not.toHaveBeenCalledWith(expect.anything(), {
+        $set: { reRequestReviewMessages: expect.anything() },
+      });
     });
   });
 });

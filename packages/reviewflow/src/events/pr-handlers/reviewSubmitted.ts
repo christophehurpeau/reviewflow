@@ -1,10 +1,17 @@
-import type { AccountEmbed, SlackMessage } from "@reviewflow/core";
+import type {
+  AccountEmbed,
+  SlackMessage,
+  SlackSentMessage,
+} from "@reviewflow/core";
 import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext.ts";
 import type { PostSlackMessageResult } from "../../context/slack/TeamSlack.ts";
 import * as slackUtils from "../../slack/utils.ts";
 import { ExcludesNullish } from "../../utils/Excludes.ts";
-import { checkIfIsThisBot } from "../../utils/github/isBotUser.ts";
+import {
+  checkIfIsThisBot,
+  checkIfUserIsBot,
+} from "../../utils/github/isBotUser.ts";
 import type { Approval } from "../../utils/github/pullRequest/resolveApproverReviewThreads.ts";
 import { resolveApproverReviewThreads } from "../../utils/github/pullRequest/resolveApproverReviewThreads.ts";
 import { getReviewsState } from "../../utils/github/pullRequest/reviews.ts";
@@ -14,6 +21,7 @@ import { autoAssignBotPRToReviewer } from "./actions/autoAssignBotPRToReviewer.t
 import { syncAutoApproval } from "./actions/syncAutoApproval.ts";
 import { updateAfterReviewChange } from "./actions/updateAfterReviewChange.ts";
 import { updateSlackHomeForPr } from "./actions/utils/updateSlackHome.ts";
+import { checkIsReadyToMerge } from "./utils/checkIsReadyToMerge.ts";
 import type { ReviewflowPrContext } from "./utils/createPullRequestContext.ts";
 import { createPullRequestHandler } from "./utils/createPullRequestHandler.ts";
 import { fetchPr } from "./utils/fetchPr.ts";
@@ -78,14 +86,16 @@ export default function reviewSubmitted(
   app: Probot,
   appContext: AppContext,
 ): void {
+  /** whether a message was sent, and stored */
   const saveInDb = async (
     reviewId: number,
     accountEmbed: AccountEmbed,
     results: PostSlackMessageResult[],
     message: SlackMessage,
-  ): Promise<void> => {
+    reRequestReviewTexts?: SlackSentMessage["reRequestReviewTexts"],
+  ): Promise<boolean> => {
     const filtered = results.filter(ExcludesNullish);
-    if (filtered.length === 0) return;
+    if (filtered.length === 0) return false;
 
     await appContext.mongoStores.slackSentMessages.insertOne({
       type: "review-submitted",
@@ -93,7 +103,9 @@ export default function reviewSubmitted(
       message,
       account: accountEmbed,
       sentTo: filtered,
+      ...(reRequestReviewTexts && { reRequestReviewTexts }),
     });
+    return true;
   };
 
   createPullRequestHandler(
@@ -127,6 +139,8 @@ export default function reviewSubmitted(
 
       if (!isReviewByOwner) {
         const merged = false;
+        let mergeLink: string | null = null;
+        let reRequestReview: { prId: string; link: string } | null = null;
 
         if (reviewflowPrContext && !repoContext.shouldIgnore) {
           if (state === "approved" && pullRequest.state === "open") {
@@ -147,12 +161,7 @@ export default function reviewSubmitted(
             getReviewsState(context, pullRequest),
           ]);
 
-          await Promise.all([
-            reviewflowPrContext.reviewflowPr.flowDates &&
-              appContext.mongoStores.prs.partialUpdateOne(
-                reviewflowPrContext.reviewflowPr,
-                { $set: { "flowDates.lastReviewSubmittedAt": new Date() } },
-              ),
+          const [{ wasMerged }] = await Promise.all([
             updateAfterReviewChange(
               updatedPr,
               context,
@@ -161,6 +170,11 @@ export default function reviewSubmitted(
               reviewflowPrContext,
               reviewsState,
             ),
+            reviewflowPrContext.reviewflowPr.flowDates &&
+              appContext.mongoStores.prs.partialUpdateOne(
+                reviewflowPrContext.reviewflowPr,
+                { $set: { "flowDates.lastReviewSubmittedAt": new Date() } },
+              ),
             autoAssignBotPRToReviewer({
               pullRequest: updatedPr,
               context,
@@ -179,6 +193,31 @@ export default function reviewSubmitted(
               reviewflowPrContext,
             });
           }
+
+          if (
+            !wasMerged &&
+            checkIsReadyToMerge({
+              pullRequest: updatedPr,
+              reviewflowPr: reviewflowPrContext.reviewflowPr,
+              automergeLabel: repoContext.labels["merge/automerge"],
+            })
+          ) {
+            mergeLink = slackUtils.createMergeLink(
+              reviewflowPrContext.reviewflowPr._id,
+            );
+          }
+
+          // GitHub refuses to request a review from a bot
+          if (
+            state === "changes_requested" &&
+            !checkIfUserIsBot(repoContext, reviewer!)
+          ) {
+            const { _id: prId } = reviewflowPrContext.reviewflowPr;
+            reRequestReview = {
+              prId,
+              link: slackUtils.createRequestReviewLink(prId),
+            };
+          }
         }
 
         updateSlackHomeForPr(repoContext, pullRequest, {
@@ -195,6 +234,7 @@ export default function reviewSubmitted(
         const createMessage = (
           toOwner?: boolean,
           isAssignedTo?: boolean,
+          reRequestReviewLink?: string,
         ): string => {
           const ownerPart = toOwner
             ? "your PR"
@@ -203,13 +243,19 @@ export default function reviewSubmitted(
               }`;
 
           if (state === "changes_requested") {
-            return `:${emoji}: ${mention} requests changes on ${ownerPart} ${prUrl}\n> ${slackUtils.escapeText(pullRequest.title)}`;
+            return `:${emoji}: ${mention} requests changes on ${ownerPart} ${prUrl}${
+              reRequestReviewLink ? ` · ${reRequestReviewLink}` : ""
+            }\n> ${slackUtils.escapeText(pullRequest.title)}`;
           }
           if (state === "approved") {
             return `${
               toOwner ? ":clap: " : ""
             }:${emoji}: ${mention} approves ${ownerPart} ${prUrl}${
               merged ? " and PR is merged :tada:" : ""
+            }${
+              mergeLink !== null && (toOwner || isAssignedTo)
+                ? ` · ${mergeLink}`
+                : ""
             }\n> ${slackUtils.escapeText(pullRequest.title)}`;
           }
 
@@ -234,7 +280,18 @@ export default function reviewSubmitted(
           slackifiedBody,
         );
 
-        await Promise.all([
+        /* added once commits are pushed, see syncReRequestReviewLinks */
+        const toReRequestReviewTexts = (
+          toOwner: boolean,
+        ): SlackSentMessage["reRequestReviewTexts"] =>
+          reRequestReview === null
+            ? undefined
+            : {
+                withLink: createMessage(toOwner, true, reRequestReview.link),
+                withoutLink: createMessage(toOwner, true),
+              };
+
+        const [isSentToOwner, isSentToAssignees] = await Promise.all([
           Promise.all(
             ownerToNotify
               ? [
@@ -251,6 +308,7 @@ export default function reviewSubmitted(
               repoContext.accountEmbed,
               results,
               messageToOwner,
+              toReRequestReviewTexts(true),
             );
           }),
 
@@ -268,6 +326,7 @@ export default function reviewSubmitted(
               repoContext.accountEmbed,
               results,
               messageToAssignee,
+              toReRequestReviewTexts(false),
             );
           }),
 
@@ -288,6 +347,22 @@ export default function reviewSubmitted(
             );
           }),
         ]);
+
+        if (
+          reviewflowPrContext &&
+          reRequestReview !== null &&
+          (isSentToOwner || isSentToAssignees)
+        ) {
+          const { reviewflowPr } = reviewflowPrContext;
+          const reRequestReviewMessages = [
+            ...(reviewflowPr.reRequestReviewMessages ?? []),
+            { reviewId, reviewerId: reviewer!.id, isLinkShown: false },
+          ];
+          reviewflowPr.reRequestReviewMessages = reRequestReviewMessages;
+          await appContext.mongoStores.prs.partialUpdateOne(reviewflowPr, {
+            $set: { reRequestReviewMessages },
+          });
+        }
       } else if (body) {
         const mention = repoContext.slack.mention(reviewer!);
         const prUrl = slackUtils.createPrLink(pullRequest, repoContext);

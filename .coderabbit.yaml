@@ -1,0 +1,7 @@
+reviews:
+  auto_review:
+    ignore_usernames:
+      - "renovate"
+      - "renovate[bot]"
+      - "app/renovate"
+      - "dependabot[bot]"

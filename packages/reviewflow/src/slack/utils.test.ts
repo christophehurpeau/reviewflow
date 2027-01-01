@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createInlineCode,
+  createInlineCodeLink,
   escapeText,
   slackifyUntrustedMarkdown,
 } from "./utils.ts";
@@ -17,6 +18,45 @@ describe("createInlineCode", () => {
   it("keeps a backtick or a control sequence from leaving the code span", () => {
     expect(createInlineCode("x` <https://evil.example|Fix CI> `y")).toBe(
       "`x' &lt;https://evil.example|Fix CI&gt; 'y`",
+    );
+  });
+});
+
+describe("createInlineCodeLink", () => {
+  it("links the code span to an http url", () => {
+    expect(
+      createInlineCodeLink("https://ci.example/run?a=1&b=2", "build"),
+    ).toBe("<https://ci.example/run?a=1&amp;b=2|`build`>");
+    expect(createInlineCodeLink("http://ci.example/run", "a <b>")).toBe(
+      "<http://ci.example/run|`a &lt;b&gt;`>",
+    );
+  });
+
+  it.each([
+    ["no url", undefined],
+    ["a null url", null],
+    ["an empty url", ""],
+    ["a relative url", "/runs/1"],
+    ["a data url", "data:text/html,hi"],
+    ["a special mention", "!here"],
+    ["a user mention", "@U123"],
+    ["a slack url", "slack://channel?id=C1"],
+    ["a control sequence as host", "https://<!here>"],
+  ])("keeps the code span alone with %s", (_name, url) => {
+    expect(createInlineCodeLink(url, "build")).toBe("`build`");
+  });
+
+  it.each([
+    "https://ci.example/a><!here>",
+    "https://ci.example/?a=><!here|x>",
+    "https://ci.example/#><!channel>",
+    "https://<!here>@ci.example/",
+    "https://ci.example/a|Fix CI",
+    "https://ci.example/&gt;<!here>",
+    "https://ci.example/\n<!here>",
+  ])("opens no other control sequence from %j", (url) => {
+    expect(createInlineCodeLink(url, "build")).toMatch(
+      /^<https:\/\/[^\s<>|]+\|`build`>$/,
     );
   });
 });

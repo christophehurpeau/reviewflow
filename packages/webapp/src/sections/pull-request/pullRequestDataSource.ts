@@ -88,7 +88,8 @@ export const createPullRequestDataSource = ({
   operations,
   userLogin,
   useIsReady,
-}: PullRequestDataSourceParams): PullRequestDataSource => {
+}: PullRequestDataSourceParams): PullRequestDataSource &
+  Required<Pick<PullRequestDataSource, "useReviewflowPr">> => {
   const reviewflowPrQuery = (ref: PullRequestRef) =>
     queryOptions({
       queryKey: reviewflowPrKey(ref),
