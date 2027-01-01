@@ -22,8 +22,9 @@ It builds and smoke tests the three systems, then publishes. The build of the
 - no commit since the published version touches `packages/desktop`, `app`,
   `app-expo`, `sdk` or `ui` (release commits aside).
 
-A change elsewhere (the lockfile alone, the workflows, the release scripts)
-needs a forced run. A version older than the published one is refused.
+A change elsewhere needs a forced run (`force`): the workflows, the release
+scripts, and a bump of a dependency which touches only the lockfile, a security
+fix included. A version older than the published one is refused.
 
 | Release                  | Files                                                                                                   |
 | ------------------------ | ------------------------------------------------------------------------------------------------------- |
@@ -83,6 +84,22 @@ secrets are required and the build fails without them. Certificate authorities
 now usually keep Windows keys on a token or in a cloud service, which this
 workflow does not handle.
 
+As secrets of the repository, any workflow of any branch can read them. To keep
+them to the releases, put them in a GitHub environment instead, when turning
+signing on (not tried yet):
+
+1. In the settings of the repository, create the environment `desktop-signing`,
+   limit its deployments to the branch `main` and the tags `v*`, and add the
+   secrets there only. Create it first: a workflow naming an environment which
+   does not exist creates it, without any protection.
+2. In [desktop-build.yml](../.github/workflows/desktop-build.yml), add a string
+   input `environment`, empty by default, and `environment: ${{ inputs.environment }}`
+   to the job `build`.
+3. In [desktop-release.yml](../.github/workflows/desktop-release.yml), pass
+   `environment: desktop-signing` with the `ref`. Not in `desktop-check.yml`:
+   what a pull request builds is never signed. Check that it still builds with
+   the empty input.
+
 What changes on macOS:
 
 - a downloaded app opens without going through Privacy & Security;
@@ -101,9 +118,10 @@ Publishing goes in this order: the versioned files, the installers of `desktop`,
 the feeds, then the title. Until the title is written, the version counts as not
 published, and running the publication again completes it.
 
-- Use "Re-run failed jobs" on the run: it reuses the builds, kept 7 days, and
-  skips what is already uploaded.
-- After that, dispatch the workflow with the same tag: it builds again.
+- Use "Re-run failed jobs" on the run, not a new one: it publishes the same
+  builds, kept 7 days, and skips what is already uploaded. A new build has other
+  checksums than the files already there.
+- Only once the builds are gone, dispatch the workflow with the same tag.
 
 A file of `desktop` can be missing if the run stopped between the removal of the
 old one and the renaming of the new one, uploaded as `next-<name>`. Running it
@@ -137,6 +155,31 @@ Pull requests touching the app are built and smoke tested on the three systems,
 unsigned, by [desktop-check.yml](../.github/workflows/desktop-check.yml), which
 also runs the tests of `sdk`, `app` and `desktop` on Windows.
 
+## Trying an update by hand
+
+No test installs an update. Do it on Windows and with an AppImage for the first
+version which follows a published one, and again when `electron-updater`,
+`electron-builder` or [updates.ts](../packages/desktop/src/updates.ts) changes:
+
+1. Install the version before the last one, from the files of its `vX.Y.Z`
+   release. Windows: `reviewflow-X.Y.Z-windows-x64-setup.exe`. Linux: make
+   `reviewflow-X.Y.Z-linux-x64.AppImage` executable, in a folder you can write
+   to.
+2. Start it, write a comment without sending it, and choose Help > Check for
+   Updates…. "Restart to update" comes in the header once it is downloaded.
+3. Press it. The app must come back by itself, on the new version (Help > About
+   reviewflow), with the comment, and on port 7450.
+4. Install the former version again, wait for the button, and quit instead:
+   the next start must be the new version.
+
+An AppImage is replaced where it is, under the name of the new version when its
+own had one: a launcher pointing at the former name no longer finds it. For the
+deb, step 3 asks for a password, cancelling it must leave the app working, and
+step 4 changes nothing.
+
+When it fails, `reviewflow.log` tells what the updater did. The user gets out of
+it by installing the last version over the other.
+
 ## Development
 
 ```sh
@@ -162,4 +205,6 @@ with it.
 - **The feed address** (the `desktop` release): it is written in every installed
   app.
 
-The log of an installed app, `reviewflow.log`, is opened from its menu.
+The log of an installed app, `reviewflow.log`, is opened from its menu (Show
+Logs). It goes on in another file past 5 MB, the one before is kept as
+`reviewflow.log.old`.
