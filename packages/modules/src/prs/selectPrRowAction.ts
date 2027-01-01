@@ -86,11 +86,10 @@ export const selectPrRowAction = (
   const { canEnableAutoMerge, checks, lintFailed, viewerReviewProgress } = pr;
   if (isReviewRequestBucket(bucket)) {
     return selectReviewRequestAction({
-      // the bucket tells it where an older server does not
+      // a row can change before its bucket, trusted only with an older server
       viewerReviewProgress:
-        bucket === "requested-reviews"
-          ? "none"
-          : (viewerReviewProgress ?? "started"),
+        viewerReviewProgress ??
+        (bucket === "requested-reviews" ? "none" : "started"),
     });
   }
   if (currentUserId === undefined) return null;

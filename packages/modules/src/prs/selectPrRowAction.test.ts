@@ -42,6 +42,11 @@ describe("selectPrRowAction", () => {
       actionOf("re-requested-reviews", reviewer.id, { viewerReviewProgress });
 
     expect(actionOf("requested-reviews", reviewer.id)).toBe("startReview");
+    expect(
+      actionOf("requested-reviews", reviewer.id, {
+        viewerReviewProgress: "started",
+      }),
+    ).toBeNull();
     expect(reRequested("decided")).toBe("reviewChanges");
     expect(reRequested("started")).toBeNull();
     // from an older server
