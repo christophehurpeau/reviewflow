@@ -5,7 +5,7 @@ import type {
 } from "../../../context/repoContext.ts";
 import type { CreateOwnerPartOptions } from "../../../slack/utils.ts";
 import {
-  createInlineCode,
+  createInlineCodeLink,
   createOwnerPart,
   createPrLink,
 } from "../../../slack/utils.ts";
@@ -73,12 +73,9 @@ async function checksAndStatusesSlackMessageAddOrUpdate(
           createOwnerPartOptions,
         );
 
-        const failedChecksAndStatuses = [
-          ...failedOrWaitingChecksAndStatuses.failedChecks,
-          ...failedOrWaitingChecksAndStatuses.failedStatuses,
-        ];
+        const { failedChecksAndStatuses } = failedOrWaitingChecksAndStatuses;
         const failedChecksAndStatusesString = failedChecksAndStatuses
-          .map(createInlineCode)
+          .map(({ name, url }) => createInlineCodeLink(url, name))
           .join(", ");
 
         return `:red_circle: Check${
