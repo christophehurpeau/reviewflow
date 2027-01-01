@@ -13,6 +13,7 @@ import { errorMessage } from "./errorMessage.ts";
 import { bodyTooLargeCode, readBody } from "./readBody.ts";
 import type { RouteDeps } from "./routes.ts";
 import { routeApiRequest } from "./routes.ts";
+import { settledWithin } from "./settledWithin.ts";
 import { serveStatic } from "./static.ts";
 
 export interface AppServerOptions extends RouteDeps {
@@ -232,13 +233,15 @@ export interface ServeAppOptions extends Omit<
   port: number;
   /** how long `close` waits for the writes in flight; 30 s unless set */
   writeTimeoutMs?: number;
+  /** ends what the writes given up on left running */
+  stopWrites?: () => Promise<void>;
 }
 
 export interface RunningAppServer {
   url: string;
   /**
    * Ends the event streams and stops the parsing at once, waits for the writes
-   * in flight, then closes every connection. The port is free as soon as it is
+   * in flight, stops what they left running, then closes every connection. The port is free as soon as it is
    * called.
    */
   close: () => Promise<void>;
@@ -254,26 +257,11 @@ const listen = (server: Server, port: number): Promise<void> =>
     });
   });
 
-const settledWithin = async (
-  promises: Iterable<Promise<void>>,
-  timeoutMs: number,
-): Promise<boolean> => {
-  let timer: NodeJS.Timeout | undefined;
-  const timedOut = new Promise<boolean>((resolve) => {
-    timer = setTimeout(resolve, timeoutMs, false);
-  });
-  const settled = Promise.allSettled(promises).then(() => true);
-  try {
-    return await Promise.race([settled, timedOut]);
-  } finally {
-    clearTimeout(timer);
-  }
-};
-
 /** Rejects with the listen error, its `code` included (`EADDRINUSE`). */
 export const serveApp = async ({
   port,
   writeTimeoutMs = defaultWriteTimeoutMs,
+  stopWrites,
   ...options
 }: ServeAppOptions): Promise<RunningAppServer> => {
   const closing = new AbortController();
@@ -315,6 +303,7 @@ export const serveApp = async ({
         count: writes.size,
       });
     }
+    await stopWrites?.();
     options.reviewflow.close();
     server.closeAllConnections();
     await closed;

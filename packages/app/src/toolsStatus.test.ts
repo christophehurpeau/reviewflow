@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { ghMissingCode } from "./githubTransport.ts";
+import { ghMissingCode, ghTimedOutCode } from "./githubTransport.ts";
 import { createToolsStatusReader } from "./toolsStatus.ts";
 
 const succeed = (): Promise<string> => Promise.resolve("secret-token");
@@ -32,6 +32,19 @@ describe("createToolsStatusReader", () => {
       });
     },
   );
+
+  test("does not call a gh which did not answer logged out", async () => {
+    const read = createToolsStatusReader({
+      readGhToken: fail("gh did not answer", ghTimedOutCode),
+      readGitVersion: succeed,
+    });
+
+    expect(await read()).toEqual({
+      gh: "ready",
+      git: "ready",
+      detail: "gh did not answer",
+    });
+  });
 
   test("tells gh is logged out and git missing, with both reasons", async () => {
     const read = createToolsStatusReader({

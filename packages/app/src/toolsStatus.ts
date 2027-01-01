@@ -2,7 +2,11 @@ import { homedir } from "node:os";
 import type { ToolsStatusResponse } from "@reviewflow/sdk";
 import { git } from "@reviewflow/sdk/git";
 import { errorMessage } from "./errorMessage.ts";
-import { ghMissingCode, readGhToken } from "./githubTransport.ts";
+import {
+  ghMissingCode,
+  ghTimedOutCode,
+  readGhToken,
+} from "./githubTransport.ts";
 
 interface ToolStatus<State> {
   state: State;
@@ -14,9 +18,12 @@ export interface ToolsProbes {
   readGitVersion: () => Promise<unknown>;
 }
 
-const isMissingExecutable = (error: unknown): boolean => {
+const ghStateOf = (error: unknown): ToolsStatusResponse["gh"] => {
   const code = (error as { code?: unknown } | null)?.code;
-  return code === ghMissingCode || code === "ENOENT";
+  // neither missing nor logged out: no state advises anything that would help
+  if (code === ghTimedOutCode) return "ready";
+  if (code === ghMissingCode || code === "ENOENT") return "missing";
+  return "loggedOut";
 };
 
 const probeGh = async (
@@ -27,7 +34,7 @@ const probeGh = async (
     return { state: "ready", detail: null };
   } catch (error) {
     return {
-      state: isMissingExecutable(error) ? "missing" : "loggedOut",
+      state: ghStateOf(error),
       detail: errorMessage(error),
     };
   }
