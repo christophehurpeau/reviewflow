@@ -8,7 +8,11 @@ import {
   readRepoPathsSetting,
   writeRepoPathsSetting,
 } from "@reviewflow/sdk";
-import { DiffSettingsSection, errorToMessage } from "@reviewflow/ui";
+import {
+  DiffSettingsSection,
+  GuardedEditableFile,
+  errorToMessage,
+} from "@reviewflow/ui";
 import type { QueryClient } from "@tanstack/react-query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -28,7 +32,6 @@ import {
   WarningAlertDialog,
   WarningMessage,
 } from "alouette";
-import { EditableFile } from "alouette-editor";
 import { ArrowLeftRegularIcon } from "alouette-icons/phosphor-icons/ArrowLeft";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
@@ -400,7 +403,7 @@ function CheckoutsEditor({
       : insertCheckoutEntry(file.source, add),
   );
   return (
-    <EditableFile
+    <GuardedEditableFile
       language="json"
       aria-label="config.json"
       path={file.path}

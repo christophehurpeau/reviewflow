@@ -51,6 +51,7 @@ import {
   useState,
 } from "react";
 import { Platform } from "react-native";
+import { useUnsavedEdit } from "../services/useUnsavedEdit.ts";
 import { useDiffSettings } from "./branch-diff/use-diff-settings.tsx";
 import { WhitespaceButton } from "./branch-diff/whitespace-button.tsx";
 import type { CheckoutFiles } from "./checkout-files.tsx";
@@ -690,6 +691,7 @@ export function CheckoutView({
   const [diffStyle, setDiffStyle] = useState<DiffStyle>("split");
   // here rather than in the tab, which unmounts it
   const [commitDraft, setCommitDraft] = useState(emptyCommitDraft);
+  useUnsavedEdit(() => commitDraft.message.trim() !== "");
   // the viewer is memoized: a press commits at once, the next patch renders after
   const shownDiff = useDeferredValue(diff.value);
   const collapse = usePullRequestCollapse();

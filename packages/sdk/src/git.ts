@@ -5,7 +5,15 @@
 export { setAnalysisProcessStarter } from "./git/bindingsParser.ts";
 export type { AnalysisProcess } from "./git/bindingsParser.ts";
 export type { AnalysisAnswer, AnalysisJob } from "./git/analysisProtocol.ts";
-export { git, gitFailedCode, gitOrNull, reasonLine } from "./git/run.ts";
+export {
+  ensureGitOnPath,
+  git,
+  gitFailedCode,
+  gitOrNull,
+  reasonLine,
+  uninterruptibleGitSettled,
+} from "./git/run.ts";
+export { toNativePath } from "./git/nativePath.ts";
 export type { GitOptions } from "./git/run.ts";
 export { ownerRepoOfRemote, readOriginUrl } from "./git/originRemote.ts";
 export type { OriginUrl } from "./git/originRemote.ts";

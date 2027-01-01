@@ -2,6 +2,6 @@
 export interface ToolsStatusResponse {
   gh: "ready" | "missing" | "loggedOut";
   git: "ready" | "missing";
-  /** why one of them is not ready */
+  /** why one of them is not ready, or why a `ready` `gh` did not answer */
   detail: string | null;
 }

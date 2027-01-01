@@ -119,8 +119,7 @@ export function DesktopScreen({
 
       <PageContainer className="gap-xl md:flex-row">
         <Fact title="Diffs from your clone">
-          Git reads the diff on your disk, with no limit on the number of files.
-          No clone yet? The app can make it.
+          Git reads the diff on your disk. No clone yet? The app can make it.
         </Fact>
         <Fact title="Drafts that stay">
           A comment or a review you have not sent is still there when you come
@@ -139,7 +138,7 @@ export function DesktopScreen({
             <Paragraph>
               Check out a pull request in a worktree of its own, commit the
               files you pick, and delete the finished branches at once. One with
-              work saved nowhere else is kept.
+              commits saved nowhere else is kept.
             </Paragraph>
           </View>
           <AppScreenshot

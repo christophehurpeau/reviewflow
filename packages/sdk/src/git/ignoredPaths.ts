@@ -1,3 +1,4 @@
+import { toNativePath } from "./nativePath.ts";
 import { gitOrNull } from "./run.ts";
 
 /** One `git check-ignore` checks at most this many: past it, a sample stands for the batch. */
@@ -30,5 +31,5 @@ export const readGitCommonDir = async (cwd: string): Promise<string | null> => {
     "--git-common-dir",
   ]);
   const path = stdout?.trim() ?? "";
-  return path === "" ? null : path;
+  return path === "" ? null : toNativePath(path);
 };

@@ -40,6 +40,9 @@ const reviewflow = {
   lastVerifiedAt: null,
 };
 
+// Windows has no such modes: the user profile's ACL protects the file
+const hasModes = process.platform !== "win32";
+
 const modeOf = (target: string): number => statSync(target).mode & 0o777;
 
 const writeByHand = (contents: string): void => {
@@ -62,8 +65,10 @@ describe("encrypted file", () => {
     expect(raw).not.toContain(reviewflow.token);
     expect(JSON.parse(raw)).toMatchObject({ encrypted: "aes-256-gcm" });
     expect(store.read().reviewflow).toEqual(reviewflow);
-    expect(modeOf(path)).toBe(0o600);
-    expect(modeOf(join(home, "nested"))).toBe(0o700);
+    if (hasModes) {
+      expect(modeOf(path)).toBe(0o600);
+      expect(modeOf(join(home, "nested"))).toBe(0o700);
+    }
   });
 
   test("carries through a key it does not read", () => {

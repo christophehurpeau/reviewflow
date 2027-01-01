@@ -1,3 +1,6 @@
+/** The page itself, to open it on a computer. */
+export const desktopPageUrl = "https://reviewflow.chapplications.com/desktop";
+
 /** A permanent release: its files keep their names, whatever the version. */
 const downloadsUrl =
   "https://github.com/christophehurpeau/reviewflow/releases/download/desktop/";

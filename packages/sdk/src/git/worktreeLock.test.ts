@@ -78,12 +78,16 @@ describe("readBranches", () => {
     const sessionOf = (name: string) =>
       worktrees.find(({ branch }) => branch === name)?.lockSession;
 
+    // Windows has no `ps`: whether the process runs is unknown
+    const knows = process.platform !== "win32";
     expect(sessionOf("open")).toEqual({
       name: "open",
       lockedAt: expect.any(String),
-      running: true,
+      running: knows ? true : null,
     });
-    expect(sessionOf("ended")).toMatchObject({ running: false });
+    expect(sessionOf("ended")).toMatchObject({
+      running: knows ? false : null,
+    });
     expect(sessionOf("disk")).toBeUndefined();
   });
 });

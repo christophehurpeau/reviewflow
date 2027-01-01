@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { stopRunningClones } from "./clone.ts";
 import { configPathOf } from "./config.ts";
 import { createGhTransport } from "./githubTransport.ts";
 import { operations } from "./operations.ts";
@@ -35,4 +36,5 @@ export const startAppServer = ({
     reviewflow: createReviewflowService(),
     distDirectory: resolve(distDirectory),
     allowDevOrigins,
+    stopWrites: stopRunningClones,
   });

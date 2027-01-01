@@ -61,7 +61,8 @@ describe("readWorktreeRemovalStatus", () => {
       uncommittedFiles: [],
       unpushedCommits: 0,
       lock: null,
-      processesInside: expect.any(Array),
+      // no `lsof` on Windows: unknown
+      processesInside: process.platform === "win32" ? null : expect.any(Array),
       localOnlyIgnored: [],
     });
   });
@@ -212,8 +213,13 @@ describe("readWorktreeRemovalStatus", () => {
 });
 
 describe("listProcessesInside", () => {
+  it.runIf(process.platform === "win32")("cannot tell on Windows", async () => {
+    expect(await listProcessesInside(repo.path)).toBeNull();
+  });
+
+  // naming a process needs `lsof`, which Windows does not have
   // on a busy machine `ps` can time out, which only leaves the bare names
-  it(
+  it.skipIf(process.platform === "win32")(
     "names a process whose working directory is inside",
     { retry: 2 },
     async () => {

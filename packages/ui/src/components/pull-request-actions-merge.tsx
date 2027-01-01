@@ -20,6 +20,7 @@ import { useState } from "react";
 import { useReviewflowPrRead } from "../dataSource.ts";
 import { useOptionalPullRequestReviewDraft } from "../services/PullRequestReviewDraftProvider.tsx";
 import { errorToMessage } from "../services/errorToMessage.ts";
+import { useUnsavedEdit } from "../services/useUnsavedEdit.ts";
 import { autoMergeOffer, mergeCommitMessage } from "./auto-merge-offer.ts";
 import { mergeBlockReason } from "./merge-blockers.ts";
 import type { PullRequestActionProps } from "./pull-request-actions-review.tsx";
@@ -156,6 +157,8 @@ interface MergeToConfirm {
    * message once it arrives
    */
   awaitsReviewflow: boolean;
+  /** the fields were typed in */
+  edited: boolean;
 }
 
 interface MergeCommitMessageFieldsProps {
@@ -227,6 +230,7 @@ export function PullRequestMergeButton({
   /** kept while the dialog fades out */
   const [asAdmin, setAsAdmin] = useState(false);
   const [toConfirm, setToConfirm] = useState<MergeToConfirm | null>(null);
+  useUnsavedEdit(() => confirming && toConfirm?.edited === true);
   const reviewDraft = useOptionalPullRequestReviewDraft();
   const reviewflowRead = useReviewflowPrRead(pullRequest);
   if (pullRequest.state !== "open") return null;
@@ -261,6 +265,7 @@ export function PullRequestMergeButton({
       headSha: pullRequest.headSha,
       commitMessage: mergeCommitMessage(pullRequest, reviewflowPr, method),
       awaitsReviewflow: method === "squash" && reviewflowRead?.value === null,
+      edited: false,
     });
     setAsAdmin(nextAsAdmin);
     setConfirming(true);
@@ -343,6 +348,7 @@ export function PullRequestMergeButton({
                     ...toConfirm,
                     commitMessage: edited,
                     awaitsReviewflow: false,
+                    edited: true,
                   });
                 }}
               />
