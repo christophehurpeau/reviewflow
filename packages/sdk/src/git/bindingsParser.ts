@@ -1,6 +1,6 @@
-import type { ChildProcess } from "node:child_process";
 import { fork } from "node:child_process";
-import { once } from "node:events";
+import type { StdioOptions } from "node:child_process";
+import type { EventEmitter } from "node:events";
 import { fileURLToPath } from "node:url";
 import type { AnalysisAnswer, AnalysisJob } from "./analysisProtocol.ts";
 import type { AnalysisResult, AnalysisTask } from "./analysisTasks.ts";
@@ -35,8 +35,61 @@ export interface BindingsParserOptions {
   taskTimeoutMs?: number;
 }
 
-const isRunning = (child: ChildProcess): boolean =>
-  child.exitCode === null && child.signalCode === null;
+/**
+ * A process running `bindings-worker`: it answers each `AnalysisJob` sent to it
+ * with `message` events, after one `{ ready: true }` once it has started.
+ */
+export interface AnalysisProcess {
+  isRunning: () => boolean;
+  /** never throws: a process that cannot be written to is told by `exit` */
+  send: (job: AnalysisJob) => void;
+  /** at once, even in the middle of a parse; `exit` follows */
+  kill: () => void;
+  on: AnalysisProcessListen;
+  off: AnalysisProcessListen;
+}
+
+interface AnalysisProcessListen {
+  (event: "message", listener: (answer: AnalysisAnswer) => void): unknown;
+  (event: "exit", listener: (code: number | null) => void): unknown;
+  (event: "error", listener: (error: Error) => void): unknown;
+}
+
+type Listener = Parameters<EventEmitter["on"]>[1];
+
+const forkAnalysisProcess = (): AnalysisProcess => {
+  // `fork` passes `windowsHide` on to `spawn`, its type leaves it out
+  const options = {
+    serialization: "advanced" as const,
+    execArgv: [],
+    stdio: ["ignore", "ignore", "ignore", "ipc"] satisfies StdioOptions,
+    windowsHide: true,
+  };
+  const child = fork(fileURLToPath(workerUrl), [], options);
+  return {
+    isRunning: () => child.exitCode === null && child.signalCode === null,
+    send: (job) => {
+      child.send(job, () => {});
+    },
+    kill: () => {
+      child.kill("SIGKILL");
+    },
+    on: (event: string, listener: Listener) => child.on(event, listener),
+    off: (event: string, listener: Listener) => child.off(event, listener),
+  };
+};
+
+let startAnalysisProcess = forkAnalysisProcess;
+
+/**
+ * How every parser created afterwards starts its process, for a host that
+ * cannot fork (an Electron utility process). `fork` unless set.
+ */
+export const setAnalysisProcessStarter = (
+  start: () => AnalysisProcess,
+): void => {
+  startAnalysisProcess = start;
+};
 
 /**
  * Parses in a process of its own: `oxc-parser` is native and recursive, so a
@@ -51,32 +104,30 @@ export const createBindingsParser = ({
   signal,
   taskTimeoutMs = defaultTaskTimeoutMs,
 }: BindingsParserOptions = {}): BindingsParser => {
-  let child: ChildProcess | null = null;
+  let child: AnalysisProcess | null = null;
   let busy = false;
 
   const stop = async (): Promise<void> => {
     const stopped = child;
     child = null;
-    if (stopped === null || !isRunning(stopped)) return;
-    const exited = once(stopped, "exit");
-    stopped.kill("SIGKILL");
-    await exited;
-  };
-
-  const start = (): ChildProcess =>
-    fork(fileURLToPath(workerUrl), [], {
-      serialization: "advanced",
-      execArgv: [],
-      stdio: ["ignore", "ignore", "ignore", "ipc"],
+    if (stopped === null || !stopped.isRunning()) return;
+    await new Promise<void>((resolve, reject) => {
+      stopped.on("exit", () => {
+        resolve();
+      });
+      stopped.on("error", reject);
+      stopped.kill();
     });
+  };
 
   /** The results up to the task the process stops on: all of them unless it does. */
   const ask = async <Task extends AnalysisTask>(
     tasks: readonly Task[],
     deadline: number,
   ): Promise<(AnalysisResult<Task> | null)[]> => {
-    const isStarting = child === null;
-    const running = child ?? start();
+    const isStarting = child === null || !child.isRunning();
+    const running =
+      child === null || isStarting ? startAnalysisProcess() : child;
     child = running;
     const results: (AnalysisResult<Task> | null)[] = [];
 
@@ -146,8 +197,7 @@ export const createBindingsParser = ({
         signal?.removeEventListener("abort", onAbort);
       };
       waitForNext();
-      // a process that dies while it is written to is told by its exit
-      running.send({ tasks } satisfies AnalysisJob, () => {});
+      running.send({ tasks });
     });
     return results;
   };

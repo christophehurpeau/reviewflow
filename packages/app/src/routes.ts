@@ -184,11 +184,13 @@ export interface PullRequestOperations {
     checkout: string;
     head: string;
     base: string;
+    signal?: AbortSignal;
   }) => Promise<DiffReadingOrderResponse>;
   readImpacts: (params: {
     checkout: string;
     head: string;
     base: string;
+    signal?: AbortSignal;
   }) => Promise<DiffImpactsResponse>;
   readHeadBranch: (checkout: string) => Promise<string | null>;
   readCheckoutBranchDiff: (params: {
@@ -304,6 +306,8 @@ export interface RouteDeps {
   operations: PullRequestOperations;
   configPath: string;
   reviewflow: ReviewflowService;
+  /** aborted when the server closes: stops the parsing of the reads in flight */
+  closing?: AbortSignal;
 }
 
 export interface RouteRequest {
@@ -1250,7 +1254,7 @@ const handlePrFile: Handler = async ({ operations, configPath }, request) => {
 };
 
 const handlePrReadingOrder: Handler = async (
-  { operations, configPath },
+  { operations, configPath, closing },
   request,
 ) => {
   if (request.method !== "GET") return notAllowed();
@@ -1268,12 +1272,13 @@ const handlePrReadingOrder: Handler = async (
       checkout: resolved.checkout,
       head,
       base,
+      ...(closing === undefined ? {} : { signal: closing }),
     }),
   );
 };
 
 const handlePrImpacts: Handler = async (
-  { operations, configPath },
+  { operations, configPath, closing },
   request,
 ) => {
   if (request.method !== "GET") return notAllowed();
@@ -1291,6 +1296,7 @@ const handlePrImpacts: Handler = async (
       checkout: resolved.checkout,
       head,
       base,
+      ...(closing === undefined ? {} : { signal: closing }),
     }),
   );
 };
