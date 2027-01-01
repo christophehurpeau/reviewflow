@@ -30,3 +30,14 @@ export const installUrls: Record<System, { gh: string; git: string }> = {
   },
   linux: { gh: `${ghDocs}linux.md`, git: "https://git-scm.com/install/linux" },
 };
+
+/**
+ * GitHub answering 401 to a read: the token `gh` holds is revoked or expired,
+ * which the server's probe cannot tell, as `gh` still prints it. Read from the
+ * message, the only thing the server passes on (`@reviewflow/sdk`'s transport).
+ */
+export const isGitHubLoginRefused = (error: unknown): boolean =>
+  error instanceof Error &&
+  /^GitHub graphql failed \(HTTP 401\)|^GitHub refused GET .*: Bad credentials$/.test(
+    error.message,
+  );

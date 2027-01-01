@@ -33,9 +33,13 @@ export function OpenPullRequestProvider({
   }, []);
 
   useDesktopCommands((command) => {
-    if (command === "openPullRequest") show();
+    if (command === "openPullRequest") {
+      show();
+      return;
+    }
+    setOpening(false);
     // already there: navigating again could drop what is being edited
-    else if (pathname !== "/settings") router.navigate("/settings");
+    if (pathname !== "/settings") router.navigate("/settings");
   });
 
   return (

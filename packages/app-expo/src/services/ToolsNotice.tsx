@@ -11,10 +11,16 @@ import {
 } from "alouette";
 import { WarningRegularIcon } from "alouette-icons/phosphor-icons/Warning";
 import type { ReactNode } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { getJson } from "./api.ts";
 import { desktopBridge } from "./desktopBridge.ts";
 import type { System } from "./toolsStatus.ts";
-import { areToolsReady, installUrls, systemOf } from "./toolsStatus.ts";
+import {
+  areToolsReady,
+  installUrls,
+  isGitHubLoginRefused,
+  systemOf,
+} from "./toolsStatus.ts";
 
 const toolsStatusKey = "tools-status";
 
@@ -123,9 +129,18 @@ export function ToolsNoticeCard({
   );
 }
 
+/** Whether GitHub refused the login on a read the app still holds. */
+const useGitHubLoginRefused = (): boolean => {
+  const cache = useQueryClient().getQueryCache();
+  return useSyncExternalStore(
+    (listener) => cache.subscribe(listener),
+    () => cache.getAll().some(({ state }) => isGitHubLoginRefused(state.error)),
+  );
+};
+
 /**
- * Nothing while `gh` and `git` are ready, nor from a server without the route.
- * Once fixed, what failed to load is read again.
+ * Nothing while `gh` and `git` are ready and GitHub takes the login, nor from
+ * a server without the route. Once fixed, what failed to load is read again.
  */
 export function ToolsNotice({
   className,
@@ -138,13 +153,22 @@ export function ToolsNotice({
     queryKey: [toolsStatusKey],
     queryFn: () => getJson<ToolsStatusResponse>("/api/tools/status"),
   });
+  const refused = useGitHubLoginRefused();
+  // a read with nothing to show loses its error while read again
+  const [checking, setChecking] = useState(false);
 
-  if (tools.data === undefined || areToolsReady(tools.data)) return null;
+  if (tools.data === undefined) return null;
+  if (areToolsReady(tools.data) && !refused && !checking) return null;
+  // the probe only has `gh` print its token, revoked or not
+  const status: ToolsStatusResponse =
+    tools.data.gh === "ready" && (refused || checking)
+      ? { ...tools.data, gh: "loggedOut" }
+      : tools.data;
 
   return (
     <View className={className}>
       <ToolsNoticeCard
-        status={tools.data}
+        status={status}
         system={systemOf(
           desktopBridge()?.platform,
           // absent on native
@@ -154,10 +178,19 @@ export function ToolsNotice({
         )}
         onCheck={async () => {
           const { data } = await tools.refetch({ throwOnError: true });
-          if (data !== undefined && areToolsReady(data)) {
+          if (data === undefined || !areToolsReady(data)) return;
+          setChecking(refused);
+          try {
+            // refused reads nothing shows would keep the card forever
+            client.removeQueries({
+              type: "inactive",
+              predicate: ({ state }) => isGitHubLoginRefused(state.error),
+            });
             await client.invalidateQueries({
               predicate: (query) => query.queryKey[0] !== toolsStatusKey,
             });
+          } finally {
+            setChecking(false);
           }
         }}
       />

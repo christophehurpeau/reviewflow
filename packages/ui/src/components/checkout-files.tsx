@@ -23,7 +23,7 @@ import {
   useCurrentMode,
 } from "alouette";
 import type { EditableFileSaveResult } from "alouette-editor";
-import { EditableFile, codeLanguageOfPath } from "alouette-editor";
+import { codeLanguageOfPath } from "alouette-editor";
 import type { ReactNode } from "react";
 import { Suspense, lazy, useState } from "react";
 import { Image, Platform } from "react-native";
@@ -31,6 +31,7 @@ import { errorToMessage } from "../services/errorToMessage.ts";
 import { useImageSize } from "../services/useImageSize.ts";
 import { useDiffSettings } from "./branch-diff/use-diff-settings.tsx";
 import type { CheckoutRead } from "./checkout-view.tsx";
+import { GuardedEditableFile } from "./guarded-editable-file.tsx";
 import { ThemedFileTree } from "./themed-file-tree.tsx";
 
 const DraftDiffView = lazy(() => import("./draft-diff-view.tsx"));
@@ -393,7 +394,7 @@ export function CheckoutFileEditor({
   return (
     <View className={columnClassName}>
       {stale}
-      <EditableFile
+      <GuardedEditableFile
         key={path}
         fill
         lineNumbers
