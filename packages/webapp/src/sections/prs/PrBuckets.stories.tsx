@@ -1,4 +1,4 @@
-import type { PrBucket, PrSummary } from "@reviewflow/modules";
+import type { MyPrsList, PrBucket, PrSummary } from "@reviewflow/modules";
 import type { Meta, StoryObj } from "@storybook/react-native";
 import { ListHoldScope, ScreenScrollView, Text, View } from "alouette";
 import type { ReactNode } from "react";
@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Pressable } from "react-native";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { PrBuckets } from "./PrBuckets.tsx";
-import { buildPr, loaded, loading } from "./prBucketFixtures.ts";
+import { buildPr, currentUser, loaded, loading } from "./prBucketFixtures.ts";
 import type { PrBucketResource } from "./prBucketRows.ts";
 
 type Feed = Record<PrBucket, PrSummary[]>;
@@ -57,9 +57,16 @@ interface BucketsFrameProps {
   prsByBucket: Record<PrBucket, PrBucketResource>;
   /** above the buckets and outside their scope, as the screen's filters are */
   children?: ReactNode;
+  onSelectPr?: (pr: PrSummary, bucket: MyPrsList) => void;
+  onMerge?: (pr: PrSummary, bucket: MyPrsList) => void;
 }
 
-function BucketsFrame({ prsByBucket, children }: BucketsFrameProps): ReactNode {
+function BucketsFrame({
+  prsByBucket,
+  children,
+  onSelectPr = fn(),
+  onMerge = fn(),
+}: BucketsFrameProps): ReactNode {
   return (
     <ScreenScrollView
       className="bg-screen"
@@ -71,10 +78,11 @@ function BucketsFrame({ prsByBucket, children }: BucketsFrameProps): ReactNode {
           prsByBucket={prsByBucket}
           pending={false}
           filters={{}}
-          currentUserLogin="chris"
-          onSelectPr={fn()}
+          currentUser={currentUser}
+          onSelectPr={onSelectPr}
           onStartReview={fn(() => Promise.resolve())}
           onEnableAutoMerge={fn(() => Promise.resolve())}
+          onMerge={onMerge}
         />
       </ListHoldScope>
     </ScreenScrollView>
@@ -164,6 +172,67 @@ export const PreviewStory: StoryObj<typeof PrBuckets> = {
 export const LoadingStory: StoryObj<typeof PrBuckets> = {
   name: "PrBuckets Loading",
   render: () => <BucketsFrame prsByBucket={loadingBuckets} />,
+};
+
+const onSelectReadyPr = fn();
+const onMergeReadyPr = fn();
+const readyPr: PrSummary = {
+  ...buildPr(431, "Merge from the board", currentUser.login),
+  reviewState: "approved",
+  approvedBy: [{ id: 9, login: "frank" }],
+  isReadyToMerge: true,
+  canEnableAutoMerge: true,
+};
+
+export const ReadyToMergeStory: StoryObj<typeof PrBuckets> = {
+  name: "PrBuckets Ready to merge",
+  render: () => (
+    <BucketsFrame
+      prsByBucket={loadedBuckets({
+        ...initialFeed,
+        "ready-to-merge": [
+          readyPr,
+          {
+            ...readyPr,
+            ...buildPr(432, "Bump the worker image"),
+            assignees: [{ id: currentUser._id, login: currentUser.login }],
+            isReadyToMerge: true,
+          },
+          {
+            ...readyPr,
+            ...buildPr(433, "Retry the label sync", currentUser.login),
+            checks: {
+              conclusion: "in-progress",
+              runningCount: 2,
+              failedNames: [],
+            },
+            isReadyToMerge: true,
+            canEnableAutoMerge: true,
+          },
+        ],
+      })}
+      onSelectPr={onSelectReadyPr}
+      onMerge={onMergeReadyPr}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    onSelectReadyPr.mockClear();
+    onMergeReadyPr.mockClear();
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole("button", {
+        name: "Merge reviewflow/reviewflow#431",
+      }),
+    );
+    await expect(
+      canvas.getAllByRole("button", { name: /^Merge / }),
+    ).toHaveLength(2);
+    await expect(onMergeReadyPr).toHaveBeenCalledExactlyOnceWith(
+      readyPr,
+      "ready-to-merge",
+    );
+    await expect(onSelectReadyPr).not.toHaveBeenCalled();
+  },
 };
 
 type Canvas = ReturnType<typeof within>;

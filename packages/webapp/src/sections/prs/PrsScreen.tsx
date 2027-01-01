@@ -65,6 +65,8 @@ interface PrsScreenProps {
     pr: PrSummary,
     options: { withSkipCi: boolean },
   ) => Promise<void>;
+  /** only asks to confirm it, in a dialog that outlives the row */
+  onMerge: (pr: PrSummary, bucket: MyPrsList) => void;
 }
 
 function PrsNoMatch(): ReactNode {
@@ -149,6 +151,7 @@ export function PrsScreen({
   onSelectPr,
   onStartReview,
   onEnableAutoMerge,
+  onMerge,
 }: PrsScreenProps): ReactNode {
   const hasOpenPrs = prBucketsInOrder.some((bucket) =>
     hasBucketContent(prsByBucket[bucket], pending, filters),
@@ -232,10 +235,11 @@ export function PrsScreen({
                         prsByBucket={prsByBucket}
                         pending={pending}
                         filters={filters}
-                        currentUserLogin={user?.login}
+                        currentUser={user ?? undefined}
                         onSelectPr={onSelectPr}
                         onStartReview={onStartReview}
                         onEnableAutoMerge={onEnableAutoMerge}
+                        onMerge={onMerge}
                       />
                     ) : null}
                   </ListHoldScope>

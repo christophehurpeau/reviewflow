@@ -12,6 +12,7 @@ import type { ChecksAndStatuses } from "../models/ChecksAndStatuses.ts";
 import type { ReviewflowStatus } from "../models/ReviewflowStatus.ts";
 import type { ReviewflowPr } from "../mongo.ts";
 import type { PrAccountOptions } from "../prAccountOptions.ts";
+import { isReadyToMerge } from "./isReadyToMerge.ts";
 
 export interface PrChecksAndStatuses extends ChecksAndStatuses {
   result: FailedOrWaitingChecksAndStatuses;
@@ -124,7 +125,7 @@ const selectRequestedReviewers = (
 
 export type PrSummaryWithoutAutoMerge = Omit<
   PrSummary,
-  "autoMergeSkipCi" | "canEnableAutoMerge"
+  "autoMergeSkipCi" | "canEnableAutoMerge" | "isReadyToMerge"
 >;
 
 /** what a pull request shows without its account's labels */
@@ -216,4 +217,8 @@ export const toPrSummary = (
   ...toPrSummaryWithoutAutoMerge(pr, checksAllowedToFail),
   canEnableAutoMerge: canEnableAutoMerge(pr, automergeLabel),
   autoMergeSkipCi: autoMergeSkipCi(pr, skipCiLabel),
+  isReadyToMerge: isReadyToMerge({
+    pr,
+    isAutomergeLabel: ({ name }) => name === automergeLabel,
+  }),
 });

@@ -15,6 +15,7 @@ import type { ReactNode } from "react";
 import { useResource } from "react-liwi";
 import { PrsScreen } from "#/sections/prs/PrsScreen.tsx";
 import { buildPrAccounts } from "#/sections/prs/prAccounts.ts";
+import { useMergeDialog } from "#/sections/prs/useMergeDialog.tsx";
 import { usePullRequestOpener } from "#/sections/pull-request/usePullRequestOpener.ts";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
 import { useMyPrsByBucket } from "#/services/useMyPrsByBucket.ts";
@@ -101,56 +102,64 @@ export default function PrsPage(): ReactNode {
     filters,
   });
 
+  const { dialog, openDialog } = useMergeDialog((pr, bucket) => {
+    openPullRequest(pr, listOf(bucket));
+  });
+
   return (
-    <PrsScreen
-      me={me}
-      orgs={orgs}
-      selectedAccountLogin={selectedAccount?.login}
-      prsByBucket={prsByBucket}
-      closedPrs={closedPrs}
-      pending={pending}
-      state={state}
-      filters={filters}
-      onSelectAccountLogin={(login) => {
-        showPrs({
-          login,
-          state,
-          filters: prFiltersForAccount(filters, login),
-        });
-      }}
-      onStateChange={(nextState) => {
-        showPrs({
-          login: selectedAccount?.login,
-          state: nextState,
-          filters,
-        });
-      }}
-      onFiltersChange={(nextFilters) => {
-        // Not `replace`, which mounts the screen anew: the search field would
-        // lose its focus at each change it commits. The filters only narrow
-        // the rows already read, so no query depends on them.
-        router.setParams({
-          ...noPrFilterParams,
-          ...toPrFilterParams(state, nextFilters),
-        });
-      }}
-      onSelectPr={(pr, bucket) => {
-        openPullRequest(pr, listOf(bucket));
-      }}
-      onStartReview={(pr, bucket) =>
-        startReviewAndOpen(
-          pr,
-          () => prsService.operations.startReview({ prId: pr._id }),
-          listOf(bucket),
-        )
-      }
-      onEnableAutoMerge={async (pr, { withSkipCi }) => {
-        await prsService.operations.enableAutoMerge({
-          prId: pr._id,
-          headSha: pr.headSha,
-          withSkipCi,
-        });
-      }}
-    />
+    <>
+      <PrsScreen
+        me={me}
+        orgs={orgs}
+        selectedAccountLogin={selectedAccount?.login}
+        prsByBucket={prsByBucket}
+        closedPrs={closedPrs}
+        pending={pending}
+        state={state}
+        filters={filters}
+        onSelectAccountLogin={(login) => {
+          showPrs({
+            login,
+            state,
+            filters: prFiltersForAccount(filters, login),
+          });
+        }}
+        onStateChange={(nextState) => {
+          showPrs({
+            login: selectedAccount?.login,
+            state: nextState,
+            filters,
+          });
+        }}
+        onFiltersChange={(nextFilters) => {
+          // Not `replace`, which mounts the screen anew: the search field would
+          // lose its focus at each change it commits. The filters only narrow
+          // the rows already read, so no query depends on them.
+          router.setParams({
+            ...noPrFilterParams,
+            ...toPrFilterParams(state, nextFilters),
+          });
+        }}
+        onSelectPr={(pr, bucket) => {
+          openPullRequest(pr, listOf(bucket));
+        }}
+        onStartReview={(pr, bucket) =>
+          startReviewAndOpen(
+            pr,
+            () => prsService.operations.startReview({ prId: pr._id }),
+            listOf(bucket),
+          )
+        }
+        onEnableAutoMerge={async (pr, { withSkipCi }) => {
+          await prsService.operations.enableAutoMerge({
+            prId: pr._id,
+            headSha: pr.headSha,
+            withSkipCi,
+          });
+        }}
+        onMerge={openDialog}
+      />
+      {dialog}
+    </>
   );
 }

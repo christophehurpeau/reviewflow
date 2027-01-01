@@ -35,6 +35,7 @@ const pr = (overrides: Partial<PrSummary> = {}): PrSummary => ({
   unresolvedThreads: null,
   canEnableAutoMerge: false,
   autoMergeSkipCi: null,
+  isReadyToMerge: false,
   ...overrides,
 });
 

@@ -3,9 +3,14 @@ import type {
   PrBucket,
   PrFilters,
   PrSummary,
+  UserSummary,
 } from "@reviewflow/modules";
-import { prBucketGroupTitles, prBucketsInOrder } from "@reviewflow/modules";
-import { useHeldList } from "alouette";
+import {
+  prBucketGroupTitles,
+  prBucketsInOrder,
+  selectPrRowAction,
+} from "@reviewflow/modules";
+import { Button, useHeldList } from "alouette";
 import { BarricadeRegularIcon } from "alouette-icons/phosphor-icons/Barricade";
 import { CheckCircleRegularIcon } from "alouette-icons/phosphor-icons/CheckCircle";
 import { ClockRegularIcon } from "alouette-icons/phosphor-icons/Clock";
@@ -37,7 +42,7 @@ interface PrBucketsProps {
   /** the account filter is still unresolved, so no bucket has been queried yet */
   pending: boolean;
   filters: PrFilters;
-  currentUserLogin: string | undefined;
+  currentUser: Pick<UserSummary, "_id" | "login"> | undefined;
   onSelectPr: (pr: PrSummary, bucket: MyPrsList) => void;
   /** must reject on failure: the row's button renders the message itself */
   onStartReview: (pr: PrSummary, bucket: MyPrsList) => Promise<void>;
@@ -46,6 +51,8 @@ interface PrBucketsProps {
     pr: PrSummary,
     options: { withSkipCi: boolean },
   ) => Promise<void>;
+  /** only asks to confirm it, in a dialog that outlives the row */
+  onMerge: (pr: PrSummary, bucket: MyPrsList) => void;
 }
 
 /**
@@ -61,10 +68,11 @@ export function PrBuckets({
   prsByBucket,
   pending,
   filters,
-  currentUserLogin,
+  currentUser,
   onSelectPr,
   onStartReview,
   onEnableAutoMerge,
+  onMerge,
 }: PrBucketsProps): ReactNode {
   const rowsOf = (bucket: PrBucket): PrBucketRow[] =>
     selectPrBucketRows({ bucket, prs: prsByBucket[bucket], pending, filters });
@@ -74,16 +82,48 @@ export function PrBuckets({
     placementOf: bucketOfRow,
   });
 
-  /** on the author's own rows only: an assignee's auto-merge would merge in their name */
-  const renderEnableAutoMerge = (pr: PrSummary): ReactNode =>
-    pr.canEnableAutoMerge &&
-    currentUserLogin !== undefined &&
-    pr.creator?.login === currentUserLogin ? (
-      <EnableAutoMergeButton
-        skipCi={pr.autoMergeSkipCi}
-        onEnableAutoMerge={(options) => onEnableAutoMerge(pr, options)}
-      />
-    ) : null;
+  const renderAction = (pr: PrSummary, bucket: MyPrsList): ReactNode => {
+    const action = selectPrRowAction(pr, {
+      bucket,
+      currentUserId: currentUser?._id,
+    });
+    switch (action) {
+      case "startReview": {
+        return (
+          <StartReviewButton onStartReview={() => onStartReview(pr, bucket)} />
+        );
+      }
+      case "merge": {
+        return (
+          <Button
+            text="Merge"
+            aria-label={`Merge ${pr.orgLogin}/${pr.repoName}#${pr.number}`}
+            accent="success"
+            size="sm"
+            // the whole row opens the pull request, so the button must keep the press
+            onPress={(event) => {
+              event.stopPropagation();
+              onMerge(pr, bucket);
+            }}
+          />
+        );
+      }
+      case "enableAutoMerge": {
+        return (
+          <EnableAutoMergeButton
+            skipCi={pr.autoMergeSkipCi}
+            onEnableAutoMerge={(options) => onEnableAutoMerge(pr, options)}
+          />
+        );
+      }
+      case null: {
+        return null;
+      }
+      default: {
+        return action satisfies never;
+      }
+    }
+  };
 
   const entriesOf = (bucket: PrBucket): PrBucketEntry[] =>
     entries.filter((entry) => entry.placement === bucket);
@@ -114,7 +154,8 @@ export function PrBuckets({
             listed={rowsOf("re-requested-reviews").length}
             showReRequests={false}
             reviewRequestVerb="requested"
-            currentUserLogin={currentUserLogin}
+            currentUserLogin={currentUser?.login}
+            renderAction={renderAction}
             onSelectPr={onSelectPr}
           />
           <PrBucketSection
@@ -126,12 +167,8 @@ export function PrBuckets({
             entries={entriesOf("requested-reviews")}
             listed={rowsOf("requested-reviews").length}
             reviewRequestVerb="requested"
-            currentUserLogin={currentUserLogin}
-            renderAction={(pr) => (
-              <StartReviewButton
-                onStartReview={() => onStartReview(pr, "requested-reviews")}
-              />
-            )}
+            currentUserLogin={currentUser?.login}
+            renderAction={renderAction}
             onSelectPr={onSelectPr}
           />
           <PrBucketSection
@@ -143,8 +180,8 @@ export function PrBuckets({
             entries={entriesOf("ready-to-merge")}
             listed={rowsOf("ready-to-merge").length}
             reviewRequestVerb="requested"
-            currentUserLogin={currentUserLogin}
-            renderAction={renderEnableAutoMerge}
+            currentUserLogin={currentUser?.login}
+            renderAction={renderAction}
             onSelectPr={onSelectPr}
           />
           <PrBucketSection
@@ -157,7 +194,8 @@ export function PrBuckets({
             listed={rowsOf("changes-requested").length}
             showPassedChecks={false}
             reviewRequestVerb="requested"
-            currentUserLogin={currentUserLogin}
+            currentUserLogin={currentUser?.login}
+            renderAction={renderAction}
             onSelectPr={onSelectPr}
           />
         </PrGroupSection>
@@ -173,7 +211,8 @@ export function PrBuckets({
             pending={pending}
             entries={entriesOf("opened-missing-review-request")}
             listed={rowsOf("opened-missing-review-request").length}
-            currentUserLogin={currentUserLogin}
+            currentUserLogin={currentUser?.login}
+            renderAction={renderAction}
             onSelectPr={onSelectPr}
           />
           <PrBucketSection
@@ -185,7 +224,8 @@ export function PrBuckets({
             listed={rowsOf("drafts").length}
             showDraft={false}
             showPassedChecks={false}
-            currentUserLogin={currentUserLogin}
+            currentUserLogin={currentUser?.login}
+            renderAction={renderAction}
             onSelectPr={onSelectPr}
           />
           <PrBucketSection
@@ -195,8 +235,8 @@ export function PrBuckets({
             pending={pending}
             entries={entriesOf("waiting-for-review")}
             listed={rowsOf("waiting-for-review").length}
-            currentUserLogin={currentUserLogin}
-            renderAction={renderEnableAutoMerge}
+            currentUserLogin={currentUser?.login}
+            renderAction={renderAction}
             onSelectPr={onSelectPr}
           />
         </PrGroupSection>

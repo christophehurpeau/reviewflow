@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import type { MyPrsList } from "./Pr.ts";
+import { selectPrRowAction } from "./selectPrRowAction.ts";
+
+type Pr = Parameters<typeof selectPrRowAction>[0];
+
+const author = { id: 1, login: "chris" };
+const assignee = { id: 2, login: "linus" };
+const reviewer = { id: 3, login: "grace" };
+
+const passed: Pr["checks"] = {
+  conclusion: "passed",
+  runningCount: 0,
+  failedNames: [],
+};
+
+const actionOf = (
+  bucket: MyPrsList,
+  currentUserId: number | undefined,
+  pr: Partial<Pr> = {},
+): ReturnType<typeof selectPrRowAction> =>
+  selectPrRowAction(
+    {
+      creator: author,
+      assignees: [assignee],
+      isReadyToMerge: false,
+      canEnableAutoMerge: false,
+      checks: passed,
+      lintFailed: false,
+      ...pr,
+    },
+    { bucket, currentUserId },
+  );
+
+describe("selectPrRowAction", () => {
+  it("starts a requested review, not one requested again", () => {
+    expect(actionOf("requested-reviews", reviewer.id)).toBe("startReview");
+    expect(actionOf("re-requested-reviews", reviewer.id)).toBeNull();
+  });
+
+  it("merges for the author and the assignees only", () => {
+    const ready = { isReadyToMerge: true };
+
+    expect(actionOf("ready-to-merge", author.id, ready)).toBe("merge");
+    expect(actionOf("ready-to-merge", assignee.id, ready)).toBe("merge");
+    expect(actionOf("ready-to-merge", reviewer.id, ready)).toBeNull();
+    expect(actionOf("ready-to-merge", undefined, ready)).toBeNull();
+  });
+
+  it.each(["passed", "unknown"] as const)(
+    "merges rather than enabling an auto-merge when the checks are %s",
+    (conclusion) => {
+      expect(
+        actionOf("ready-to-merge", author.id, {
+          isReadyToMerge: true,
+          canEnableAutoMerge: true,
+          checks: { ...passed, conclusion },
+        }),
+      ).toBe("merge");
+    },
+  );
+
+  it.each<[string, Partial<Pr>]>([
+    ["checks run", { checks: { ...passed, conclusion: "in-progress" } }],
+    ["checks failed", { checks: { ...passed, conclusion: "failed" } }],
+    ["the lint failed", { lintFailed: true }],
+  ])(
+    "keeps the auto-merge of a ready pull request while %s, and merges where there is none",
+    (_, waiting) => {
+      const ready = { isReadyToMerge: true, ...waiting };
+
+      expect(
+        actionOf("ready-to-merge", author.id, {
+          ...ready,
+          canEnableAutoMerge: true,
+        }),
+      ).toBe("enableAutoMerge");
+      expect(actionOf("ready-to-merge", author.id, ready)).toBe("merge");
+      expect(
+        actionOf("ready-to-merge", assignee.id, {
+          ...ready,
+          canEnableAutoMerge: true,
+        }),
+      ).toBe("merge");
+    },
+  );
+
+  it("enables an auto-merge for the author only, while it waits", () => {
+    const pr = { canEnableAutoMerge: true };
+
+    expect(actionOf("waiting-for-review", author.id, pr)).toBe(
+      "enableAutoMerge",
+    );
+    expect(actionOf("waiting-for-review", assignee.id, pr)).toBeNull();
+    expect(actionOf("changes-requested", author.id, pr)).toBeNull();
+  });
+
+  it("offers nothing when there is nothing to do", () => {
+    expect(actionOf("ready-to-merge", author.id)).toBeNull();
+    expect(actionOf("closed", author.id)).toBeNull();
+  });
+});

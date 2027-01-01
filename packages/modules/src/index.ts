@@ -32,6 +32,7 @@ export * from "./prs/prFilters.ts";
 export * from "./prs/prList.ts";
 export * from "./prs/reviewDecline.ts";
 export * from "./prs/selectPrOwners.ts";
+export * from "./prs/selectPrRowAction.ts";
 export type * from "./pull-requests/PullRequestsService.ts";
 export type * from "./repositories/RepositoriesService.ts";
 export * from "./repositories/RepositoryLabels.ts";

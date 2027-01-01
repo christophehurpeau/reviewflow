@@ -36,8 +36,8 @@ interface PrBucketSectionProps {
   reviewRequestVerb?: ReviewRequestVerb;
   currentUserLogin?: string;
   onSelectPr: (pr: PrSummary, bucket: MyPrsList) => void;
-  /** the section's own control on each row, if it has one */
-  renderAction?: (pr: PrSummary) => ReactNode;
+  /** the row's own control, if it has one */
+  renderAction?: (pr: PrSummary, bucket: MyPrsList) => ReactNode;
   /** the entries' placement is their day: splits the rows under a heading per day, in their order */
   splitByDay?: boolean;
 }
@@ -103,7 +103,7 @@ export function PrBucketSection({
           // a button row would nest the action's button inside it
           role="listitem"
           aria-label={`Open ${pr.orgLogin}/${pr.repoName}#${pr.number} ${pr.title}`}
-          actions={renderAction?.(pr)}
+          actions={renderAction?.(pr, bucket)}
           onPress={() => {
             onSelectPr(pr, bucket);
           }}
