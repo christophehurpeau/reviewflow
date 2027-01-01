@@ -252,8 +252,9 @@ export const ChangesRequestedStory: StoryObj<typeof PrBuckets> = {
         "changes-requested": [
           pushedSincePr,
           {
-            ...pushedSincePr,
             ...buildPr(435, "Nothing pushed since", currentUser.login),
+            reviewState: "changesRequested",
+            changesRequestedBy: pushedSincePr.changesRequestedBy,
           },
         ],
       })}
