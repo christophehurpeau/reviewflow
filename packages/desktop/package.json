@@ -35,7 +35,7 @@
     "@reviewflow/app": "workspace:*",
     "@reviewflow/sdk": "workspace:*",
     "@types/node": "24.12.4",
-    "electron": "45.8.2",
+    "electron": "45.8.3",
     "electron-builder": "26.18.0",
     "esbuild": "0.28.2",
     "playwright": "1.66.1",
