@@ -54,7 +54,7 @@ export const desktopSystems: Record<DesktopSystemId, DesktopSystem> = {
     downloads: [
       download("Download for Windows", "reviewflow-windows-x64-setup.exe"),
     ],
-    requirement: "64-bit Windows.",
+    requirement: "64-bit Windows 10 or later.",
     firstOpening:
       "The app is not signed yet, so SmartScreen stops it the first time. Choose More info, then Run anyway.",
     updates:
