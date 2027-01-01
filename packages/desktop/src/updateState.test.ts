@@ -62,6 +62,16 @@ describe("updatePolicyOf", () => {
       { packageType: "deb" },
       { downloads: true, installsOnQuit: false },
     ],
+    [
+      "a deb started from an AppImage",
+      { packageType: "deb", isAppImage: true },
+      { downloads: true, installsOnQuit: false },
+    ],
+    [
+      "another package started from an AppImage",
+      { packageType: "rpm", isAppImage: true },
+      null,
+    ],
     ["another Linux package", {}, null],
     ["another system", { platform: "freebsd" }, null],
     ["development", { platform: "win32", isPackaged: false }, null],

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { app, shell } from "electron";
 import electronUpdater from "electron-updater";
+import { isInAppImage } from "./environment.ts";
 import { log } from "./log.ts";
 import type { MainWindow } from "./mainWindow.ts";
 import { macArchOf } from "./nativeApp.ts";
@@ -49,7 +50,7 @@ const readPolicy = (): UpdatePolicy | null => {
     isPackaged: app.isPackaged,
     platform: process.platform,
     isMacSigned: macSigned === true,
-    isAppImage: process.env.APPIMAGE !== undefined,
+    isAppImage: isInAppImage(process.env, process.execPath),
     packageType: existsSync(packageType)
       ? readFileSync(packageType, "utf8").trim()
       : null,

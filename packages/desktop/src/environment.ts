@@ -22,6 +22,17 @@ export const parseEnvironment = (
   );
 };
 
+const isInside = (directory: string, path: string): boolean => {
+  const relative = posix.relative(directory, path);
+  return relative !== ".." && !relative.startsWith("../");
+};
+
+/** Not one started by an AppImage, whose variables it has too. */
+export const isInAppImage = (
+  { APPIMAGE: file, APPDIR: directory }: NodeJS.ProcessEnv,
+  executable: string,
+): boolean => !!file && !!directory && isInside(directory, executable);
+
 /** The ones the script starting an AppImage adds its directory to. */
 const appImageLists = [
   "GSETTINGS_SCHEMA_DIR",
@@ -46,10 +57,8 @@ export const withoutAppImage = (
 ): NodeJS.ProcessEnv => {
   const { APPDIR: directory } = environment;
   if (!directory) return environment;
-  const isOfSystem = (path: string): boolean => {
-    const relative = posix.relative(directory, path);
-    return path !== "" && (relative === ".." || relative.startsWith("../"));
-  };
+  const isOfSystem = (path: string): boolean =>
+    path !== "" && !isInside(directory, path);
   return Object.fromEntries(
     Object.entries(environment).flatMap(([name, value]) => {
       if (appImageVariables.has(name)) return [];

@@ -16,7 +16,7 @@ export interface InstalledApp {
   platform: NodeJS.Platform;
   /** macOS only replaces an app signed by the same developer */
   isMacSigned: boolean;
-  /** started from an AppImage */
+  /** runs from an AppImage */
   isAppImage: boolean;
   /** the one electron-builder writes in the resources: `deb` */
   packageType: string | null;
@@ -39,11 +39,9 @@ export const updatePolicyOf = ({
       : { downloads: false, installsOnQuit: false };
   }
   if (platform !== "linux") return null;
-  if (isAppImage) return automatic;
   // the system asks for a password: only when the user wants it
-  return packageType === "deb"
-    ? { downloads: true, installsOnQuit: false }
-    : null;
+  if (packageType === "deb") return { downloads: true, installsOnQuit: false };
+  return packageType === null && isAppImage ? automatic : null;
 };
 
 export type UpdateStatus =
