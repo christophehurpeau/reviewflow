@@ -23,7 +23,6 @@ import {
   Code,
   ErrorMessage,
   FormItem,
-  IconButton,
   InputPassword,
   InputText,
   ScreenScrollView,
@@ -32,8 +31,7 @@ import {
   WarningAlertDialog,
   WarningMessage,
 } from "alouette";
-import { ArrowLeftRegularIcon } from "alouette-icons/phosphor-icons/ArrowLeft";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { useDiffPreferences } from "#/services/DiffPreferencesProvider.tsx";
@@ -470,26 +468,14 @@ function CheckoutsSection(): ReactNode {
 
 /** How diffs render, the reviewflow connection, and the checkouts: one card each, in two columns on a large screen. */
 export default function SettingsPage(): ReactNode {
-  const router = useRouter();
   const diffPreferences = useDiffPreferences();
 
   return (
     <ScreenScrollView>
       <View className="mx-auto w-full max-w-[720px] gap-l px-m py-xl md:px-l lg:max-w-[1440px]">
-        <View className="flex-row items-center gap-xs">
-          <IconButton
-            icon={<ArrowLeftRegularIcon />}
-            size="sm"
-            aria-label="Back"
-            onPress={() => {
-              if (router.canGoBack()) router.back();
-              else router.replace("/");
-            }}
-          />
-          <Text className="font-heading-extrabold text-2xl">
-            reviewflow settings
-          </Text>
-        </View>
+        <Text className="font-heading-extrabold text-2xl">
+          reviewflow settings
+        </Text>
 
         <View className="gap-l lg:flex-row lg:items-start">
           <View className="min-w-0 gap-l lg:flex-1">
