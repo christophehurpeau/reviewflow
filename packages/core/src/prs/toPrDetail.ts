@@ -8,7 +8,11 @@ import type {
   PrReviewerState,
   PrState,
 } from "@reviewflow/modules";
-import { prBucketsInOrder } from "@reviewflow/modules";
+import {
+  isMergeOffered,
+  isReviewRequestOffered,
+  prBucketsInOrder,
+} from "@reviewflow/modules";
 import { Query } from "mingo";
 import { isPassedCheckConclusion } from "../checksAndStatuses/getFailedOrWaitingChecksAndStatuses.ts";
 import type { AccountInfo } from "../models/AccountInfo.ts";
@@ -19,11 +23,13 @@ import type { PrAccountOptions } from "../prAccountOptions.ts";
 import { prAccountOptionsOf } from "../prAccountOptions.ts";
 import type { PrBucketContext } from "../prBucketCriteria.ts";
 import { buildPrBucketQuery } from "../prBucketCriteria.ts";
+import { getReviewDeclineState, isDeclinable } from "./reviewDeclineState.ts";
+import { getReviewProgress } from "./reviewProgress.ts";
 import type { PrChecksAndStatuses } from "./toPrSummary.ts";
 import {
   readPrChecksAndStatuses,
   toChecksSummary,
-  toPrSummaryWithoutAutoMerge,
+  toPrSummary,
 } from "./toPrSummary.ts";
 
 const toIso = (date: Date | undefined): string | null =>
@@ -131,19 +137,28 @@ export const createToPrDetail = (
     ),
   ]);
 
+  const teamIdsByAccountId = new Map(
+    viewer.accounts.map(({ accountId, teams = [] }) => [
+      accountId,
+      teams.map(({ id }) => id),
+    ]),
+  );
+
   return (pr) => {
-    const { checksAllowedToFail } = prAccountOptionsOf(
-      accountsOptions,
-      pr.account.id,
-    );
+    const options = prAccountOptionsOf(accountsOptions, pr.account.id);
+    const prSummary = toPrSummary(pr, options);
     const {
       checks: summaryChecks,
       openedAt,
       approvedAt,
       closedAt,
       isMerged,
+      canEnableAutoMerge,
+      autoMergeSkipCi,
+      isReadyToMerge,
+      reviewersToAskAgain,
       ...summary
-    } = toPrSummaryWithoutAutoMerge(pr, checksAllowedToFail);
+    } = prSummary;
 
     return {
       ...summary,
@@ -178,13 +193,28 @@ export const createToPrDetail = (
 
       reviewers: toReviewers(pr),
 
-      checks: toDetailChecks(readPrChecksAndStatuses(pr, checksAllowedToFail)),
+      checks: toDetailChecks(
+        readPrChecksAndStatuses(pr, options.checksAllowedToFail),
+      ),
 
       myBuckets: bucketQueries
         .filter(([, query]) =>
           query.test(pr as unknown as Record<string, unknown>),
         )
         .map(([bucket]) => bucket),
+
+      viewerState: {
+        reviewProgress: getReviewProgress(pr, viewer.userId),
+        canDeclineReview: isDeclinable(
+          getReviewDeclineState(
+            pr,
+            viewer.userId,
+            teamIdsByAccountId.get(pr.account.id) ?? [],
+          ),
+        ),
+        canMerge: isMergeOffered(prSummary, viewer.userId),
+        canRequestReviewAgain: isReviewRequestOffered(prSummary, viewer.userId),
+      },
 
       updatedAt: pr.updated.toISOString(),
     };

@@ -35,6 +35,27 @@ export const selectReviewRequestAction = ({
 export const isReviewRequestBucket = (bucket: MyPrsList): boolean =>
   bucket === "requested-reviews" || bucket === "re-requested-reviews";
 
+type PrOwners = Pick<PrSummary, "assignees" | "creator">;
+
+const isAuthor = ({ creator }: PrOwners, userId: number): boolean =>
+  creator?.id === userId;
+
+const isAuthorOrAssignee = (pr: PrOwners, userId: number): boolean =>
+  isAuthor(pr, userId) || pr.assignees.some(({ id }) => id === userId);
+
+export const isMergeOffered = (
+  pr: PrOwners & Pick<PrSummary, "isReadyToMerge">,
+  userId: number,
+): boolean => pr.isReadyToMerge && isAuthorOrAssignee(pr, userId);
+
+export const isReviewRequestOffered = (
+  pr: PrOwners & Pick<PrSummary, "reviewersToAskAgain">,
+  userId: number,
+): boolean =>
+  isAuthorOrAssignee(pr, userId) &&
+  // an assignee can have requested the changes, and cannot ask themselves
+  pr.reviewersToAskAgain.some(({ id }) => id !== userId);
+
 interface SelectPrRowActionOptions {
   /** where the row is listed */
   bucket: MyPrsList;
@@ -49,16 +70,7 @@ interface SelectPrRowActionOptions {
  * again who requested changes comes before an auto-merge, which waits for it.
  */
 export const selectPrRowAction = (
-  {
-    assignees,
-    canEnableAutoMerge,
-    checks,
-    creator,
-    isReadyToMerge,
-    lintFailed,
-    reviewersToAskAgain,
-    viewerReviewProgress,
-  }: Pick<
+  pr: Pick<
     PrSummary,
     | "assignees"
     | "canEnableAutoMerge"
@@ -71,6 +83,7 @@ export const selectPrRowAction = (
   >,
   { bucket, currentUserId }: SelectPrRowActionOptions,
 ): PrRowAction | null => {
+  const { canEnableAutoMerge, checks, lintFailed, viewerReviewProgress } = pr;
   if (isReviewRequestBucket(bucket)) {
     return selectReviewRequestAction({
       // the bucket tells it where an older server does not
@@ -82,17 +95,10 @@ export const selectPrRowAction = (
   }
   if (currentUserId === undefined) return null;
 
-  const isAuthor = creator?.id === currentUserId;
-  const isAssignee = assignees.some(({ id }) => id === currentUserId);
-  // an assignee can have requested the changes, and cannot ask themselves
-  const canAskAgain = reviewersToAskAgain.some(
-    ({ id }) => id !== currentUserId,
-  );
-  if (canAskAgain && (isAuthor || isAssignee)) return "requestReview";
+  if (isReviewRequestOffered(pr, currentUserId)) return "requestReview";
 
-  const isMergeOffered = isReadyToMerge && (isAuthor || isAssignee);
   const isAutoMergeOffered =
-    isAuthor &&
+    isAuthor(pr, currentUserId) &&
     canEnableAutoMerge &&
     (bucket === "ready-to-merge" || bucket === "waiting-for-review");
   const waitsForChecks =
@@ -100,6 +106,11 @@ export const selectPrRowAction = (
     checks.conclusion === "in-progress" ||
     checks.conclusion === "failed";
 
-  if (isMergeOffered && !(isAutoMergeOffered && waitsForChecks)) return "merge";
+  if (
+    isMergeOffered(pr, currentUserId) &&
+    !(isAutoMergeOffered && waitsForChecks)
+  ) {
+    return "merge";
+  }
   return isAutoMergeOffered ? "enableAutoMerge" : null;
 };

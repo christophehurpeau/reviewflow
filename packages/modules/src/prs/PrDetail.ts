@@ -1,4 +1,9 @@
-import type { PrBucket, PrChecksSummary, PrSummary } from "./Pr.ts";
+import type {
+  PrBucket,
+  PrChecksSummary,
+  PrSummary,
+  ReviewProgress,
+} from "./Pr.ts";
 
 /** `null` when reviewflow cannot know it, never a guess */
 export type PrState = "closed" | "draft" | "merged" | "open";
@@ -56,10 +61,22 @@ export interface PrDetailChecks extends PrChecksSummary {
   statuses: PrCommitStatus[];
 }
 
+/** What the webapp's lists offer the reader on it; GitHub has the last word. */
+export interface PrViewerState {
+  /** how far they went before being asked, or asked again */
+  reviewProgress: ReviewProgress;
+  /** asked by name and not through one of their teams too */
+  canDeclineReview: boolean;
+  /** its author or an assignee, a merge being all that is left */
+  canMerge: boolean;
+  /** its author or an assignee, commits being pushed since someone else requested changes */
+  canRequestReviewAgain: boolean;
+}
+
 /**
  * One pull request as the read api returns it: dates are ISO 8601 strings in
  * UTC, and a field reviewflow cannot know for an old document is `null`.
- * Everything but `myBuckets` is the same for every reader.
+ * Everything but `myBuckets` and `viewerState` is the same for every reader.
  */
 export interface PrDetail extends Omit<
   PrSummary,
@@ -112,6 +129,8 @@ export interface PrDetail extends Omit<
 
   /** where it sits on the caller's board, in board order; empty when on none */
   myBuckets: PrBucket[];
+
+  viewerState: PrViewerState;
 
   /** last reviewflow write */
   updatedAt: string;

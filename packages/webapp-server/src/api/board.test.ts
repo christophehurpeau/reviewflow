@@ -228,6 +228,7 @@ describe("GET /api/board/v1", () => {
     expect(requested.prs[0]).toMatchObject({
       _id: "pr-1",
       myBuckets: ["requested-reviews"],
+      viewerState: { reviewProgress: "none", canDeclineReview: true },
     });
   });
 

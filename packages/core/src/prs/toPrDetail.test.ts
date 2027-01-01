@@ -402,6 +402,100 @@ describe("checks", () => {
   });
 });
 
+describe("viewerState", () => {
+  const me = { id: viewerId, login: "me" };
+  const other = { id: 8, login: "other" };
+
+  it("offers nothing on a pull request of someone else", () => {
+    expect(
+      toPrDetail(
+        buildPr({
+          creator: other,
+          reviews: { ...emptyReviews(), approved: [{ id: 9, login: "third" }] },
+        }),
+      ).viewerState,
+    ).toEqual({
+      reviewProgress: "none",
+      canDeclineReview: false,
+      canMerge: false,
+      canRequestReviewAgain: false,
+    });
+  });
+
+  it.each([
+    ["none", []],
+    ["started", [me]],
+    ["decided", [{ ...me, endedAt: new Date("2026-10-01T12:00:00Z") }]],
+  ] as const)("tells a review %s", (reviewProgress, reviewed) => {
+    expect(
+      toPrDetail(
+        buildPr({
+          creator: other,
+          reviews: {
+            ...emptyReviews(),
+            reviewRequested: [me],
+            reviewed: [...reviewed],
+          },
+        }),
+      ).viewerState,
+    ).toMatchObject({ reviewProgress, canDeclineReview: true });
+  });
+
+  it("declines no review also asked from a team of the viewer", () => {
+    const requestedWith = (teamId: number): boolean =>
+      toPrDetail(
+        buildPr({
+          creator: other,
+          reviews: {
+            ...emptyReviews(),
+            reviewRequested: [me],
+            teamReviewRequested: [{ id: teamId, name: "Web" }],
+          },
+        }),
+      ).viewerState.canDeclineReview;
+
+    expect(requestedWith(9)).toBe(false);
+    expect(requestedWith(10)).toBe(true);
+  });
+
+  it.each([
+    ["author", { creator: me }],
+    ["assignee", { creator: other, assignees: [me] }],
+  ] as const)("lets the %s merge once approved", (_who, { ...owners }) => {
+    const mergeable = (reviews: Partial<ReviewflowPr["reviews"]>): boolean =>
+      toPrDetail(
+        buildPr({
+          creator: owners.creator,
+          assignees: "assignees" in owners ? [...owners.assignees] : [],
+          reviews: { ...emptyReviews(), ...reviews },
+        }),
+      ).viewerState.canMerge;
+
+    expect(mergeable({ approved: [other] })).toBe(true);
+    expect(mergeable({ approved: [other], reviewRequested: [other] })).toBe(
+      false,
+    );
+  });
+
+  it("lets the author ask again once commits were pushed", () => {
+    const pushedAt = (at: string): boolean =>
+      toPrDetail(
+        buildPr({
+          creator: me,
+          lastPushes: [{ at: new Date(at) }] as ReviewflowPr["lastPushes"],
+          reviews: {
+            ...emptyReviews(),
+            changesRequested: [other],
+            reviewed: [{ ...other, endedAt: new Date("2026-10-02T08:00:00Z") }],
+          },
+        }),
+      ).viewerState.canRequestReviewAgain;
+
+    expect(pushedAt("2026-10-02T09:00:00Z")).toBe(true);
+    expect(pushedAt("2026-10-02T07:00:00Z")).toBe(false);
+  });
+});
+
 /**
  * `myBuckets` evaluates the board criteria in memory: this checks the
  * evaluation agrees with mongo running the same criteria, over documents
