@@ -68,7 +68,10 @@ export default function opened(app: Probot, appContext: AppContext): void {
             reviewflowPr: reviewflowPrContext.reviewflowPr,
           }),
 
-        getChecksAndStatusesForPullRequest(context, pullRequest) // get required (pending) statuses or checks
+        getChecksAndStatusesForPullRequest(context, pullRequest, {
+          appContext,
+          reviewflowPr: reviewflowPrContext.reviewflowPr,
+        }) // get required (pending) statuses or checks
           .then(async (checksAndStatuses) => {
             reviewflowPrContext.reviewflowPr.checksConclusion =
               checksAndStatuses.checksConclusionRecord;

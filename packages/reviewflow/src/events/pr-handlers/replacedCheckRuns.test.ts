@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Probot } from "probot";
 import pullRequestEdited from "../../__fixtures__/pull_request_30.edited.json";
+import { initTeamSlack } from "../../context/slack/initTeamSlack.ts";
 import { voidTeamSlack } from "../../context/slack/voidTeamSlack.ts";
 import {
   initializeProbotApp,
@@ -12,7 +13,7 @@ import {
 import { createEmptyReviews } from "./utils/groupReviewsWithState.ts";
 
 vi.mock("../../context/slack/initTeamSlack", () => ({
-  initTeamSlack: () => Promise.resolve(voidTeamSlack()),
+  initTeamSlack: vi.fn(),
 }));
 
 nock.disableNetConnect();
@@ -29,6 +30,7 @@ interface CheckRun {
   suite: number;
   name?: string;
   conclusion: string | null;
+  completedAt?: string;
 }
 
 const workflowRun = (suite: number, overrides: object = {}) => ({
@@ -42,10 +44,17 @@ const workflowRun = (suite: number, overrides: object = {}) => ({
   ...overrides,
 });
 
-const checkRunOf = ({ suite, name = "test", conclusion }: CheckRun) => ({
+const checkRunOf = ({
+  suite,
+  name = "test",
+  conclusion,
+  // the cancelled run ends first, as the newer one starts
+  completedAt = `2026-01-01T10:0${suite - 100}:00Z`,
+}: CheckRun) => ({
   name,
   status: conclusion === null ? "in_progress" : "completed",
   conclusion,
+  completed_at: conclusion === null ? null : completedAt,
   details_url: `https://github.com/reviewflow/reviewflow-test/actions/runs/${suite + 1000}/job/1`,
   output: { title: null },
   check_suite: { id: suite },
@@ -86,6 +95,9 @@ describe("check runs of a workflow run replaced by another", () => {
   let listedCheckRuns: CheckRun[];
   let statusStates: string[];
   let pullRequestLabels: object[];
+  let otherPullRequestOnHead: object | undefined;
+  const findOtherPullRequestOnHead = vi.fn();
+  const updateHome = vi.fn();
 
   const receiveCheckRun = (checkRun: CheckRun): Promise<void> =>
     probot.receive({
@@ -149,11 +161,24 @@ describe("check runs of a workflow run replaced by another", () => {
     listedCheckRuns = [];
     statusStates = [];
     pullRequestLabels = pullRequest.labels;
+    otherPullRequestOnHead = undefined;
+    findOtherPullRequestOnHead.mockClear();
+    updateHome.mockClear();
+    vi.mocked(initTeamSlack).mockResolvedValue({
+      ...voidTeamSlack(),
+      updateHome,
+    });
 
     probot = await initializeProbotApp({
       prs: {
         findAll: () => Promise.resolve([structuredClone(storedPr)]),
-        findOne: () => Promise.resolve(structuredClone(storedPr)),
+        findOne: (criteria: { _id?: { $ne?: string } }) => {
+          if (criteria._id?.$ne === undefined) {
+            return Promise.resolve(structuredClone(storedPr));
+          }
+          findOtherPullRequestOnHead(criteria);
+          return Promise.resolve(otherPullRequestOnHead);
+        },
         partialUpdateOne: (_: unknown, update: object) => {
           applyUpdate(storedPr, structuredClone(update));
           return Promise.resolve();
@@ -335,6 +360,52 @@ describe("check runs of a workflow run replaced by another", () => {
     });
   });
 
+  test("a cancelled check is not replaced by the older result of a run whose failed jobs were re-run", async () => {
+    workflowRuns = [
+      workflowRun(10, { run_started_at: "2026-01-01T12:00:00Z" }),
+      workflowRun(11, { run_started_at: "2026-01-01T10:30:00Z" }),
+    ];
+
+    await receiveCheckRun({
+      suite: 10,
+      conclusion: "success",
+      completedAt: "2026-01-01T10:10:00Z",
+    });
+    await receiveCheckRun({
+      suite: 11,
+      conclusion: "cancelled",
+      completedAt: "2026-01-01T11:30:00Z",
+    });
+
+    expect(workflowRunsReads).toBe(1);
+    expect(storedConclusions()).toEqual({
+      "10_test": "success",
+      "11_test": "cancelled",
+    });
+    expect(statusStates.at(-1)).toBe("failure: Checks failed: test");
+  });
+
+  test("a cancelled check is kept when another open pull request has the same head", async () => {
+    otherPullRequestOnHead = { _id: "other-pr-id" };
+
+    await receiveCheckRun({ suite: CANCELLED_SUITE, conclusion: "cancelled" });
+    expect(findOtherPullRequestOnHead).not.toHaveBeenCalled();
+
+    await receiveCheckRun({ suite: NEWER_SUITE, conclusion: "success" });
+
+    expect(findOtherPullRequestOnHead).toHaveBeenCalledExactlyOnceWith({
+      "repo.id": storedPrIdentity.repo.id,
+      headSha,
+      isClosed: false,
+      _id: { $ne: "pr-id" },
+    });
+    expect(storedConclusions()).toEqual({
+      "101_test": "cancelled",
+      "102_test": "success",
+    });
+    expect(statusStates.at(-1)).toBe("failure: Checks failed: test");
+  });
+
   test("each check of a matrix is replaced by its own", async () => {
     await receiveCheckRun({
       suite: CANCELLED_SUITE,
@@ -372,9 +443,14 @@ describe("check runs of a workflow run replaced by another", () => {
   });
 
   test("a pull request already stuck is unblocked when it is edited", async () => {
+    // the first edit refreshes the home for the title and the lint statuses
+    await receiveEdited();
+    updateHome.mockClear();
     storedPr.checksConclusion = {
-      // as stored before the details were
-      "101_test": { name: "test", conclusion: "cancelled" },
+      "101_test": storedCheckRunOf({
+        suite: CANCELLED_SUITE,
+        conclusion: "cancelled",
+      }),
       "102_test": storedCheckRunOf({
         suite: NEWER_SUITE,
         conclusion: "success",
@@ -385,6 +461,20 @@ describe("check runs of a workflow run replaced by another", () => {
 
     expect(storedConclusions()).toEqual({ "102_test": "success" });
     expect(statusStates.at(-1)).not.toContain("Checks failed");
+    expect(updateHome).toHaveBeenCalledOnce();
+  });
+
+  test("a cancelled check stored without its completion date is kept", async () => {
+    storedPr.checksConclusion = {
+      "101_test": { name: "test", conclusion: "cancelled" },
+    };
+
+    await receiveCheckRun({ suite: NEWER_SUITE, conclusion: "success" });
+
+    expect(storedConclusions()).toEqual({
+      "101_test": "cancelled",
+      "102_test": "success",
+    });
   });
 
   test("a cancelled check read with a new head is not kept", async () => {

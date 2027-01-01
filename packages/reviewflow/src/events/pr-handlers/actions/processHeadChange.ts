@@ -1,4 +1,3 @@
-import type { ReviewflowPr } from "@reviewflow/core";
 import type { AppContext } from "../../../context/AppContext.ts";
 import type {
   EventsWithRepository,
@@ -8,6 +7,7 @@ import { checkIfIsThisBot } from "../../../utils/github/isBotUser.ts";
 import { getChecksAndStatusesForPullRequest } from "../../../utils/github/pullRequest/checksAndStatuses.ts";
 import type { ProbotEvent } from "../../probot-types.ts";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData.ts";
+import { checkIsHeadOfAnotherPullRequest } from "../utils/checkIsHeadOfAnotherPullRequest.ts";
 import type { ReviewflowPrContext } from "../utils/createPullRequestContext.ts";
 import { fetchPr } from "../utils/fetchPr.ts";
 import { scheduleMergeableRefresh } from "../utils/refreshMergeable.ts";
@@ -34,19 +34,6 @@ interface ProcessHeadChangeOptions<EventName extends EventsWithRepository> {
   previousSha: string | undefined;
   pushedAt?: Date;
 }
-
-/** a status is on a commit: closing it would pass the other pull requests on it */
-const checkIsHeadOfAnotherPullRequest = async (
-  appContext: AppContext,
-  { _id, repo }: ReviewflowPr,
-  headSha: string,
-): Promise<boolean> =>
-  (await appContext.mongoStores.prs.findOne({
-    "repo.id": repo.id,
-    headSha,
-    isClosed: false,
-    _id: { $ne: _id },
-  })) !== undefined;
 
 /**
  * Everything a new head changes, from the `synchronize` event of its push or,
@@ -80,7 +67,10 @@ export const processHeadChange = async <
 
   const [updatedPr, checksAndStatuses] = await Promise.all([
     fetchPr(context, pullRequest.number),
-    getChecksAndStatusesForPullRequest(context, pullRequest),
+    getChecksAndStatusesForPullRequest(context, pullRequest, {
+      appContext,
+      reviewflowPr: reviewflowPrContext.reviewflowPr,
+    }),
   ]);
 
   if (updatedPr.head.sha !== pullRequest.head.sha) {
@@ -158,6 +148,7 @@ export const processHeadChange = async <
     reviewflowPrContext,
   });
 
+  // a status is on a commit: closing it would pass the other pull requests on it
   const isPreviousShaShared =
     previousSha !== undefined &&
     (await checkIsHeadOfAnotherPullRequest(

@@ -26,11 +26,13 @@ export const forgetReplacedCheckRuns = async <
   const { checksConclusion } = reviewflowPr;
   if (!checksConclusion) return false;
 
-  const replacedKeys = await findReplacedCheckRunKeys(
+  const replacedKeys = await findReplacedCheckRunKeys({
     context,
+    appContext,
+    reviewflowPr,
     headSha,
-    checksConclusion,
-  );
+    checksConclusionRecord: checksConclusion,
+  });
   if (replacedKeys.length === 0) return false;
 
   for (const key of replacedKeys) {

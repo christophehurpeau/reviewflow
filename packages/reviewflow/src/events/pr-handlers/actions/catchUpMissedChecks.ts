@@ -45,6 +45,7 @@ export const catchUpMissedChecks = async <
   const current = await getChecksAndStatusesForPullRequest(
     context,
     pullRequest,
+    { appContext, reviewflowPr },
   );
   if (isDeepStrictEqual(stored, current)) return;
 
