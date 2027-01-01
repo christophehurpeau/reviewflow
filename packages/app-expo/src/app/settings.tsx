@@ -107,8 +107,8 @@ function ConnectionSection(): ReactNode {
       </View>
       <Text className="text-sm text-muted">
         The token is sent to the app server, checked against reviewflow, and
-        kept there (encrypted, key in the macOS keychain). It is never shown
-        again.
+        kept there encrypted, its key in the login keychain on macOS and in a
+        file only you can read elsewhere. It is never shown again.
       </Text>
 
       {status.data === undefined ? (

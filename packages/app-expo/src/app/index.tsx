@@ -21,6 +21,7 @@ import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { OpenPullRequestModal } from "#/services/OpenPullRequestModal.tsx";
+import { ToolsNotice } from "#/services/ToolsNotice.tsx";
 import { createBoardDataSource } from "#/services/boardDataSource.tsx";
 import { toBoardListParams } from "#/services/boardListParams.ts";
 import { prefetchPullRequest } from "#/services/prefetchPullRequest.ts";
@@ -113,6 +114,7 @@ export default function HomePage(): ReactNode {
   return (
     <ScreenScrollView>
       <View className="page-container gap-xl py-l">
+        <ToolsNotice />
         <BoardDataSourceProvider value={boardSource}>
           <PullRequestBoard
             filtering={{

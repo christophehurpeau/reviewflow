@@ -17,6 +17,7 @@ import { useEffect, useMemo, useState } from "react";
 import { mergedAccent } from "#/mergedAccent.ts";
 import { CloneRepositoryModal } from "#/services/CloneRepositoryModal.tsx";
 import { useDiffPreferences } from "#/services/DiffPreferencesProvider.tsx";
+import { ToolsNotice } from "#/services/ToolsNotice.tsx";
 import { createLocalDraftStore } from "#/services/draftStore.ts";
 import { createPullRequestDataSource } from "#/services/pullRequestDataSource.tsx";
 import { rememberPullRequest } from "#/services/recentPullRequests.ts";
@@ -151,6 +152,7 @@ export function PullRequestView({
     <PullRequestDataSourceProvider value={dataSource}>
       {/* wide enough for a split diff beside its file list */}
       <View className="mx-auto w-full max-w-[1800px]">
+        <ToolsNotice className="mx-auto w-full max-w-[1248px] px-l pt-l" />
         <PullRequestScreen
           ownerRepo={ownerRepo}
           number={number}
