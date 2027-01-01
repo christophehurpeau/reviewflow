@@ -16,6 +16,7 @@ minimumReleaseAgeExclude:
   - rollup-config-external-dependencies
   - "@reviewflow/sdk"
   - "@reviewflow/ui"
+  - "@reviewflow/app"
   - nightingale
   - nightingale-app-console
   - nightingale-levels
