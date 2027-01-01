@@ -341,7 +341,8 @@ describe("parsePullRequestDetail", () => {
   it("reads files with their change and the viewer's viewed mark", () => {
     const { files } = parsePullRequestFiles(
       answer({
-        latestReviews: { nodes: [] },
+        reviews: { nodes: [] },
+        viewerLatestReview: null,
         files: {
           nodes: [
             {
@@ -807,17 +808,6 @@ describe("parsePullRequestDetail", () => {
         },
       }),
     );
-    const lastReview = (
-      nodes: {
-        viewerDidAuthor: boolean;
-        submittedAt: string | null;
-        commit: { oid: string } | null;
-      }[],
-    ) =>
-      parsePullRequestFiles(
-        answer({ files: { nodes: [] }, latestReviews: { nodes } }),
-      ).viewerLastReview;
-
     expect(
       parse({ commits: { totalCount: 120 } }).pullRequest.commitsTotal,
     ).toBe(120);
@@ -841,24 +831,69 @@ describe("parsePullRequestDetail", () => {
         committedAt: "2026-10-01T00:00:00Z",
       },
     ]);
-    expect(
-      lastReview([
-        {
-          viewerDidAuthor: false,
-          submittedAt: "2026-10-03T00:00:00Z",
-          commit: { oid: "other" },
-        },
-        {
-          viewerDidAuthor: true,
-          submittedAt: "2026-10-02T00:00:00Z",
-          commit: { oid: "mine" },
-        },
-      ]),
-    ).toEqual({ oid: "mine", submittedAt: "2026-10-02T00:00:00Z" });
-    expect(
-      lastReview([{ viewerDidAuthor: true, submittedAt: null, commit: null }]),
-    ).toBeNull();
-    expect(lastReview([])).toBeNull();
+  });
+
+  describe("viewer's last review", () => {
+    const review = (oid: string, day: number, viewerDidAuthor = true) => ({
+      viewerDidAuthor,
+      submittedAt: `2026-10-0${String(day)}T00:00:00Z`,
+      commit: { oid },
+    });
+    const lastReview = ({
+      reviews = [],
+      viewerLatestReview = null,
+    }: Partial<{
+      reviews: ReturnType<typeof review>[];
+      viewerLatestReview: {
+        state: string;
+        submittedAt: string | null;
+        commit: { oid: string } | null;
+      } | null;
+    }>) =>
+      parsePullRequestFiles(
+        answer({
+          files: { nodes: [] },
+          reviews: { nodes: reviews },
+          viewerLatestReview,
+        }),
+      ).viewerLastReview;
+
+    it("is the newest the viewer submitted, not someone else's", () => {
+      expect(
+        lastReview({
+          reviews: [
+            review("first", 1),
+            review("mine", 2),
+            review("other", 3, false),
+          ],
+        }),
+      ).toEqual({ oid: "mine", submittedAt: "2026-10-02T00:00:00Z" });
+    });
+
+    it("falls back to viewerLatestReview for a review past the last ones", () => {
+      expect(
+        lastReview({
+          reviews: [review("other", 3, false)],
+          viewerLatestReview: { state: "APPROVED", ...review("old", 1) },
+        }),
+      ).toEqual({ oid: "old", submittedAt: "2026-10-01T00:00:00Z" });
+    });
+
+    it("ignores a pending review", () => {
+      expect(
+        lastReview({
+          viewerLatestReview: {
+            state: "PENDING",
+            submittedAt: null,
+            commit: { oid: "draft" },
+          },
+        }),
+      ).toBeNull();
+    });
+
+    it("is absent without a review", () => {
+      expect(lastReview({})).toBeNull();
+    });
   });
 
   it("raises GitHub's reason when there is no pull request to show", () => {

@@ -280,9 +280,11 @@ export const pullRequestCommitsQuery = pullRequestQuery({
 
 /**
  * The viewed marks change with no event on the pull request: read with the tab.
- * The viewer's last review is found among `latestReviews` — one per author,
- * pending ones left out — rather than the last page of every review, where a
- * busy pull request pushed it out of reach.
+ * The viewer's last review is found among the last 100 submitted reviews, not
+ * `latestReviews`, from which GitHub usually drops a reviewer asked again.
+ * `viewerLatestReview`, sometimes null where a review exists, covers a review
+ * older than those. `reviews(author:)` would take a login, known only from
+ * another request's answer.
  */
 export const pullRequestFilesQuery = pullRequestQuery({
   name: "PullRequestFiles",
@@ -290,9 +292,10 @@ export const pullRequestFilesQuery = pullRequestQuery({
       files(first: 100) {
         nodes { path additions deletions changeType viewerViewedState }
       }
-      latestReviews(first: 100) {
+      reviews(last: 100, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]) {
         nodes { viewerDidAuthor submittedAt commit { oid } }
-      }`,
+      }
+      viewerLatestReview { state submittedAt commit { oid } }`,
 });
 
 type GhActor = GhPerson;
@@ -545,6 +548,11 @@ export interface GhPullRequestCommits {
   commits: GhConnection<{ commit: GhCommit }>;
 }
 
+interface GhViewerReview {
+  submittedAt: string | null;
+  commit: { oid: string } | null;
+}
+
 export interface GhPullRequestFiles {
   files: {
     nodes:
@@ -557,15 +565,11 @@ export interface GhPullRequestFiles {
         } | null)[]
       | null;
   } | null;
-  latestReviews: {
-    nodes:
-      | ({
-          viewerDidAuthor: boolean;
-          submittedAt: string | null;
-          commit: { oid: string } | null;
-        } | null)[]
-      | null;
+  reviews: {
+    nodes: ((GhViewerReview & { viewerDidAuthor: boolean }) | null)[] | null;
   } | null;
+  /** the only one of the two which can be pending */
+  viewerLatestReview: (GhViewerReview & { state: string }) | null;
 }
 
 interface GhMergeSettings {
@@ -1088,8 +1092,14 @@ const toCommit = ({ commit }: { commit: GhCommit }): PullRequestCommit => ({
 const viewerLastReview = (
   pullRequest: GhPullRequestFiles,
 ): PullRequestViewerLastReview | null => {
-  const review = present(pullRequest.latestReviews?.nodes).find(
-    ({ viewerDidAuthor }) => viewerDidAuthor,
+  const latest = pullRequest.viewerLatestReview;
+  const [review] = [
+    ...present(pullRequest.reviews?.nodes).filter(
+      ({ viewerDidAuthor }) => viewerDidAuthor,
+    ),
+    ...(latest && latest.state !== "PENDING" ? [latest] : []),
+  ].toSorted((a, b) =>
+    (b.submittedAt ?? "").localeCompare(a.submittedAt ?? ""),
   );
   const oid = review?.commit?.oid;
   if (review === undefined || oid === undefined) return null;
