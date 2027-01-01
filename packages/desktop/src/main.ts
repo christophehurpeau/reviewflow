@@ -28,6 +28,7 @@ const start = async (): Promise<void> => {
   const server = createAppServer([port, port + 1], mainWindow);
   const quitting = setUpQuitting(server, mainWindow);
   const updates = setUpUpdates({
+    ask: mainWindow.ask,
     onChange: () => {
       if (!window.isDestroyed()) window.webContents.send("update");
     },
@@ -47,7 +48,7 @@ const start = async (): Promise<void> => {
   app.on("activate", show);
   app.on("second-instance", show);
   await server.start();
-  if (server.url() !== null) await offerNativeApp(window);
+  if (server.url() !== null) await offerNativeApp(mainWindow);
 };
 
 /** An AppImage starts the new version before the former one has quit. */

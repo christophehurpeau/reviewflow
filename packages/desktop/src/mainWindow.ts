@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { MessageBoxOptions } from "electron";
 import { BrowserWindow, dialog, nativeTheme, shell } from "electron";
 import { setUpContextMenu } from "./contextMenu.ts";
 import { externalUrl } from "./externalUrl.ts";
@@ -19,6 +20,8 @@ export interface MainWindow {
   open: (url: string) => void;
   reload: () => void;
   show: () => void;
+  /** shows the window with a question, answered by its `cancelId` if it closes */
+  ask: (options: MessageBoxOptions) => Promise<number>;
   /** closing it then closes it, where it is otherwise hidden */
   letClose: () => void;
 }
@@ -38,6 +41,7 @@ export const createMainWindow = ({
 }: MainWindowOptions): MainWindow => {
   let url: string | null = null;
   let mayClose = false;
+  let questions = new AbortController();
   let lastCrash = 0;
   const window = new BrowserWindow({
     name: "main",
@@ -79,6 +83,27 @@ export const createMainWindow = ({
   });
   setUpContextMenu(webContents, openOutside);
 
+  const show = (): void => {
+    if (window.isDestroyed()) return;
+    if (window.isMinimized()) window.restore();
+    window.show();
+  };
+  const ask = async ({
+    signal,
+    ...options
+  }: MessageBoxOptions): Promise<number> => {
+    show();
+    const question = {
+      ...options,
+      signal: AbortSignal.any([questions.signal, ...(signal ? [signal] : [])]),
+    };
+    // Without a window, macOS stops everything else until the answer.
+    const { response } = await (window.isDestroyed()
+      ? dialog.showMessageBox(question)
+      : dialog.showMessageBox(window, question));
+    return response;
+  };
+
   const load = (): void => {
     if (window.isDestroyed() || url === null) return;
     // told by `did-fail-load` too
@@ -107,13 +132,12 @@ export const createMainWindow = ({
       load();
       return;
     }
-    dialog
-      .showMessageBox(window, {
-        type: "error",
-        message: "The page stopped twice",
-        detail: "Comments and reviews being written are kept.",
-        buttons: ["Reload"],
-      })
+    ask({
+      type: "error",
+      message: "The page stopped twice",
+      detail: "Comments and reviews being written are kept.",
+      buttons: ["Reload"],
+    })
       .then(load)
       .catch(log.error);
   });
@@ -156,13 +180,13 @@ export const createMainWindow = ({
     reload: () => {
       if (url !== null) webContents.reload();
     },
-    show: () => {
-      if (window.isDestroyed()) return;
-      if (window.isMinimized()) window.restore();
-      window.show();
-    },
+    show,
+    ask,
     letClose: () => {
       mayClose = true;
+      // on macOS, a window does not close under a question
+      questions.abort();
+      questions = new AbortController();
     },
   };
 };

@@ -1,6 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { MessageBoxOptions, MessageBoxReturnValue } from "electron";
-import { app, dialog } from "electron";
+import { app } from "electron";
 import { showLogs } from "./applicationMenu.ts";
 import { log } from "./log.ts";
 import type { MainWindow } from "./mainWindow.ts";
@@ -22,24 +21,19 @@ export interface AppServer {
 /** The server and its page: starts it, and says when it stops. */
 export const createAppServer = (
   ports: [number, number],
-  { window, open, show }: MainWindow,
+  { open, ask }: MainWindow,
 ): AppServer => {
   let running: ServerProcess | null = null;
   let url: string | null = null;
   let isStopping = false;
   let environment: Promise<NodeJS.ProcessEnv> | null = null;
 
-  const ask = (options: MessageBoxOptions): Promise<MessageBoxReturnValue> => {
-    show();
-    return dialog.showMessageBox(window, options);
-  };
-
   const askPort = async (
     port: number,
     otherPort: number,
   ): Promise<PortChoice> => {
     const choices = ["retry", "other", "quit"] as const;
-    const { response } = await ask({
+    const response = await ask({
       type: "warning",
       message: `Port ${String(port)} is already in use`,
       detail: `Another reviewflow may be running, for example npx @reviewflow/app in a terminal. Quit it, then try again.\n\nDrafts and settings are kept per port: on port ${String(otherPort)} you do not find the ones you have here.`,
@@ -67,6 +61,7 @@ export const createAppServer = (
       wait: (ms) => sleep(ms),
     });
     if (opened === null) return null;
+    log.info(`Listening on ${opened}`);
     // the page kept its place in this port: the next start takes the same
     const port = Number(new URL(opened).port);
     if (port === ports[1]) ports.reverse();
@@ -83,7 +78,7 @@ export const createAppServer = (
     button: string,
   ): Promise<boolean> => {
     for (;;) {
-      const { response } = await ask({
+      const response = await ask({
         type: "error",
         message,
         detail,
@@ -103,7 +98,6 @@ export const createAppServer = (
         if (isStopping) return;
         if (url === null) app.quit();
         else {
-          log.info(`Listening on ${url}`);
           open(url);
         }
         return;
@@ -117,6 +111,7 @@ export const createAppServer = (
           error instanceof Error ? error.message : String(error),
           "Try Again",
         );
+        if (isStopping) return;
         if (!restarts) {
           app.quit();
           return;
@@ -134,6 +129,7 @@ export const createAppServer = (
       "What was being sent to GitHub may not have arrived. Comments and reviews being written are kept.",
       "Restart Server",
     );
+    if (isStopping) return;
     // the page stays as it is, with the edits which are not saved
     if (restarts) await start();
     else app.quit();

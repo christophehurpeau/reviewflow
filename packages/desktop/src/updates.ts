@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { app, dialog, shell } from "electron";
+import { app, shell } from "electron";
 import electronUpdater from "electron-updater";
 import { log } from "./log.ts";
+import type { MainWindow } from "./mainWindow.ts";
 import { macArchOf } from "./nativeApp.ts";
 import type {
   DesktopUpdate,
@@ -20,6 +21,7 @@ import {
 
 const firstCheckMs = 30_000;
 const checkEveryMs = 12 * 3600 * 1000;
+const noUpdate = "There is no update to install";
 
 export interface Updates {
   get: () => DesktopUpdate | null;
@@ -30,6 +32,7 @@ export interface Updates {
 }
 
 export interface UpdatesOptions {
+  ask: MainWindow["ask"];
   onChange: () => void;
   /** leaves nothing running that the installer would meet */
   prepareRestart: () => Promise<void>;
@@ -65,29 +68,28 @@ const openDownload = async (version: string): Promise<void> => {
 };
 
 /** An app which is not updated only says so when asked. */
-const withoutUpdates: Updates = {
+const withoutUpdates = (ask: MainWindow["ask"]): Updates => ({
   get: () => null,
-  apply: () => Promise.reject(new Error("There is no update to install")),
+  apply: () => Promise.reject(new Error(noUpdate)),
   check: () => {
-    dialog
-      .showMessageBox({
-        type: "info",
-        message: "Updates are not available",
-        detail: app.isPackaged
-          ? "This package of reviewflow is not updated by the app."
-          : "The app runs from its sources.",
-      })
-      .catch(log.error);
+    ask({
+      type: "info",
+      message: "Updates are not available",
+      detail: app.isPackaged
+        ? "This package of reviewflow is not updated by the app."
+        : "The app runs from its sources.",
+    }).catch(log.error);
   },
-};
+});
 
 export const setUpUpdates = ({
+  ask,
   onChange,
   prepareRestart,
   cancelRestart,
 }: UpdatesOptions): Updates => {
   const policy = readPolicy();
-  if (policy === null) return withoutUpdates;
+  if (policy === null) return withoutUpdates(ask);
 
   const { autoUpdater } = electronUpdater;
   autoUpdater.logger = log;
@@ -118,7 +120,7 @@ export const setUpUpdates = ({
   };
   const apply = (): Promise<void> => {
     const update = offeredUpdate(state);
-    if (update === null) return withoutUpdates.apply();
+    if (update === null) return Promise.reject(new Error(noUpdate));
     if (update.kind === "download") return openDownload(update.version);
     applying ??= restart().finally(() => {
       applying = null;
@@ -126,12 +128,12 @@ export const setUpUpdates = ({
     return applying;
   };
 
-  const ask = async (
+  const propose = async (
     message: string,
     detail: string,
     button: string,
   ): Promise<void> => {
-    const { response } = await dialog.showMessageBox({
+    const response = await ask({
       type: "info",
       message,
       detail,
@@ -144,35 +146,35 @@ export const setUpUpdates = ({
   const show = async (notice: UpdateNotice): Promise<void> => {
     switch (notice.type) {
       case "ready":
-        await ask(
+        await propose(
           `reviewflow ${notice.version} is ready`,
           "reviewflow restarts to install it. File edits you have not saved are lost. Comments and reviews being written are kept.",
           "Restart to Update",
         );
         break;
       case "available":
-        await ask(
+        await propose(
           `reviewflow ${notice.version} is available`,
           `You have ${app.getVersion()}. Download it, then replace the app in your Applications folder.`,
           "Download",
         );
         break;
       case "downloading":
-        await dialog.showMessageBox({
+        await ask({
           type: "info",
           message: `Downloading reviewflow ${notice.version}`,
           detail: "You can go on working: the app tells when it is ready.",
         });
         break;
       case "upToDate":
-        await dialog.showMessageBox({
+        await ask({
           type: "info",
           message: "reviewflow is up to date",
           detail: `Version ${app.getVersion()}`,
         });
         break;
       case "failed":
-        await dialog.showMessageBox({
+        await ask({
           type: "warning",
           message: "Could not check for updates",
           detail: firstLine(notice.message),
@@ -197,10 +199,11 @@ export const setUpUpdates = ({
     if (notice) {
       show(notice).catch((error: unknown) => {
         log.error(error);
-        dialog.showErrorBox(
-          "The update failed",
-          error instanceof Error ? error.message : String(error),
-        );
+        ask({
+          type: "error",
+          message: "The update failed",
+          detail: error instanceof Error ? error.message : String(error),
+        }).catch(log.error);
       });
     }
     if (startsCheck) {

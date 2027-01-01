@@ -1,12 +1,12 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { BrowserWindow } from "electron";
-import { app, dialog, shell } from "electron";
+import { app, shell } from "electron";
+import type { MainWindow } from "./mainWindow.ts";
 import { offersNativeApp } from "./nativeApp.ts";
 import { latestMacDownloadUrl } from "./updateState.ts";
 
 /** Says it once: the browser cannot tell the chip on the download page. */
-export const offerNativeApp = async (window: BrowserWindow): Promise<void> => {
+export const offerNativeApp = async ({ ask }: MainWindow): Promise<void> => {
   const declined = join(app.getPath("userData"), "native-app-declined");
   const running = {
     platform: process.platform,
@@ -14,7 +14,7 @@ export const offerNativeApp = async (window: BrowserWindow): Promise<void> => {
     isTranslated: app.runningUnderARM64Translation,
   };
   if (!offersNativeApp(running, existsSync(declined))) return;
-  const { response } = await dialog.showMessageBox(window, {
+  const response = await ask({
     type: "info",
     message: "This is the Intel version of reviewflow",
     detail:
