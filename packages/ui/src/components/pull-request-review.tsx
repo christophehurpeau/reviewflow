@@ -166,6 +166,8 @@ export interface PullRequestReviewProps {
   detail: PullRequestDetailResponse;
   /** reads the pull request again once GitHub took a change */
   onEdited: (edit: PullRequestEdit) => Promise<void>;
+  /** opens the files on the changes since the viewer's last review */
+  openSinceLastReview?: boolean;
 }
 
 /**
@@ -176,6 +178,7 @@ export interface PullRequestReviewProps {
 export function PullRequestReview({
   detail,
   onEdited,
+  openSinceLastReview,
 }: PullRequestReviewProps): ReactNode {
   const { pullRequest } = detail;
   const conversationLabel = useConversationLabel(pullRequest);
@@ -193,7 +196,11 @@ export function PullRequestReview({
           />
         </View>
       </Disclosure>
-      <PullRequestFiles detail={detail} onEdited={onEdited} />
+      <PullRequestFiles
+        detail={detail}
+        openSinceLastReview={openSinceLastReview}
+        onEdited={onEdited}
+      />
     </View>
   );
 }

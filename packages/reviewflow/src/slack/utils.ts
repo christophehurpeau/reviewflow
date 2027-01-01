@@ -82,6 +82,19 @@ export const createPrLink = (
 };
 
 /**
+ * For a reviewer asked again: the webapp's review tab, on the files changed
+ * since their last review.
+ */
+export const createReviewChangesLink = (
+  repoFullName: string,
+  prNumber: number,
+): string =>
+  createLink(
+    webappUrl(`/pr/${repoFullName}/${prNumber}?tab=review&scope=since`),
+    "Review changes",
+  );
+
+/**
  * Slack cannot submit the review itself: it would have to act as the reviewer,
  * whose github token only ever exists in the webapp's session. The link opens
  * the webapp, where the reviewer confirms, then goes on to the pull request.
@@ -90,6 +103,13 @@ export const createStartReviewLink = (prId: string): string =>
   createLink(
     webappUrl(`/start-review?prId=${encodeURIComponent(prId)}`),
     "Start the review",
+  );
+
+/** Same as the review: the webapp asks why, then posts it as the reviewer. */
+export const createDeclineReviewLink = (prId: string): string =>
+  createLink(
+    webappUrl(`/decline-review?prId=${encodeURIComponent(prId)}`),
+    "Decline",
   );
 
 /** Same as the review: the webapp merges as the signed-in user, once they confirm. */

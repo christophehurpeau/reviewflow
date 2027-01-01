@@ -545,15 +545,24 @@ export interface PullRequestFilesTabProps {
   detail: PullRequestDetailResponse;
   /** reads the pull request again once GitHub took a change */
   onEdited: (edit: PullRequestEdit) => Promise<void>;
+  /**
+   * Opens on the files "since your last review", over a walkthrough too, until
+   * the reader chooses otherwise. Ignored with no earlier review, or nothing
+   * pushed since.
+   */
+  openSinceLastReview?: boolean;
 }
 
 export function PullRequestFiles({
   detail,
   onEdited,
+  openSinceLastReview = false,
 }: PullRequestFilesTabProps): ReactNode {
   const { pullRequest } = detail;
   const isAuthor = isViewerAuthor(detail);
-  const [requested, setRequested] = useState<Scope>("all");
+  const [requested, setRequested] = useState<Scope>(
+    openSinceLastReview ? "since" : "all",
+  );
   const [viewedError, setViewedError] = useState<string | null>(null);
   const [byCommitNoticeDismissed, setByCommitNoticeDismissed] = useState(false);
   const dataSource = usePullRequestDataSource();
@@ -578,14 +587,20 @@ export function PullRequestFiles({
     (requestedRowOpen ??
       (walkthrough.value?.requestedAt != null ||
         walkthrough.value?.older != null));
-  const readAs = requestedReadAs ?? (hasWalkthrough ? "walkthrough" : "files");
+  const lastReview = files.value?.viewerLastReview ?? null;
+  const changedSinceReview =
+    lastReview !== null && lastReview.oid !== shas?.head;
+  // until the last review is read, whether to open on it is unknown
+  const awaitingLastReview =
+    openSinceLastReview && files.value === null && files.error === null;
+  const readAs =
+    requestedReadAs ??
+    (hasWalkthrough && !(openSinceLastReview && changedSinceReview)
+      ? "walkthrough"
+      : "files");
   const shownWalkthrough =
     readAs === "walkthrough" ? (walkthrough.value?.walkthrough ?? null) : null;
-  const lastReview = files.value?.viewerLastReview ?? null;
-  const sinceAvailable =
-    shownWalkthrough === null &&
-    lastReview !== null &&
-    lastReview.oid !== shas?.head;
+  const sinceAvailable = shownWalkthrough === null && changedSinceReview;
   const scope: Scope = sinceAvailable ? requested : "all";
   const byCommit = useCommitByCommit({
     pullRequest,
@@ -659,6 +674,12 @@ export function PullRequestFiles({
                 error={null}
                 what="the pull request's head"
               />
+            );
+          }
+          // not the whole diff first, then swapped under the reader
+          if (awaitingLastReview) {
+            return (
+              <PullRequestPartPending error={null} what="your last review" />
             );
           }
           if (shownWalkthrough === null && byCommit.waiting) {

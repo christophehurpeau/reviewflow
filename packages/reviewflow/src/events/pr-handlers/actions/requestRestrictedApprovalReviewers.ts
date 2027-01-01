@@ -7,6 +7,7 @@ import { ExcludesFalsy } from "../../../utils/Excludes.ts";
 import { getReviewsState } from "../../../utils/github/pullRequest/reviews.ts";
 import type { ProbotEvent } from "../../probot-types";
 import type { PullRequestWithDecentData } from "../utils/PullRequestData";
+import { excludeDeclinedReviewers } from "./utils/excludeDeclinedReviewers.ts";
 import {
   checkIsMissingRestrictedApprobation,
   getRestrictedReviewersToRequest,
@@ -46,23 +47,27 @@ export const requestRestrictedApprovalReviewers = async <
   // reviewflowPr reviews being outdated must not lead to asking again, unless
   // someone else pushed since
   const { reviewersWithState } = await getReviewsState(context, pullRequest);
-  const reviewersToRequest = reviewers
-    .filter(
-      ({ id }) =>
-        !reviewersWithState.some(
-          (reviewer) =>
-            reviewer.id === id &&
-            reviewer.state === "APPROVED" &&
-            !checkIsMissingRestrictedApprobation({
-              restrictAutoMergeTo: repoContext.options.restrictAutoMergeTo,
-              authorId: undefined,
-              approvals: [{ userId: id, at: reviewer.review?.endedAt }],
-              lastPushes: reviewflowPr.lastPushes,
-              isAutoApprovedForHead: false,
-            }),
-        ),
-    )
-    .map(({ login }) => login);
+  const awaitedReviewers = reviewers.filter(
+    ({ id }) =>
+      !reviewersWithState.some(
+        (reviewer) =>
+          reviewer.id === id &&
+          reviewer.state === "APPROVED" &&
+          !checkIsMissingRestrictedApprobation({
+            restrictAutoMergeTo: repoContext.options.restrictAutoMergeTo,
+            authorId: undefined,
+            approvals: [{ userId: id, at: reviewer.review?.endedAt }],
+            lastPushes: reviewflowPr.lastPushes,
+            isAutoApprovedForHead: false,
+          }),
+      ),
+  );
+  const remainingReviewers = await excludeDeclinedReviewers(
+    repoContext,
+    reviewflowPr,
+    awaitedReviewers,
+  );
+  const reviewersToRequest = remainingReviewers.map(({ login }) => login);
 
   if (reviewersToRequest.length === 0) return;
 

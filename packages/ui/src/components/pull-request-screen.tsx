@@ -72,6 +72,7 @@ interface PullRequestBodyProps {
   onTabChange: (tab: PullRequestTab) => void;
   openCommit?: string | null;
   onOpenCommitChange?: (oid: string | null) => void;
+  openSinceLastReview?: boolean;
   renderBelowHeader?: PullRequestScreenProps["renderBelowHeader"];
   renderHeaderActions?: PullRequestScreenProps["renderHeaderActions"];
 }
@@ -85,6 +86,7 @@ function PullRequestBody({
   onTabChange,
   openCommit,
   onOpenCommitChange,
+  openSinceLastReview,
   renderBelowHeader,
   renderHeaderActions,
 }: PullRequestBodyProps): ReactNode {
@@ -198,6 +200,7 @@ function PullRequestBody({
                   openCommit={openCommit}
                   pinnedStart={headerStart}
                   pinnedEnd={headerEnd}
+                  openSinceLastReview={openSinceLastReview}
                   onEdited={onEdited}
                   onTabChange={onTabChange}
                   onOpenCommitChange={onOpenCommitChange}
@@ -226,6 +229,11 @@ export interface PullRequestScreenProps {
    */
   openCommit?: string | null;
   onOpenCommitChange?: (oid: string | null) => void;
+  /**
+   * Opens the Review tab's files on the changes since the viewer's last review,
+   * when there are some. Read when the tab opens.
+   */
+  openSinceLastReview?: boolean;
   /** at the start of the top line, before the read time: a back button */
   headerStart?: ReactNode;
   /**

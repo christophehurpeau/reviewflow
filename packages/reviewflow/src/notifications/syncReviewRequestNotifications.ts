@@ -2,6 +2,7 @@ import type {
   AccountInfo,
   ReviewersGroupedByState,
   ReviewflowPr,
+  SlackMessage,
 } from "@reviewflow/core";
 import type { NotificationDoneReason } from "@reviewflow/modules";
 import type { AppContext } from "../context/AppContext.ts";
@@ -9,8 +10,10 @@ import type { RepoContext } from "../context/repoContext.ts";
 import { strikeSlackMessage } from "../events/pr-handlers/actions/utils/slackUtils.ts";
 import type { PullRequestFromRestEndpoint } from "../events/pr-handlers/utils/PullRequestData.ts";
 import {
+  createDeclineReviewLink,
   createPrChangesInformationFromPullRequestRest,
   createPrLink,
+  createReviewChangesLink,
   createStartReviewLink,
   escapeText,
 } from "../slack/utils.ts";
@@ -182,6 +185,56 @@ interface CreateRequestTextOptions extends SyncReviewRequestNotificationsOptions
   change: NotificationChange;
 }
 
+/**
+ * Approved, requested changes or was dismissed, whatever their login was then;
+ * `endedAt` is kept through a new request. A comment alone does not count:
+ * "Start the review" posts one before anything is read.
+ */
+const hasDecided = (reviewflowPr: ReviewflowPr, id: number): boolean => {
+  // absent on the oldest documents
+  const reviews = reviewflowPr.reviews as
+    | Partial<ReviewersGroupedByState>
+    | undefined;
+  return (
+    reviews?.reviewed?.some((review) => review.id === id && !!review.endedAt) ??
+    false
+  );
+};
+
+type RequestedFrom = Pick<CreateRequestTextOptions, "reviewers" | "teams">;
+
+/** declining by name would leave a request of their team pending */
+const canDecline = (
+  recipientId: number,
+  { reviewers, teams }: RequestedFrom,
+): boolean =>
+  reviewers.some(({ id }) => id === recipientId) &&
+  !teams.some(({ members }) => members.some(({ id }) => id === recipientId));
+
+interface WithDeclineLinkOptions extends RequestedFrom {
+  recipientId: number;
+  reviewflowPr: ReviewflowPr | null;
+}
+
+const withDeclineLink = (
+  message: SlackMessage,
+  { recipientId, reviewflowPr, ...requestedFrom }: WithDeclineLinkOptions,
+): SlackMessage => {
+  if (!reviewflowPr) return message;
+  const link = ` · ${createDeclineReviewLink(reviewflowPr._id)}`;
+  const [details = "", ...title] = message.text.split("\n");
+  const detailsWithoutLink = details.replace(link, "");
+  return {
+    ...message,
+    text: [
+      canDecline(recipientId, requestedFrom)
+        ? `${detailsWithoutLink}${link}`
+        : detailsWithoutLink,
+      ...title,
+    ].join("\n"),
+  };
+};
+
 const createRequestText = ({
   repoContext,
   pullRequest,
@@ -190,7 +243,7 @@ const createRequestText = ({
   teams,
   reviewers,
   change: {
-    current: { teamIds },
+    current: { recipient, teamIds },
   },
 }: CreateRequestTextOptions): string => {
   const sender = payload.sender!;
@@ -219,7 +272,10 @@ const createRequestText = ({
     createPrChangesInformationFromPullRequestRest(
       pullRequest as PullRequestFromRestEndpoint,
     ),
-    reviewflowPr && createStartReviewLink(reviewflowPr._id),
+    reviewflowPr &&
+      (hasDecided(reviewflowPr, recipient.id)
+        ? createReviewChangesLink(repoContext.repoFullName, pullRequest.number)
+        : createStartReviewLink(reviewflowPr._id)),
   ].filter(ExcludesNullish);
 
   return `${details.join(" · ")}\n> ${escapeText(pullRequest.title)}`;
@@ -263,7 +319,10 @@ const syncSlackMessage = async (
   // starting a review asks its own author again: nothing to tell them
   const isRequestedByRecipient = recipient.id === Number(payload.sender?.id);
   if (isNewRequest && !isRequestedByRecipient) {
-    const message = { text: createRequestText(options) };
+    const message = withDeclineLink(
+      { text: createRequestText(options) },
+      { ...options, recipientId: recipient.id },
+    );
     const result = await repoContext.slack.postMessage(
       current.category,
       recipient,
@@ -279,13 +338,71 @@ const syncSlackMessage = async (
   }
 
   if (!wasPending && slack) {
+    const message = withDeclineLink(slack.message, {
+      ...options,
+      recipientId: recipient.id,
+    });
     await repoContext.slack.updateMessage(
       recipient,
       slack.ts,
       slack.channel,
-      slack.message,
+      message,
     );
+    if (message.text !== slack.message.text) {
+      await appContext.mongoStores.notifications.partialUpdateOne(current, {
+        $set: { "slack.message": message },
+      });
+    }
   }
+};
+
+/**
+ * A request of a team, made or removed, changes what its members asked by name
+ * can decline: only the messages whose link is then wrong are edited.
+ */
+const syncDeclineLinks = async ({
+  appContext: {
+    mongoStores: { notifications },
+  },
+  repoContext,
+  pullRequest,
+  payload,
+  reviewflowPr,
+  ...requestedFrom
+}: RequestedFrom & SyncReviewRequestNotificationsOptions): Promise<void> => {
+  if (
+    payload.action !== "review_requested" &&
+    payload.action !== "review_request_removed"
+  ) {
+    return;
+  }
+  const pending = await notifications.findAll({
+    type: "review-requested",
+    "repo.id": repoContext.repoEmbed.id,
+    "pr.number": pullRequest.number,
+    status: "todo",
+  });
+  await Promise.all(
+    pending.map(async (notification) => {
+      const { recipient, slack } = notification;
+      if (!slack) return;
+      const message = withDeclineLink(slack.message, {
+        ...requestedFrom,
+        reviewflowPr,
+        recipientId: recipient.id,
+      });
+      if (message.text === slack.message.text) return;
+      await repoContext.slack.updateMessage(
+        recipient,
+        slack.ts,
+        slack.channel,
+        message,
+      );
+      await notifications.partialUpdateOne(notification, {
+        $set: { "slack.message": message },
+      });
+    }),
+  );
 };
 
 /**
@@ -343,4 +460,6 @@ export const syncReviewRequestNotifications = async (
       }
     }),
   );
+
+  await syncDeclineLinks({ ...options, reviewers, teams });
 };

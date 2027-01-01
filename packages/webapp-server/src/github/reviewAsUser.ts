@@ -50,6 +50,39 @@ export const createReviewAsUser = async (
   }
 };
 
+const declineRefusalMessages: GithubRefusalMessages = {
+  refused: "Github refused the comment",
+  notAccepted: "Github could not accept the comment",
+  failed: "Could not post the comment on github",
+};
+
+/** As the logged in user: the reason is theirs, not reviewflow's. */
+export const postDeclineReasonAsUser = async (
+  accessToken: string,
+  pr: ReviewflowPr,
+  reason: string,
+): Promise<void> => {
+  const { owner, repo, pull_number: issueNumber } = prTarget(pr);
+  try {
+    await createApi(accessToken).issues.createComment({
+      owner,
+      repo,
+      issue_number: issueNumber,
+      body: `I declined the review\n\n${reason}`,
+    });
+  } catch (error) {
+    if (!isGithubError(error)) throw error;
+
+    logger.error("Could not post why the review is declined on github", {
+      status: error.status,
+      message: error.response?.data?.message,
+      prId: pr._id,
+    });
+
+    throw toResourcesServerError(error, declineRefusalMessages);
+  }
+};
+
 /**
  * Github retires the pending review request as a side effect of the review
  * submission, not as part of answering it: asking again in the same breath is

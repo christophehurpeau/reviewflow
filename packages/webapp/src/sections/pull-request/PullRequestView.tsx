@@ -51,6 +51,7 @@ interface PullRequestViewProps extends PullRequestRef {
   onTabChange: (tab: PullRequestTab) => void;
   openCommit: string | null;
   onOpenCommitChange: (oid: string | null) => void;
+  openSinceLastReview?: boolean;
   headerStart: ReactNode;
   headerEnd?: ReactNode;
 }

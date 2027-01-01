@@ -18,6 +18,8 @@ export default function PullRequestPage(): ReactNode {
     number: string;
     tab?: string;
     commit?: string;
+    /** `since`: the files changed since the viewer's last review */
+    scope?: string;
     list?: string;
   }>();
   const number = /^[1-9]\d{0,14}$/.test(params.number)
@@ -25,6 +27,7 @@ export default function PullRequestPage(): ReactNode {
     : null;
   const tab = isPullRequestTab(params.tab) ? params.tab : undefined;
   const commit = params.commit || null;
+  const openSinceLastReview = params.scope === "since";
   const ownerRepo = `${params.owner}/${params.repo}`;
   const list = parsePrListParams(params);
   const navigation = usePrListNavigation(number === null ? null : list, {
@@ -48,7 +51,12 @@ export default function PullRequestPage(): ReactNode {
     tab: PullRequestTab | undefined;
     commit: string | null;
   }): void => {
-    router.setParams({ tab: next.tab, commit: next.commit ?? undefined });
+    router.setParams({
+      tab: next.tab,
+      commit: next.commit ?? undefined,
+      // the link's, not to apply again over what the reader chose since
+      scope: undefined,
+    });
   };
 
   // a sibling of the list, not a history entry: back returns to the list. Not
@@ -61,6 +69,7 @@ export default function PullRequestPage(): ReactNode {
       number: String(ref.number),
       tab: undefined,
       commit: undefined,
+      scope: undefined,
     });
   };
 
@@ -79,6 +88,7 @@ export default function PullRequestPage(): ReactNode {
       number={number}
       tab={tab}
       openCommit={commit}
+      openSinceLastReview={openSinceLastReview}
       headerStart={
         <IconButton
           icon={<ArrowLeftRegularIcon />}

@@ -68,8 +68,14 @@ const secret = "internal-secret";
 const authorized = { authorization: `Bearer ${secret}` };
 
 const getInstallation = vi.fn();
+const getPullRequest = vi.fn();
+const removeRequestedReviewers = vi.fn();
 const installationOctokit = {
-  rest: { name: "rest", apps: { getInstallation } },
+  rest: {
+    name: "rest",
+    apps: { getInstallation },
+    pulls: { get: getPullRequest, removeRequestedReviewers },
+  },
   paginate: { name: "paginate" },
 };
 
@@ -82,10 +88,12 @@ const createApp = ({
   org,
   user,
   repository,
+  pr,
 }: {
   org?: unknown;
   user?: unknown;
   repository?: unknown;
+  pr?: unknown;
 } = {}): Harness => {
   const auth = vi.fn(() => Promise.resolve(installationOctokit));
 
@@ -94,6 +102,7 @@ const createApp = ({
       orgs: { findByKey: () => Promise.resolve(org) },
       users: { findByKey: () => Promise.resolve(user) },
       repositories: { findByKey: () => Promise.resolve(repository) },
+      prs: { findByKey: () => Promise.resolve(pr) },
     },
   } as unknown as AppContext;
 
@@ -1079,5 +1088,106 @@ describe("account options", () => {
         body: { error: "The options are not synced with a repository" },
       });
     });
+  });
+});
+
+describe("POST /pull-request/remove-declined-review-request", () => {
+  const org = { _id: 1, login: "reviewflow", installationId: 7 };
+  const pr = {
+    _id: "pr-id",
+    account: { id: 1, login: "reviewflow", type: "Organization" },
+    repo: { id: 6, name: "api" },
+    pr: { number: 30 },
+    reviews: { reviewRequested: [{ id: 42, login: "jane" }] },
+    reviewDeclines: { 42: new Date() },
+  };
+  const target = { owner: "reviewflow", repo: "api", pull_number: 30 };
+
+  const removeRequest = (harness: Harness, body: object) =>
+    callApp(harness.app, {
+      method: "POST",
+      url: "/api/internal/pull-request/remove-declined-review-request",
+      headers: authorized,
+      body,
+    });
+
+  beforeEach(() => {
+    getPullRequest.mockResolvedValue({
+      data: {
+        state: "open",
+        requested_reviewers: [
+          { id: 7, login: "jane" },
+          { id: 42, login: "jane-renamed" },
+        ],
+      },
+    });
+    removeRequestedReviewers.mockResolvedValue({});
+  });
+
+  it("removes the request of the account with that id, whatever its login", async () => {
+    const harness = createApp({ org, pr });
+
+    const response = await removeRequest(harness, {
+      prId: "pr-id",
+      userId: 42,
+    });
+
+    expect(response.status).toBe(204);
+    expect(harness.auth).toHaveBeenCalledWith(7);
+    expect(removeRequestedReviewers).toHaveBeenCalledExactlyOnceWith({
+      ...target,
+      reviewers: ["jane-renamed"],
+    });
+  });
+
+  it("succeeds when the request is gone already", async () => {
+    getPullRequest.mockResolvedValue({
+      data: { state: "open", requested_reviewers: [] },
+    });
+
+    const response = await removeRequest(createApp({ org, pr }), {
+      prId: "pr-id",
+      userId: 42,
+    });
+
+    expect(response.status).toBe(204);
+    expect(removeRequestedReviewers).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["without a user", { org, pr }, { prId: "pr-id" }, 400],
+    ["without a pull request", { org, pr }, { userId: 42 }, 400],
+    ["of an unknown pull request", { org }, { prId: "pr-id", userId: 42 }, 404],
+    [
+      "without an installation",
+      { org: { ...org, installationId: undefined }, pr },
+      { prId: "pr-id", userId: 42 },
+      404,
+    ],
+    [
+      "of someone who posted no reason",
+      { org, pr },
+      { prId: "pr-id", userId: 7 },
+      409,
+    ],
+  ])("refuses a removal %s", async (_name, stored, body, status) => {
+    const response = await removeRequest(createApp(stored), body);
+
+    expect(response.status).toBe(status);
+    expect(removeRequestedReviewers).not.toHaveBeenCalled();
+  });
+
+  it("refuses a pull request closed on github", async () => {
+    getPullRequest.mockResolvedValue({
+      data: { state: "closed", requested_reviewers: [{ id: 42 }] },
+    });
+
+    const response = await removeRequest(createApp({ org, pr }), {
+      prId: "pr-id",
+      userId: 42,
+    });
+
+    expect(response.status).toBe(409);
+    expect(removeRequestedReviewers).not.toHaveBeenCalled();
   });
 });

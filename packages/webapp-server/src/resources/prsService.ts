@@ -14,11 +14,12 @@ import type {
   PrAccountOptions,
   PrBucketAccount,
 } from "@reviewflow/core";
-import { prBucketsInOrder } from "@reviewflow/modules";
+import { declineReasonMaxLength, prBucketsInOrder } from "@reviewflow/modules";
 import type {
   EnableAutoMergeParams,
   PrHeading,
   PrsService,
+  ReviewDecline,
   StartReviewResult,
 } from "@reviewflow/modules";
 import { ResourcesServerError } from "liwi-resources-server";
@@ -34,6 +35,7 @@ import {
   createReviewAsUser,
   requestOwnReviewAgain,
 } from "../github/reviewAsUser.ts";
+import { declineReviewForUser, readReviewDecline } from "./declineReview.ts";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
 import type { MembershipScopes } from "./membershipScopes.ts";
 import { githubIdSchema } from "./paramsSchemas.ts";
@@ -47,6 +49,7 @@ import {
   matchNothing,
   toScopeOrUndefined,
 } from "./scopedQuery.ts";
+import { toPrHeading } from "./toPrHeading.ts";
 
 const prParamsSchema = z.object({ prId: z.string() });
 
@@ -62,13 +65,7 @@ const getPrHeadingForUser = async (
 
   await requireAccount(mongoStores, pr.account.id, loggedInUser);
 
-  return {
-    orgLogin: pr.account.login,
-    repoName: pr.repo.name,
-    number: pr.pr.number,
-    title: pr.title,
-    isClosed: pr.isClosed,
-  };
+  return toPrHeading(pr);
 };
 
 const startReviewForUser = async (
@@ -223,14 +220,28 @@ interface MyPrsScope {
   accountsOptions: Record<number, PrAccountOptions>;
 }
 
+/** the send in flight under a key answers the ones arriving meanwhile */
+const createInFlight = <Result>() => {
+  const pending = new Map<string, Promise<Result>>();
+  return (key: string, run: () => Promise<Result>): Promise<Result> => {
+    const inFlight = pending.get(key);
+    if (inFlight) return inFlight;
+    const started = run().finally(() => {
+      pending.delete(key);
+    });
+    pending.set(key, started);
+    return started;
+  };
+};
+
 export const createPrsService = (
   { mongoStores }: ResourcesContext,
   scopes: MembershipScopes,
 ): ServiceResource<PrsService, AuthenticatedWsUser> => {
   /**
-   * Starting a review comments on the pull request, and the document that
-   * decides whether it still has to be started is written back only once the
-   * two github calls have returned. A second send arriving inside that window
+   * Starting or declining a review comments on the pull request, and the
+   * document that decides whether it still has to be done is written back only
+   * once github answered. A second send arriving inside that window
    * — the reviewer's websocket reconnected, the link is open twice — reads the
    * same pre-write document and comments again, so it is answered with the
    * send already in flight instead of being run.
@@ -238,7 +249,8 @@ export const createPrsService = (
    * In process on purpose: the webapp server runs as one node process, which
    * its liwi subscriptions already require.
    */
-  const inFlightStartReviews = new Map<string, Promise<StartReviewResult>>();
+  const startReviewOnce = createInFlight<StartReviewResult>();
+  const declineReviewOnce = createInFlight<ReviewDecline>();
 
   return {
     paramsSchemas: {
@@ -251,6 +263,15 @@ export const createPrsService = (
       operations: {
         getPrHeading: prParamsSchema,
         startReview: prParamsSchema,
+        getReviewDecline: prParamsSchema,
+        declineReview: prParamsSchema.extend({
+          reason: z
+            .string()
+            .trim()
+            .min(1)
+            .max(declineReasonMaxLength)
+            .nullable(),
+        }),
         enableAutoMerge: prParamsSchema.extend({
           // both absent from older clients
           headSha: z.string().nullable().default(null),
@@ -318,18 +339,19 @@ export const createPrsService = (
       },
       startReview: async ({ prId }, loggedInUser) => {
         const user = requireAuthenticatedUser(loggedInUser);
-        const key = `${prId}:${user.id}`;
-
-        const inFlight = inFlightStartReviews.get(key);
-        if (inFlight) return inFlight;
-
-        const started = startReviewForUser(mongoStores, prId, user).finally(
-          () => {
-            inFlightStartReviews.delete(key);
-          },
+        return startReviewOnce(`${prId}:${user.id}`, () =>
+          startReviewForUser(mongoStores, prId, user),
         );
-        inFlightStartReviews.set(key, started);
-        return started;
+      },
+      getReviewDecline: async ({ prId }, loggedInUser) => {
+        const user = requireAuthenticatedUser(loggedInUser);
+        return readReviewDecline(mongoStores, prId, user);
+      },
+      declineReview: async (params, loggedInUser) => {
+        const user = requireAuthenticatedUser(loggedInUser);
+        return declineReviewOnce(`${params.prId}:${user.id}`, () =>
+          declineReviewForUser(mongoStores, params, user),
+        );
       },
       enableAutoMerge: async (params, loggedInUser) => {
         const user = requireAuthenticatedUser(loggedInUser);

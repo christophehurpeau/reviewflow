@@ -41,6 +41,7 @@ interface Step {
   teams?: (typeof web)[];
   pullRequest?: Partial<ReviewRequestsPullRequest>;
   payload?: ReviewRequestsPayload;
+  reviewed?: { id: number; login: string; endedAt?: Date | null }[];
 }
 
 describe("syncReviewRequestNotifications", () => {
@@ -62,6 +63,7 @@ describe("syncReviewRequestNotifications", () => {
     teams = [],
     pullRequest = {},
     payload = { action: "labeled", sender: author },
+    reviewed = [],
   }: Step = {}): Promise<void> =>
     syncReviewRequestNotifications({
       appContext: { mongoStores: stores } as unknown as AppContext,
@@ -81,6 +83,7 @@ describe("syncReviewRequestNotifications", () => {
           ...createEmptyReviews(),
           reviewRequested: reviewers,
           teamReviewRequested: teams,
+          reviewed,
         },
       } as unknown as ReviewflowPr,
     });
@@ -139,6 +142,44 @@ describe("syncReviewRequestNotifications", () => {
         slack: expect.objectContaining({ channel: "D1", ts: "ts-1" }),
       }),
     ]);
+  });
+
+  it.each([
+    ["a first request", [], "start-review?prId=pr-id|Start the review>"],
+    [
+      "someone else's review",
+      [{ id: bob.id, login: jane.login, endedAt: new Date("2026-12-01") }],
+      "start-review?prId=pr-id|Start the review>",
+    ],
+    [
+      "a request after they only commented",
+      [{ id: jane.id, login: jane.login }],
+      "start-review?prId=pr-id|Start the review>",
+    ],
+    [
+      // as read back from mongo, which stores an undefined date as null
+      "a request after a comment read from the store",
+      [{ id: jane.id, login: jane.login, endedAt: null }],
+      "start-review?prId=pr-id|Start the review>",
+    ],
+    [
+      "a request after their decision, under a former login",
+      [{ id: jane.id, login: "jane-before", endedAt: new Date("2026-12-01") }],
+      "/pr/reviewflow/api/30?tab=review&scope=since|Review changes>",
+    ],
+  ])("links %s to its page", async (_name, reviewed, link) => {
+    await sync({
+      reviewers: [jane],
+      payload: requestedByAuthor(jane),
+      reviewed,
+    });
+
+    expect(slack.postMessage).toHaveBeenCalledExactlyOnceWith(
+      "pr-review",
+      jane,
+      { text: expect.stringContaining(link) },
+      [],
+    );
   });
 
   it("strikes the message once reviewed", async () => {
@@ -323,5 +364,92 @@ describe("syncReviewRequestNotifications", () => {
         pr: { id: "pr-id", number: 30, title: "feat: renamed" },
       }),
     ]);
+  });
+
+  describe("decline link", () => {
+    const declineLink =
+      / · <[^|]*\/decline-review\?prId=pr-id\|Decline>\n> feat: ship it$/;
+
+    const teamRequest = (action: string, team: typeof web) => ({
+      action,
+      sender: author,
+      requested_team: team,
+    });
+
+    it("is the last link for someone asked by name only", async () => {
+      await requestJane();
+
+      expect(slack.postMessage).toHaveBeenCalledExactlyOnceWith(
+        "pr-review",
+        jane,
+        { text: expect.stringMatching(declineLink) },
+        [],
+      );
+    });
+
+    it.each([
+      ["by name and through their team", [jane], requestedByAuthor(jane)],
+      ["through their team only", [], teamRequest("review_requested", api)],
+    ])(
+      "is left out for someone asked %s",
+      async (_name, reviewers, payload) => {
+        await sync({ reviewers, teams: [api], payload });
+
+        expect(slack.postMessage).toHaveBeenCalledExactlyOnceWith(
+          "pr-review",
+          jane,
+          { text: expect.not.stringContaining("Decline") },
+          expect.anything(),
+        );
+      },
+    );
+
+    it("follows the request of their team, made then removed", async () => {
+      await requestJane();
+      await sync({
+        reviewers: [jane],
+        teams: [api],
+        payload: teamRequest("review_requested", api),
+      });
+
+      expect(slack.updateMessage).toHaveBeenCalledExactlyOnceWith(
+        jane,
+        "ts-1",
+        "D1",
+        { text: expect.not.stringContaining("Decline") },
+      );
+
+      slack.updateMessage.mockClear();
+      await sync({
+        reviewers: [jane],
+        payload: teamRequest("review_request_removed", api),
+      });
+
+      expect(slack.updateMessage).toHaveBeenCalledExactlyOnceWith(
+        jane,
+        "ts-1",
+        "D1",
+        { text: expect.stringMatching(declineLink) },
+      );
+      expect(slack.postMessage).toHaveBeenCalledOnce();
+      expect(await readStored()).toEqual([
+        expect.objectContaining({
+          slack: expect.objectContaining({
+            message: { text: expect.stringMatching(declineLink) },
+          }),
+        }),
+      ]);
+    });
+
+    it("edits no message for the request of a team they are not in", async () => {
+      await sync({ reviewers: [bob], payload: requestedByAuthor(bob) });
+      await sync({
+        reviewers: [bob],
+        teams: [api],
+        payload: teamRequest("review_requested", api),
+      });
+
+      expect(slack.updateMessage).not.toHaveBeenCalled();
+    });
   });
 });
