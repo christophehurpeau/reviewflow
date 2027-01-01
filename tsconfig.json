@@ -2,6 +2,7 @@
 {
   "files": [],
   "references": [
+    { "path": "packages/desktop/tsconfig.json" },
     { "path": "packages/sdk/tsconfig.json" },
     { "path": "packages/app/tsconfig.json" },
     { "path": "packages/modules/tsconfig.json" },

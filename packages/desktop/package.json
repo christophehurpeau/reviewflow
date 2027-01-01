@@ -1,0 +1,35 @@
+{
+  "name": "@reviewflow/desktop",
+  "version": "1.0.0-pre",
+  "private": true,
+  "homepage": "https://github.com/christophehurpeau/reviewflow",
+  "license": "ISC",
+  "author": "Christophe Hurpeau <christophe@hurpeau.com> (https://christophe.hurpeau.com)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/christophehurpeau/reviewflow.git",
+    "directory": "packages/desktop"
+  },
+  "type": "module",
+  "main": "./src/main.ts",
+  "scripts": {
+    "build:linux": "npx electron-builder@26.18.0 --linux --publish never",
+    "build:mac": "npx electron-builder@26.18.0 --mac --publish never",
+    "build:windows": "npx electron-builder@26.18.0 --win --publish never",
+    "lint": "pnpm run lint:oxlint && pnpm run lint:eslint",
+    "lint:eslint": "pnpm --dir '../..' exec eslint --quiet 'packages/desktop'",
+    "lint:oxlint": "pnpm --dir '../..' exec oxlint --quiet 'packages/desktop'",
+    "start": "electron .",
+    "test": "pnpm run --dir '../..' test -- 'packages/desktop'",
+    "tsc": "tsrs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "tsrs": "7.1.0",
+    "typescript": "npm:@typescript/typescript6@6.0.2"
+  },
+  "engines": {
+    "node": "^24.24.0 || >=26.15.0"
+  },
+  "productName": "reviewflow"
+}

@@ -1,0 +1,38 @@
+# What the systems know the app by: never change it once it is installed.
+appId: com.christophehurpeau.reviewflow
+directories:
+  output: dist
+files:
+  - package.json
+  - src/**/*
+  - "!src/**/*.test.ts"
+  # The pages of the app. For the web export of another package, built first:
+  # - from: ../app/dist
+  #   to: web
+  #   filter: ["**/*", "!**/*.map"]
+  - web/**/*
+# icon: assets/icon.png
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  resetAdHocDarwinSignature: true
+mac:
+  target:
+    - target: dmg
+      arch: universal
+win:
+  target:
+    - target: nsis
+      arch: x64
+# A double click installs it for the user, without a question or an admin.
+nsis:
+  oneClick: true
+  perMachine: false
+linux:
+  category: Utility
+  target:
+    - target: AppImage
+      arch: x64

@@ -5,6 +5,7 @@
   "sortPackageJson": { "sortScripts": true },
   "ignorePatterns": [
     "**/storybook.requires.ts",
+    "/packages/*/dist",
     "/packages/*/build",
     "/packages/*/.expo/",
     "/packages/*/android/",
