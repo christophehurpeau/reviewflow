@@ -1,6 +1,8 @@
-import { env } from "node:process";
+import process, { env, platform } from "node:process";
+import { uninterruptibleGitSettled } from "@reviewflow/sdk/git";
 import { appLogger } from "nightingale-app-console";
 import { configPathOf } from "./config.ts";
+import { exitAfterGit } from "./exitAfterGit.ts";
 import { startAppServer } from "./startAppServer.ts";
 
 const logger = appLogger.child("server", "Server");
@@ -18,6 +20,20 @@ const readPort = (): number => {
 };
 
 const port = readPort();
+
+exitAfterGit({
+  system: platform,
+  target: {
+    once: (signal, listener) => process.once(signal, listener),
+    exit: () => {
+      // the server keeps the loop alive: nothing else ends the process.
+      // 130 is what a shell reports for a command ended by Ctrl+C
+      // oxlint-disable-next-line unicorn/no-process-exit
+      process.exit(130);
+    },
+  },
+  gitSettled: uninterruptibleGitSettled,
+});
 
 try {
   const { url } = await startAppServer({

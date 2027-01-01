@@ -27,7 +27,10 @@ export const pullRequestWorktreeFolder = (number: number): string =>
   `${worktreesFolder}/pr-${String(number)}`;
 
 /** The pull request a worktree was created for without a branch (`pullRequestWorktreeFolder`). */
-export const pullRequestOfWorktreePath = (path: string): number | null => {
+export const pullRequestOfWorktreePath = (
+  nativePath: string,
+): number | null => {
+  const path = nativePath.replaceAll("\\", "/");
   const number = Number(/\/pr-(\d+)$/.exec(path)?.[1] ?? "");
   return number > 0 && path.endsWith(`/${pullRequestWorktreeFolder(number)}`)
     ? number

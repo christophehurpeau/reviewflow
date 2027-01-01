@@ -18,6 +18,9 @@ afterEach(() => {
   rmSync(directory, { recursive: true, force: true });
 });
 
+// Windows has no such modes: the user profile's ACL protects the file
+const hasModes = process.platform !== "win32";
+
 const modeOf = (target: string): number => statSync(target).mode & 0o777;
 
 describe("createFileCredentialKey", () => {
@@ -28,8 +31,10 @@ describe("createFileCredentialKey", () => {
   test("creates a 32-byte key in a 0600 file inside a 0700 directory", () => {
     const key = createFileCredentialKey(path).create();
     expect(key).toHaveLength(32);
-    expect(modeOf(path)).toBe(0o600);
-    expect(modeOf(dirname(path))).toBe(0o700);
+    if (hasModes) {
+      expect(modeOf(path)).toBe(0o600);
+      expect(modeOf(dirname(path))).toBe(0o700);
+    }
   });
 
   test("a new instance reads back the created key", () => {
@@ -43,10 +48,11 @@ describe("createFileCredentialKey", () => {
   });
 
   test("refuses a file that does not hold a 32-byte key", () => {
-    writeFileSync(path.replace("nested/", ""), "c2hvcnQ=\n");
-    expect(() =>
-      createFileCredentialKey(path.replace("nested/", "")).read(),
-    ).toThrow(/does not hold a 32-byte key/);
+    const short = join(directory, "short.key");
+    writeFileSync(short, "c2hvcnQ=\n");
+    expect(() => createFileCredentialKey(short).read()).toThrow(
+      /does not hold a 32-byte key/,
+    );
   });
 });
 

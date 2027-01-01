@@ -271,7 +271,10 @@ describe("token", () => {
     const raw = readFileSync(file, "utf8");
     expect(raw).not.toContain(token);
     expect(JSON.parse(raw)).toMatchObject({ encrypted: "aes-256-gcm" });
-    expect(statSync(file).mode & 0o777).toBe(0o600);
+    // Windows has no such modes: the user profile's ACL protects the file
+    if (process.platform !== "win32") {
+      expect(statSync(file).mode & 0o777).toBe(0o600);
+    }
     service.close();
   });
 });
