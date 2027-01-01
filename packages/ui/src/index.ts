@@ -38,6 +38,8 @@ export type { PullRequestSideCardProps } from "./components/pull-request-side-ca
 export { PullRequestSideCard } from "./components/pull-request-side-card.tsx";
 export type { MergeStep } from "./components/merge-step.ts";
 export { mergeStep } from "./components/merge-step.ts";
+export type { RequestReviewStep } from "./components/request-review-step.ts";
+export { requestReviewStep } from "./components/request-review-step.ts";
 export { PullRequestTimeline } from "./components/pull-request-timeline.tsx";
 export { PullRequestFiles } from "./components/pull-request-files.tsx";
 export type { QuestionDraft } from "./components/pull-request-questions.tsx";

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Probot } from "probot";
 import pullRequestOpened from "../../__fixtures__/pull_request_30.opened.json";
+import type { TeamSlack } from "../../context/slack/TeamSlack.ts";
 import { voidTeamSlack } from "../../context/slack/voidTeamSlack.ts";
 import {
   initializeProbotApp,
@@ -11,8 +12,12 @@ import {
 } from "../../tests/setup.ts";
 import { createEmptyReviews } from "./utils/groupReviewsWithState.ts";
 
+const { updateMessage } = vi.hoisted(() => ({
+  updateMessage: vi.fn<TeamSlack["updateMessage"]>(() => Promise.resolve(null)),
+}));
+
 vi.mock("../../context/slack/initTeamSlack", () => ({
-  initTeamSlack: () => Promise.resolve(voidTeamSlack()),
+  initTeamSlack: () => Promise.resolve({ ...voidTeamSlack(), updateMessage }),
 }));
 
 nock.disableNetConnect();
@@ -31,6 +36,7 @@ describe("synchronize", (): void => {
   let mergedPaths: string[];
   let ciStates: string[];
   let postedStatusDescriptions: string[];
+  let sentMessages: unknown[];
 
   const headSha = pullRequestOpened.payload.pull_request.head.sha;
   const autoMergeLabel = {
@@ -92,7 +98,14 @@ describe("synchronize", (): void => {
     mergedPaths = [];
     ciStates = [];
     postedStatusDescriptions = [];
+    sentMessages = [];
+    updateMessage.mockClear();
     probot = await initializeProbotApp({
+      slackSentMessages: {
+        findAll: ({ type }: { type: string }) =>
+          Promise.resolve(type === "review-submitted" ? sentMessages : []),
+        partialUpdateOne: () => Promise.resolve(),
+      },
       prs: {
         findOne: ({ headSha: sharedHeadSha }: { headSha?: string }) =>
           Promise.resolve(
@@ -379,6 +392,66 @@ describe("synchronize", (): void => {
       $set: expect.objectContaining({
         "flowDates.lastPushedAt": expect.any(Date),
       }),
+    });
+  });
+
+  describe("link asking a review again", () => {
+    const reviewer = { id: 42, login: "reviewer", type: "User" };
+    const recipient = { id: 302_891, login: "christophehurpeau" };
+
+    beforeEach(() => {
+      reviews = [
+        {
+          id: 5,
+          user: reviewer,
+          state: "CHANGES_REQUESTED",
+          author_association: "MEMBER",
+          submitted_at: "2019-10-04T09:00:00Z",
+        },
+      ];
+      storedPr = {
+        reviews: {
+          ...createEmptyReviews(),
+          changesRequested: [reviewer],
+          reviewed: [
+            { ...reviewer, endedAt: new Date("2019-10-04T09:00:00Z") },
+          ],
+        },
+        reRequestReviewMessages: [
+          { reviewId: 5, reviewerId: reviewer.id, isLinkShown: false },
+        ],
+      };
+      sentMessages = [
+        {
+          _id: "message",
+          message: { text: "without" },
+          reRequestReviewTexts: { withLink: "with", withoutLink: "without" },
+          sentTo: [{ user: recipient, channel: "D1", ts: "1" }],
+        },
+      ];
+    });
+
+    test("is added once someone pushes", async () => {
+      await receiveSynchronize();
+
+      expect(updateMessage).toHaveBeenCalledExactlyOnceWith(
+        recipient,
+        "1",
+        "D1",
+        expect.objectContaining({ text: "with" }),
+      );
+    });
+
+    test("is not added by a push of reviewflow", async () => {
+      await receiveSynchronize({
+        sender: {
+          id: 7,
+          login: `${process.env.REVIEWFLOW_NAME}[bot]`,
+          type: "Bot",
+        },
+      });
+
+      expect(updateMessage).not.toHaveBeenCalled();
     });
   });
 });

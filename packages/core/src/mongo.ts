@@ -215,6 +215,12 @@ export interface SlackSentMessage extends MongoBaseModel {
   message: SlackMessage;
   reactions?: string[];
   isMarkedAsDone?: boolean;
+  /**
+   * `message.text` with and without the link asking the review again. Only on
+   * the messages that may carry it: a request for changes sent to the author
+   * or an assignee.
+   */
+  reRequestReviewTexts?: { withLink: string; withoutLink: string };
   sentTo: {
     user: AccountInfo;
     channel: string;
@@ -326,6 +332,19 @@ export interface ReviewflowPr extends MongoBaseModel {
   checksConclusion?: ChecksAndStatuses["checksConclusionRecord"];
   statusesConclusion?: ChecksAndStatuses["statusesConclusionRecord"];
   reviews: ReviewersGroupedByState;
+  /**
+   * The slack messages of the requests for changes that may carry the link
+   * asking the review again, and whether they do: compared with
+   * `getReviewersToAskAgain` after each event, so that slack is only called
+   * when it changes.
+   */
+  reRequestReviewMessages?: {
+    reviewId: number;
+    reviewerId: number;
+    isLinkShown: boolean;
+    /** slack did not take the last update: tried again while under a limit */
+    failedUpdates?: number;
+  }[];
   creator?: BasicUser;
   assignees: BasicUser[];
   labels?: LabelEmbed[];

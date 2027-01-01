@@ -26,6 +26,7 @@ import {
 } from "./pull-request-conversation-person.tsx";
 import { CenteredBadge } from "./pull-request-status-line.tsx";
 import { TitledSection } from "./pull-request-titled-section.tsx";
+import { canAskReviewAgain } from "./request-review-step.ts";
 
 const reviewStateLabel = (state: PullRequestReviewState): string => {
   switch (state) {
@@ -187,9 +188,7 @@ function ReviewersSummary({
           }
           state={review.state}
           onRerequest={
-            pullRequest.viewerCanUpdate &&
-            review.author !== viewer &&
-            pullRequest.state !== "merged"
+            canAskReviewAgain(pullRequest, viewer, review)
               ? async () => {
                   await onEdit({
                     kind: "reviewers",

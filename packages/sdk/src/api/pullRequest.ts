@@ -59,6 +59,10 @@ export interface PullRequestReview {
   author: string;
   state: PullRequestReviewState;
   submittedAt: IsoDateTime | null;
+  /** set for a bot, from which GitHub refuses a review request */
+  authorIsBot?: boolean;
+  /** set when the account is gone, `author` being then a stand-in login */
+  authorIsDeleted?: boolean;
 }
 
 export type PullRequestCheckOutcome = "failed" | "passed" | "pending";

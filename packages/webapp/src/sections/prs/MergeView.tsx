@@ -1,15 +1,11 @@
 import type { PrHeading } from "@reviewflow/modules";
 import { mergeStep } from "@reviewflow/ui";
 import type { ReactNode } from "react";
-import { useMemo, useState } from "react";
-import { useTransportClientIsReady } from "react-liwi";
-import { createPullRequestDataSource } from "#/sections/pull-request/pullRequestDataSource.ts";
-import { queryClient } from "#/sections/pull-request/pullRequestQueries.ts";
-import { useAuthenticatedUser } from "#/services/AuthenticatedUserProvider.tsx";
-import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
+import { useState } from "react";
 import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
 import type { PullRequestToMerge } from "./MergeScreen.tsx";
 import { MergeScreen } from "./MergeScreen.tsx";
+import { useLinkedPullRequestDataSource } from "./useLinkedPullRequestDataSource.ts";
 
 interface MergeViewProps {
   pr: PrHeading;
@@ -21,18 +17,7 @@ interface MergeViewProps {
  * the signed-in user.
  */
 export function MergeView({ pr, onLeave }: MergeViewProps): ReactNode {
-  const { pullRequestsService } = useReviewflowServices();
-  const { login } = useAuthenticatedUser();
-  const dataSource = useMemo(
-    () =>
-      createPullRequestDataSource({
-        client: queryClient,
-        operations: pullRequestsService.operations,
-        userLogin: login,
-        useIsReady: useTransportClientIsReady,
-      }),
-    [pullRequestsService, login],
-  );
+  const dataSource = useLinkedPullRequestDataSource();
   const ref = {
     ownerRepo: `${pr.orgLogin}/${pr.repoName}`,
     number: pr.number,

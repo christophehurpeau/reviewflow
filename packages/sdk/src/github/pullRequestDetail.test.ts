@@ -197,6 +197,48 @@ describe("parsePullRequestDetail", () => {
     ]);
   });
 
+  it("marks the review of a bot", () => {
+    const review = (__typename: string, login: string) => ({
+      author: { __typename, login },
+      state: "CHANGES_REQUESTED",
+      submittedAt: null,
+    });
+    const { reviews } = parse({
+      latestOpinionatedReviews: {
+        nodes: [review("Bot", "robot"), review("User", "carol")],
+      },
+    }).pullRequest;
+
+    expect(reviews).toStrictEqual([
+      {
+        author: "robot",
+        state: "changesRequested",
+        submittedAt: null,
+        authorIsBot: true,
+      },
+      { author: "carol", state: "changesRequested", submittedAt: null },
+    ]);
+  });
+
+  it("marks the review of a deleted account", () => {
+    const { reviews } = parse({
+      latestOpinionatedReviews: {
+        nodes: [
+          { author: null, state: "CHANGES_REQUESTED", submittedAt: null },
+        ],
+      },
+    }).pullRequest;
+
+    expect(reviews).toStrictEqual([
+      {
+        author: "ghost",
+        state: "changesRequested",
+        submittedAt: null,
+        authorIsDeleted: true,
+      },
+    ]);
+  });
+
   it("lists failing checks first and reads a running check run as pending", () => {
     const { checks, checksTotal } = parsePullRequestChecks(
       answer({
