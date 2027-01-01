@@ -14,7 +14,7 @@ import type { RowDialogProps } from "./rowDialogProps.ts";
 import { useReviewDecline } from "./useReviewDecline.ts";
 
 interface DeclineReviewDialogContentProps
-  extends DeclineReviewActions, Omit<RowDialogProps, "pr"> {
+  extends DeclineReviewActions, Omit<RowDialogProps, "onDone" | "pr"> {
   title: string;
   target: PullRequestTarget<ReviewDecline>;
 }
@@ -63,10 +63,13 @@ export function DeclineReviewDialogContent({
 
 export function DeclineReviewDialog({
   pr,
+  onDone,
   ...props
 }: RowDialogProps): ReactNode {
   const decline = useReviewDecline(pr._id, {
-    onDone: props.onClose,
+    onDone: () => {
+      onDone({ kind: "decline" });
+    },
     // closed, it stays mounted to fade out
     isReading: props.visible,
   });

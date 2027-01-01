@@ -1,4 +1,4 @@
-import type { PrRowDialogAction } from "@reviewflow/modules";
+import type { PrDoneAction, PrRowDialogAction } from "@reviewflow/modules";
 import {
   MergeDialog,
   RequestReviewDialog,
@@ -15,7 +15,7 @@ import { pullRequestRefOf } from "./pullRequestRefOf.ts";
 import type { RowDialogProps, RowPullRequest } from "./rowDialogProps.ts";
 import { useLinkedPullRequestDataSource } from "./useLinkedPullRequestDataSource.ts";
 
-function RowMergeDialog({ pr, ...props }: RowDialogProps): ReactNode {
+function RowMergeDialog({ pr, onDone, ...props }: RowDialogProps): ReactNode {
   // closed, it stays mounted to fade out
   const dataSource = useLinkedPullRequestDataSource({
     isReading: props.visible,
@@ -26,11 +26,18 @@ function RowMergeDialog({ pr, ...props }: RowDialogProps): ReactNode {
       {...props}
       pr={{ ...pullRequestRefOf(pr), title, headSha }}
       dataSource={dataSource}
+      onDone={({ kind }) => {
+        onDone({ kind: kind === "merge" ? "merge" : "enableAutoMerge" });
+      }}
     />
   );
 }
 
-function RowRequestReviewDialog({ pr, ...props }: RowDialogProps): ReactNode {
+function RowRequestReviewDialog({
+  pr,
+  onDone,
+  ...props
+}: RowDialogProps): ReactNode {
   // closed, it stays mounted to fade out
   const dataSource = useLinkedPullRequestDataSource({
     isReading: props.visible,
@@ -40,6 +47,12 @@ function RowRequestReviewDialog({ pr, ...props }: RowDialogProps): ReactNode {
       {...props}
       pr={{ ...pullRequestRefOf(pr), title: pr.title }}
       dataSource={dataSource}
+      onDone={(edit) => {
+        onDone({
+          kind: "requestReview",
+          logins: edit.kind === "reviewers" ? edit.add : [],
+        });
+      }}
     />
   );
 }
@@ -69,7 +82,10 @@ interface RowDialog {
 }
 
 /** The dialog confirming a row's action: opened, it reads where the pull request stands. */
-export const useRowDialog = (): RowDialog => {
+export const useRowDialog = (
+  /** once the action succeeded */
+  onDone: (prId: string, action: PrDoneAction) => void,
+): RowDialog => {
   const { opened, open, close } = useSubjectDialog<DialogSubject>();
   const Dialog = opened === null ? null : dialogs[opened.subject.action];
 
@@ -82,6 +98,10 @@ export const useRowDialog = (): RowDialog => {
             pr={opened.subject.pr}
             visible={opened.visible}
             onClose={close}
+            onDone={(action) => {
+              close();
+              onDone(opened.subject.pr._id, action);
+            }}
             onOpenPullRequest={() => {
               close();
               opened.subject.onOpenPullRequest();

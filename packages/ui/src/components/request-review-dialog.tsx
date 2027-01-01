@@ -57,11 +57,12 @@ export function RequestReviewDialogContent({
 export function RequestReviewDialog({
   pr,
   dataSource,
+  onDone,
   ...props
 }: PullRequestActionDialogProps): ReactNode {
   const request = useReviewRequest(pr, {
     dataSource,
-    onDone: props.onClose,
+    onDone,
   });
 
   return (

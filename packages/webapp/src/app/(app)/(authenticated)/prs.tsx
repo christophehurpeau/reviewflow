@@ -15,6 +15,10 @@ import type { ReactNode } from "react";
 import { useResource } from "react-liwi";
 import { PrsScreen } from "#/sections/prs/PrsScreen.tsx";
 import { buildPrAccounts } from "#/sections/prs/prAccounts.ts";
+import {
+  usePrsWithDoneActions,
+  useRecordDoneAction,
+} from "#/sections/prs/useDoneActions.ts";
 import { useRowDialog } from "#/sections/prs/useRowDialog.tsx";
 import { usePullRequestOpener } from "#/sections/pull-request/usePullRequestOpener.ts";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
@@ -69,10 +73,15 @@ export default function PrsPage(): ReactNode {
   const pending = accountLogin !== undefined && !(me.fetched && orgs.fetched);
 
   const accountId = selectedAccount?.id ?? null;
-  const prsByBucket = useMyPrsByBucket({
-    accountId,
-    skip: pending || state === "closed",
-  });
+  const listsScope = `prs of ${String(accountId)}`;
+  const prsByBucket = usePrsWithDoneActions(
+    useMyPrsByBucket({
+      accountId,
+      skip: pending || state === "closed",
+    }),
+    listsScope,
+  );
+  const recordDoneAction = useRecordDoneAction(listsScope);
   const closedPrs = useResource(
     prsService.queries.queryMyPrs,
     {
@@ -103,7 +112,7 @@ export default function PrsPage(): ReactNode {
     filters,
   });
 
-  const { dialog, openDialog } = useRowDialog();
+  const { dialog, openDialog } = useRowDialog(recordDoneAction);
 
   return (
     <>
@@ -155,6 +164,7 @@ export default function PrsPage(): ReactNode {
             headSha: pr.headSha,
             withSkipCi,
           });
+          recordDoneAction(pr._id, { kind: "enableAutoMerge" });
         }}
         onReviewChanges={(pr, bucket) => {
           openReviewChanges(pr, listOf(bucket));

@@ -8,6 +8,10 @@ import type { ReactNode } from "react";
 import { useResource } from "react-liwi";
 import { NotificationsScreen } from "#/sections/notifications/NotificationsScreen.tsx";
 import { buildPrAccounts } from "#/sections/prs/prAccounts.ts";
+import {
+  useNotificationsWithDoneActions,
+  useRecordDoneAction,
+} from "#/sections/prs/useDoneActions.ts";
 import { useRowDialog } from "#/sections/prs/useRowDialog.tsx";
 import { usePullRequestOpener } from "#/sections/pull-request/usePullRequestOpener.ts";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
@@ -26,7 +30,6 @@ export default function NotificationsPage(): ReactNode {
   const me = useResource(usersService.queries.queryMe, { subscribe: true }, []);
   const { openPullRequest, openReviewChanges, startReviewAndOpen } =
     usePullRequestOpener(me.data);
-  const { dialog, openDialog } = useRowDialog();
 
   const orgs = useResource(
     orgsService.queries.queryMyOrgs,
@@ -46,11 +49,17 @@ export default function NotificationsPage(): ReactNode {
     params.account !== undefined && (me.initialLoading || orgs.initialLoading);
 
   const queryParams: QueryMyNotificationsParams = { filter, accountId, type };
-  const notifications = useResource(
-    notificationsService.queries.queryMyNotifications,
-    { params: queryParams, subscribe: true, skip: pending },
-    [filter, accountId, type, pending],
+  const listScope = `notifications of ${JSON.stringify(queryParams)}`;
+  const notifications = useNotificationsWithDoneActions(
+    useResource(
+      notificationsService.queries.queryMyNotifications,
+      { params: queryParams, subscribe: true, skip: pending },
+      [filter, accountId, type, pending],
+    ),
+    filter,
+    listScope,
   );
+  const { dialog, openDialog } = useRowDialog(useRecordDoneAction(listScope));
 
   return (
     <>

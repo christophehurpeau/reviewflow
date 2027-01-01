@@ -1,4 +1,8 @@
-import type { PrSummary, PullRequestAddress } from "@reviewflow/modules";
+import type {
+  PrDoneAction,
+  PrSummary,
+  PullRequestAddress,
+} from "@reviewflow/modules";
 
 /** What a dialog is given of the row it was opened from. */
 export type RowPullRequest = PullRequestAddress &
@@ -10,5 +14,7 @@ export interface RowDialogProps {
   pr: RowPullRequest;
   visible: boolean;
   onClose: () => void;
+  /** the action succeeded: closes too */
+  onDone: (action: PrDoneAction) => void;
   onOpenPullRequest: () => void;
 }

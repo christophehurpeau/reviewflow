@@ -20,10 +20,23 @@ interface FakeOperations {
   pullRequests?: Partial<PullRequestsService["operations"]>;
 }
 
+interface FakeRows {
+  rows: readonly object[];
+  total?: number;
+}
+
+/** by `service.query`: what it lists for these params, asked once per params */
+export type FakeQueries = Record<
+  string,
+  // the params of any service
+  (params: any) => FakeRows | Promise<FakeRows>
+>;
+
 /** Answers the operations of a story, behind the app's own providers. */
 export const createFakeServer = (
   user: SessionUser,
   services: FakeOperations,
+  queries: FakeQueries = {},
 ): FakeServer => {
   const listeners = new Set<(state: ConnectionStates) => void>();
   const handlers = new Map<string, (params: never) => Promise<unknown>>([
@@ -66,8 +79,41 @@ export const createFakeServer = (
         if (!handler) return Promise.reject(new Error(`Unexpected ${name}`));
         return handler(params) as Promise<never>;
       },
-      subscribe: () => {
-        throw new Error("The fake server has no query");
+      subscribe: (_type, message, callback) => {
+        const { resourceName, key, params } = message as unknown as {
+          resourceName: string;
+          key: string;
+          params: unknown;
+        };
+        let isStopped = false;
+        const answer = async (): Promise<void> => {
+          const query = queries[`${resourceName}.${key}`];
+          if (!query) throw new Error(`Unexpected ${resourceName}.${key}`);
+          // never in the same turn, as over a network
+          await new Promise((resolve) => {
+            setTimeout(resolve, 10);
+          });
+          const { rows, total = rows.length } = await query(params);
+          if (isStopped) return;
+          callback(null, [
+            {
+              type: "initial",
+              initial: rows,
+              meta: { total },
+              queryInfo: { keyPath: "_id" },
+            },
+          ] as never);
+        };
+        const subscribed = answer();
+        const stop = (): void => {
+          isStopped = true;
+        };
+        return {
+          stop,
+          cancel: stop,
+          then: (onFulfilled, onRejected) =>
+            (subscribed as Promise<never>).then(onFulfilled, onRejected),
+        };
       },
     }),
   };

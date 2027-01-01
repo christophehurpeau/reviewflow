@@ -6,7 +6,12 @@ import { useState } from "react";
 import { Pressable } from "react-native";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { PrBuckets } from "./PrBuckets.tsx";
-import { buildPr, currentUser, loaded, loading } from "./prBucketFixtures.ts";
+import {
+  buildPr,
+  currentUser,
+  loadedBuckets,
+  loading,
+} from "./prBucketFixtures.ts";
 import type { PrBucketResource } from "./prBucketRows.ts";
 
 type Feed = Record<PrBucket, PrSummary[]>;
@@ -30,18 +35,6 @@ const initialFeed: Feed = {
   drafts: [buildPr(425, "Rotate the personal tokens", "chris")],
   "waiting-for-review": [renameRepository],
 };
-
-const loadedBuckets = (feed: Feed): Record<PrBucket, PrBucketResource> => ({
-  "re-requested-reviews": loaded(feed["re-requested-reviews"]),
-  "requested-reviews": loaded(feed["requested-reviews"]),
-  "ready-to-merge": loaded(feed["ready-to-merge"]),
-  "changes-requested": loaded(feed["changes-requested"]),
-  "opened-missing-review-request": loaded(
-    feed["opened-missing-review-request"],
-  ),
-  drafts: loaded(feed.drafts),
-  "waiting-for-review": loaded(feed["waiting-for-review"]),
-});
 
 const loadingBuckets: Record<PrBucket, PrBucketResource> = {
   "re-requested-reviews": loading,

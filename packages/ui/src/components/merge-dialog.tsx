@@ -52,11 +52,12 @@ export interface MergeDialogProps extends PullRequestActionDialogProps {
 export function MergeDialog({
   pr,
   dataSource,
+  onDone,
   ...props
 }: MergeDialogProps): ReactNode {
   const merge = usePullRequestMerge(pr, {
     dataSource,
-    onDone: props.onClose,
+    onDone,
     shownHeadSha: pr.headSha,
   });
 

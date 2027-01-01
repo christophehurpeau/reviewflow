@@ -59,6 +59,7 @@ export const useBoardRowDialog = (
           visible={opened.visible}
           pullRequests={pullRequests}
           onClose={close}
+          onDone={close}
           onOpenPullRequest={() => {
             const { pr, bucketKey } = opened.subject;
             close();

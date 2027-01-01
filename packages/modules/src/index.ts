@@ -24,6 +24,8 @@ export type * from "./personal-tokens/PersonalTokensService.ts";
 export type * from "./prs/Pr.ts";
 export type * from "./prs/PrDetail.ts";
 export type * from "./prs/PrsService.ts";
+export * from "./prs/applyPrDoneAction.ts";
+export * from "./prs/doneActions.ts";
 export * from "./prs/formatFailedCheckNames.ts";
 export * from "./prs/formatPrRow.ts";
 export * from "./prs/groupByDay.ts";

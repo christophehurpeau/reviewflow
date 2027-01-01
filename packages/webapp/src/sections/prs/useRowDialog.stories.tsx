@@ -56,7 +56,7 @@ interface ListProps {
 }
 
 function List({ action, pr }: ListProps): ReactNode {
-  const { dialog, openDialog } = useRowDialog();
+  const { dialog, openDialog } = useRowDialog(fn());
   return (
     <View className="items-start p-l">
       <Button

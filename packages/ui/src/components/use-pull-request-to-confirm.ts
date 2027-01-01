@@ -15,7 +15,7 @@ export type PullRequestConfirmDataSource = Pick<
 export interface UsePullRequestToConfirmOptions {
   dataSource: PullRequestConfirmDataSource;
   /** the edit is made */
-  onDone: () => void;
+  onDone: (edit: PullRequestEdit) => void;
 }
 
 interface PullRequestToConfirmRead {
@@ -47,7 +47,7 @@ export const usePullRequestToConfirm = (
         await dataSource.reload(ref, ["detail"]);
         throw error;
       }
-      onDone();
+      onDone(edit);
       // for the pull request's page, which may hold these parts already
       await dataSource.reload(ref);
     },

@@ -1,4 +1,9 @@
-import type { MyPrsList, PrFilters, PrSummary } from "@reviewflow/modules";
+import type {
+  MyPrsList,
+  PrBucket,
+  PrFilters,
+  PrSummary,
+} from "@reviewflow/modules";
 import { ResourcesServerError } from "liwi-resources-client";
 import type {
   PrBucketEntry,
@@ -70,6 +75,21 @@ export const loaded = (
     meta: { total },
     error: undefined,
   });
+
+/** a bucket left out is empty */
+export const loadedBuckets = (
+  feed: Partial<Record<PrBucket, PrSummary[]>>,
+): Record<PrBucket, PrBucketResource> => ({
+  "re-requested-reviews": loaded(feed["re-requested-reviews"] ?? []),
+  "requested-reviews": loaded(feed["requested-reviews"] ?? []),
+  "ready-to-merge": loaded(feed["ready-to-merge"] ?? []),
+  "changes-requested": loaded(feed["changes-requested"] ?? []),
+  "opened-missing-review-request": loaded(
+    feed["opened-missing-review-request"] ?? [],
+  ),
+  drafts: loaded(feed.drafts ?? []),
+  "waiting-for-review": loaded(feed["waiting-for-review"] ?? []),
+});
 
 export const loading = fakeResource({
   initialLoading: true,
