@@ -97,6 +97,7 @@ describe("selectPrRowStatus", () => {
   it("says nothing about a pull request nothing happened to", () => {
     expect(selectPrRowStatus(createPrSummary())).toEqual({
       failed: "",
+      failedParts: [],
       changesRequested: undefined,
       isDraft: false,
       rest: "",
@@ -124,6 +125,14 @@ describe("selectPrRowStatus", () => {
 
     expect(status).toEqual({
       failed: "checks failed: ci/build, ci/test · pr lint failed",
+      failedParts: [
+        "checks failed: ",
+        { name: "ci/build", url: null },
+        ", ",
+        { name: "ci/test", url: null },
+        " · ",
+        "pr lint failed",
+      ],
       changesRequested: "changes requested by @erin",
       isDraft: true,
       rest: "approved by @dan · requested you, @carol, #core",
@@ -152,6 +161,39 @@ describe("selectPrRowStatus", () => {
     );
 
     expect(status.failed).toBe("check failed: `lint`");
+  });
+
+  it("keeps each failed check apart with its url", () => {
+    const status = selectPrRowStatus(
+      createPrSummary({
+        checks: {
+          conclusion: "failed",
+          runningCount: 0,
+          failedNames: ["build", "lint"],
+          failedChecksAndStatuses: [
+            { name: "build", url: "https://ci.example.com/build" },
+            { name: "lint", url: null },
+          ],
+        },
+      }),
+      { wrapCheckName: (name, url) => (url ? `<${url}|${name}>` : name) },
+    );
+
+    expect(status.failed).toBe(
+      "checks failed: <https://ci.example.com/build|build>, lint",
+    );
+    expect(status.failedParts).toEqual([
+      "checks failed: ",
+      { name: "build", url: "https://ci.example.com/build" },
+      ", ",
+      { name: "lint", url: null },
+    ]);
+  });
+
+  it("states a lint failure alone", () => {
+    expect(
+      selectPrRowStatus(createPrSummary({ lintFailed: true })).failedParts,
+    ).toEqual(["pr lint failed"]);
   });
 
   it("caps the failed check names it lists", () => {
@@ -186,6 +228,7 @@ describe("selectPrRowStatus", () => {
       }),
     ).toEqual({
       failed: "",
+      failedParts: [],
       changesRequested: undefined,
       isDraft: false,
       rest: "",

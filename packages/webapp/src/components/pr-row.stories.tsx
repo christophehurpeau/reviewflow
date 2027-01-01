@@ -1,5 +1,7 @@
 import type { PrSummary } from "@reviewflow/modules";
 import type { Meta, StoryObj } from "@storybook/react-native";
+import { PressableListItem } from "alouette";
+import { expect, fn, userEvent, within } from "storybook/test";
 import { PrRow } from "#/components/pr-row.tsx";
 import { Story } from "#storybook/Story.tsx";
 
@@ -52,6 +54,23 @@ const failingPr = buildPr({
     failedNames: ["ci/build", "lint"],
   },
 });
+
+const linkedCheckPr = buildPr({
+  checks: {
+    conclusion: "failed",
+    runningCount: 0,
+    failedNames: ["ci/build", "lint"],
+    failedChecksAndStatuses: [
+      {
+        name: "ci/build",
+        url: "https://github.com/reviewflow/reviewflow/actions/runs/1",
+      },
+      { name: "lint", url: null },
+    ],
+  },
+});
+
+const onPressRow = fn();
 
 const meta = {
   component: PrRow,
@@ -111,6 +130,10 @@ export const VariantsStory: StoryObj<typeof PrRow> = {
 
       <Story.Section title="checks failed">
         <PrRow pr={failingPr} />
+      </Story.Section>
+
+      <Story.Section title="failed checks, one with a link">
+        <PrRow pr={linkedCheckPr} />
       </Story.Section>
 
       <Story.Section title="checks failed and pr lint failed">
@@ -408,4 +431,35 @@ export const VariantsStory: StoryObj<typeof PrRow> = {
       </Story.Section>
     </Story>
   ),
+};
+
+export const FailedCheckLinkStory: StoryObj<typeof PrRow> = {
+  name: "PrRow failed check link",
+  render: () => (
+    <Story>
+      <PressableListItem aria-label="Open pull request" onPress={onPressRow}>
+        <PrRow pr={linkedCheckPr} />
+      </PressableListItem>
+    </Story>
+  ),
+  play: async ({ canvasElement }) => {
+    onPressRow.mockClear();
+    const canvas = within(canvasElement);
+    const link = await canvas.findByRole("link", {
+      name: "Open check ci/build",
+    });
+
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(
+      canvas.queryByRole("link", { name: "Open check lint" }),
+    ).toBeNull();
+
+    // the press is what is tested, not the navigation
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+    });
+    await userEvent.click(link);
+
+    await expect(onPressRow).not.toHaveBeenCalled();
+  },
 };

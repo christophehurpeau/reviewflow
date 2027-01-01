@@ -1,6 +1,7 @@
 import type {
   PrChangesSummary,
   PrChecksSummary,
+  PrFailedCheck,
   PrSummary,
   PrUserSummary,
 } from "./Pr.ts";
@@ -30,11 +31,13 @@ export interface PrRowDisplayOptions {
    */
   showReRequests?: boolean;
   reviewRequestVerb?: ReviewRequestVerb;
-  /** slack renders a check name as code, the webapp renders it plain */
-  wrapCheckName?: (name: string) => string;
+  /** how a check name reads in `failed`: slack renders it as linked code */
+  wrapCheckName?: (name: string, url: string | null) => string;
   /** slack reads markup in a team name, the webapp none */
   escapeTeamName?: (name: string) => string;
 }
+
+export type PrRowFailedPart = PrFailedCheck | string;
 
 /**
  * The four slots a row states about a pull request, each carrying its own
@@ -42,6 +45,8 @@ export interface PrRowDisplayOptions {
  */
 export interface PrRowStatus {
   failed: string;
+  /** `failed` with each check apart, for a surface to link it */
+  failedParts: PrRowFailedPart[];
   changesRequested: string | undefined;
   isDraft: boolean;
   rest: string;
@@ -106,15 +111,33 @@ const formatLogins = (
     .map(({ login }) => (login === currentUserLogin ? selfLabel : `@${login}`))
     .join(", ");
 
-const formatFailedNames = (
-  failedNames: string[],
-  wrapCheckName: (name: string) => string,
-): string => {
-  const { names, remaining } = splitFailedCheckNames(failedNames);
-  const listed = names.map(wrapCheckName).join(", ");
-  return `${failedNames.length > 1 ? "checks" : "check"} failed: ${listed}${
-    remaining > 0 ? ` +${remaining}` : ""
-  }`;
+const toFailedChecks = ({
+  failedNames,
+  failedChecksAndStatuses,
+}: PrChecksSummary): PrFailedCheck[] =>
+  failedChecksAndStatuses ?? failedNames.map((name) => ({ name, url: null }));
+
+const toFailedChecksParts = (
+  failedChecks: PrFailedCheck[],
+): PrRowFailedPart[] => {
+  if (failedChecks.length === 0) return [];
+
+  const { names, remaining } = splitFailedCheckNames(failedChecks);
+  return [
+    `${failedChecks.length > 1 ? "checks" : "check"} failed: `,
+    ...names.flatMap((check, index) => (index === 0 ? [check] : [", ", check])),
+    ...(remaining > 0 ? [` +${remaining}`] : []),
+  ];
+};
+
+const toFailedParts = (
+  checks: PrChecksSummary,
+  lintFailed: boolean,
+): PrRowFailedPart[] => {
+  const checksParts = toFailedChecksParts(toFailedChecks(checks));
+  if (!lintFailed) return checksParts;
+  if (checksParts.length === 0) return ["pr lint failed"];
+  return [...checksParts, " · ", "pr lint failed"];
 };
 
 /**
@@ -194,13 +217,15 @@ export const selectPrRowStatus = (
 ): PrRowStatus => {
   const loginsOptions: FormatLoginsOptions = { currentUserLogin, selfLabel };
 
+  const failedParts = toFailedParts(pr.checks, pr.lintFailed);
+
   return {
-    failed: joinSegments([
-      pr.checks.failedNames.length > 0
-        ? formatFailedNames(pr.checks.failedNames, wrapCheckName)
-        : undefined,
-      pr.lintFailed ? "pr lint failed" : undefined,
-    ]),
+    failed: failedParts
+      .map((part) =>
+        typeof part === "string" ? part : wrapCheckName(part.name, part.url),
+      )
+      .join(""),
+    failedParts,
     changesRequested:
       pr.changesRequestedBy.length > 0
         ? `changes requested by ${formatLogins(pr.changesRequestedBy, loginsOptions)}`

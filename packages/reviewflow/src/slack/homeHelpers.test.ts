@@ -805,4 +805,55 @@ describe("homeHelpers", () => {
       expect(allocateRowBudget([5, 5], 6)).toEqual([0, 0]);
     });
   });
+
+  describe("failed check links", () => {
+    const contextTexts = (pr: ReviewflowPr): string =>
+      JSON.stringify(createBlocksForDataFromMongoPr(pr, "bob", [])[1]);
+
+    it("links a failed check to its http url only", () => {
+      const text = contextTexts(
+        createMockPr({
+          checksConclusion: {
+            a: {
+              name: "build",
+              conclusion: "failure",
+              details_url: "https://ci.example.com/build",
+            },
+            b: { name: "lint", conclusion: "failure" },
+          },
+          statusesConclusion: {
+            c: {
+              context: "deploy",
+              state: "error",
+              target_url: "ftp://ci.example.com/deploy",
+            },
+          },
+        }),
+      );
+
+      expect(text).toContain(
+        "checks failed: <https://ci.example.com/build|`build`>, `lint`, `deploy`",
+      );
+    });
+
+    it("drops the links rather than cutting the line inside one", () => {
+      const text = contextTexts(
+        createMockPr({
+          checksConclusion: Object.fromEntries(
+            ["a", "b", "c"].map((id) => [
+              id,
+              {
+                name: `check ${id}`,
+                conclusion: "failure" as const,
+                details_url: `https://ci.example.com/${"x".repeat(1000)}`,
+              },
+            ]),
+          ),
+        }),
+      );
+
+      expect(text).toContain("checks failed: `check a`, `check b`, `check c`");
+      expect(text).not.toContain("ci.example.com");
+    });
+  });
 });

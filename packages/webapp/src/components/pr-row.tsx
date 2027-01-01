@@ -1,4 +1,5 @@
 import type {
+  PrRowFailedPart,
   PrRowStatus,
   PrSummary,
   ReviewRequestVerb,
@@ -34,9 +35,29 @@ const separator = <Text className="font-body text-muted text-sm">·</Text>;
 
 const metaSeparator = <Text className="text-muted text-xs">·</Text>;
 
+function PrFailedPart({ part }: { part: PrRowFailedPart }): ReactNode {
+  if (typeof part === "string") return part;
+  if (part.url === null || !isWebUrl(part.url)) return part.name;
+
+  return (
+    <ExternalLinkText
+      size="sm"
+      icon={null}
+      href={part.url}
+      text={part.name}
+      aria-label={`Open check ${part.name}`}
+      // the whole row opens the pull request, so the link must keep the press
+      onPress={(event) => {
+        event.stopPropagation();
+      }}
+    />
+  );
+}
+
 /** `failed` in the danger accent, `changesRequested` in the warning one */
 function PrStatusLine({
   failed,
+  failedParts,
   changesRequested,
   isDraft,
   rest,
@@ -49,7 +70,12 @@ function PrStatusLine({
     <View className="flex-row flex-wrap items-baseline gap-xs">
       {failed ? (
         <AccentScope accent="danger">
-          <Text className="font-body-bold text-accent text-sm">{failed}</Text>
+          <Text className="font-body-bold text-accent text-sm">
+            {failedParts.map((part, index) => (
+              // oxlint-disable-next-line react/no-array-index-key -- two checks can share a name
+              <PrFailedPart key={index} part={part} />
+            ))}
+          </Text>
         </AccentScope>
       ) : null}
 

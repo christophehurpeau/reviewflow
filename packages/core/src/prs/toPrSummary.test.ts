@@ -34,6 +34,7 @@ describe("toPrSummary checks", () => {
       conclusion: "unknown",
       runningCount: 0,
       failedNames: [],
+      failedChecksAndStatuses: [],
     });
   });
 
@@ -41,12 +42,20 @@ describe("toPrSummary checks", () => {
     const summary = summarize(
       buildPr({
         checksConclusion: {
-          a: { name: "build", conclusion: "failure" },
+          a: {
+            name: "build",
+            conclusion: "failure",
+            details_url: "https://ci.example.com/build",
+          },
           b: { name: "test", conclusion: "success" },
           c: { name: "e2e", conclusion: "timed_out" },
         },
         statusesConclusion: {
-          d: { context: "netlify", state: "error" },
+          d: {
+            context: "netlify",
+            state: "error",
+            target_url: "https://ci.example.com/netlify",
+          },
         },
       }),
     );
@@ -55,6 +64,11 @@ describe("toPrSummary checks", () => {
       conclusion: "failed",
       runningCount: 0,
       failedNames: ["build", "e2e", "netlify"],
+      failedChecksAndStatuses: [
+        { name: "build", url: "https://ci.example.com/build" },
+        { name: "e2e", url: null },
+        { name: "netlify", url: "https://ci.example.com/netlify" },
+      ],
     });
   });
 
@@ -75,6 +89,7 @@ describe("toPrSummary checks", () => {
       conclusion: "in-progress",
       runningCount: 2,
       failedNames: [],
+      failedChecksAndStatuses: [],
     });
   });
 
@@ -96,6 +111,7 @@ describe("toPrSummary checks", () => {
       conclusion: "passed",
       runningCount: 0,
       failedNames: [],
+      failedChecksAndStatuses: [],
     });
   });
 
@@ -117,6 +133,7 @@ describe("toPrSummary checks", () => {
       conclusion: "failed",
       runningCount: 0,
       failedNames: ["build"],
+      failedChecksAndStatuses: [{ name: "build", url: null }],
     });
   });
 

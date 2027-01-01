@@ -5,14 +5,14 @@
  */
 export const maxDisplayedFailedCheckNames = 9;
 
-export interface DisplayedFailedCheckNames {
-  names: string[];
+export interface DisplayedFailedCheckNames<T> {
+  names: T[];
   remaining: number;
 }
 
-export const splitFailedCheckNames = (
-  failedNames: string[],
-): DisplayedFailedCheckNames => ({
+export const splitFailedCheckNames = <T>(
+  failedNames: T[],
+): DisplayedFailedCheckNames<T> => ({
   names: failedNames.slice(0, maxDisplayedFailedCheckNames),
   remaining: Math.max(failedNames.length - maxDisplayedFailedCheckNames, 0),
 });

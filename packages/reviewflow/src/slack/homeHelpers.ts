@@ -17,6 +17,7 @@ import type { OctokitRestCompat } from "../octokit.ts";
 import { prsUrl } from "../webappUrl.ts";
 import {
   createInlineCode,
+  createInlineCodeLink,
   createLink,
   createStartReviewLink,
   escapeText,
@@ -58,12 +59,16 @@ const slackSelfLabel = "_you_";
 
 const maxCheckNameLength = 60;
 
-const wrapCheckName = (name: string): string =>
-  createInlineCode(
-    name.length > maxCheckNameLength
-      ? `${name.slice(0, maxCheckNameLength - 1)}…`
-      : name,
-  );
+const truncateCheckName = (name: string): string =>
+  name.length > maxCheckNameLength
+    ? `${name.slice(0, maxCheckNameLength - 1)}…`
+    : name;
+
+const createCheckName = (name: string): string =>
+  createInlineCode(truncateCheckName(name));
+
+const createCheckNameLink = (name: string, url: string | null): string =>
+  createInlineCodeLink(url, truncateCheckName(name));
 
 /** slack rejects the whole home view when a text is longer than 3000 */
 const maxContextTextLength = 2900;
@@ -172,6 +177,23 @@ const createRowContextBlock = (
   return { type: "context", elements };
 };
 
+/** without the links when their urls would get the line cut, possibly inside one */
+const formatStatusWithCheckLinks = (
+  pr: PrSummaryWithoutAutoMerge,
+  options: PrRowDisplayOptions,
+): string | undefined => {
+  const format = (
+    wrapCheckName: PrRowDisplayOptions["wrapCheckName"],
+  ): string | undefined =>
+    formatRowStatus(selectPrRowStatus(pr, { ...options, wrapCheckName }));
+
+  const linked = format(createCheckNameLink);
+  if (linked === undefined || linked.length <= maxContextTextLength) {
+    return linked;
+  }
+  return format(createCheckName);
+};
+
 const createBlocksForPrSummary = (
   pr: PrSummaryWithoutAutoMerge,
   userLogin: string,
@@ -199,15 +221,12 @@ const createBlocksForPrSummary = (
 
   const context = createRowContextBlock(owners, [
     owners?.label,
-    formatRowStatus(
-      selectPrRowStatus(pr, {
-        ...displayOptions,
-        currentUserLogin: userLogin,
-        selfLabel: slackSelfLabel,
-        wrapCheckName,
-        escapeTeamName: escapeText,
-      }),
-    ),
+    formatStatusWithCheckLinks(pr, {
+      ...displayOptions,
+      currentUserLogin: userLogin,
+      selfLabel: slackSelfLabel,
+      escapeTeamName: escapeText,
+    }),
     formatPrFlowDate(pr),
   ]);
 

@@ -32,11 +32,19 @@ export interface PrUserSummary {
   avatarUrl?: string;
 }
 
+export interface PrFailedCheck {
+  name: string;
+  /** set by whoever reported the check or status: untrusted, of any scheme */
+  url: string | null;
+}
+
 export interface PrChecksSummary {
   conclusion: PrCheckConclusion;
   runningCount: number;
   /** the names of the failed checks, to tell which job broke without opening github */
   failedNames: string[];
+  /** `failedNames` with their urls, in the same order; absent from an older server */
+  failedChecksAndStatuses?: PrFailedCheck[];
 }
 
 export interface PrChangesSummary {

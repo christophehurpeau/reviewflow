@@ -45,6 +45,7 @@ export const toChecksSummary = ({
 }: PrChecksAndStatuses): PrChecksSummary => {
   const {
     failedChecks,
+    failedChecksAndStatuses,
     failedStatuses,
     pendingChecks,
     pendingStatuses,
@@ -68,6 +69,7 @@ export const toChecksSummary = ({
     conclusion,
     runningCount,
     failedNames,
+    failedChecksAndStatuses,
   };
 };
 
