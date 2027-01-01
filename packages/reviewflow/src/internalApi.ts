@@ -1,5 +1,8 @@
 import type { AccountOptionsChangedBy, AccountType } from "@reviewflow/core";
-import { isOrgInstallationActive } from "@reviewflow/core";
+import {
+  hasPostedDeclineReason,
+  isOrgInstallationActive,
+} from "@reviewflow/core";
 import type { NextFunction, Request, Response, Router } from "express";
 import express from "express";
 import type { Probot } from "probot";
@@ -208,6 +211,8 @@ export default function internalApiRouter(
     })().catch(next);
   });
 
+  const notInstalledError = "Reviewflow is not installed for this account";
+
   const findInstalledAccount = async (
     accountId: number,
   ): Promise<InstalledAccount | undefined> => {
@@ -222,6 +227,57 @@ export default function internalApiRouter(
       ? { type: "User", installationId: user.installationId }
       : undefined;
   };
+
+  router.post(
+    "/pull-request/remove-declined-review-request",
+    (req, res, next) => {
+      const prId = readString(req.body?.prId);
+      const userId = readNumber(req.body?.userId);
+      if (!prId || !userId) {
+        res.status(400).json({ error: "Invalid prId or userId" });
+        return;
+      }
+
+      (async () => {
+        const pr = await mongoStores.prs.findByKey(prId);
+        if (!pr) {
+          res.status(404).json({ error: "Unknown pull request" });
+          return;
+        }
+        if (!hasPostedDeclineReason(pr, userId)) {
+          res.status(409).json({ error: "This review was not declined" });
+          return;
+        }
+        const account = await findInstalledAccount(pr.account.id);
+        if (!account) {
+          res.status(404).json({ error: notInstalledError });
+          return;
+        }
+
+        const { rest } = await probot.auth(account.installationId);
+        const target = {
+          owner: pr.account.login,
+          repo: pr.repo.name,
+          pull_number: pr.pr.number,
+        };
+        const { data: pullRequest } = await rest.pulls.get(target);
+        if (pullRequest.state !== "open") {
+          res.status(409).json({ error: "This pull request is closed" });
+          return;
+        }
+        const reviewer = pullRequest.requested_reviewers?.find(
+          ({ id }) => Number(id) === userId,
+        );
+        if (reviewer) {
+          await rest.pulls.removeRequestedReviewers({
+            ...target,
+            reviewers: [reviewer.login],
+          });
+        }
+        res.status(204).end();
+      })().catch(next);
+    },
+  );
 
   const runAccountOptionsWrite = (
     res: Response,
@@ -240,8 +296,6 @@ export default function internalApiRouter(
         next(error);
       });
   };
-
-  const notInstalledError = "Reviewflow is not installed for this account";
 
   router.post("/account/options", (req, res, next) => {
     const accountId = readNumber(req.body?.accountId);

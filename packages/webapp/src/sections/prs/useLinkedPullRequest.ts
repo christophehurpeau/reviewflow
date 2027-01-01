@@ -2,7 +2,11 @@ import {
   defaultOpenPullRequestsIn,
   externalPullRequestUrl,
 } from "@reviewflow/modules";
-import type { PrHeading, PullRequestAddress } from "@reviewflow/modules";
+import type {
+  GetPrHeadingParams,
+  PrHeading,
+  PullRequestAddress,
+} from "@reviewflow/modules";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { useResource, useTransportClientIsReady } from "react-liwi";
@@ -10,37 +14,36 @@ import { pullRequestHref } from "#/sections/pull-request/pullRequestHref.ts";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
 import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
 
-type Target = LinkedPullRequestTarget<PrHeading>;
-
-const missingPrId: Target = {
+const missingPrId: LinkedPullRequestTarget<never> = {
   status: "failed",
   error: new Error("This link carries no pull request"),
 };
 
-export interface LinkedPullRequest {
-  target: Target;
+export interface LinkedPullRequest<PullRequest> {
+  target: LinkedPullRequestTarget<PullRequest>;
   /** goes on to the pull request, in the place the user chose */
   leaveToPullRequest: (pr: PullRequestAddress, tab?: "review") => void;
 }
 
-/** The pull request a slack link names by its id. */
-export const useLinkedPullRequest = (
+/** `read` is a dependency of the effect reading the pull request: pass a stable one. */
+export const useLinkedPullRequestWith = <PullRequest extends PrHeading>(
   prId: string | undefined,
-): LinkedPullRequest => {
+  read: (params: GetPrHeadingParams) => Promise<PullRequest>,
+): LinkedPullRequest<PullRequest> => {
   const router = useRouter();
-  const { prsService, usersService } = useReviewflowServices();
+  const { usersService } = useReviewflowServices();
   const me = useResource(usersService.queries.queryMe, {}, []);
   // failing to read the choice must not prevent the action
   const isChoiceKnown = me.fetched || me.initialError;
   const isReady = useTransportClientIsReady();
-  const [loadedTarget, setLoadedTarget] = useState<Target>({
-    status: "loading",
-  });
+  const [loadedTarget, setLoadedTarget] = useState<
+    LinkedPullRequestTarget<PullRequest>
+  >({ status: "loading" });
 
   useEffect(() => {
     if (!prId || !isReady) return;
     let cancelled = false;
-    prsService.operations.getPrHeading({ prId }).then(
+    read({ prId }).then(
       (pr) => {
         if (!cancelled) setLoadedTarget({ status: "loaded", pr });
       },
@@ -51,9 +54,9 @@ export const useLinkedPullRequest = (
     return () => {
       cancelled = true;
     };
-  }, [isReady, prId, prsService]);
+  }, [isReady, prId, read]);
 
-  const target = ((): Target => {
+  const target = ((): LinkedPullRequestTarget<PullRequest> => {
     if (!prId) return missingPrId;
     if (loadedTarget.status === "loaded" && !isChoiceKnown) {
       return { status: "loading" };
@@ -72,4 +75,12 @@ export const useLinkedPullRequest = (
       }
     },
   };
+};
+
+/** The pull request a slack link names by its id. */
+export const useLinkedPullRequest = (
+  prId: string | undefined,
+): LinkedPullRequest<PrHeading> => {
+  const { prsService } = useReviewflowServices();
+  return useLinkedPullRequestWith(prId, prsService.operations.getPrHeading);
 };

@@ -345,6 +345,11 @@ export interface ReviewflowPr extends MongoBaseModel {
     /** slack did not take the last update: tried again while under a limit */
     failedUpdates?: number;
   }[];
+  /**
+   * By reviewer id, when they posted why they decline the review asked from
+   * them by name. Removed with their request, see `hasPostedDeclineReason`.
+   */
+  reviewDeclines?: Record<User["_id"], Date>;
   creator?: BasicUser;
   assignees: BasicUser[];
   labels?: LabelEmbed[];

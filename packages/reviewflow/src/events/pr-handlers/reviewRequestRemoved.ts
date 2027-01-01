@@ -1,6 +1,8 @@
+import { hasPostedDeclineReason } from "@reviewflow/core";
 import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext.ts";
 import * as slackUtils from "../../slack/utils.ts";
+import { checkIfIsThisBot } from "../../utils/github/isBotUser.ts";
 import { getReviewsState } from "../../utils/github/pullRequest/reviews.ts";
 import { updateAfterReviewChange } from "./actions/updateAfterReviewChange.ts";
 import { updateSlackHomeForPr } from "./actions/utils/updateSlackHome.ts";
@@ -29,6 +31,12 @@ export default function reviewRequestRemoved(
         ? [requestedReviewer]
         : await repoContext.getMembersForTeams([requestedTeam.id]);
       const isMerged = false;
+      const reviewflowPr = reviewflowPrContext?.reviewflowPr;
+      const isDeclinedByReviewer =
+        !!reviewflowPr &&
+        !!requestedReviewer &&
+        checkIfIsThisBot(sender) &&
+        hasPostedDeclineReason(reviewflowPr, requestedReviewer.id);
 
       if (reviewflowPrContext && !repoContext.shouldIgnore) {
         const [updatedPr, reviewsState] = await Promise.all([
@@ -44,6 +52,15 @@ export default function reviewRequestRemoved(
           reviewflowPrContext,
           reviewsState,
         );
+
+        if (
+          requestedReviewer &&
+          reviewflowPr?.reviewDeclines?.[requestedReviewer.id]
+        ) {
+          await appContext.mongoStores.prs.partialUpdateOne(reviewflowPr, {
+            $unset: { [`reviewDeclines.${requestedReviewer.id}`]: true },
+          });
+        }
       }
 
       // don't send notification when PR is still in draft. Notifications will be send when the PR is ready to review.
@@ -54,6 +71,8 @@ export default function reviewRequestRemoved(
           owners: true,
           requestedReviewers: true,
         });
+
+        if (isDeclinedByReviewer) return;
 
         if (requestedReviewers.some((rr) => rr.login === sender.login)) {
           await Promise.all(

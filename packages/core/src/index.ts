@@ -27,6 +27,7 @@ export * from "./notifications/notificationsCriteria.ts";
 export * from "./orgInstallation.ts";
 export * from "./paidFeatures.ts";
 export * from "./prBucketCriteria.ts";
+export * from "./prs/hasPostedDeclineReason.ts";
 export * from "./prs/mergedPrFacts.ts";
 export * from "./prs/prCycleTimes.ts";
 export * from "./prs/prReviewResults.ts";
