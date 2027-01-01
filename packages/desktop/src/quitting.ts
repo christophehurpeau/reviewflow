@@ -2,25 +2,20 @@ import { app, powerMonitor, session } from "electron";
 import type { AppServer } from "./appServer.ts";
 import { log } from "./log.ts";
 import type { MainWindow } from "./mainWindow.ts";
+import type { QuitSequence } from "./quitSequence.ts";
+import { createQuitSequence } from "./quitSequence.ts";
 
 /** most servers stop before it: nothing is shown then */
 const sayAfterMs = 1000;
 
-export interface Quitting {
-  /** everything is stopped: the app may be quit, by the installer of an update */
-  prepare: () => Promise<void>;
-  /** the app goes on after `prepare` */
-  cancel: () => void;
-}
-
 /** Quitting waits for what is being written to GitHub or to a checkout. */
 export const setUpQuitting = (
   server: AppServer,
-  { letClose, ask }: MainWindow,
-): Quitting => {
-  let canQuit = false;
-  let quitting: Promise<void> | null = null;
-
+  { window, letClose, ask, hasUnsavedEdits, askToLeave }: MainWindow,
+): QuitSequence => {
+  const flushStorage = (): void => {
+    session.defaultSession.flushStorageData();
+  };
   /** until the writes are done, or the user no longer waits for them */
   const stopServer = async (): Promise<void> => {
     const stopped = server.stop();
@@ -46,40 +41,35 @@ export const setUpQuitting = (
       closing.abort();
     }
   };
-  const prepare = async (): Promise<void> => {
-    session.defaultSession.flushStorageData();
-    await stopServer();
-    canQuit = true;
-    letClose();
-  };
-  const quit = (): void => {
-    quitting ??= prepare()
-      .catch(log.error)
-      .then(() => {
-        canQuit = true;
-        app.quit();
-      });
-  };
 
+  const sequence = createQuitSequence(
+    {
+      hasUnsavedEdits,
+      askToLeave,
+      flushStorage,
+      stopServer,
+      letClose,
+      quit: () => {
+        app.quit();
+      },
+    },
+    log.error,
+  );
   app.on("before-quit", (event) => {
-    if (canQuit) return;
+    if (sequence.canQuit()) return;
     event.preventDefault();
-    quit();
+    sequence.request().catch(log.error);
   });
   // held back, the session of the user would not end
-  powerMonitor.on("shutdown", () => {
-    canQuit = true;
-    letClose();
+  powerMonitor.on("shutdown", sequence.endSession);
+  // Windows ends the app without a `before-quit`
+  window.on("query-session-end", flushStorage);
+  window.on("session-end", () => {
+    sequence.endSession();
     server.stop().catch(log.error);
   });
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
-    process.on(signal, quit);
+    process.on(signal, sequence.requestWithoutQuestion);
   }
-
-  return {
-    prepare,
-    cancel: () => {
-      canQuit = false;
-    },
-  };
+  return sequence;
 };

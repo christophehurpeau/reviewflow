@@ -33,12 +33,15 @@ const start = async (): Promise<void> => {
     startsHidden: process.argv.includes(hiddenFlag),
   });
   const { window, show } = mainWindow;
+  let requestQuit = (): Promise<boolean> => Promise.resolve(true);
   const server = createAppServer({
     ports: [port, port + 1],
     mainWindow,
     devUrl: app.isPackaged ? null : (DESKTOP_DEV_URL ?? null),
+    quit: () => requestQuit(),
   });
   const quitting = setUpQuitting(server, mainWindow);
+  requestQuit = quitting.request;
   const updates = setUpUpdates({
     ask: mainWindow.ask,
     onChange: () => {

@@ -1,5 +1,4 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { app } from "electron";
 import { showLogs } from "./applicationMenu.ts";
 import { log } from "./log.ts";
 import type { MainWindow } from "./mainWindow.ts";
@@ -24,6 +23,8 @@ export interface AppServerOptions {
   mainWindow: MainWindow;
   /** opened in place of the page the server has */
   devUrl: string | null;
+  /** false when the user stays after all */
+  quit: () => Promise<boolean>;
 }
 
 /** The server and its page: starts it, and says when it stops. */
@@ -31,10 +32,12 @@ export const createAppServer = ({
   ports,
   mainWindow: { open, ask },
   devUrl,
+  quit,
 }: AppServerOptions): AppServer => {
   let running: ServerProcess | null = null;
   let url: string | null = null;
   let isStopping = false;
+  let stopping: Promise<void> | null = null;
   let environment: Promise<NodeJS.ProcessEnv> | null = null;
 
   const askPort = async (
@@ -80,7 +83,7 @@ export const createAppServer = ({
     return devUrl ?? opened;
   };
 
-  /** false to quit */
+  /** false once the app quits: staying comes back to the question */
   const askAgain = async (
     message: string,
     detail: string,
@@ -95,8 +98,9 @@ export const createAppServer = ({
         defaultId: 0,
         cancelId: 2,
       });
-      if (response !== 1) return response === 0;
-      showLogs();
+      if (response === 0) return true;
+      if (response === 1) showLogs();
+      else if (isStopping || (await quit())) return false;
     }
   };
 
@@ -105,11 +109,12 @@ export const createAppServer = ({
       try {
         url = await listen();
         if (isStopping) return;
-        if (url === null) app.quit();
-        else {
+        if (url !== null) {
           open(url);
+          return;
         }
-        return;
+        if (await quit()) return;
+        await running?.stop();
       } catch (error) {
         if (isStopping) return;
         log.error("The server did not start", error);
@@ -120,11 +125,7 @@ export const createAppServer = ({
           error instanceof Error ? error.message : String(error),
           "Try Again",
         );
-        if (isStopping) return;
-        if (!restarts) {
-          app.quit();
-          return;
-        }
+        if (isStopping || !restarts) return;
       }
     }
   };
@@ -138,24 +139,24 @@ export const createAppServer = ({
       "What was being sent to GitHub may not have arrived. Comments and reviews being written are kept.",
       "Restart Server",
     );
-    if (isStopping) return;
     // the page stays as it is, with the edits which are not saved
-    if (restarts) await start();
-    else app.quit();
+    if (restarts && !isStopping) await start();
   };
 
   return {
     url: () => url,
     start: () => {
       isStopping = false;
+      stopping = null;
       return start();
     },
-    stop: async () => {
+    stop: () => {
       isStopping = true;
-      const stopped = running;
-      running = null;
       url = null;
-      await stopped?.stop();
+      // asked twice, the second one waits for the same writes
+      stopping ??= running?.stop() ?? Promise.resolve();
+      running = null;
+      return stopping;
     },
   };
 };
