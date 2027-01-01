@@ -3,6 +3,31 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.0.0](https://github.com/christophehurpeau/reviewflow/compare/v8.8.0...v9.0.0) (2027-01-01)
+
+### Features
+
+* **bot:** link failed checks in the slack message ([#1420](https://github.com/christophehurpeau/reviewflow/issues/1420))
+* decline a review request from its slack message ([#1428](https://github.com/christophehurpeau/reviewflow/issues/1428))
+* link a reviewer asked again to the changes since their last review ([#1422](https://github.com/christophehurpeau/reviewflow/issues/1422))
+* link failed checks in the pull request lists and the slack home
+* merge from the slack message of an approval ([#1421](https://github.com/christophehurpeau/reviewflow/issues/1421))
+* offer in slack to re-request a review once commits are pushed ([#1423](https://github.com/christophehurpeau/reviewflow/issues/1423))
+* **reviewflow:** offer merge, re-request, review changes and decline in the slack home
+* **webapp:** merge from the pull request lists ([#1426](https://github.com/christophehurpeau/reviewflow/issues/1426))
+* **webapp:** re-request a review from the pull request lists ([#1429](https://github.com/christophehurpeau/reviewflow/issues/1429))
+* **webapp:** review changes and decline a review from the lists
+
+### Bug Fixes
+
+* **deps:** update nightingale to v19.0.1 ([#1393](https://github.com/christophehurpeau/reviewflow/issues/1393))
+* **reviewflow:** do not promise that automerge updates the branch
+* **reviewflow:** forget cancelled checks replaced by a newer workflow run ([#1433](https://github.com/christophehurpeau/reviewflow/issues/1433))
+
+Version bump for dependency: @reviewflow/core
+Version bump for dependency: @reviewflow/modules
+
+
 ## [8.8.0](https://github.com/christophehurpeau/reviewflow/compare/v8.7.0...v8.8.0) (2026-12-30)
 
 ### Features

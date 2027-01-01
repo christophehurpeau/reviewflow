@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.0.0](https://github.com/christophehurpeau/reviewflow/compare/v8.8.0...v9.0.0) (2027-01-01)
+
+### Features
+
+* **app-expo:** merge, re-request, review changes and decline from the board
+* **app:** commit some of a checkout's uncommitted files ([#1410](https://github.com/christophehurpeau/reviewflow/issues/1410))
+* **app:** create a worktree from a branch or a pull request ([#1416](https://github.com/christophehurpeau/reviewflow/issues/1416))
+* **app:** list the repositories with work in progress first, with search and pull ([#1405](https://github.com/christophehurpeau/reviewflow/issues/1405))
+* **app:** search a repository's worktrees and branches, and clean up the finished ones ([#1407](https://github.com/christophehurpeau/reviewflow/issues/1407))
+* **app:** show what was just done in the board before reviewflow does
+* **deps:** update dependency oxc-parser to v0.165.1 ([#1424](https://github.com/christophehurpeau/reviewflow/issues/1424))
+* desktop app for macOS, Windows and Linux ([#1430](https://github.com/christophehurpeau/reviewflow/issues/1430))
+* link a reviewer asked again to the changes since their last review ([#1422](https://github.com/christophehurpeau/reviewflow/issues/1422))
+* offer in slack to re-request a review once commits are pushed ([#1423](https://github.com/christophehurpeau/reviewflow/issues/1423))
+* **webapp:** re-request a review from the pull request lists ([#1429](https://github.com/christophehurpeau/reviewflow/issues/1429))
+
+### Bug Fixes
+
+* do not show GitHub's refusal of the base branch protections
+
 ## [8.8.0](https://github.com/christophehurpeau/reviewflow/compare/v8.7.0...v8.8.0) (2026-12-30)
 
 ### Bug Fixes

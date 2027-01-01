@@ -1,6 +1,6 @@
 {
   "name": "@reviewflow/desktop",
-  "version": "8.8.0",
+  "version": "9.0.0",
   "private": true,
   "description": "The reviewflow app and its server as a desktop app for macOS, Windows and Linux",
   "homepage": "https://github.com/christophehurpeau/reviewflow",

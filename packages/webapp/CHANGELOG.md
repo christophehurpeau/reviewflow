@@ -3,6 +3,41 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.0.0](https://github.com/christophehurpeau/reviewflow/compare/v8.8.0...v9.0.0) (2027-01-01)
+
+### ⚠ BREAKING CHANGES
+
+* **deps:** `@reviewflow/ui` needs `alouette` 27.7, `alouette-editor` 0.7 and `alouette-file-tree` 0.3.
+* **ui:** `alouette-file-tree` is a new peer dependency, whose sources
+  the app's css has to scan, and `alouette` 27.5 and `alouette-editor` 0.5 are
+  required.
+* **deps:** update alouette to 27.12.0 ([#1434](https://github.com/christophehurpeau/reviewflow/issues/1434))
+
+### Features
+
+* **app-expo:** merge, re-request, review changes and decline from the board
+* **app:** show what was just done in the board before reviewflow does
+* decline a review request from its slack message ([#1428](https://github.com/christophehurpeau/reviewflow/issues/1428))
+* **deps:** update alouette to 27.12.0 ([#1434](https://github.com/christophehurpeau/reviewflow/issues/1434))
+* **deps:** update alouette to 27.7.0
+* **deps:** update dependency @tanstack/react-query to v5.109.0 ([#1397](https://github.com/christophehurpeau/reviewflow/issues/1397))
+* desktop app for macOS, Windows and Linux ([#1430](https://github.com/christophehurpeau/reviewflow/issues/1430))
+* link a reviewer asked again to the changes since their last review ([#1422](https://github.com/christophehurpeau/reviewflow/issues/1422))
+* link failed checks in the pull request lists and the slack home
+* merge from the slack message of an approval ([#1421](https://github.com/christophehurpeau/reviewflow/issues/1421))
+* offer in slack to re-request a review once commits are pushed ([#1423](https://github.com/christophehurpeau/reviewflow/issues/1423))
+* **ui:** use the file trees of alouette-file-tree
+* **webapp:** confirm a merge asked from slack under the pull request's diff
+* **webapp:** merge from the pull request lists ([#1426](https://github.com/christophehurpeau/reviewflow/issues/1426))
+* **webapp:** re-request a review from the pull request lists ([#1429](https://github.com/christophehurpeau/reviewflow/issues/1429))
+* **webapp:** review changes and decline a review from the lists
+* **webapp:** show what was just done in the lists before the server does
+
+Version bump for dependency: @reviewflow/modules
+Version bump for dependency: @reviewflow/sdk
+Version bump for dependency: @reviewflow/ui
+
+
 ## [8.8.0](https://github.com/christophehurpeau/reviewflow/compare/v8.7.0...v8.8.0) (2026-12-30)
 
 ### Features

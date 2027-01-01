@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.0.0](https://github.com/christophehurpeau/reviewflow/compare/v8.8.0...v9.0.0) (2027-01-01)
+
+### Features
+
+* **app:** show what was just done in the board before reviewflow does
+* decline a review request from its slack message ([#1428](https://github.com/christophehurpeau/reviewflow/issues/1428))
+* link failed checks in the pull request lists and the slack home
+* **webapp-server:** tell in the api what the viewer may do on a pull request
+* **webapp:** merge from the pull request lists ([#1426](https://github.com/christophehurpeau/reviewflow/issues/1426))
+* **webapp:** re-request a review from the pull request lists ([#1429](https://github.com/christophehurpeau/reviewflow/issues/1429))
+* **webapp:** review changes and decline a review from the lists
+* **webapp:** show what was just done in the lists before the server does
+
+### Bug Fixes
+
+* **webapp:** offer no review to start on a row already started
+
+Version bump for dependency: @reviewflow/sdk
+
+
 ## [8.8.0](https://github.com/christophehurpeau/reviewflow/compare/v8.7.0...v8.8.0) (2026-12-30)
 
 ### Features

@@ -3,6 +3,24 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.0.0](https://github.com/christophehurpeau/reviewflow/compare/v8.8.0...v9.0.0) (2027-01-01)
+
+### Features
+
+* decline a review request from its slack message ([#1428](https://github.com/christophehurpeau/reviewflow/issues/1428))
+* **webapp-server:** tell in the api what the viewer may do on a pull request
+* **webapp:** review changes and decline a review from the lists
+
+### Bug Fixes
+
+* **deps:** update nightingale to v19.0.1 ([#1393](https://github.com/christophehurpeau/reviewflow/issues/1393))
+* do not show GitHub's refusal of the base branch protections
+
+Version bump for dependency: @reviewflow/core
+Version bump for dependency: @reviewflow/modules
+Version bump for dependency: @reviewflow/sdk
+
+
 ## [8.8.0](https://github.com/christophehurpeau/reviewflow/compare/v8.7.0...v8.8.0) (2026-12-30)
 
 Version bump for dependency: @reviewflow/core
