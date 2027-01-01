@@ -43,6 +43,7 @@ minimumReleaseAgeExclude:
   - liwi-*
 nodeLinker: hoisted
 overrides:
+  minimatch@9: 11.0.30
   tar@7: 8.2.3
 packages:
   - packages/*
