@@ -99,7 +99,7 @@
     "react-native-safe-area-context": "5.11.1",
     "react-native-svg": "15.16.0",
     "shiki": "4.8.2",
-    "storybook": "11.1.0",
+    "storybook": "11.1.2",
     "tsrs": "7.1.0",
     "typescript": "npm:@typescript/typescript6@6.0.2"
   },
