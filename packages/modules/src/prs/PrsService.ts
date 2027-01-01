@@ -1,5 +1,6 @@
 import type { ServiceQuery } from "liwi-resources-client";
 import type { MyPrsList, PrSummary } from "./Pr.ts";
+import type { ReviewDecline } from "./reviewDecline.ts";
 
 export interface QueryMyPrsParams {
   /** `null` spans the user's own account and every org they belong to. */
@@ -33,6 +34,16 @@ export interface StartReviewResult {
   prUrl: string;
 }
 
+export interface GetReviewDeclineParams {
+  prId: string;
+}
+
+export interface DeclineReviewParams {
+  prId: string;
+  /** `null` is accepted only once it was posted, to remove the request again */
+  reason: string | null;
+}
+
 export interface EnableAutoMergeParams {
   prId: string;
   /** `PrSummary.headSha`: refused when commits were pushed since */
@@ -51,6 +62,15 @@ export interface PrsService {
   operations: {
     getPrHeading: (params: GetPrHeadingParams) => Promise<PrHeading>;
     startReview: (params: StartReviewParams) => Promise<StartReviewResult>;
+    getReviewDecline: (
+      params: GetReviewDeclineParams,
+    ) => Promise<ReviewDecline>;
+    /**
+     * Posts the reason as the user, then has the bot remove their review
+     * request. Does nothing when there is no request to decline: the state
+     * resolved says why.
+     */
+    declineReview: (params: DeclineReviewParams) => Promise<ReviewDecline>;
     /**
      * Github's auto-merge, enabled with the user's own github authorization:
      * github merges in their name, with the commit message reviewflow expects.

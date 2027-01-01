@@ -69,7 +69,13 @@ const createRepositoriesServiceClient =
 
 const createPrsServiceClient = createResourceClientService<PrsService>("prs", {
   queries: { queryMyPrs: null },
-  operations: { getPrHeading: null, startReview: null, enableAutoMerge: null },
+  operations: {
+    getPrHeading: null,
+    startReview: null,
+    getReviewDecline: null,
+    declineReview: null,
+    enableAutoMerge: null,
+  },
 });
 
 const createPullRequestsServiceClient =

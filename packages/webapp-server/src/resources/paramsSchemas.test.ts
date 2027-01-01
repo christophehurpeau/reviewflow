@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MongoStores } from "@reviewflow/core";
-import { defaultAccountOptions } from "@reviewflow/modules";
+import {
+  declineReasonMaxLength,
+  defaultAccountOptions,
+} from "@reviewflow/modules";
 import type { ServiceResource } from "liwi-resources-server";
 import { createMessageHandler } from "liwi-resources-server";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
@@ -138,6 +141,11 @@ const clientParams: Record<
     operations: {
       getPrHeading: [{ prId: "2_4_412" }],
       startReview: [{ prId: "2_4_412" }],
+      getReviewDecline: [{ prId: "2_4_412" }],
+      declineReview: [
+        { prId: "2_4_412", reason: "I do not know this code" },
+        { prId: "2_4_412", reason: null },
+      ],
       enableAutoMerge: [
         { prId: "2_4_412", headSha: sha, withSkipCi: true },
         { prId: "2_4_412", headSha: null, withSkipCi: false },
@@ -305,6 +313,23 @@ describe("paramsSchemas", () => {
       ).resolves.toEqual({ value: { ...params, ...added } });
     },
   );
+
+  it.each([
+    ["no reason", undefined],
+    ["a blank reason", "  \n"],
+    ["a reason too long", "a".repeat(declineReasonMaxLength + 1)],
+  ])("refuses to decline a review with %s", async (_name, reason) => {
+    const { schemas } = describeResource("prs", "operations");
+
+    await expect(
+      Promise.resolve(
+        schemas.declineReview!["~standard"].validate({
+          prId: "2_4_412",
+          reason,
+        }),
+      ),
+    ).resolves.toHaveProperty("issues");
+  });
 
   it.each([
     { type: "fetch", key: "queryMyDmSettings", params: { orgId: "2" } },

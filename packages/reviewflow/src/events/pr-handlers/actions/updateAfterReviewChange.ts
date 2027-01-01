@@ -8,7 +8,6 @@ import type { ReviewflowPrContext } from "../utils/createPullRequestContext.ts";
 import type { EventsWithPullRequest } from "../utils/createPullRequestHandler.ts";
 import { fetchPr } from "../utils/fetchPr.ts";
 import type { ReceivedReviewRequest } from "../utils/groupReviewsWithState.ts";
-import { groupReviewsState } from "../utils/groupReviewsWithState.ts";
 import { readMissingChecks } from "./readMissingChecks.ts";
 import { storeReviewFacts } from "./storeReviewFacts.ts";
 import { syncAutoApprovalReviewRequests } from "./syncAutoApprovalReviewRequests.ts";
@@ -16,6 +15,7 @@ import { tryToAutomerge } from "./tryToAutomerge.ts";
 import { updateCommentBodyProgressFromStepsState } from "./updateCommentBodyProgressFromStepsState.ts";
 import { syncAutoMergeCommitMessage } from "./updatePr.ts";
 import { updateReviewStatus } from "./updateReviewStatus.ts";
+import { updateReviews } from "./updateReviews.ts";
 import { updateStatusCheckFromStepsState } from "./updateStatusCheckFromStepsState.ts";
 import { getSquashCoAuthors } from "./utils/commitCoAuthors.ts";
 import { calcStepsState } from "./utils/steps/calcStepsState.ts";
@@ -42,12 +42,14 @@ export async function updateAfterReviewChange<
     reviewsState,
   });
   // calcStepsState reads the reviews from the context
-  reviewflowPrContext.reviewflowPr.reviews = groupReviewsState(
+  await updateReviews({
+    appContext,
+    pullRequest,
+    reviewflowPr: reviewflowPrContext.reviewflowPr,
     reviewsState,
-    reviewflowPrContext.reviewflowPr.reviews,
     countedReviewerIds,
     requestedNow,
-  );
+  });
 
   await readMissingChecks({
     pullRequest,

@@ -105,6 +105,13 @@ export const createStartReviewLink = (prId: string): string =>
     "Start the review",
   );
 
+/** Same as the review: the webapp asks why, then posts it as the reviewer. */
+export const createDeclineReviewLink = (prId: string): string =>
+  createLink(
+    webappUrl(`/decline-review?prId=${encodeURIComponent(prId)}`),
+    "Decline",
+  );
+
 /** Same as the review: the webapp merges as the signed-in user, once they confirm. */
 export const createMergeLink = (prId: string): string =>
   createLink(webappUrl(`/merge?prId=${encodeURIComponent(prId)}`), "Merge");

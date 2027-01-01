@@ -16,6 +16,7 @@ import {
   decideAutoApprovalReviewRequests,
 } from "./utils/autoApprovalReviewRequests.ts";
 import { isTargetingDefaultBranch } from "./utils/autoApproveLabelChanges.ts";
+import { excludeDeclinedReviewers } from "./utils/excludeDeclinedReviewers.ts";
 import hasLabelInPR from "./utils/labels/hasLabelInPR.ts";
 import {
   checkIsAutoApprovedForHead,
@@ -142,7 +143,7 @@ export const syncAutoApprovalReviewRequests = async <
     ...reviews.dismissed,
   ].some(({ login }) => isThisBotLogin(login));
 
-  const { toRequest, toWithdraw } = decideAutoApprovalReviewRequests({
+  const { toRequest: awaited, toWithdraw } = decideAutoApprovalReviewRequests({
     isAutoApprovalPending:
       hasAutoApproveLabel &&
       !hasBotReviewed &&
@@ -178,6 +179,12 @@ export const syncAutoApprovalReviewRequests = async <
     }),
     approverIds,
   });
+
+  const toRequest = await excludeDeclinedReviewers(
+    repoContext,
+    reviewflowPr,
+    awaited,
+  );
 
   const logins = (reviewers: UserRef[]): string[] =>
     reviewers.map(({ login }) => login);

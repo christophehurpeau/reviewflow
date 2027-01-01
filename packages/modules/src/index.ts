@@ -30,6 +30,7 @@ export * from "./prs/groupByDay.ts";
 export * from "./prs/prBucketDisplay.ts";
 export * from "./prs/prFilters.ts";
 export * from "./prs/prList.ts";
+export * from "./prs/reviewDecline.ts";
 export * from "./prs/selectPrOwners.ts";
 export type * from "./pull-requests/PullRequestsService.ts";
 export type * from "./repositories/RepositoriesService.ts";

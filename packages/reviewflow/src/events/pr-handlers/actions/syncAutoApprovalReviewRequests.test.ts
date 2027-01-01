@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { ReviewerRequest } from "@reviewflow/core";
+import type { ReviewerRequest, ReviewflowPr } from "@reviewflow/core";
 import { defaultAccountOptions } from "@reviewflow/modules";
 import type { RepoContext } from "../../../context/repoContext.ts";
 import type { ProbotEvent } from "../../probot-types.ts";
@@ -17,6 +17,7 @@ const reviewflowBot = { id: 41_898_282, login: "reviewflow-dev[bot]" };
 const autoApproveLabel = { id: 1, name: ":white_check_mark: bot approval" };
 
 const requestReviewers = vi.fn(() => Promise.resolve({}));
+const findPr = vi.fn();
 const removeRequestedReviewers = vi.fn(() => Promise.resolve({}));
 
 const context = {
@@ -29,15 +30,17 @@ const context = {
   }),
 } as unknown as ProbotEvent<"check_run.completed">;
 
-const repoContext = {
-  options: {
-    ...defaultAccountOptions,
-    restrictAutoMergeTo: [chris],
-    autoReviewers: [chris],
-    autoApproveLabel: { authors: [renovate] },
-  },
-  labels: { "review/auto-approve": autoApproveLabel },
-} as unknown as RepoContext;
+const createRepoContext = (approvers: (typeof chris)[]): RepoContext =>
+  ({
+    appContext: { mongoStores: { prs: { findByKey: findPr } } },
+    options: {
+      ...defaultAccountOptions,
+      restrictAutoMergeTo: approvers,
+      autoReviewers: approvers,
+      autoApproveLabel: { authors: [renovate] },
+    },
+    labels: { "review/auto-approve": autoApproveLabel },
+  }) as unknown as RepoContext;
 
 const pendingCheck = { name: "build", conclusion: null };
 const passedCheck = { name: "build", conclusion: "success" };
@@ -49,6 +52,8 @@ interface Scenario {
   check?: typeof pendingCheck | typeof passedCheck;
   requested?: (typeof chris)[];
   reviewRequested?: ReviewerRequest[];
+  approvers?: (typeof chris)[];
+  reviewDeclines?: ReviewflowPr["reviewDeclines"];
 }
 
 const sync = ({
@@ -58,7 +63,11 @@ const sync = ({
   check = passedCheck,
   requested = [],
   reviewRequested = [],
+  approvers = [chris],
+  reviewDeclines,
 }: Scenario): Promise<void> => {
+  // stored after the pull request was loaded
+  findPr.mockResolvedValue({ reviewDeclines });
   const reviewflowPrContext = {
     reviewflowPr: {
       reviews: {
@@ -91,7 +100,7 @@ const sync = ({
   return syncAutoApprovalReviewRequests({
     pullRequest,
     context,
-    repoContext,
+    repoContext: createRepoContext(approvers),
     reviewflowPrContext,
   });
 };
@@ -111,6 +120,7 @@ describe("syncAutoApprovalReviewRequests", () => {
     await sync({ isAutoApproveLabelChecked: false });
 
     expect(requestReviewers).not.toHaveBeenCalled();
+    expect(findPr).not.toHaveBeenCalled();
   });
 
   test("asks nobody once the checks passed while the approval holds", async () => {
@@ -126,6 +136,23 @@ describe("syncAutoApprovalReviewRequests", () => {
     expect(requestReviewers).toHaveBeenCalledWith(
       expect.objectContaining({ pull_number: 30, reviewers: [chris.login] }),
     );
+  });
+
+  test("asks the others when a restricted approver declined", async () => {
+    await sync({
+      approvers: [chris, other],
+      reviewDeclines: { [chris.id]: new Date() },
+    });
+
+    expect(requestReviewers).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ reviewers: [other.login] }),
+    );
+  });
+
+  test("asks nobody once the only approver declined", async () => {
+    await sync({ reviewDeclines: { [chris.id]: new Date() } });
+
+    expect(requestReviewers).not.toHaveBeenCalled();
   });
 
   test("withdraws the request reviewflow made once the approval holds again", async () => {

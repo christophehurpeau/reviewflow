@@ -365,4 +365,91 @@ describe("syncReviewRequestNotifications", () => {
       }),
     ]);
   });
+
+  describe("decline link", () => {
+    const declineLink =
+      / · <[^|]*\/decline-review\?prId=pr-id\|Decline>\n> feat: ship it$/;
+
+    const teamRequest = (action: string, team: typeof web) => ({
+      action,
+      sender: author,
+      requested_team: team,
+    });
+
+    it("is the last link for someone asked by name only", async () => {
+      await requestJane();
+
+      expect(slack.postMessage).toHaveBeenCalledExactlyOnceWith(
+        "pr-review",
+        jane,
+        { text: expect.stringMatching(declineLink) },
+        [],
+      );
+    });
+
+    it.each([
+      ["by name and through their team", [jane], requestedByAuthor(jane)],
+      ["through their team only", [], teamRequest("review_requested", api)],
+    ])(
+      "is left out for someone asked %s",
+      async (_name, reviewers, payload) => {
+        await sync({ reviewers, teams: [api], payload });
+
+        expect(slack.postMessage).toHaveBeenCalledExactlyOnceWith(
+          "pr-review",
+          jane,
+          { text: expect.not.stringContaining("Decline") },
+          expect.anything(),
+        );
+      },
+    );
+
+    it("follows the request of their team, made then removed", async () => {
+      await requestJane();
+      await sync({
+        reviewers: [jane],
+        teams: [api],
+        payload: teamRequest("review_requested", api),
+      });
+
+      expect(slack.updateMessage).toHaveBeenCalledExactlyOnceWith(
+        jane,
+        "ts-1",
+        "D1",
+        { text: expect.not.stringContaining("Decline") },
+      );
+
+      slack.updateMessage.mockClear();
+      await sync({
+        reviewers: [jane],
+        payload: teamRequest("review_request_removed", api),
+      });
+
+      expect(slack.updateMessage).toHaveBeenCalledExactlyOnceWith(
+        jane,
+        "ts-1",
+        "D1",
+        { text: expect.stringMatching(declineLink) },
+      );
+      expect(slack.postMessage).toHaveBeenCalledOnce();
+      expect(await readStored()).toEqual([
+        expect.objectContaining({
+          slack: expect.objectContaining({
+            message: { text: expect.stringMatching(declineLink) },
+          }),
+        }),
+      ]);
+    });
+
+    it("edits no message for the request of a team they are not in", async () => {
+      await sync({ reviewers: [bob], payload: requestedByAuthor(bob) });
+      await sync({
+        reviewers: [bob],
+        teams: [api],
+        payload: teamRequest("review_requested", api),
+      });
+
+      expect(slack.updateMessage).not.toHaveBeenCalled();
+    });
+  });
 });
