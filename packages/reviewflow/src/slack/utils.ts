@@ -50,6 +50,25 @@ export const createLink = (url: string, text: string): string => {
   return `<${url}|${escapeText(text || "")}>`;
 };
 
+/**
+ * `createInlineCode` linking to a url anyone able to report a check chose: only
+ * http(s), and none of the characters ending the link or opening another
+ * control sequence. Without a usable url, the code span alone.
+ */
+export const createInlineCodeLink = (
+  url: string | null | undefined,
+  text: string,
+): string => {
+  const code = createInlineCode(text);
+  const parsedUrl = url ? URL.parse(url) : null;
+  if (parsedUrl?.protocol !== "https:" && parsedUrl?.protocol !== "http:") {
+    return code;
+  }
+
+  const safeUrl = escapeText(parsedUrl.href.replaceAll("|", "%7C"));
+  return `<${safeUrl}|${code}>`;
+};
+
 export const createPrLink = (
   pr: { html_url: string; number: number },
   repoContext: RepoContext,

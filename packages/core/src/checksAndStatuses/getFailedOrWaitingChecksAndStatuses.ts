@@ -7,7 +7,15 @@ import type { ChecksAndStatuses } from "../models/ChecksAndStatuses.ts";
 
 export type ChecksAndStatusesState = "failed" | "passed" | "pending";
 
+export interface FailedCheckOrStatus {
+  name: string;
+  /** set by whoever reported the check or status: untrusted */
+  url: string | null;
+}
+
 export interface FailedOrWaitingChecksAndStatuses {
+  /** `failedChecks` then `failedStatuses`, each with its own url */
+  failedChecksAndStatuses: FailedCheckOrStatus[];
   failedChecks: string[];
   pendingChecks: string[];
   failedStatuses: string[];
@@ -48,7 +56,7 @@ export const getFailedOrWaitingChecksAndStatuses = (
   const statusesEntries = Object.entries(statusesConclusionRecord);
   const isAllowedToFail = createNamePatternsMatcher(checksAllowedToFail);
 
-  const failedChecks = checksEntries
+  const failedChecksWithUrl = checksEntries
     .filter(
       ([, check]) =>
         check?.conclusion != null &&
@@ -56,8 +64,11 @@ export const getFailedOrWaitingChecksAndStatuses = (
         !check.name.includes("/hold-") &&
         !(check.name && isAllowedToFail(check.name)),
     )
-    .map(([checkId, check]) => check?.name || checkId)
-    .filter(isDefinedName);
+    .map(([checkId, check]) => ({
+      name: check?.name || checkId,
+      url: check?.details_url ?? null,
+    }))
+    .filter(({ name }) => isDefinedName(name));
 
   const pendingChecks = checksEntries
     .filter(
@@ -69,15 +80,18 @@ export const getFailedOrWaitingChecksAndStatuses = (
     .map(([checkId, check]) => check?.name || checkId)
     .filter(isDefinedName);
 
-  const failedStatuses = statusesEntries
+  const failedStatusesWithUrl = statusesEntries
     .filter(
       ([, status]) =>
         (status?.state === "failure" || status?.state === "error") &&
         !status?.context.includes("/hold-") &&
         !(status.context && isAllowedToFail(status.context)),
     )
-    .map(([, status]) => status?.context)
-    .filter(isDefinedName);
+    .map(([, status]) => ({
+      name: status?.context,
+      url: status?.target_url ?? null,
+    }))
+    .filter(({ name }) => isDefinedName(name));
 
   const pendingStatuses = statusesEntries
     .filter(
@@ -88,6 +102,9 @@ export const getFailedOrWaitingChecksAndStatuses = (
     .map(([, status]) => status?.context)
     .filter(isDefinedName);
 
+  const failedChecks = failedChecksWithUrl.map(({ name }) => name);
+  const failedStatuses = failedStatusesWithUrl.map(({ name }) => name);
+
   const calcState = (): ChecksAndStatusesState => {
     if (failedChecks.length > 0 || failedStatuses.length > 0) return "failed";
     if (pendingChecks.length > 0 || pendingStatuses.length > 0) {
@@ -97,6 +114,7 @@ export const getFailedOrWaitingChecksAndStatuses = (
   };
 
   return {
+    failedChecksAndStatuses: [...failedChecksWithUrl, ...failedStatusesWithUrl],
     failedChecks,
     pendingChecks,
     failedStatuses,
