@@ -1,9 +1,4 @@
-/** Answered by `GET /api/tools/status`. */
-export interface ToolsStatusResponse {
-  gh: "loggedOut" | "missing" | "ready";
-  git: "missing" | "ready";
-  detail: string | null;
-}
+import type { ToolsStatusResponse } from "@reviewflow/sdk";
 
 export type System = "linux" | "mac" | "windows";
 

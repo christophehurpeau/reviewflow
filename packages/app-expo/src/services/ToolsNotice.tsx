@@ -1,3 +1,4 @@
+import type { ToolsStatusResponse } from "@reviewflow/sdk";
 import { CopyableCodeBlock, errorToMessage } from "@reviewflow/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -12,7 +13,7 @@ import { WarningRegularIcon } from "alouette-icons/phosphor-icons/Warning";
 import type { ReactNode } from "react";
 import { getJson } from "./api.ts";
 import { desktopBridge } from "./desktopBridge.ts";
-import type { System, ToolsStatusResponse } from "./toolsStatus.ts";
+import type { System } from "./toolsStatus.ts";
 import { areToolsReady, installUrls, systemOf } from "./toolsStatus.ts";
 
 const toolsStatusKey = "tools-status";

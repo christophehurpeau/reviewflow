@@ -1,8 +1,8 @@
+import type { ToolsStatusResponse } from "@reviewflow/sdk";
 import type { Meta, StoryObj } from "@storybook/react-native";
 import { fn } from "storybook/test";
 import { Story } from "#storybook/Story.tsx";
 import { ToolsNoticeCard } from "./ToolsNotice.tsx";
-import type { ToolsStatusResponse } from "./toolsStatus.ts";
 
 const loggedOut: ToolsStatusResponse = {
   gh: "loggedOut",
