@@ -91,6 +91,13 @@ export const NoChangesRequestedStory: Story = {
   args: { target: refusedWith("No one is requesting changes.") },
 };
 
+export const NothingPushedStory: Story = {
+  name: "RequestReviewScreen Nothing pushed since",
+  args: {
+    target: refusedWith("No commits were pushed since changes were requested."),
+  },
+};
+
 export const AlreadyAskedStory: Story = {
   name: "RequestReviewScreen Already asked again",
   args: {

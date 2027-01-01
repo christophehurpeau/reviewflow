@@ -15,6 +15,7 @@ const step = (overrides: Partial<PullRequest> = {}) =>
     pullRequest: {
       state: "open",
       viewerCanUpdate: true,
+      headSha: "head",
       requestedReviewers: [],
       reviews: [review("alice", "changesRequested")],
       ...overrides,
@@ -61,6 +62,23 @@ describe("requestReviewStep", () => {
         requestedReviewers: [asked("alice")],
       }),
     ).toMatchObject({ kind: "request", logins: ["bob"] });
+  });
+
+  const onHead = (author: string) => ({
+    ...review(author, "changesRequested"),
+    commitOid: "head",
+  });
+
+  test("leaves out who requested changes on the current head", () => {
+    expect(
+      step({
+        reviews: [
+          { ...review("alice", "changesRequested"), commitOid: "older" },
+          onHead("bob"),
+          review("carol", "changesRequested"),
+        ],
+      }),
+    ).toMatchObject({ kind: "request", logins: ["alice", "carol"] });
   });
 
   const botReview = {
@@ -129,6 +147,15 @@ describe("requestReviewStep", () => {
       "already asked again",
       { requestedReviewers: [asked("alice")] },
       "A review is already requested again from @alice.",
+    ],
+    [
+      "without a commit pushed since",
+      {
+        reviews: [
+          { ...review("alice", "changesRequested"), commitOid: "head" },
+        ],
+      },
+      "No commits were pushed since changes were requested.",
     ],
     [
       "not the viewer's to update",

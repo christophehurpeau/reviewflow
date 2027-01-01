@@ -197,6 +197,30 @@ describe("parsePullRequestDetail", () => {
     ]);
   });
 
+  it("names the commit a review was made on, when GitHub has it", () => {
+    const review = (login: string, commit: { oid: string } | null) => ({
+      author: { login },
+      state: "CHANGES_REQUESTED",
+      submittedAt: null,
+      commit,
+    });
+    const { reviews } = parse({
+      latestOpinionatedReviews: {
+        nodes: [review("carol", { oid: "abc" }), review("dave", null)],
+      },
+    }).pullRequest;
+
+    expect(reviews).toStrictEqual([
+      {
+        author: "carol",
+        state: "changesRequested",
+        submittedAt: null,
+        commitOid: "abc",
+      },
+      { author: "dave", state: "changesRequested", submittedAt: null },
+    ]);
+  });
+
   it("marks the review of a bot", () => {
     const review = (__typename: string, login: string) => ({
       author: { __typename, login },

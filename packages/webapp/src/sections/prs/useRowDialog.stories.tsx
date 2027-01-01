@@ -1,4 +1,8 @@
-import type { PrRowDialogAction, PrSummary } from "@reviewflow/modules";
+import type {
+  PrRowDialogAction,
+  PrSummary,
+  PullRequestsService,
+} from "@reviewflow/modules";
 import type { Meta, StoryObj } from "@storybook/react-native";
 import { Button, View } from "alouette";
 import { ResourcesServerError } from "liwi-resources-client";
@@ -19,9 +23,7 @@ const row: PrSummary = {
 };
 
 const readDetail = fn(() => Promise.resolve(fixtures.detail));
-const edit = fn(() =>
-  Promise.resolve({ edited: "merge" as const, followUpError: null }),
-);
+const edit = fn<PullRequestsService["operations"]["edit"]>();
 let server: FakeServer;
 
 const createServer = (): FakeServer => {
@@ -118,6 +120,45 @@ export const RefusedThenUnreadableStory: Story = {
     ).toBeVisible();
     await expect(readDetail).toHaveBeenCalledTimes(2);
     await expect(screen.queryByText("GitHub is unavailable")).toBeNull();
+  },
+};
+
+export const ReviewRequestStory: Story = {
+  name: "useRowDialog Review asked again, but not on the current head",
+  args: { action: "requestReview" },
+  play: async () => {
+    const changesRequested = (author: string, commitOid: string) => ({
+      author,
+      state: "changesRequested" as const,
+      submittedAt: null,
+      commitOid,
+    });
+    readDetail.mockResolvedValue({
+      ...fixtures.detail,
+      pullRequest: {
+        ...fixtures.detail.pullRequest,
+        requestedReviewers: [],
+        reviews: [
+          changesRequested("linus", fixtures.baseSha),
+          changesRequested("ada", fixtures.headSha),
+        ],
+      },
+    });
+    edit.mockResolvedValue({ edited: "reviewers", followUpError: null });
+    await openDialog();
+    await screen.findByText("A new review will be requested from @linus.");
+    await expect(edit).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Re-request review" }),
+    );
+    await expect(edit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        edit: expect.objectContaining({ kind: "reviewers", add: ["linus"] }),
+      }),
+    );
+    await waitFor(async () => {
+      await expect(screen.queryByRole("dialog")).toBeNull();
+    });
   },
 };
 
