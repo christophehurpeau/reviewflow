@@ -133,7 +133,10 @@ instead of being rendered by github.com.
 npx @reviewflow/app   # http://127.0.0.1:7450
 ```
 
-It runs on macOS and Linux, with node 24.14.1 or later and the
+It can also be installed as a desktop app on macOS, Windows and Linux:
+[download it](https://reviewflow.chapplications.com/desktop).
+
+`npx` runs on macOS and Linux, with node 24.14.1 or later and the
 [GitHub CLI](https://cli.github.com) logged in (`gh auth login`).
 
 Connected to reviewflow, it follows your pull requests in real time: the home
