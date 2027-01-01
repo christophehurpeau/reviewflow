@@ -25,7 +25,7 @@ export const setUpQuitting = (
       ask({
         type: "info",
         message: "Finishing what is being written",
-        detail: "reviewflow quits once it is done, in 30 seconds at most.",
+        detail: "reviewflow quits once it is done.",
         buttons: ["Quit Now"],
         signal: closing.signal,
       })

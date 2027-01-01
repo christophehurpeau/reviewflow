@@ -3,9 +3,13 @@ import type {
   RunningAppServer,
   StartAppServerOptions,
 } from "@reviewflow/app/startAppServer";
-import { setAnalysisProcessStarter } from "@reviewflow/sdk/git";
+import {
+  setAnalysisProcessStarter,
+  uninterruptibleGitSettled,
+} from "@reviewflow/sdk/git";
 import type { ServerCommand, ServerEvent } from "../serverProtocol.ts";
 import { createAnalysisClient } from "./analysisClient.ts";
+import { stopServer } from "./stopServer.ts";
 
 /**
  * The app server, in a utility process: its synchronous reads would freeze the
@@ -40,7 +44,14 @@ const start = async (options: StartAppServerOptions): Promise<void> => {
 
 const stop = async (): Promise<void> => {
   try {
-    await server?.close();
+    await stopServer({
+      close: async () => server?.close(),
+      gitSettled: uninterruptibleGitSettled,
+      platform: process.platform,
+      onClosed: () => {
+        tell({ type: "closed" });
+      },
+    });
   } finally {
     // oxlint-disable-next-line unicorn/no-process-exit -- it waits for commands forever
     process.exit();

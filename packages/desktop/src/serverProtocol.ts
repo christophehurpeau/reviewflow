@@ -15,5 +15,7 @@ export type ServerEvent =
   | { type: "listening"; url: string }
   /** `code` is the one of the listen error, `EADDRINUSE` */
   | { type: "failed"; code: string | null; message: string }
+  /** the writes are done: it may still wait for git */
+  | { type: "closed" }
   | { type: "startAnalysis"; id: number }
   | { type: "killAnalysis"; id: number };

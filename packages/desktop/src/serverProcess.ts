@@ -6,8 +6,8 @@ import { writeToLog } from "./log.ts";
 import type { ListenAnswer } from "./port.ts";
 import type { ServerCommand, ServerEvent } from "./serverProtocol.ts";
 
-/** the server itself waits 30 s for the writes in flight */
-const stopTimeoutMs = 35_000;
+/** the server itself waits 30 s for the writes in flight. Not for git after them */
+const closeTimeoutMs = 35_000;
 
 export interface ServerProcess {
   /** a failed one may be called again */
@@ -56,6 +56,7 @@ export const startServerProcess = (
       resolve();
     });
   });
+  let onClosed = (): void => {};
   let answerListen: ((answer: ListenAnswer) => void) | null = null;
   child.on("message", (event: ServerEvent) => {
     switch (event.type) {
@@ -64,6 +65,9 @@ export const startServerProcess = (
         break;
       case "failed":
         answerListen?.({ code: event.code, message: event.message });
+        break;
+      case "closed":
+        onClosed();
         break;
       case "startAnalysis":
         analysis.start(event.id);
@@ -90,10 +94,13 @@ export const startServerProcess = (
       ]);
     },
     stop: async () => {
-      send({ type: "stop" });
       const timer = setTimeout(() => {
         if (child.pid !== undefined) process.kill(child.pid, "SIGKILL");
-      }, stopTimeoutMs);
+      }, closeTimeoutMs);
+      onClosed = () => {
+        clearTimeout(timer);
+      };
+      send({ type: "stop" });
       await exited;
       clearTimeout(timer);
     },
