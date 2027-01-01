@@ -4,7 +4,7 @@ import {
   parseBoardFilters,
   toBoardFilterParams,
 } from "@reviewflow/sdk";
-import type { BoardList } from "@reviewflow/ui";
+import type { BoardList, PullRequestTab } from "@reviewflow/ui";
 import { BoardDataSourceProvider, PullRequestBoard } from "@reviewflow/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -25,6 +25,7 @@ import { ToolsNotice } from "#/services/ToolsNotice.tsx";
 import { createBoardDataSource } from "#/services/boardDataSource.tsx";
 import { toBoardListParams } from "#/services/boardListParams.ts";
 import { prefetchPullRequest } from "#/services/prefetchPullRequest.ts";
+import { forgetPullRequestParts } from "#/services/pullRequestDataSource.tsx";
 import {
   readRecentPullRequests,
   rememberPullRequest,
@@ -97,7 +98,11 @@ export default function HomePage(): ReactNode {
   const [recent, setRecent] = useState(readRecentPullRequests);
   usePrefetchRequestedReviews();
 
-  const open = (ref: PullRequestRef, list?: BoardList): void => {
+  const open = (
+    ref: PullRequestRef,
+    list?: BoardList,
+    place: { tab?: PullRequestTab; scope?: "since" } = {},
+  ): void => {
     // started before the screen mounts, which asks for the same queries
     prefetchPullRequest(client, ref).catch(() => undefined);
     setRecent(rememberPullRequest(ref));
@@ -107,8 +112,15 @@ export default function HomePage(): ReactNode {
         repo: ref.ownerRepo,
         number: String(ref.number),
         ...(list === undefined ? {} : toBoardListParams(list)),
+        ...place,
       },
     });
+  };
+
+  const openReviewChanges = (ref: PullRequestRef, list: BoardList): void => {
+    // a read kept from before the last push would show the head reviewed
+    forgetPullRequestParts(client, ref);
+    open(ref, list, { tab: "review", scope: "since" });
   };
 
   return (
@@ -139,6 +151,7 @@ export default function HomePage(): ReactNode {
             }
             renderConnect={() => <ConnectReviewflow />}
             onOpenPullRequest={open}
+            onReviewChanges={openReviewChanges}
           />
         </BoardDataSourceProvider>
 

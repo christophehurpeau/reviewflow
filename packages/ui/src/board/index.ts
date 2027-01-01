@@ -1,4 +1,8 @@
-export type { BoardDataSource, BoardReadState } from "./dataSource.ts";
+export type {
+  BoardDataSource,
+  BoardPullRequests,
+  BoardReadState,
+} from "./dataSource.ts";
 export { BoardDataSourceProvider, useBoardDataSource } from "./dataSource.ts";
 export type {
   PullRequestBoardExtraSection,

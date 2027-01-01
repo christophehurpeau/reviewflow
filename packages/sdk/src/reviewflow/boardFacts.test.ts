@@ -5,6 +5,7 @@ import {
   formatPrChanges,
   reviewflowPrChangesRequested,
   reviewflowPrFailure,
+  reviewflowPrFailureParts,
   reviewflowPrFlowDate,
   reviewflowPrOwners,
   reviewflowPrProgress,
@@ -77,6 +78,42 @@ describe("reviewflowPrFailure", () => {
     expect(reviewflowPrFailure(facts({ checksConclusion: "failed" }))).toBe(
       "checks failed",
     );
+  });
+});
+
+describe("reviewflowPrFailureParts", () => {
+  const url = "https://ci.example/build";
+
+  it("keeps each check apart, with its url", () => {
+    expect(
+      reviewflowPrFailureParts(
+        facts({
+          failedChecks: ["build", "legacy"],
+          failedChecksAndStatuses: [
+            { name: "build", url },
+            { name: "legacy", url: null },
+          ],
+          lintFailed: true,
+        }),
+      ),
+    ).toEqual([
+      "checks failed: ",
+      { name: "build", url },
+      ", ",
+      { name: "legacy", url: null },
+      " · ",
+      "pr lint failed",
+    ]);
+  });
+
+  it("names the checks of a row without urls", () => {
+    expect(
+      reviewflowPrFailureParts(facts({ failedChecks: ["build"] })),
+    ).toEqual(["check failed: ", { name: "build", url: null }]);
+  });
+
+  it("is empty when nothing blocks the merge", () => {
+    expect(reviewflowPrFailureParts(facts())).toEqual([]);
   });
 });
 

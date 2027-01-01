@@ -199,7 +199,8 @@ const isoOf = (epochMs: number): string => new Date(epochMs).toISOString();
  * what is shown. Otherwise (no live events, no stream, a pull request off the
  * board, a part invalidated by an event, a reload or an edit) it is.
  */
-const usePart = <Part extends PullRequestPart>(
+const usePartWhile = <Part extends PullRequestPart>(
+  isReading: boolean,
   ref: PullRequestRef,
   part: Part,
 ): PullRequestReadState<PullRequestPartResponse<Part>> => {
@@ -208,7 +209,7 @@ const usePart = <Part extends PullRequestPart>(
   const isDetail = part === "detail";
   const reviewflowRead = useQuery({
     ...reviewflowPrQuery(ref),
-    enabled: isChecks || isDetail,
+    enabled: isReading && (isChecks || isDetail),
   });
   const reviewflowPr = reviewflowRead.data?.pr ?? null;
   const githubHeadSha =
@@ -228,8 +229,9 @@ const usePart = <Part extends PullRequestPart>(
     ...options,
     staleTime: partStaleTimeFor(announced),
     enabled:
-      !isChecks ||
-      (reviewflowRead.status !== "pending" && reviewflowChecks === null),
+      isReading &&
+      (!isChecks ||
+        (reviewflowRead.status !== "pending" && reviewflowChecks === null)),
   });
 
   if (reviewflowChecks !== null) {
@@ -326,10 +328,11 @@ const useRepositoryAttachment = (
 ): RepositoryAttachment | null =>
   useQuery(repositoryAttachmentQuery(ref)).data ?? null;
 
-const useReviewflowPr = (
+const useReviewflowPrWhile = (
+  isReading: boolean,
   ref: PullRequestRef,
 ): PullRequestReadState<ReviewflowPrResponse> =>
-  stateOf(useQuery(reviewflowPrQuery(ref)));
+  stateOf(useQuery({ ...reviewflowPrQuery(ref), enabled: isReading }));
 
 /**
  * reviewflow's copy heads the screen while GitHub is read; until it is read,
@@ -539,14 +542,30 @@ const useImpacts = (
   };
 };
 
+/** For a pull request about to change, or changed outside: it is read again when shown. */
+export const forgetPullRequestParts = (
+  client: QueryClient,
+  ref: PullRequestRef,
+): void => {
+  client.removeQueries({ queryKey: partsKey(ref) });
+  client.removeQueries({ queryKey: reviewflowPrKey(ref) });
+};
+
+interface PullRequestDataSourceOptions {
+  /** false: the parts and reviewflow's copy are read no more, what was read stays */
+  isReading?: boolean;
+}
+
 /**
  * The data source over the app server. Built once per query client: `edit`,
  * `reload` and `readFileAtSha` are not hooks, so they hold the client.
  */
 export const createPullRequestDataSource = (
   client: QueryClient,
-): PullRequestDataSource => ({
-  usePart,
+  { isReading = true }: PullRequestDataSourceOptions = {},
+): PullRequestDataSource &
+  Required<Pick<PullRequestDataSource, "useReviewflowPr">> => ({
+  usePart: (ref, part) => usePartWhile(isReading, ref, part),
   useCandidates,
   useRevisions,
   useDiff,
@@ -554,7 +573,7 @@ export const createPullRequestDataSource = (
   useReadingOrder,
   useImpacts,
   useRepositoryAttachment,
-  useReviewflowPr,
+  useReviewflowPr: (ref) => useReviewflowPrWhile(isReading, ref),
   useSummary,
 
   readFileAtSha: async (ref, sha, path) => {

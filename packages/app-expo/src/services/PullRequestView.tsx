@@ -89,6 +89,8 @@ interface PullRequestViewProps {
   onTabChange: (tab: PullRequestTab) => void;
   openCommit: string | null;
   onOpenCommitChange: (oid: string | null) => void;
+  /** the review tab opens on the files changed since the viewer's last review */
+  openSinceLastReview?: boolean;
   /** at the start of the top line: a back button */
   headerStart: ReactNode;
   /** at the end of the top line and of the pinned title: previous and next */
@@ -106,6 +108,7 @@ export function PullRequestView({
   onTabChange,
   openCommit,
   onOpenCommitChange,
+  openSinceLastReview,
   headerStart,
   headerEnd,
 }: PullRequestViewProps): ReactNode {
@@ -181,6 +184,7 @@ export function PullRequestView({
             diffPreferences.settings.hideWhitespace ? "hide" : "show"
           }
           openCommit={openCommit}
+          openSinceLastReview={openSinceLastReview}
           onDiffFileOrderChange={setDiffFileOrder}
           onOpenCommitChange={onOpenCommitChange}
           onTabChange={onTabChange}

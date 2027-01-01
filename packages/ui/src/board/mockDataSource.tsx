@@ -7,7 +7,14 @@ import type {
 import type { ReactNode } from "react";
 import { useSyncExternalStore } from "react";
 import { fn } from "storybook/test";
-import type { BoardDataSource, BoardReadState } from "./dataSource.ts";
+import * as pullRequestFixtures from "../stories/fixtures.ts";
+import type { MockDataSourceOptions } from "../stories/mockDataSource.tsx";
+import { createMockDataSource } from "../stories/mockDataSource.tsx";
+import type {
+  BoardDataSource,
+  BoardPullRequests,
+  BoardReadState,
+} from "./dataSource.ts";
 import { BoardDataSourceProvider } from "./dataSource.ts";
 import * as fixtures from "./fixtures.ts";
 
@@ -16,7 +23,31 @@ export interface MockBoardOptions {
   status?: ReviewflowConnectionStatus;
   closed?: Partial<BoardReadState<ReviewflowClosedPullRequestsResponse>>;
   startedReviews?: PullRequestRef[];
+  pullRequests?: BoardPullRequests;
 }
+
+/** Approved on GitHub, over the pull request's own fixture. */
+export const createMockBoardPullRequests = (
+  options: Pick<MockDataSourceOptions, "detail" | "onEdit"> = {},
+): BoardPullRequests => {
+  const reviewflowRead = {
+    ...pullRequestFixtures.reviewflowPr,
+    requestedReviewers: [],
+  };
+  const source = {
+    useReviewflowPr: () => ({
+      value: { pr: reviewflowRead },
+      cached: false,
+      reading: false,
+      error: null,
+    }),
+    ...createMockDataSource({
+      ...options,
+      reviewflowPr: { pr: reviewflowRead },
+    }),
+  };
+  return { useDataSource: () => source, forget: fn() };
+};
 
 /** A board data source over fixtures, no network: what every story renders against. */
 export const createMockBoardSource = ({
@@ -24,6 +55,7 @@ export const createMockBoardSource = ({
   status = fixtures.connectedStatus,
   closed,
   startedReviews = [],
+  pullRequests = createMockBoardPullRequests(),
 }: MockBoardOptions = {}): BoardDataSource => ({
   useBoard: () => ({
     value: fixtures.boardResponse,
@@ -44,6 +76,7 @@ export const createMockBoardSource = ({
   }),
   startReview: fn(() => Promise.resolve()),
   useStartedReviews: () => startedReviews,
+  pullRequests,
   refresh: fn(() => Promise.resolve()),
 });
 

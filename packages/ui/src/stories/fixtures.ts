@@ -158,6 +158,12 @@ export const reviewflowPr: ReviewflowPrDetail = {
     pending: 1,
     running: 1,
     failedNames: ["e2e / checkout"],
+    failedChecksAndStatuses: [
+      {
+        name: "e2e / checkout",
+        url: "https://github.com/christophehurpeau/storefront/actions/runs/1",
+      },
+    ],
     checkRuns: [
       {
         name: "e2e / checkout",
@@ -207,6 +213,7 @@ export const reviewflowPr: ReviewflowPrDetail = {
   approvalReleasesAutoMerge: null,
   autoMergeCommitMessage: null,
   mergeBy: null,
+  viewerState: null,
   mergeable: "mergeable",
   closedAt: null,
   commentActivityAt: null,

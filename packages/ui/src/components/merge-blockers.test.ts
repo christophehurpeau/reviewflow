@@ -14,6 +14,7 @@ const reviewflowPr = (
     pending: 0,
     running: 0,
     failedNames: [],
+    failedChecksAndStatuses: [],
     checkRuns: null,
     statuses: null,
   },

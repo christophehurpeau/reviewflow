@@ -60,6 +60,7 @@ export * from "./reviewflow/heldReads.ts";
 export * from "./reviewflow/checksFromReviewflow.ts";
 export * from "./reviewflow/client.ts";
 export * from "./reviewflow/connection.ts";
+export * from "./reviewflow/declineReviewUrl.ts";
 export * from "./reviewflow/stream.ts";
 export * from "./reviewflow/answeredReviews.ts";
 export * from "./reviewflow/board.ts";

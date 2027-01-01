@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { postJson } from "./api.ts";
 import { createBoardDataSource } from "./boardDataSource.tsx";
+import { partsKey, reviewflowPrKey } from "./pullRequestKeys.ts";
 import { startedReviewsQueryKey } from "./reviewflowApi.ts";
 
 vi.mock("./api.ts", () => ({
@@ -13,8 +14,13 @@ vi.mock("./api.ts", () => ({
   requestJson: vi.fn(),
 }));
 
-// its entry point reaches react-native, which node cannot parse
+// these reach react-native, which node cannot parse
 vi.mock("@reviewflow/ui", () => ({ errorToMessage: String }));
+
+vi.mock("./liveEvents.tsx", () => ({
+  readLiveState: () => "off",
+  useLiveState: () => "off",
+}));
 
 const ref = { ownerRepo: "christophehurpeau/api", number: 12 };
 
@@ -48,6 +54,46 @@ describe("startReview", () => {
     ).rejects.toThrow("refused");
 
     expect(client.getQueryData(startedReviewsQueryKey)).toBeUndefined();
+  });
+});
+
+describe("pullRequests", () => {
+  const detailKey = [...partsKey(ref), "detail"];
+  const detail = { pullRequest: { headSha: "abc" } };
+
+  it("reads nothing once its dialog is closed, and keeps what was read", () => {
+    const client = new QueryClient();
+    const { useDataSource } = createBoardDataSource(client).pullRequests!;
+    function Detail(): ReactNode {
+      const source = useDataSource({ isReading: false });
+      const { value, reading } = source.usePart(ref, "detail");
+      const reviewflow = source.useReviewflowPr(ref);
+      return [
+        value?.pullRequest.headSha ?? "unread",
+        reading || reviewflow.reading ? "reading" : "idle",
+      ].join(" ");
+    }
+    const renderDetail = (): string =>
+      renderToString(
+        createElement(QueryClientProvider, { client }, createElement(Detail)),
+      );
+
+    expect(renderDetail()).toBe("unread idle");
+    client.setQueryData(detailKey, detail);
+    expect(renderDetail()).toBe("abc idle");
+  });
+
+  it("forgets what is held of a pull request", () => {
+    const client = new QueryClient();
+    client.setQueryData(detailKey, detail);
+    client.setQueryData(reviewflowPrKey(ref), 2);
+    client.setQueryData(partsKey({ ...ref, number: 13 }), 3);
+
+    createBoardDataSource(client).pullRequests!.forget(ref);
+
+    expect(client.getQueryData(detailKey)).toBeUndefined();
+    expect(client.getQueryData(reviewflowPrKey(ref))).toBeUndefined();
+    expect(client.getQueryData(partsKey({ ...ref, number: 13 }))).toBe(3);
   });
 });
 

@@ -30,6 +30,8 @@ function PullRequestRoute(): ReactNode {
     number?: string;
     tab?: string;
     commit?: string;
+    /** `since`: the files changed since the viewer's last review */
+    scope?: string;
     list?: string;
     listFilters?: string;
   }>();
@@ -40,6 +42,7 @@ function PullRequestRoute(): ReactNode {
     ? tabParam
     : undefined;
   const commit = first(params.commit) ?? null;
+  const openSinceLastReview = first(params.scope) === "since";
   const list = parseBoardListParams({
     list: first(params.list),
     listFilters: first(params.listFilters),
@@ -80,6 +83,8 @@ function PullRequestRoute(): ReactNode {
     router.setParams({
       tab: next.tab ?? tab,
       commit: next.commit === undefined ? (commit ?? "") : (next.commit ?? ""),
+      // the link's, not to apply again over what the reader chose since
+      scope: undefined,
     });
   };
 
@@ -91,6 +96,7 @@ function PullRequestRoute(): ReactNode {
       number: String(ref.number),
       tab: undefined,
       commit: undefined,
+      scope: undefined,
     });
   };
 
@@ -113,6 +119,7 @@ function PullRequestRoute(): ReactNode {
             )
           }
           openCommit={commit}
+          openSinceLastReview={openSinceLastReview}
           onOpenCommitChange={(oid) => {
             setParams({ commit: oid });
           }}

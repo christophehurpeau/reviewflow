@@ -19,6 +19,27 @@ export type ReviewflowChecksConclusion =
   | "passed"
   | "unknown";
 
+export interface ReviewflowFailedCheck {
+  name: string;
+  /**
+   * set by whoever reported the check or status: untrusted, of any scheme;
+   * null without one, and from a reviewflow that predates it
+   */
+  url: string | null;
+}
+
+/** `started`: they reviewed or only said they do, without approving nor requesting changes */
+export type ReviewflowReviewProgress = "decided" | "none" | "started";
+
+/** what the token's user may do from a list; GitHub has the last word */
+export interface ReviewflowViewerState {
+  /** how far they went before being asked, or asked again */
+  reviewProgress: ReviewflowReviewProgress;
+  canDeclineReview: boolean;
+  canMerge: boolean;
+  canRequestReviewAgain: boolean;
+}
+
 /** a link reviewflow resolved on the pull request, a ticket key among them */
 export interface ReviewflowStatusLink {
   name: string;

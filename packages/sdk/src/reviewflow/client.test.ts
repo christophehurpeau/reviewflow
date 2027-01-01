@@ -94,6 +94,7 @@ describe("readPrDetail", () => {
         pending: 0,
         running: 0,
         failedNames: [],
+        failedChecksAndStatuses: [],
         checkRuns: null,
         statuses: null,
       },
@@ -120,6 +121,7 @@ describe("readPrDetail", () => {
       approvalReleasesAutoMerge: null,
       autoMergeCommitMessage: null,
       mergeBy: null,
+      viewerState: null,
       mergeable: "mergeable",
       closedAt: null,
       commentActivityAt: null,
@@ -128,6 +130,64 @@ describe("readPrDetail", () => {
       bodyEditedAt: null,
       updatedAt: "2026-10-16T09:00:00.000Z",
     });
+  });
+
+  it("reads what the viewer may do", () => {
+    const viewerState = {
+      reviewProgress: "decided",
+      canDeclineReview: true,
+      canMerge: false,
+      canRequestReviewAgain: true,
+    };
+    expect(readPrDetail(prDetail({ viewerState })).viewerState).toEqual(
+      viewerState,
+    );
+  });
+
+  it("takes a right it cannot read for a refusal", () => {
+    expect(
+      readPrDetail(
+        prDetail({ viewerState: { reviewProgress: "none", canMerge: "yes" } }),
+      ).viewerState,
+    ).toEqual({
+      reviewProgress: "none",
+      canDeclineReview: false,
+      canMerge: false,
+      canRequestReviewAgain: false,
+    });
+  });
+
+  it.each([undefined, null, "none", {}, { reviewProgress: "paused" }])(
+    "does not know what the viewer may do from %j",
+    (viewerState) => {
+      expect(readPrDetail(prDetail({ viewerState })).viewerState).toBeNull();
+    },
+  );
+
+  it("reads the failed checks with their urls", () => {
+    const failedChecksAndStatuses = [
+      { name: "build", url: "https://ci.example/build" },
+      { name: "legacy", url: null },
+    ];
+    expect(
+      readPrDetail(
+        prDetail({
+          checks: {
+            conclusion: "failed",
+            failedNames: ["build", "legacy"],
+            failedChecksAndStatuses,
+          },
+        }),
+      ).checks.failedChecksAndStatuses,
+    ).toEqual(failedChecksAndStatuses);
+  });
+
+  it("names the failed checks of a server that sends no url", () => {
+    expect(
+      readPrDetail(
+        prDetail({ checks: { conclusion: "failed", failedNames: ["build"] } }),
+      ).checks.failedChecksAndStatuses,
+    ).toEqual([{ name: "build", url: null }]);
   });
 
   it("reads the people with their avatar, the reviewers, the labels' colors and the commit count", () => {

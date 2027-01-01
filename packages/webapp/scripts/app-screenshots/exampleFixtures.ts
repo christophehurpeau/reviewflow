@@ -92,6 +92,7 @@ export const reviewflowPr: ReviewflowPrDetail = {
     pending: 0,
     running: 0,
     failedNames: [],
+    failedChecksAndStatuses: [],
     checkRuns: [],
     statuses: [],
   },

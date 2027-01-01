@@ -1,9 +1,18 @@
 import type { PullRequestRef } from "@reviewflow/sdk";
-import type { BoardDataSource, BoardReadState } from "@reviewflow/ui";
+import type {
+  BoardDataSource,
+  BoardPullRequests,
+  BoardReadState,
+} from "@reviewflow/ui";
 import { errorToMessage } from "@reviewflow/ui";
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { postJson } from "./api.ts";
+import {
+  createPullRequestDataSource,
+  forgetPullRequestParts,
+} from "./pullRequestDataSource.tsx";
 import {
   boardQueryKey,
   closedQueryKey,
@@ -65,6 +74,16 @@ const useStartedReviews: BoardDataSource["useStartedReviews"] = () =>
     gcTime: Number.POSITIVE_INFINITY,
   }).data ?? noStartedReviews;
 
+const usePullRequestDataSource: BoardPullRequests["useDataSource"] = ({
+  isReading,
+}) => {
+  const client = useQueryClient();
+  return useMemo(
+    () => createPullRequestDataSource(client, { isReading }),
+    [client, isReading],
+  );
+};
+
 /**
  * The board over the app server. The live events (see `liveEvents.ts`) write
  * into the same query keys, so a component reading through these hooks
@@ -77,6 +96,12 @@ export const createBoardDataSource = (
   useReviewflowStatus,
   useClosedPullRequests,
   useStartedReviews,
+  pullRequests: {
+    useDataSource: usePullRequestDataSource,
+    forget: (ref) => {
+      forgetPullRequestParts(client, ref);
+    },
+  },
   startReview: async (ref) => {
     await postJson("/api/prs/edit", { ...ref, edit: { kind: "startReview" } });
     client.setQueryData<PullRequestRef[]>(

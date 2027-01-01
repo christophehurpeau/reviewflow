@@ -5,6 +5,7 @@ import type {
   ReviewflowConnectionStatus,
 } from "@reviewflow/sdk";
 import { createContext, use } from "react";
+import type { PullRequestConfirmDataSource } from "../components/use-pull-request-to-confirm.ts";
 
 /**
  * Where a read is at: `value` is the newest answer held, `null` until the
@@ -17,6 +18,16 @@ export interface BoardReadState<T> {
   reading: boolean;
   error: string | null;
   cached?: boolean;
+}
+
+/** What the actions of the rows are confirmed and made through, on GitHub. */
+export interface BoardPullRequests {
+  /** a hook; not `isReading`: nothing is read any more, what was read stays */
+  useDataSource: (options: {
+    isReading: boolean;
+  }) => PullRequestConfirmDataSource;
+  /** Drops what is held of it: it is read again when shown. */
+  forget: (ref: PullRequestRef) => void;
 }
 
 /**
@@ -45,6 +56,8 @@ export interface BoardDataSource {
    * webhook went through reviewflow, and a second press would comment again.
    */
   useStartedReviews: () => PullRequestRef[];
+  /** Without it, the rows offer neither to merge nor to ask again for a review. */
+  pullRequests?: BoardPullRequests;
   /** Reads the board from reviewflow again; never rejects, a failure is `useBoard().error`. */
   refresh: () => Promise<void>;
 }

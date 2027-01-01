@@ -4,11 +4,23 @@ import type {
   ReviewflowBoardResponse,
   ReviewflowClosedPullRequestsResponse,
   ReviewflowConnectionStatus,
+  ReviewflowViewerState,
 } from "@reviewflow/sdk";
+import { headSha } from "../stories/fixtures.ts";
 import { portrait } from "../stories/portrait.ts";
 import type { PullRequestBoardExtraSection } from "./pull-request-board.tsx";
 
 export const fetchedAt = "2026-11-06T09:30:00.000Z";
+
+const viewerState = (
+  overrides: Partial<ReviewflowViewerState> = {},
+): ReviewflowViewerState => ({
+  reviewProgress: "none",
+  canDeclineReview: false,
+  canMerge: false,
+  canRequestReviewAgain: false,
+  ...overrides,
+});
 
 const pr = (
   number: number,
@@ -22,6 +34,7 @@ const pr = (
   url: `https://github.com/christophehurpeau/storefront/pull/${String(number)}`,
   headRef: `feat/${String(number)}`,
   baseRef: "main",
+  headSha,
   state: "open",
   reviewState: "requested",
   author: "ada",
@@ -45,6 +58,7 @@ const pr = (
   labels: [],
   unresolvedThreads: null,
   mergeable: "mergeable",
+  viewerState: viewerState(),
   updatedAt: fetchedAt,
   ...overrides,
 });
@@ -60,7 +74,9 @@ const groups: ReviewflowBoardGroup[] = [
         title: "Requested reviews",
         total: 2,
         prs: [
-          pr(482, "Cache the cart totals per session"),
+          pr(482, "Cache the cart totals per session", {
+            viewerState: viewerState({ canDeclineReview: true }),
+          }),
           pr(490, "Drop the legacy checkout route", {
             author: "linus",
             authorAvatarUrl: portrait("#1f7a4d"),
@@ -87,6 +103,7 @@ const groups: ReviewflowBoardGroup[] = [
             approvedBy: ["ada"],
             approvedAt: "2026-11-05T15:00:00.000Z",
             requestedReviewers: [],
+            viewerState: viewerState({ canMerge: true }),
           }),
         ],
       },
@@ -102,7 +119,15 @@ const groups: ReviewflowBoardGroup[] = [
             changesRequestedBy: ["ada"],
             unresolvedThreads: 3,
             checksConclusion: "failed",
-            failedChecks: ["unit tests"],
+            failedChecks: ["unit tests", "license"],
+            failedChecksAndStatuses: [
+              {
+                name: "unit tests",
+                url: "https://github.com/christophehurpeau/storefront/actions/runs/1",
+              },
+              { name: "license", url: null },
+            ],
+            viewerState: viewerState({ canRequestReviewAgain: true }),
           }),
         ],
       },
@@ -146,8 +171,59 @@ const groups: ReviewflowBoardGroup[] = [
   },
 ];
 
+const reRequestedPr = pr(466, "Split the checkout into steps", {
+  requestedReviewers: [],
+  reRequestedReviewers: ["grace"],
+  viewerState: viewerState({
+    reviewProgress: "decided",
+    canDeclineReview: true,
+  }),
+});
+
+/** A review asked again from the viewer, who requested changes. */
+export const reRequestedBoardResponse: ReviewflowBoardResponse = {
+  board: {
+    fetchedAt,
+    groups: [
+      {
+        key: "requesting-attention",
+        title: "PRs requesting your attention",
+        buckets: [
+          {
+            key: "re-requested-reviews",
+            title: "Re-Requested reviews",
+            total: 1,
+            prs: [reRequestedPr],
+          },
+        ],
+      },
+    ],
+  },
+  viewer: "grace",
+};
+
 export const boardResponse: ReviewflowBoardResponse = {
   board: { fetchedAt, groups },
+  viewer: "grace",
+};
+
+/** The same board from a reviewflow that says neither what the viewer may do nor the urls of the checks. */
+export const olderBoardResponse: ReviewflowBoardResponse = {
+  board: {
+    fetchedAt,
+    groups: groups.map((group) => ({
+      ...group,
+      buckets: group.buckets.map((bucket) => ({
+        ...bucket,
+        prs: bucket.prs.map(
+          ({ failedChecksAndStatuses, viewerState: _viewerState, ...row }) => ({
+            ...row,
+            viewerState: null,
+          }),
+        ),
+      })),
+    })),
+  },
   viewer: "grace",
 };
 

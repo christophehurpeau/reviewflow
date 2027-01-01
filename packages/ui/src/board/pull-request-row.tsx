@@ -1,7 +1,7 @@
 import {
   formatPrChanges,
   reviewflowPrChangesRequested,
-  reviewflowPrFailure,
+  reviewflowPrFailureParts,
   reviewflowPrFlowDate,
   reviewflowPrOwners,
   reviewflowPrProgress,
@@ -9,11 +9,12 @@ import {
 import type {
   PullRequestRef,
   ReviewflowBoardPr,
+  ReviewflowFailurePart,
   ReviewflowRowContext,
 } from "@reviewflow/sdk";
 import {
   AccentScope,
-  ActionButton,
+  Button,
   ExternalLinkText,
   PressableListItem,
   Text,
@@ -24,8 +25,9 @@ import type { ReactNode } from "react";
 import type { GestureResponderEvent } from "react-native";
 import { linkInRow } from "../components/link-in-row.ts";
 import { PersonAvatar } from "../components/pull-request-conversation-person.tsx";
+import type { ReviewRequestAction } from "../components/review-request-actions.tsx";
+import { ReviewRequestActions } from "../components/review-request-actions.tsx";
 import { isSafeUrl } from "../markdown-github/safe-url.ts";
-import { errorToMessage } from "../services/errorToMessage.ts";
 
 /**
  * Following a link from inside the pressable row must not also press the row.
@@ -110,26 +112,52 @@ export interface PullRequestRowProps {
   renderRowExtra?: (row: BoardRowInfo) => ReactNode;
   /** Shows the Start review button; must reject on failure, the button renders the message. */
   onStartReview?: (ref: PullRequestRef) => Promise<void>;
+  /** Shows the Review changes button. */
+  onReviewChanges?: (ref: PullRequestRef) => void;
+  /** Shows the Merge button; it asks to confirm. */
+  onMerge?: () => void;
+  /** Shows the Re-request review button; it asks to confirm. */
+  onRequestReview?: () => void;
+  /** Shows the Decline button, a link to where the review is declined. */
+  declineHref?: string | null;
 }
 
-interface StartReviewButtonProps {
-  onStartReview: () => Promise<void>;
+interface ConfirmedActionButtonProps {
+  /** `owner/repo#1`, to name the button: the rows all have the same */
+  pullRequest: string;
+  onPress: () => void;
 }
 
-function StartReviewButton({
-  onStartReview,
-}: StartReviewButtonProps): ReactNode {
+function MergeButton({
+  pullRequest,
+  onPress,
+}: ConfirmedActionButtonProps): ReactNode {
   return (
-    <ActionButton
-      expectedDurationMs={1000}
-      text="Start review"
+    <Button
+      text="Merge"
+      aria-label={`Merge ${pullRequest}`}
+      accent="success"
       size="sm"
-      errorToMessage={errorToMessage}
-      // the row is already a raised surface, so the failure message is flat
-      errorMessageVariant="flat"
       onPress={(event) => {
         stopRowPress(event);
-        return onStartReview();
+        onPress();
+      }}
+    />
+  );
+}
+
+function RequestReviewButton({
+  pullRequest,
+  onPress,
+}: ConfirmedActionButtonProps): ReactNode {
+  return (
+    <Button
+      text="Re-request review"
+      aria-label={`Re-request review on ${pullRequest}`}
+      size="sm"
+      onPress={(event) => {
+        stopRowPress(event);
+        onPress();
       }}
     />
   );
@@ -184,6 +212,25 @@ function MetaLine({ pr }: { pr: ReviewflowBoardPr }): ReactNode {
   );
 }
 
+const checkUrlProtocols = ["http:", "https:"];
+
+function FailurePart({ part }: { part: ReviewflowFailurePart }): ReactNode {
+  if (typeof part === "string") return part;
+  if (part.url === null || !isSafeUrl(part.url, checkUrlProtocols)) {
+    return part.name;
+  }
+  return (
+    <ExternalLinkText
+      size="sm"
+      icon={null}
+      href={part.url}
+      text={part.name}
+      aria-label={`Open check ${part.name}`}
+      onPress={stopRowPress}
+    />
+  );
+}
+
 /**
  * reviewflow's own status line: what blocks the merge in danger, changes
  * requested in warning, the rest muted. Absent when reviewflow has nothing to
@@ -196,27 +243,33 @@ function StatusLine({
   pr: ReviewflowBoardPr;
   context: ReviewflowRowContext;
 }): ReactNode {
-  const failure = reviewflowPrFailure(pr);
+  const failureParts = reviewflowPrFailureParts(pr);
+  const hasFailure = failureParts.length > 0;
   const changesRequested = reviewflowPrChangesRequested(pr, context.viewer);
   const progress = reviewflowPrProgress(pr, context);
-  if (failure === null && changesRequested === null && progress === null) {
+  if (!hasFailure && changesRequested === null && progress === null) {
     return null;
   }
 
   return (
     <View className="flex-row flex-wrap items-baseline gap-xs">
-      {failure === null ? null : (
+      {hasFailure ? (
         <AccentScope accent="danger">
-          <Text className="text-sm font-body-bold text-accent">{failure}</Text>
+          <Text className="text-sm font-body-bold text-accent">
+            {failureParts.map((part, index) => (
+              // oxlint-disable-next-line react/no-array-index-key -- two checks can share a name
+              <FailurePart key={index} part={part} />
+            ))}
+          </Text>
         </AccentScope>
-      )}
-      {failure !== null && changesRequested !== null ? statusSeparator : null}
+      ) : null}
+      {hasFailure && changesRequested !== null ? statusSeparator : null}
       {changesRequested === null ? null : (
         <AccentScope accent="warning">
           <Text className="text-sm text-accent">{changesRequested}</Text>
         </AccentScope>
       )}
-      {(failure !== null || changesRequested !== null) && progress !== null
+      {(hasFailure || changesRequested !== null) && progress !== null
         ? statusSeparator
         : null}
       {progress === null ? null : (
@@ -236,6 +289,10 @@ export function PullRequestRow({
   onOpenPullRequest,
   renderRowExtra,
   onStartReview,
+  onReviewChanges,
+  onMerge,
+  onRequestReview,
+  declineHref = null,
 }: PullRequestRowProps): ReactNode {
   const { pr } = row;
   const ref: PullRequestRef = { ownerRepo: pr.ownerRepo, number: pr.number };
@@ -246,6 +303,35 @@ export function PullRequestRow({
   };
   const owners = reviewflowPrOwners(pr, viewer);
   const extra = renderRowExtra?.(row);
+  const actions = ((): ReactNode => {
+    const name = `${pr.ownerRepo}#${String(pr.number)}`;
+    if (onMerge !== undefined) {
+      return <MergeButton pullRequest={name} onPress={onMerge} />;
+    }
+    if (onRequestReview !== undefined) {
+      return (
+        <RequestReviewButton pullRequest={name} onPress={onRequestReview} />
+      );
+    }
+    const action = ((): ReviewRequestAction | null => {
+      if (onStartReview !== undefined) return "startReview";
+      return onReviewChanges === undefined ? null : "reviewChanges";
+    })();
+    if (action === null && declineHref === null) return undefined;
+    return (
+      <ReviewRequestActions
+        pullRequest={name}
+        action={action}
+        decline={declineHref === null ? null : { href: declineHref }}
+        onStartReview={async () => {
+          await onStartReview?.(ref);
+        }}
+        onReviewChanges={() => {
+          onReviewChanges?.(ref);
+        }}
+      />
+    );
+  })();
 
   return (
     <PullRequestRowFrame
@@ -266,11 +352,7 @@ export function PullRequestRow({
           <Text className="text-sm text-muted">{owners}</Text>
         )
       }
-      actions={
-        onStartReview === undefined ? undefined : (
-          <StartReviewButton onStartReview={() => onStartReview(ref)} />
-        )
-      }
+      actions={actions}
       onPress={() => {
         onOpenPullRequest(ref);
       }}

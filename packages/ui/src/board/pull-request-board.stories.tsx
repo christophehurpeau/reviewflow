@@ -5,13 +5,15 @@ import { Button, ScreenScrollView, Text, View } from "alouette";
 import type { JSX, ReactNode } from "react";
 import { useState } from "react";
 import { Pressable } from "react-native";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { baseSha, detail, headSha } from "../stories/fixtures.ts";
 import { BoardDataSourceProvider } from "./dataSource.ts";
 import * as fixtures from "./fixtures.ts";
 import type { MockBoardOptions, MockBoardUpdate } from "./mockDataSource.tsx";
 import {
   MockBoardSourceProvider,
   createLiveMockBoard,
+  createMockBoardPullRequests,
 } from "./mockDataSource.tsx";
 import type { PullRequestBoardProps } from "./pull-request-board.tsx";
 import { PullRequestBoard } from "./pull-request-board.tsx";
@@ -76,6 +78,134 @@ export const NotConfiguredStory: StoryObj<typeof PullRequestBoard> = {
 export const EmptyStory: StoryObj<typeof PullRequestBoard> = {
   name: "PullRequestBoard Empty",
   render: () => render({ board: { value: fixtures.emptyBoardResponse } }),
+};
+
+export const OlderReviewflowStory: StoryObj<typeof PullRequestBoard> = {
+  name: "PullRequestBoard Reviewflow that does not tell the actions",
+  render: () =>
+    render(
+      { board: { value: fixtures.olderBoardResponse } },
+      { onReviewChanges: fn() },
+    ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findAllByRole("button", { name: /^Start review on / }),
+    ).toHaveLength(2);
+    for (const name of [/^Merge /, /^Re-request review on /]) {
+      await expect(canvas.queryByRole("button", { name })).toBeNull();
+    }
+    for (const name of [/^Decline review on /, /^Open check /]) {
+      await expect(canvas.queryByRole("link", { name })).toBeNull();
+    }
+  },
+};
+
+const onReviewChanges = fn();
+
+export const ReviewChangesStory: StoryObj<typeof PullRequestBoard> = {
+  name: "PullRequestBoard Review asked again after a decision",
+  render: () =>
+    render(
+      { board: { value: fixtures.reRequestedBoardResponse } },
+      { onReviewChanges },
+    ),
+  play: async ({ canvasElement }) => {
+    onReviewChanges.mockClear();
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /^Review changes on / }),
+    );
+    await expect(onReviewChanges).toHaveBeenCalledExactlyOnceWith(
+      { ownerRepo: "christophehurpeau/storefront", number: 466 },
+      { bucketKey: "re-requested-reviews", filters: defaultBoardFilters },
+    );
+    await expect(
+      canvas.getByRole("link", { name: /^Decline review on / }),
+    ).toHaveAttribute(
+      "href",
+      "https://reviewflow.example.com/decline-review?prId=pr-466",
+    );
+  },
+};
+
+const onEdit = fn();
+const mockPullRequests = createMockBoardPullRequests({ onEdit });
+
+export const MergeStory: StoryObj<typeof PullRequestBoard> = {
+  name: "PullRequestBoard Merge confirmed in a dialog",
+  render: () => render({ pullRequests: mockPullRequests }),
+  play: async ({ canvasElement }) => {
+    onEdit.mockClear();
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /^Merge / }),
+    );
+    await expect(mockPullRequests.forget).toHaveBeenCalledWith({
+      ownerRepo: "christophehurpeau/storefront",
+      number: 455,
+    });
+    const dialog = within(await screen.findByRole("dialog"));
+    await expect(
+      dialog.getByText("Fix the rounding of discounts"),
+    ).toBeInTheDocument();
+    await expect(onEdit).not.toHaveBeenCalled();
+    await userEvent.click(dialog.getByRole("button", { name: "Merge" }));
+    await expect(onEdit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ kind: "merge", expectedHeadSha: headSha }),
+    );
+    await waitFor(async () => {
+      await expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  },
+};
+
+const pullRequestsWithChangesRequested = createMockBoardPullRequests({
+  detail: {
+    ...detail,
+    pullRequest: {
+      ...detail.pullRequest,
+      requestedReviewers: [],
+      reviews: [
+        {
+          author: "linus",
+          state: "changesRequested",
+          submittedAt: null,
+          commitOid: baseSha,
+        },
+      ],
+    },
+  },
+  onEdit,
+});
+
+export const RequestReviewStory: StoryObj<typeof PullRequestBoard> = {
+  name: "PullRequestBoard Review asked again in a dialog",
+  render: () => render({ pullRequests: pullRequestsWithChangesRequested }),
+  play: async ({ canvasElement }) => {
+    onEdit.mockClear();
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /^Re-request review on / }),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    await expect(
+      dialog.getByText("Paginate the order history"),
+    ).toBeInTheDocument();
+    await expect(
+      dialog.getByText("A new review will be requested from @linus."),
+    ).toBeInTheDocument();
+    await expect(onEdit).not.toHaveBeenCalled();
+    await userEvent.click(
+      dialog.getByRole("button", { name: "Re-request review" }),
+    );
+    await expect(onEdit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ kind: "reviewers", add: ["linus"] }),
+    );
+    await waitFor(async () => {
+      await expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  },
 };
 
 interface FilteredBoardProps {

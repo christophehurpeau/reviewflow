@@ -38,6 +38,7 @@ import type { BoardSection } from "./heldBoard.ts";
 import { extraSectionGroupKey } from "./heldBoard.ts";
 import type { BoardList } from "./pull-request-list-navigation.tsx";
 import type { BoardRowInfo } from "./pull-request-row.tsx";
+import { useBoardRowDialog } from "./use-board-row-dialog.tsx";
 
 /**
  * Pull requests the app lists under reviewflow's own buckets, in the board's
@@ -72,6 +73,11 @@ export interface PullRequestBoardProps {
    * where the row was pressed, for `useBoardListNavigation` to walk it.
    */
   onOpenPullRequest: (ref: PullRequestRef, list: BoardList) => void;
+  /**
+   * Pressing Review changes, which the rows offer only with it; the app routes
+   * to its pull request screen, on the Review tab with `openSinceLastReview`.
+   */
+  onReviewChanges?: (ref: PullRequestRef, list: BoardList) => void;
   /** Shown when no reviewflow token is configured: the app's "connect reviewflow" action. */
   renderConnect?: () => ReactNode;
   /** Extra content under each row's status line, for what an app knows that reviewflow does not. */
@@ -117,6 +123,7 @@ function BoardLoading(): ReactNode {
  */
 export function PullRequestBoard({
   onOpenPullRequest,
+  onReviewChanges,
   renderConnect,
   renderRowExtra,
   extraSections,
@@ -146,6 +153,10 @@ export function PullRequestBoard({
   const openPullRequest = (ref: PullRequestRef, bucketKey: string): void => {
     onOpenPullRequest(ref, { bucketKey, filters });
   };
+  const { dialog, openDialog } = useBoardRowDialog(
+    source.pullRequests,
+    openPullRequest,
+  );
 
   const refresh = (): void => {
     setRefreshing(true);
@@ -215,6 +226,20 @@ export function PullRequestBoard({
         viewer={viewer}
         renderRowExtra={renderRowExtra}
         onOpenPullRequest={openPullRequest}
+        onReviewChanges={
+          onReviewChanges === undefined
+            ? undefined
+            : (ref, bucketKey) => {
+                onReviewChanges(ref, { bucketKey, filters });
+              }
+        }
+        onConfirmAction={
+          source.pullRequests === undefined
+            ? undefined
+            : (action, { pr, bucketKey }) => {
+                openDialog({ action, pr, bucketKey });
+              }
+        }
       />
     );
 
@@ -343,6 +368,7 @@ export function PullRequestBoard({
           {body}
         </View>
       </ListHoldScope>
+      {dialog}
     </View>
   );
 }

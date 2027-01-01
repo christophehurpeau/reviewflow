@@ -9,6 +9,7 @@ import {
   isPullRequestOnBoard,
   isReviewRequestOnBoard,
   readAccountBoards,
+  toBoardPr,
   withAccountBoard,
   withoutAnsweredReviewRequests,
 } from "./board.ts";
@@ -37,6 +38,7 @@ const detail = (
     pending: 2,
     running: 1,
     failedNames: [],
+    failedChecksAndStatuses: [],
     checkRuns: null,
     statuses: null,
   },
@@ -63,6 +65,7 @@ const detail = (
   approvalReleasesAutoMerge: null,
   autoMergeCommitMessage: null,
   mergeBy: null,
+  viewerState: null,
   mergeable: "mergeable",
   closedAt: null,
   commentActivityAt: null,
@@ -71,6 +74,26 @@ const detail = (
   bodyEditedAt: null,
   updatedAt: "2026-10-18T09:00:00.000Z",
   ...overrides,
+});
+
+describe("toBoardPr", () => {
+  it("keeps what the row's actions need", () => {
+    const viewerState = {
+      reviewProgress: "decided",
+      canDeclineReview: false,
+      canMerge: true,
+      canRequestReviewAgain: false,
+    } as const;
+    const failedChecksAndStatuses = [
+      { name: "build", url: "https://ci.example/build" },
+    ];
+    const { checks } = detail();
+    expect(
+      toBoardPr(
+        detail({ viewerState, checks: { ...checks, failedChecksAndStatuses } }),
+      ),
+    ).toMatchObject({ headSha: "abc", viewerState, failedChecksAndStatuses });
+  });
 });
 
 const group = (

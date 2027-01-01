@@ -90,7 +90,10 @@ Every hook answers with a `PullRequestReadState` (`value`, `cached`,
 source is usually `fetchPullRequestPart` and `readPullRequestDiff` from the sdk
 behind your own cache and server. The board takes a `BoardDataSource`
 (`useBoard`, `useReviewflowStatus`, `useClosedPullRequests`, `startReview`, `useStartedReviews`, `refresh`) through
-`BoardDataSourceProvider`. Its rows are held still while the pointer is
+`BoardDataSourceProvider`. Its rows offer to merge and to ask again for a
+review only with the source's optional `pullRequests`, which a dialog reads and
+edits GitHub through, and `Review changes` only with the board's
+`onReviewChanges` prop. They are held still while the pointer is
 over them, or keyboard focus or a touch is inside them (alouette's
 `ListHoldScope`), what the source sends meanwhile being announced by a notice; the board tells that a row changed by its identity, so
 a pull request keeps its object from one answer of `useBoard` to the next until

@@ -1,4 +1,7 @@
-import type { ReviewflowPrChanges } from "../types/reviewflow.ts";
+import type {
+  ReviewflowFailedCheck,
+  ReviewflowPrChanges,
+} from "../types/reviewflow.ts";
 import { pluralOf } from "../utils/pluralOf.ts";
 import type { FormatRelativeDateOptions } from "../utils/relativeDate.ts";
 import { formatRelativeDate } from "../utils/relativeDate.ts";
@@ -30,38 +33,56 @@ const requestingAttentionGroup = "requesting-attention";
 const people = (logins: string[], viewer: string | null): string =>
   logins.map((login) => (login === viewer ? "you" : `@${login}`)).join(", ");
 
-const failedChecksText = ({
+type FailedChecksFacts = Pick<
+  ReviewflowBoardPr,
+  "checksConclusion" | "failedChecks" | "failedChecksAndStatuses"
+>;
+
+/** a check apart, for a row to link it */
+export type ReviewflowFailurePart = ReviewflowFailedCheck | string;
+
+const failedChecksParts = ({
   checksConclusion,
   failedChecks,
-}: Pick<ReviewflowBoardPr, "checksConclusion" | "failedChecks">):
-  | string
-  | null => {
-  if (failedChecks.length === 0) {
-    return checksConclusion === "failed" ? "checks failed" : null;
+  failedChecksAndStatuses = failedChecks.map((name) => ({ name, url: null })),
+}: FailedChecksFacts): ReviewflowFailurePart[] => {
+  const count = failedChecksAndStatuses.length;
+  if (count === 0) {
+    return checksConclusion === "failed" ? ["checks failed"] : [];
   }
-  const names = failedChecks.slice(0, maxFailedCheckNames).join(", ");
-  const remaining = failedChecks.length - maxFailedCheckNames;
-  const more = remaining > 0 ? ` +${String(remaining)}` : "";
-  return `${failedChecks.length === 1 ? "check" : "checks"} failed: ${names}${more}`;
+  const remaining = count - maxFailedCheckNames;
+  return [
+    `${count === 1 ? "check" : "checks"} failed: `,
+    ...failedChecksAndStatuses
+      .slice(0, maxFailedCheckNames)
+      .flatMap((check, index) => (index === 0 ? [check] : [", ", check])),
+    ...(remaining > 0 ? [` +${String(remaining)}`] : []),
+  ];
 };
 
 /**
  * Failing checks (after reviewflow's allowed-to-fail rules, by name), a failed
- * pr lint and a merge conflict; null when nothing blocks.
+ * pr lint and a merge conflict, to read one after the other; empty when nothing
+ * blocks.
  */
+export const reviewflowPrFailureParts = (
+  pr: FailedChecksFacts & Pick<ReviewflowBoardPr, "lintFailed" | "mergeable">,
+): ReviewflowFailurePart[] =>
+  [
+    failedChecksParts(pr),
+    pr.lintFailed ? ["pr lint failed"] : [],
+    pr.mergeable === "conflicting" ? ["conflicts"] : [],
+  ]
+    .filter((parts) => parts.length > 0)
+    .flatMap((parts, index) => (index === 0 ? parts : [" · ", ...parts]));
+
+/** `reviewflowPrFailureParts` as one text, null when nothing blocks */
 export const reviewflowPrFailure = (
-  pr: Pick<
-    ReviewflowBoardPr,
-    "checksConclusion" | "failedChecks" | "lintFailed" | "mergeable"
-  >,
-): string | null => {
-  const parts = [
-    failedChecksText(pr),
-    pr.lintFailed ? "pr lint failed" : null,
-    pr.mergeable === "conflicting" ? "conflicts" : null,
-  ].filter((part) => part !== null);
-  return parts.length === 0 ? null : parts.join(" · ");
-};
+  pr: Parameters<typeof reviewflowPrFailureParts>[0],
+): string | null =>
+  reviewflowPrFailureParts(pr)
+    .map((part) => (typeof part === "string" ? part : part.name))
+    .join("") || null;
 
 export const reviewflowPrChangesRequested = (
   { changesRequestedBy }: Pick<ReviewflowBoardPr, "changesRequestedBy">,

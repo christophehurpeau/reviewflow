@@ -3,15 +3,18 @@ import type { PrState } from "../types/entities.ts";
 import type {
   ReviewflowAccount,
   ReviewflowChecksConclusion,
+  ReviewflowFailedCheck,
   ReviewflowLabel,
   ReviewflowMergeBy,
   ReviewflowMergeable,
   ReviewflowPerson,
   ReviewflowPrChanges,
+  ReviewflowReviewProgress,
   ReviewflowReviewState,
   ReviewflowReviewer,
   ReviewflowReviewerState,
   ReviewflowStatusLink,
+  ReviewflowViewerState,
 } from "../types/reviewflow.ts";
 import { withoutToken } from "./connection.ts";
 
@@ -67,6 +70,8 @@ export interface ReviewflowPrDetail {
     pending: number;
     running: number;
     failedNames: string[];
+    /** `failedNames` with their urls, in the same order */
+    failedChecksAndStatuses: ReviewflowFailedCheck[];
     /** every check run of the head; null from a reviewflow that predates the list */
     checkRuns: ReviewflowCheckRun[] | null;
     /** every commit status of the head; null alongside `checkRuns` */
@@ -131,6 +136,8 @@ export interface ReviewflowPrDetail {
    * reviewflow that predates it
    */
   mergeBy: ReviewflowMergeBy | null;
+  /** null from a reviewflow that predates it */
+  viewerState: ReviewflowViewerState | null;
   mergeable: ReviewflowMergeable;
   closedAt: string | null;
   /** the last conversation comment created, edited or deleted */
@@ -246,6 +253,7 @@ const reviewStates = new Set<string>([
   "requested",
 ]);
 const mergeables = new Set<string>(["conflicting", "mergeable", "unknown"]);
+const reviewProgresses = new Set<string>(["decided", "none", "started"]);
 const mergeBys = new Set<string>(["reviewflow", "self"]);
 
 const checksConclusions: Record<string, ReviewflowChecksConclusion> = {
@@ -395,6 +403,33 @@ const readChanges = (value: unknown): ReviewflowPrChanges | null =>
       }
     : null;
 
+const readFailedChecks = (
+  value: unknown,
+  failedNames: string[],
+): ReviewflowFailedCheck[] =>
+  Array.isArray(value)
+    ? value.flatMap((check: unknown) =>
+        isRecord(check) && typeof check.name === "string"
+          ? [{ name: check.name, url: stringOrNull(check.url) }]
+          : [],
+      )
+    : failedNames.map((name) => ({ name, url: null }));
+
+const readViewerState = (value: unknown): ReviewflowViewerState | null => {
+  if (!isRecord(value)) return null;
+  const reviewProgress = enumOrNull<ReviewflowReviewProgress>(
+    value.reviewProgress,
+    reviewProgresses,
+  );
+  if (reviewProgress === null) return null;
+  return {
+    reviewProgress,
+    canDeclineReview: value.canDeclineReview === true,
+    canMerge: value.canMerge === true,
+    canRequestReviewAgain: value.canRequestReviewAgain === true,
+  };
+};
+
 const readCommitMessage = (
   value: unknown,
 ): PullRequestMergeCommitMessage | null =>
@@ -418,6 +453,7 @@ export const readPrDetail = (value: unknown): ReviewflowPrDetail => {
     throw fail("reviewflow returned a pull request the client cannot read");
   }
   const { checks } = value;
+  const failedNames = strings(checks.failedNames);
   const creator = isRecord(value.creator) ? value.creator : null;
   const flowDates = isRecord(value.flowDates) ? value.flowDates : {};
 
@@ -447,7 +483,11 @@ export const readPrDetail = (value: unknown): ReviewflowPrDetail => {
       failed: numberOr(checks.failed, 0),
       pending: numberOr(checks.pending, 0),
       running: numberOr(checks.runningCount, 0),
-      failedNames: strings(checks.failedNames),
+      failedNames,
+      failedChecksAndStatuses: readFailedChecks(
+        checks.failedChecksAndStatuses,
+        failedNames,
+      ),
       checkRuns: readCheckRuns(checks.checkRuns),
       statuses: readCommitStatuses(checks.statuses),
     },
@@ -489,6 +529,7 @@ export const readPrDetail = (value: unknown): ReviewflowPrDetail => {
         : null,
     autoMergeCommitMessage: readCommitMessage(value.autoMergeCommitMessage),
     mergeBy: enumOrNull<ReviewflowMergeBy>(value.mergeBy, mergeBys),
+    viewerState: readViewerState(value.viewerState),
     mergeable:
       enumOrNull<ReviewflowMergeable>(value.mergeable, mergeables) ?? "unknown",
     closedAt: stringOrNull(flowDates.closedAt),

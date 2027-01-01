@@ -9,6 +9,7 @@ import {
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { formatDay } from "../services/groupByDay.ts";
+import type { OnConfirmBoardAction } from "./bucket-section.tsx";
 import { BoardBucketSection } from "./bucket-section.tsx";
 import type {
   BoardSection,
@@ -72,6 +73,8 @@ interface HeldBoardViewProps {
 export interface BoardOpenViewProps extends HeldBoardViewProps {
   /** In render order: the groups' buckets, then the extra sections. */
   sections: readonly BoardSection[];
+  onReviewChanges?: (ref: PullRequestRef, bucketKey: string) => void;
+  onConfirmAction?: OnConfirmBoardAction;
 }
 
 /**
@@ -83,6 +86,8 @@ export function BoardOpenView({
   sections,
   viewer,
   onOpenPullRequest,
+  onReviewChanges,
+  onConfirmAction,
   renderRowExtra,
 }: BoardOpenViewProps): ReactNode {
   const entries = useHeldList({
@@ -106,6 +111,8 @@ export function BoardOpenView({
       viewer={viewer}
       renderRowExtra={renderRowExtra}
       onOpenPullRequest={onOpenPullRequest}
+      onReviewChanges={onReviewChanges}
+      onConfirmAction={onConfirmAction}
     />
   );
 

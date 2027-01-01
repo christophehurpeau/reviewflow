@@ -1,4 +1,5 @@
 import type { PullRequestRef } from "@reviewflow/sdk";
+import { declineReviewUrl } from "@reviewflow/sdk";
 import type { Accent, HeldEntry, SVGIconElement } from "alouette";
 import { HeldListItem, SectionTitle, Text, View } from "alouette";
 import { ArrowsClockwiseRegularIcon } from "alouette-icons/phosphor-icons/ArrowsClockwise";
@@ -15,6 +16,8 @@ import type { BoardSectionHeading } from "./heldBoard.ts";
 import { groupEntriesByPlacement } from "./heldBoard.ts";
 import type { BoardRowInfo } from "./pull-request-row.tsx";
 import { PullRequestRow } from "./pull-request-row.tsx";
+import type { BoardConfirmedAction } from "./rowActions.ts";
+import { selectBoardRowActions } from "./rowActions.ts";
 
 /**
  * Glyphs and accents for the buckets reviewflow ships today, in the pull
@@ -40,8 +43,11 @@ const accents: Partial<Record<string, Accent>> = {
   "waiting-for-review": "info",
 };
 
-/** a review asked again has been started before: the bucket whose rows start one */
-const startReviewBucket = "requested-reviews";
+/** Hands a row to the board, where the dialog outliving it opens. */
+export type OnConfirmBoardAction = (
+  action: BoardConfirmedAction,
+  row: BoardRowInfo,
+) => void;
 
 export interface BoardBucketSectionProps {
   bucketKey: string;
@@ -51,6 +57,9 @@ export interface BoardBucketSectionProps {
   viewer: string | null;
   /** with the `bucketKey` of the section the row was pressed in */
   onOpenPullRequest: (ref: PullRequestRef, bucketKey: string) => void;
+  /** as `onOpenPullRequest`, on what changed since the viewer's last review */
+  onReviewChanges?: (ref: PullRequestRef, bucketKey: string) => void;
+  onConfirmAction?: OnConfirmBoardAction;
   renderRowExtra?: (row: BoardRowInfo) => ReactNode;
   /** Splits the rows under a heading per placement, in their order: the closed view places each row under its day. */
   placementHeadings?: boolean;
@@ -66,11 +75,15 @@ export function BoardBucketSection({
   entries,
   viewer,
   onOpenPullRequest,
+  onReviewChanges,
+  onConfirmAction,
   renderRowExtra,
   placementHeadings = false,
 }: BoardBucketSectionProps): ReactNode {
-  const { startReview, useStartedReviews } = useBoardDataSource();
+  const { startReview, useReviewflowStatus, useStartedReviews } =
+    useBoardDataSource();
   const startedReviews = useStartedReviews();
+  const reviewflowUrl = useReviewflowStatus().value?.url ?? null;
   const openPullRequest = (ref: PullRequestRef): void => {
     onOpenPullRequest(ref, bucketKey);
   };
@@ -81,23 +94,45 @@ export function BoardBucketSection({
   };
 
   const renderEntry = (entry: HeldEntry<BoardRowInfo>): ReactNode => {
-    const { pr } = entry.item;
+    const row = entry.item;
+    const { pr } = row;
+    const { main, canDecline } = selectBoardRowActions(pr, bucketKey);
+    const confirm = (action: BoardConfirmedAction): (() => void) | undefined =>
+      main === action && onConfirmAction !== undefined
+        ? () => {
+            onConfirmAction(action, row);
+          }
+        : undefined;
+    const isStarted = startedReviews.some(
+      ({ ownerRepo, number }) =>
+        ownerRepo === pr.ownerRepo && number === pr.number,
+    );
     return (
       <HeldListItem key={entry.key} entry={entry}>
         <PullRequestRow
-          row={entry.item}
+          row={row}
           viewer={viewer}
           renderRowExtra={renderRowExtra}
+          declineHref={
+            canDecline && reviewflowUrl !== null
+              ? declineReviewUrl(reviewflowUrl, pr.id)
+              : null
+          }
           onOpenPullRequest={openPullRequest}
           onStartReview={
-            bucketKey === startReviewBucket &&
-            !startedReviews.some(
-              ({ ownerRepo, number }) =>
-                ownerRepo === pr.ownerRepo && number === pr.number,
-            )
+            main === "startReview" && !isStarted
               ? startReviewAndOpen
               : undefined
           }
+          onReviewChanges={
+            main === "reviewChanges" && onReviewChanges !== undefined
+              ? (ref) => {
+                  onReviewChanges(ref, bucketKey);
+                }
+              : undefined
+          }
+          onMerge={confirm("merge")}
+          onRequestReview={confirm("requestReview")}
         />
       </HeldListItem>
     );

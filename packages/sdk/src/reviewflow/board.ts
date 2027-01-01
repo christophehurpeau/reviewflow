@@ -2,10 +2,12 @@ import type { PullRequestRef, PullRequestSummary } from "../api/pullRequest.ts";
 import type { PrState } from "../types/entities.ts";
 import type {
   ReviewflowChecksConclusion,
+  ReviewflowFailedCheck,
   ReviewflowMergeable,
   ReviewflowPrChanges,
   ReviewflowReviewState,
   ReviewflowStatusLink,
+  ReviewflowViewerState,
 } from "../types/reviewflow.ts";
 import type {
   ReviewflowClient,
@@ -33,6 +35,8 @@ export interface ReviewflowBoardPr {
   url: string;
   headRef: string | null;
   baseRef: string | null;
+  /** absent from a row a host built or stored without it, as the two below */
+  headSha?: string | null;
   state: PrState | null;
   reviewState: ReviewflowReviewState | null;
   author: string | null;
@@ -42,6 +46,7 @@ export interface ReviewflowBoardPr {
   checksRunning: number;
   /** after reviewflow's allowed-to-fail rules, so possibly fewer than `checksFailed` */
   failedChecks: string[];
+  failedChecksAndStatuses?: ReviewflowFailedCheck[];
   lintFailed: boolean;
   approvedBy: string[];
   changesRequestedBy: string[];
@@ -60,6 +65,8 @@ export interface ReviewflowBoardPr {
   labels: string[];
   unresolvedThreads: number | null;
   mergeable: ReviewflowMergeable;
+  /** null from a reviewflow that predates it */
+  viewerState?: ReviewflowViewerState | null;
   /** reviewflow's last write */
   updatedAt: string;
 }
@@ -110,6 +117,7 @@ export const toBoardPr = (pr: ReviewflowPrDetail): ReviewflowBoardPr => ({
   url: pr.url,
   headRef: pr.headRef,
   baseRef: pr.baseRef,
+  headSha: pr.headSha,
   state: pr.state,
   reviewState: pr.reviewState,
   author: pr.author,
@@ -118,6 +126,7 @@ export const toBoardPr = (pr: ReviewflowPrDetail): ReviewflowBoardPr => ({
   checksConclusion: pr.checks.conclusion,
   checksRunning: pr.checks.running,
   failedChecks: pr.checks.failedNames,
+  failedChecksAndStatuses: pr.checks.failedChecksAndStatuses,
   lintFailed: pr.lintFailed,
   approvedBy: pr.approvedBy,
   changesRequestedBy: pr.changesRequestedBy,
@@ -133,6 +142,7 @@ export const toBoardPr = (pr: ReviewflowPrDetail): ReviewflowBoardPr => ({
   labels: pr.labels,
   unresolvedThreads: pr.unresolvedThreads,
   mergeable: pr.mergeable,
+  viewerState: pr.viewerState,
   updatedAt: pr.updatedAt,
 });
 
