@@ -50,6 +50,7 @@ import type {
   PullRequestRef,
   PullRequestRevisionsResponse,
   RepoPathSuggestionsResponse,
+  ToolsStatusResponse,
   WorktreeCreationRequest,
   WorktreeCreationResult,
   WorktreeRemovalRequest,
@@ -141,6 +142,7 @@ export const apiRoutes = {
   reviewflowClosed: "/api/reviewflow/closed",
   reviewflowPr: "/api/reviewflow/pr",
   events: "/api/events",
+  toolsStatus: "/api/tools/status",
 } as const;
 
 /** What the routes call; wired to `@reviewflow/sdk` in `operations.ts`. */
@@ -292,6 +294,7 @@ export interface PullRequestOperations {
     request: CheckoutFileSaveRequest,
   ) => Promise<CheckoutFileSaveResponse | { refused: string }>;
   cloneRepository: (plan: ClonePlan) => Promise<void>;
+  readToolsStatus: () => Promise<ToolsStatusResponse>;
   /** follows the repository's refs and `checkout`'s files; resolves with how it stops */
   watchCheckout: (params: {
     mainCheckout: string;
@@ -1301,6 +1304,11 @@ const handlePrImpacts: Handler = async (
   );
 };
 
+const handleToolsStatus: Handler = async ({ operations }, request) => {
+  if (request.method !== "GET") return notAllowed();
+  return ok(await operations.readToolsStatus());
+};
+
 const handleReviewflowStatus: Handler = ({ reviewflow }, request) =>
   Promise.resolve(
     request.method === "GET" ? ok(reviewflow.status()) : notAllowed(),
@@ -1391,6 +1399,7 @@ const handleEvents: Handler = ({ reviewflow }, request) =>
   );
 
 const handlers: Record<string, Handler> = {
+  [apiRoutes.toolsStatus]: handleToolsStatus,
   [apiRoutes.configFile]: handleConfigFile,
   [apiRoutes.configRepo]: handleConfigRepo,
   [apiRoutes.configRepoPathSuggestions]: handleRepoPathSuggestions,
