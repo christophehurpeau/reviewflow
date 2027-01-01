@@ -2,9 +2,11 @@ import type { Probot } from "probot";
 import type { AppContext } from "../../context/AppContext.ts";
 import { checkIfIsThisBot } from "../../utils/github/isBotUser.ts";
 import { getChecksAndStatusesForPullRequest } from "../../utils/github/pullRequest/checksAndStatuses.ts";
+import { calcAndUpdateChecksAndStatuses } from "./actions/calcAndUpdateChecksAndStatuses.ts";
 import { catchUpMissedChecks } from "./actions/catchUpMissedChecks.ts";
 import { editOpenedPR } from "./actions/editOpenedPR.ts";
 import { endAutoMergeRequestOnChangeWithoutWriteAccess } from "./actions/endAutoMergeRequestOnChangeWithoutWriteAccess.ts";
+import { forgetReplacedCheckRuns } from "./actions/forgetReplacedCheckRuns.ts";
 import { processHeadChange } from "./actions/processHeadChange.ts";
 import { syncAutoApproval } from "./actions/syncAutoApproval.ts";
 import { tryToAutomerge } from "./actions/tryToAutomerge.ts";
@@ -97,6 +99,23 @@ export default function edited(app: Probot, appContext: AppContext): void {
           checksAndStatuses.checksConclusionRecord;
         reviewflowPrContext.reviewflowPr.statusesConclusion =
           checksAndStatuses.statusesConclusionRecord;
+      } else if (
+        await forgetReplacedCheckRuns({
+          context,
+          appContext,
+          reviewflowPrContext,
+          headSha: updatedPullRequest.head.sha,
+        })
+      ) {
+        // the status and the comment are updated below
+        await calcAndUpdateChecksAndStatuses(
+          context,
+          appContext,
+          repoContext,
+          updatedPullRequest,
+          reviewflowPrContext,
+          false,
+        );
       }
 
       // the new base brings in commits its rules did not check

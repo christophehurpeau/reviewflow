@@ -11,6 +11,7 @@ import {
   calcAndUpdateChecksAndStatuses,
   getChecksAndStatusesState,
 } from "./actions/calcAndUpdateChecksAndStatuses.ts";
+import { forgetReplacedCheckRuns } from "./actions/forgetReplacedCheckRuns.ts";
 import { updateSlackHomeForPr } from "./actions/utils/updateSlackHome.ts";
 import { createPullRequestsHandler } from "./utils/createPullRequestHandler.ts";
 import { fetchPr } from "./utils/fetchPr.ts";
@@ -95,17 +96,31 @@ export default function checkrun(app: Probot, appContext: AppContext): void {
         );
 
         checksConclusion[key] = receivedCheckRun;
+        // before the replaced ones are removed: it can be one of them
+        await storeCheckRun();
+        const hasForgottenCheckRuns = await forgetReplacedCheckRuns({
+          context,
+          appContext,
+          reviewflowPrContext,
+          headSha: checkRun.head_sha,
+        });
 
-        await Promise.all([
-          calcAndUpdateChecksAndStatuses(
-            context,
-            appContext,
-            repoContext,
-            pullRequest,
-            reviewflowPrContext,
-          ),
-          storeCheckRun(),
-        ]);
+        await calcAndUpdateChecksAndStatuses(
+          context,
+          appContext,
+          repoContext,
+          pullRequest,
+          reviewflowPrContext,
+        );
+
+        // received last, a cancelled check did not reschedule above
+        if (hasForgottenCheckRuns) {
+          await repoContext.rescheduleOnChecksUpdated(context, pullRequest, {
+            checkName: checkRun.name,
+            hasFailed: false,
+            pullRequestLabels: pullRequest.labels,
+          });
+        }
 
         // the home shows the checks, but only a transition is worth republishing
         if (
