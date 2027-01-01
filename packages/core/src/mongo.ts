@@ -8,6 +8,7 @@ import type {
   OpenPullRequestsIn,
   PrMergeable,
   RepositoryRef,
+  ReviewProgress,
 } from "@reviewflow/modules";
 import type { MongoBaseModel } from "liwi-mongo";
 import {
@@ -257,6 +258,10 @@ export interface Notification extends MongoBaseModel {
   requestedBy?: Pick<AccountInfo, "id" | "login">;
   /** the recipient's teams the request is for, empty when asked by name */
   teamIds: OrgTeam["_id"][];
+  /** the recipient's, see `getReviewProgress`; absent = stored before it was written */
+  reviewProgress?: ReviewProgress;
+  /** asked by name and through none of their teams; absent as above */
+  canDecline?: boolean;
   status: NotificationStatus;
   /** last time it became something to do */
   notifiedAt: Date;

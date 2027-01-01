@@ -86,4 +86,21 @@ describe("backfillReviewRequestNotifications", () => {
       }),
     ]);
   });
+
+  it("fills what the notifications stored before lack", async () => {
+    const [stored] = await stores.notifications.findAll({ "pr.number": 1 });
+    await stores.notifications.partialUpdateOne(stored!, {
+      $unset: { reviewProgress: true, canDecline: true },
+    });
+
+    expect(
+      await backfillReviewRequestNotifications({
+        mongoStores: stores,
+        dryRun: false,
+      }),
+    ).toEqual({ pullRequests: 2, notifications: 1 });
+    expect(await stores.notifications.findAll({ "pr.number": 1 })).toEqual([
+      expect.objectContaining({ reviewProgress: "none", canDecline: true }),
+    ]);
+  });
 });

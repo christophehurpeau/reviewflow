@@ -1,10 +1,6 @@
-import { hasPostedDeclineReason } from "@reviewflow/core";
+import { getReviewDeclineState } from "@reviewflow/core";
 import type { MongoStores, ReviewflowPr } from "@reviewflow/core";
-import type {
-  DeclineReviewParams,
-  ReviewDecline,
-  ReviewDeclineState,
-} from "@reviewflow/modules";
+import type { DeclineReviewParams, ReviewDecline } from "@reviewflow/modules";
 import { ResourcesServerError } from "liwi-resources-server";
 import { Logger } from "nightingale-logger";
 import { callBotApi } from "../botApi.ts";
@@ -23,28 +19,9 @@ const requireTeamIds = async (
 ): Promise<number[]> => {
   if (accountId === user.id) return [];
   const { orgMember } = await requireOrgMember(mongoStores, accountId, user);
-  return orgMember.teams.map(({ id }) => id);
-};
-
-const getReviewDeclineState = (
-  pr: ReviewflowPr,
-  userId: number,
-  teamIds: number[],
-): ReviewDeclineState => {
   // absent on the oldest documents
-  const reviews = pr.reviews as Partial<ReviewflowPr["reviews"]> | undefined;
-  const isUser = ({ id }: { id: number }): boolean => id === userId;
-
-  if (pr.isClosed) return "closed";
-  if (reviews?.teamReviewRequested?.some(({ id }) => teamIds.includes(id))) {
-    return "requested-by-team";
-  }
-  if (!reviews?.reviewRequested?.some(isUser)) {
-    return reviews?.reviewed?.some(isUser) ? "reviewed" : "not-requested";
-  }
-  return hasPostedDeclineReason(pr, userId)
-    ? "reason-posted"
-    : "requested-by-name";
+  const { teams = [] } = orgMember as Partial<typeof orgMember>;
+  return teams.map(({ id }) => id);
 };
 
 interface StoredReviewDecline {

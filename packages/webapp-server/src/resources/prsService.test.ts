@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MongoStores, ReviewflowPr } from "@reviewflow/core";
 import { defaultAccountOptions } from "@reviewflow/modules";
-import type { AccountOptions } from "@reviewflow/modules";
+import type { AccountOptions, PrSummary } from "@reviewflow/modules";
 import { ResourcesServerError } from "liwi-resources-server";
 import { NotFoundError } from "liwi-store";
 import type { AuthenticatedWsUser } from "./getAuthenticatedUser.ts";
@@ -124,6 +124,52 @@ describe("getPrHeading", () => {
       const { mongoStores } = createStores(pr);
       await expect(getPrHeading(mongoStores, user)).rejects.toThrow(message);
     }
+  });
+});
+
+describe("queryMyPrs", () => {
+  it("tells what the viewer can do of a review, from their teams in the account", async () => {
+    const pr = buildPr({
+      reviews: {
+        teamReviewRequested: [{ id: 100, name: "web" }],
+        reviewRequested: [{ id: 42, login: "christophehurpeau" }],
+        approved: [],
+        changesRequested: [],
+        dismissed: [],
+        commented: [],
+      },
+    });
+    const readRequest = async (teams: { id: number; name: string }[]) => {
+      const { mongoStores } = createStores(pr);
+      const createQueryCollection = vi.fn(
+        (_options: { transformer: (pr: ReviewflowPr) => PrSummary }) => ({
+          fetch: () => Promise.resolve(),
+        }),
+      );
+      Object.assign(mongoStores.prs, { createQueryCollection });
+      Object.assign(mongoStores.orgMembers, {
+        findOne: () =>
+          Promise.resolve({ org: { id: 1 }, user: { id: 42 }, teams }),
+      });
+      const query = await createPrsService(
+        { mongoStores },
+        scopes,
+      ).queries.queryMyPrs(
+        { accountId: 1, bucket: "requested-reviews" },
+        // memberships are cached for the user object of a connection
+        { ...loggedInUser },
+      );
+      await query.fetch((result: unknown) => result);
+      return createQueryCollection.mock.calls[0]![0].transformer(pr);
+    };
+
+    expect(await readRequest([])).toMatchObject({
+      viewerReviewProgress: "none",
+      viewerCanDecline: true,
+    });
+    expect(await readRequest([{ id: 100, name: "web" }])).toMatchObject({
+      viewerCanDecline: false,
+    });
   });
 });
 

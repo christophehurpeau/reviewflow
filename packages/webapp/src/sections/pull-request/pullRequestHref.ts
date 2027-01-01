@@ -12,7 +12,16 @@ export const pullRequestHref = (
     repoName,
     number,
   }: Pick<PrHeading, "number" | "orgLogin" | "repoName">,
-  { tab, list }: { tab?: PullRequestTab; list?: PrList } = {},
+  {
+    tab,
+    sinceLastReview = false,
+    list,
+  }: {
+    tab?: PullRequestTab;
+    /** on the review tab: the files changed since the viewer's last review */
+    sinceLastReview?: boolean;
+    list?: PrList;
+  } = {},
 ) =>
   ({
     pathname: "/pr/[owner]/[repo]/[number]",
@@ -21,6 +30,7 @@ export const pullRequestHref = (
       repo: repoName,
       number: String(number),
       ...(tab === undefined ? {} : { tab }),
+      ...(sinceLastReview ? { scope: "since" } : {}),
       ...(list === undefined ? {} : toPrListParams(list)),
     },
   }) as const;

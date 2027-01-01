@@ -1,5 +1,14 @@
-import type { PrAccountOptions, ReviewflowPr } from "@reviewflow/core";
-import { toPrSummary } from "@reviewflow/core";
+import type {
+  PrAccountOptions,
+  PrSummaryViewer,
+  ReviewflowPr,
+} from "@reviewflow/core";
+import {
+  getReviewDeclineState,
+  getReviewProgress,
+  isDeclinable,
+  toPrSummary,
+} from "@reviewflow/core";
 import type {
   PrOwners,
   PrRowDisplayOptions,
@@ -16,12 +25,6 @@ import {
 import type { KnownBlock } from "@slack/web-api";
 import type { OctokitRestCompat } from "../octokit.ts";
 import { prsUrl } from "../webappUrl.ts";
-import type { RequestedViewer } from "./reviewRequestRules.ts";
-import {
-  canDecline,
-  hasDecided,
-  isReviewRequested,
-} from "./reviewRequestRules.ts";
 import {
   createDeclineReviewLink,
   createInlineCode,
@@ -41,7 +44,7 @@ export type GithubSearchResponse = Awaited<
 type GithubSearchItem = GithubSearchResponse["data"]["items"][number];
 
 /** the member whose home it is: rights go by ids, the login only names them */
-export interface HomeViewer extends RequestedViewer {
+export interface HomeViewer extends PrSummaryViewer {
   login: string;
 }
 
@@ -227,17 +230,16 @@ const createActionLinks = ({
   viewer,
   showStartReview,
 }: ActionLinksOptions): string[] => {
-  const isUnderReview = !pr.isClosed && !pr.isDraft;
+  const declineState = getReviewDeclineState(pr, viewer.id, viewer.teamIds);
+  const canDecline = !pr.isDraft && isDeclinable(declineState);
+  const isReviewRequested =
+    canDecline || (!pr.isDraft && declineState === "requested-by-team");
   const isOwner =
     summary.creator?.id === viewer.id ||
     summary.assignees.some(({ id }) => id === viewer.id);
 
   const reviewLink = (() => {
-    if (
-      isUnderReview &&
-      isReviewRequested(pr, viewer) &&
-      hasDecided(pr, viewer)
-    ) {
+    if (isReviewRequested && getReviewProgress(pr, viewer.id) === "decided") {
       return createReviewChangesLink(
         `${pr.account.login}/${pr.repo.name}`,
         pr.pr.number,
@@ -248,9 +250,7 @@ const createActionLinks = ({
 
   return [
     reviewLink,
-    isUnderReview && canDecline(pr, viewer)
-      ? createDeclineReviewLink(pr._id)
-      : undefined,
+    canDecline ? createDeclineReviewLink(pr._id) : undefined,
     isOwner && summary.isReadyToMerge ? createMergeLink(pr._id) : undefined,
     isOwner && summary.reviewersToAskAgain.some(({ id }) => id !== viewer.id)
       ? createRequestReviewLink(pr._id)

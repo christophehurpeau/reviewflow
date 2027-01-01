@@ -68,7 +68,18 @@ export interface PrStatusLink {
   type: "failure" | "pending" | "success";
 }
 
-export interface PrSummary {
+/** `started`: they reviewed or only said they do, without approving nor requesting changes */
+export type ReviewProgress = "decided" | "none" | "started";
+
+/** A review asked from the viewer: both absent where nobody reads it, or from an older server. */
+export interface ViewerReviewRequest {
+  /** how far they went before being asked, or asked again */
+  viewerReviewProgress?: ReviewProgress;
+  /** asked by name and not through one of their teams too; the server decides when declining */
+  viewerCanDecline?: boolean;
+}
+
+export interface PrSummary extends ViewerReviewRequest {
   _id: string;
   orgLogin: string;
   repoName: string;

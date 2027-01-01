@@ -14,6 +14,8 @@ import type { ReviewflowStatus } from "../models/ReviewflowStatus.ts";
 import type { ReviewflowPr } from "../mongo.ts";
 import type { PrAccountOptions } from "../prAccountOptions.ts";
 import { isReadyToMerge } from "./isReadyToMerge.ts";
+import { getReviewDeclineState, isDeclinable } from "./reviewDeclineState.ts";
+import { getReviewProgress } from "./reviewProgress.ts";
 import { getReviewersToAskAgain } from "./reviewersToAskAgain.ts";
 
 export interface PrChecksAndStatuses extends ChecksAndStatuses {
@@ -133,6 +135,8 @@ export type PrSummaryWithoutAutoMerge = Omit<
   | "canEnableAutoMerge"
   | "isReadyToMerge"
   | "reviewersToAskAgain"
+  | "viewerCanDecline"
+  | "viewerReviewProgress"
 >;
 
 /** what a pull request shows without its account's labels */
@@ -217,6 +221,12 @@ const autoMergeSkipCi = (
     : "available";
 };
 
+/** who reads the summary, with their teams in the account of the pull request */
+export interface PrSummaryViewer {
+  id: number;
+  teamIds: readonly number[];
+}
+
 export const toPrSummary = (
   pr: ReviewflowPr,
   {
@@ -225,6 +235,7 @@ export const toPrSummary = (
     checksAllowedToFail,
     skipCiLabel,
   }: PrAccountOptions,
+  viewer?: PrSummaryViewer,
 ): PrSummary => ({
   ...toPrSummaryWithoutAutoMerge(pr, checksAllowedToFail),
   canEnableAutoMerge: canEnableAutoMerge(pr, automergeLabel),
@@ -236,4 +247,10 @@ export const toPrSummary = (
   reviewersToAskAgain: toUserSummaries(
     getReviewersToAskAgain(pr).filter((user) => !isBotUser(botUsers, user)),
   ),
+  ...(viewer && {
+    viewerReviewProgress: getReviewProgress(pr, viewer.id),
+    viewerCanDecline: isDeclinable(
+      getReviewDeclineState(pr, viewer.id, viewer.teamIds),
+    ),
+  }),
 });

@@ -8,11 +8,11 @@ import type {
   PullRequestAddress,
 } from "@reviewflow/modules";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { useResource, useTransportClientIsReady } from "react-liwi";
+import { useResource } from "react-liwi";
 import { pullRequestHref } from "#/sections/pull-request/pullRequestHref.ts";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
 import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
+import { usePullRequestRead } from "./usePullRequestRead.ts";
 
 const missingPrId: LinkedPullRequestTarget<never> = {
   status: "failed",
@@ -25,7 +25,7 @@ export interface LinkedPullRequest<PullRequest> {
   leaveToPullRequest: (pr: PullRequestAddress, tab?: "review") => void;
 }
 
-/** `read` is a dependency of the effect reading the pull request: pass a stable one. */
+/** `read` must be stable, see `usePullRequestRead`. */
 export const useLinkedPullRequestWith = <PullRequest extends PrHeading>(
   prId: string | undefined,
   read: (params: GetPrHeadingParams) => Promise<PullRequest>,
@@ -35,33 +35,14 @@ export const useLinkedPullRequestWith = <PullRequest extends PrHeading>(
   const me = useResource(usersService.queries.queryMe, {}, []);
   // failing to read the choice must not prevent the action
   const isChoiceKnown = me.fetched || me.initialError;
-  const isReady = useTransportClientIsReady();
-  const [loadedTarget, setLoadedTarget] = useState<
-    LinkedPullRequestTarget<PullRequest>
-  >({ status: "loading" });
-
-  useEffect(() => {
-    if (!prId || !isReady) return;
-    let cancelled = false;
-    read({ prId }).then(
-      (pr) => {
-        if (!cancelled) setLoadedTarget({ status: "loaded", pr });
-      },
-      (error: unknown) => {
-        if (!cancelled) setLoadedTarget({ status: "failed", error });
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [isReady, prId, read]);
+  const readTarget = usePullRequestRead(prId, read);
 
   const target = ((): LinkedPullRequestTarget<PullRequest> => {
     if (!prId) return missingPrId;
-    if (loadedTarget.status === "loaded" && !isChoiceKnown) {
+    if (readTarget.status === "loaded" && !isChoiceKnown) {
       return { status: "loading" };
     }
-    return loadedTarget;
+    return readTarget;
   })();
 
   return {

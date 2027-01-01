@@ -1,5 +1,5 @@
 import type { NotificationSummary } from "@reviewflow/modules";
-import { formatDay } from "@reviewflow/modules";
+import { formatDay, selectReviewRequestAction } from "@reviewflow/modules";
 import {
   HeldListItem,
   PressableListItem,
@@ -9,7 +9,7 @@ import {
 } from "alouette";
 import type { HeldEntry } from "alouette";
 import type { ReactNode } from "react";
-import { StartReviewButton } from "#/components/start-review-button.tsx";
+import { ReviewRequestActions } from "#/components/review-request-actions.tsx";
 import { NotificationRow } from "./NotificationRow.tsx";
 
 const keyOfNotification = ({ _id }: NotificationSummary): string => _id;
@@ -26,6 +26,9 @@ interface NotificationsListProps {
     notification: NotificationSummary,
     prId: string,
   ) => Promise<void>;
+  onReviewChanges: (notification: NotificationSummary) => void;
+  /** asks to confirm it, in a dialog that outlives the row */
+  onDecline: (notification: NotificationSummary, prId: string) => void;
 }
 
 /** Holds only inside a `ListHoldScope`. */
@@ -34,6 +37,8 @@ export function NotificationsList({
   emptyState,
   onOpen,
   onStartReview,
+  onReviewChanges,
+  onDecline,
 }: NotificationsListProps): ReactNode {
   const entries = useHeldList({
     items: notifications,
@@ -43,12 +48,24 @@ export function NotificationsList({
 
   if (entries.length === 0) return emptyState;
 
-  const renderStartReview = (notification: NotificationSummary): ReactNode => {
-    const { prId, status } = notification;
+  const renderActions = (notification: NotificationSummary): ReactNode => {
+    const { orgLogin, repoName, number, prId, status } = notification;
     if (prId === null || status === "done") return null;
+    const action = selectReviewRequestAction(notification);
+    const canDecline = notification.viewerCanDecline === true;
+    if (action === null && !canDecline) return null;
     return (
-      <StartReviewButton
+      <ReviewRequestActions
+        pullRequest={`${orgLogin}/${repoName}#${number}`}
+        action={action}
+        canDecline={canDecline}
         onStartReview={() => onStartReview(notification, prId)}
+        onReviewChanges={() => {
+          onReviewChanges(notification);
+        }}
+        onDecline={() => {
+          onDecline(notification, prId);
+        }}
       />
     );
   };
@@ -62,7 +79,7 @@ export function NotificationsList({
           // a button row would nest the action's button inside it
           role="listitem"
           aria-label={`Open ${orgLogin}/${repoName}#${number} ${title}`}
-          actions={renderStartReview(notification)}
+          actions={renderActions(notification)}
           onPress={() => {
             onOpen(notification);
           }}

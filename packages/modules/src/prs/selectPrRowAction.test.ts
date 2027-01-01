@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { MyPrsList } from "./Pr.ts";
-import { selectPrRowAction } from "./selectPrRowAction.ts";
+import type { MyPrsList, ReviewProgress } from "./Pr.ts";
+import {
+  selectPrRowAction,
+  selectReviewRequestAction,
+} from "./selectPrRowAction.ts";
 
 type Pr = Parameters<typeof selectPrRowAction>[0];
 
@@ -34,9 +37,15 @@ const actionOf = (
   );
 
 describe("selectPrRowAction", () => {
-  it("starts a requested review, not one requested again", () => {
+  it("starts a requested review, and reviews the changes once the viewer decided", () => {
+    const reRequested = (viewerReviewProgress?: ReviewProgress) =>
+      actionOf("re-requested-reviews", reviewer.id, { viewerReviewProgress });
+
     expect(actionOf("requested-reviews", reviewer.id)).toBe("startReview");
-    expect(actionOf("re-requested-reviews", reviewer.id)).toBeNull();
+    expect(reRequested("decided")).toBe("reviewChanges");
+    expect(reRequested("started")).toBeNull();
+    // from an older server
+    expect(reRequested()).toBeNull();
   });
 
   it("merges for the author and the assignees only", () => {
@@ -126,5 +135,20 @@ describe("selectPrRowAction", () => {
   it("offers nothing when there is nothing to do", () => {
     expect(actionOf("ready-to-merge", author.id)).toBeNull();
     expect(actionOf("closed", author.id)).toBeNull();
+  });
+});
+
+describe("selectReviewRequestAction", () => {
+  it("offers to start only what was not started", () => {
+    expect(selectReviewRequestAction({})).toBe("startReview");
+    expect(selectReviewRequestAction({ viewerReviewProgress: "none" })).toBe(
+      "startReview",
+    );
+    expect(
+      selectReviewRequestAction({ viewerReviewProgress: "started" }),
+    ).toBeNull();
+    expect(selectReviewRequestAction({ viewerReviewProgress: "decided" })).toBe(
+      "reviewChanges",
+    );
   });
 });

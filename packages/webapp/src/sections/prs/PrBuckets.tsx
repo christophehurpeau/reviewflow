@@ -7,6 +7,7 @@ import type {
   UserSummary,
 } from "@reviewflow/modules";
 import {
+  isReviewRequestBucket,
   prBucketGroupTitles,
   prBucketsInOrder,
   selectPrRowAction,
@@ -23,7 +24,7 @@ import { XCircleRegularIcon } from "alouette-icons/phosphor-icons/XCircle";
 import type { ReactNode } from "react";
 import { Columns } from "#/components/columns.tsx";
 import { EnableAutoMergeButton } from "#/components/enable-auto-merge-button.tsx";
-import { StartReviewButton } from "#/components/start-review-button.tsx";
+import { ReviewRequestActions } from "#/components/review-request-actions.tsx";
 import { PrBucketSection } from "./PrBucketSection.tsx";
 import { PrGroupSection } from "./PrGroupSection.tsx";
 import type {
@@ -76,6 +77,7 @@ interface PrBucketsProps {
   onSelectPr: (pr: PrSummary, bucket: MyPrsList) => void;
   /** must reject on failure: the row's button renders the message itself */
   onStartReview: (pr: PrSummary, bucket: MyPrsList) => Promise<void>;
+  onReviewChanges: (pr: PrSummary, bucket: MyPrsList) => void;
   /** must reject on failure: the row's button renders the message itself */
   onEnableAutoMerge: (
     pr: PrSummary,
@@ -105,6 +107,7 @@ export function PrBuckets({
   currentUser,
   onSelectPr,
   onStartReview,
+  onReviewChanges,
   onEnableAutoMerge,
   onOpenDialog,
 }: PrBucketsProps): ReactNode {
@@ -122,11 +125,6 @@ export function PrBuckets({
       currentUserId: currentUser?._id,
     });
     switch (action) {
-      case "startReview": {
-        return (
-          <StartReviewButton onStartReview={() => onStartReview(pr, bucket)} />
-        );
-      }
       case "merge": {
         return (
           <DialogButton
@@ -158,8 +156,26 @@ export function PrBuckets({
           />
         );
       }
+      case "startReview":
+      case "reviewChanges":
       case null: {
-        return null;
+        const canDecline =
+          isReviewRequestBucket(bucket) && pr.viewerCanDecline === true;
+        if (action === null && !canDecline) return null;
+        return (
+          <ReviewRequestActions
+            pullRequest={`${pr.orgLogin}/${pr.repoName}#${pr.number}`}
+            action={action}
+            canDecline={canDecline}
+            onStartReview={() => onStartReview(pr, bucket)}
+            onReviewChanges={() => {
+              onReviewChanges(pr, bucket);
+            }}
+            onDecline={() => {
+              onOpenDialog("decline", pr, bucket);
+            }}
+          />
+        );
       }
       default: {
         return action satisfies never;

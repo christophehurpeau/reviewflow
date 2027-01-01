@@ -1,4 +1,4 @@
-import { getRawPrsCollection } from "@reviewflow/core";
+import { getRawPrsCollection, getReviewProgress } from "@reviewflow/core";
 import type {
   AccountInfo,
   MongoStores,
@@ -94,6 +94,7 @@ export const backfillReviewRequestNotifications = async ({
           requestedAt: reviewer.requestedAt ?? openedAt,
         })),
         teams,
+        getProgress: (reviewerId) => getReviewProgress(pendingPr, reviewerId),
       },
       event: { removalReason: "request-removed", now: new Date() },
     });

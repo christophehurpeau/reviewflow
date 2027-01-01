@@ -4,6 +4,7 @@ import type {
   ReviewflowPr,
   SlackMessage,
 } from "@reviewflow/core";
+import { getReviewProgress } from "@reviewflow/core";
 import type { NotificationDoneReason } from "@reviewflow/modules";
 import type { AppContext } from "../context/AppContext.ts";
 import type { RepoContext } from "../context/repoContext.ts";
@@ -25,7 +26,7 @@ import type {
   RequestedTeam,
   ReviewRequestsState,
 } from "./applyReviewRequests.ts";
-import { applyReviewRequests } from "./applyReviewRequests.ts";
+import { applyReviewRequests, canDecline } from "./applyReviewRequests.ts";
 
 interface GithubUser {
   id: number | bigint;
@@ -185,31 +186,7 @@ interface CreateRequestTextOptions extends SyncReviewRequestNotificationsOptions
   change: NotificationChange;
 }
 
-/**
- * Approved, requested changes or was dismissed, whatever their login was then;
- * `endedAt` is kept through a new request. A comment alone does not count:
- * "Start the review" posts one before anything is read.
- */
-const hasDecided = (reviewflowPr: ReviewflowPr, id: number): boolean => {
-  // absent on the oldest documents
-  const reviews = reviewflowPr.reviews as
-    | Partial<ReviewersGroupedByState>
-    | undefined;
-  return (
-    reviews?.reviewed?.some((review) => review.id === id && !!review.endedAt) ??
-    false
-  );
-};
-
 type RequestedFrom = Pick<CreateRequestTextOptions, "reviewers" | "teams">;
-
-/** declining by name would leave a request of their team pending */
-const canDecline = (
-  recipientId: number,
-  { reviewers, teams }: RequestedFrom,
-): boolean =>
-  reviewers.some(({ id }) => id === recipientId) &&
-  !teams.some(({ members }) => members.some(({ id }) => id === recipientId));
 
 interface WithDeclineLinkOptions extends RequestedFrom {
   recipientId: number;
@@ -273,7 +250,7 @@ const createRequestText = ({
       pullRequest as PullRequestFromRestEndpoint,
     ),
     reviewflowPr &&
-      (hasDecided(reviewflowPr, recipient.id)
+      (getReviewProgress(reviewflowPr, recipient.id) === "decided"
         ? createReviewChangesLink(repoContext.repoFullName, pullRequest.number)
         : createStartReviewLink(reviewflowPr._id)),
   ].filter(ExcludesNullish);
@@ -443,6 +420,8 @@ export const syncReviewRequestNotifications = async (
       endedBy,
       reviewers,
       teams,
+      getProgress: (reviewerId) =>
+        reviewflowPr ? getReviewProgress(reviewflowPr, reviewerId) : "none",
     },
     event: {
       receivedRequest: getReceivedRequest(payload),

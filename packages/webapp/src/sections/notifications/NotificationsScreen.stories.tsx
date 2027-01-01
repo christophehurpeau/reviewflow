@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-native";
-import { expect, fn, within } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 import { NotificationsScreen } from "./NotificationsScreen.tsx";
 import {
   buildNotification,
@@ -8,11 +8,25 @@ import {
   loading,
 } from "./notificationFixtures.ts";
 
+const onReviewChanges = fn();
+const onDecline = fn();
+
+const reviewedBefore = buildNotification(420, {
+  title: "Hold the lists still",
+  viewerReviewProgress: "decided",
+});
+
 const todo = [
   buildNotification(412),
+  reviewedBefore,
+  buildNotification(421, {
+    title: "Keep the worker logs",
+    viewerReviewProgress: "started",
+  }),
   buildNotification(415, {
     title: "Scope the slack home sweep to its own org",
     isTeamRequest: true,
+    viewerCanDecline: false,
   }),
   buildNotification(398, {
     title: "Batch the team embed updates",
@@ -52,6 +66,8 @@ const meta = {
       onTypeChange={fn()}
       onOpen={fn()}
       onStartReview={fn(() => Promise.resolve())}
+      onReviewChanges={onReviewChanges}
+      onDecline={onDecline}
     />
   ),
 } satisfies Meta<typeof NotificationsScreen>;
@@ -67,6 +83,27 @@ export const TodoStory: StoryObj<typeof NotificationsScreen> = {
     ).toBeVisible();
     // not on the pull request reviewflow does not store
     await expect(canvas.getAllByText("Start review")).toHaveLength(2);
+    await expect(canvas.getAllByText("Decline")).toHaveLength(3);
+
+    onReviewChanges.mockClear();
+    onDecline.mockClear();
+    await userEvent.click(
+      canvas.getByRole("button", {
+        name: "Review changes on reviewflow/reviewflow#420",
+      }),
+    );
+    await expect(onReviewChanges).toHaveBeenCalledExactlyOnceWith(
+      reviewedBefore,
+    );
+    await userEvent.click(
+      canvas.getByRole("button", {
+        name: "Decline review on reviewflow/reviewflow#420",
+      }),
+    );
+    await expect(onDecline).toHaveBeenCalledExactlyOnceWith(
+      reviewedBefore,
+      "pr-420",
+    );
   },
 };
 
@@ -82,12 +119,14 @@ export const AllStory: StoryObj<typeof NotificationsScreen> = {
       onTypeChange={fn()}
       onOpen={fn()}
       onStartReview={fn(() => Promise.resolve())}
+      onReviewChanges={onReviewChanges}
+      onDecline={onDecline}
     />
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("Merged")).toBeVisible();
-    await expect(canvas.getByText("Showing 8 of 137")).toBeVisible();
+    await expect(canvas.getByText("Showing 10 of 137")).toBeVisible();
   },
 };
 
@@ -102,6 +141,8 @@ export const EmptyStory: StoryObj<typeof NotificationsScreen> = {
       onTypeChange={fn()}
       onOpen={fn()}
       onStartReview={fn(() => Promise.resolve())}
+      onReviewChanges={onReviewChanges}
+      onDecline={onDecline}
     />
   ),
 };
@@ -118,6 +159,8 @@ export const NoMatchStory: StoryObj<typeof NotificationsScreen> = {
       onTypeChange={fn()}
       onOpen={fn()}
       onStartReview={fn(() => Promise.resolve())}
+      onReviewChanges={onReviewChanges}
+      onDecline={onDecline}
     />
   ),
   play: async ({ canvasElement }) => {
@@ -139,6 +182,8 @@ export const LoadingStory: StoryObj<typeof NotificationsScreen> = {
       onTypeChange={fn()}
       onOpen={fn()}
       onStartReview={fn(() => Promise.resolve())}
+      onReviewChanges={onReviewChanges}
+      onDecline={onDecline}
     />
   ),
 };
@@ -154,6 +199,8 @@ export const FailedStory: StoryObj<typeof NotificationsScreen> = {
       onTypeChange={fn()}
       onOpen={fn()}
       onStartReview={fn(() => Promise.resolve())}
+      onReviewChanges={onReviewChanges}
+      onDecline={onDecline}
     />
   ),
 };

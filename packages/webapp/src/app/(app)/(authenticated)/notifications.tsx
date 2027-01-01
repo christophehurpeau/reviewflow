@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { useResource } from "react-liwi";
 import { NotificationsScreen } from "#/sections/notifications/NotificationsScreen.tsx";
 import { buildPrAccounts } from "#/sections/prs/prAccounts.ts";
+import { useRowDialog } from "#/sections/prs/useRowDialog.tsx";
 import { usePullRequestOpener } from "#/sections/pull-request/usePullRequestOpener.ts";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
 
@@ -23,7 +24,9 @@ export default function NotificationsPage(): ReactNode {
   const { notificationsService, orgsService, prsService, usersService } =
     useReviewflowServices();
   const me = useResource(usersService.queries.queryMe, { subscribe: true }, []);
-  const { openPullRequest, startReviewAndOpen } = usePullRequestOpener(me.data);
+  const { openPullRequest, openReviewChanges, startReviewAndOpen } =
+    usePullRequestOpener(me.data);
+  const { dialog, openDialog } = useRowDialog();
 
   const orgs = useResource(
     orgsService.queries.queryMyOrgs,
@@ -50,28 +53,42 @@ export default function NotificationsPage(): ReactNode {
   );
 
   return (
-    <NotificationsScreen
-      notifications={notifications}
-      pending={pending}
-      filter={filter}
-      accounts={accounts}
-      selectedAccountLogin={selectedAccount?.login}
-      type={type}
-      onFilterChange={(next) => {
-        router.setParams({ show: next === "all" ? "all" : undefined });
-      }}
-      onSelectAccountLogin={(account) => {
-        router.setParams({ account });
-      }}
-      onTypeChange={(next) => {
-        router.setParams({ type: next });
-      }}
-      onOpen={openPullRequest}
-      onStartReview={(notification, prId) =>
-        startReviewAndOpen(notification, () =>
-          prsService.operations.startReview({ prId }),
-        )
-      }
-    />
+    <>
+      <NotificationsScreen
+        notifications={notifications}
+        pending={pending}
+        filter={filter}
+        accounts={accounts}
+        selectedAccountLogin={selectedAccount?.login}
+        type={type}
+        onFilterChange={(next) => {
+          router.setParams({ show: next === "all" ? "all" : undefined });
+        }}
+        onSelectAccountLogin={(account) => {
+          router.setParams({ account });
+        }}
+        onTypeChange={(next) => {
+          router.setParams({ type: next });
+        }}
+        onOpen={openPullRequest}
+        onStartReview={(notification, prId) =>
+          startReviewAndOpen(notification, () =>
+            prsService.operations.startReview({ prId }),
+          )
+        }
+        onReviewChanges={openReviewChanges}
+        onDecline={(notification, prId) => {
+          const { orgLogin, repoName, number, title } = notification;
+          openDialog(
+            "decline",
+            { _id: prId, orgLogin, repoName, number, title, headSha: null },
+            () => {
+              openPullRequest(notification);
+            },
+          );
+        }}
+      />
+      {dialog}
+    </>
   );
 }

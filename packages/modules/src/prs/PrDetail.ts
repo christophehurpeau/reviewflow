@@ -72,6 +72,8 @@ export interface PrDetail extends Omit<
   | "isReadyToMerge"
   | "openedAt"
   | "reviewersToAskAgain"
+  | "viewerCanDecline"
+  | "viewerReviewProgress"
 > {
   accountId: number;
   repoId: number;

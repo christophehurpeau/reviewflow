@@ -1,4 +1,8 @@
-import type { PullRequestsService, SessionUser } from "@reviewflow/modules";
+import type {
+  PrsService,
+  PullRequestsService,
+  SessionUser,
+} from "@reviewflow/modules";
 import type { ConnectionStates, TransportClient } from "liwi-resources-client";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -11,20 +15,27 @@ export interface FakeServer {
   setConnectionState: (state: ConnectionStates) => void;
 }
 
-/** Answers the `pullRequests` operations of a story, behind the app's own providers. */
+interface FakeOperations {
+  prs?: Partial<PrsService["operations"]>;
+  pullRequests?: Partial<PullRequestsService["operations"]>;
+}
+
+/** Answers the operations of a story, behind the app's own providers. */
 export const createFakeServer = (
   user: SessionUser,
-  operations: Partial<PullRequestsService["operations"]>,
+  services: FakeOperations,
 ): FakeServer => {
   const listeners = new Set<(state: ConnectionStates) => void>();
   const handlers = new Map<string, (params: never) => Promise<unknown>>([
     ["users.getAuthenticatedUser", () => Promise.resolve(user)],
-    ...Object.entries(operations).map(
-      ([name, operation]) =>
-        [
-          `pullRequests.${name}`,
-          operation as (params: never) => Promise<unknown>,
-        ] as const,
+    ...Object.entries(services).flatMap(([service, operations]) =>
+      Object.entries(operations).map(
+        ([name, operation]) =>
+          [
+            `${service}.${name}`,
+            operation as (params: never) => Promise<unknown>,
+          ] as const,
+      ),
     ),
   ]);
   const setConnectionState = (state: ConnectionStates): void => {

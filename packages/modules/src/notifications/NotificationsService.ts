@@ -1,4 +1,5 @@
 import type { ServiceQuery } from "liwi-resources-client";
+import type { ViewerReviewRequest } from "../prs/Pr.ts";
 
 export type NotificationStatus = "done" | "todo";
 
@@ -16,7 +17,7 @@ export type NotificationsFilter = "all" | "todo";
 /** what was asked, as the user reads it: a review by name, or through a team */
 export type NotificationType = "review" | "team-review";
 
-export interface NotificationSummary {
+export interface NotificationSummary extends ViewerReviewRequest {
   _id: string;
   status: NotificationStatus;
   orgLogin: string;

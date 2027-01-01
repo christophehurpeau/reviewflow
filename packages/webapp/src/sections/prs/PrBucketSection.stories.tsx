@@ -1,8 +1,8 @@
 import type { PrSummary } from "@reviewflow/modules";
 import type { Meta, StoryObj } from "@storybook/react-native";
+import { Button } from "alouette";
 import { EyeRegularIcon } from "alouette-icons/phosphor-icons/Eye";
 import { expect, fn, within } from "storybook/test";
-import { StartReviewButton } from "#/components/start-review-button.tsx";
 import { PrBucketSection } from "#/sections/prs/PrBucketSection.tsx";
 import { Story } from "#storybook/Story.tsx";
 import {
@@ -152,7 +152,7 @@ export const VariantsStory: StoryObj<typeof PrBucketSection> = {
           prs={loaded(prs)}
           entries={entriesOf({ bucket, prs: loaded(prs) })}
           listed={prs.length}
-          renderAction={() => <StartReviewButton onStartReview={fn()} />}
+          renderAction={() => <Button text="Review" size="sm" onPress={fn()} />}
           onSelectPr={fn()}
         />
       </Story.Section>

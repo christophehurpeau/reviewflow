@@ -58,6 +58,7 @@ interface BucketsFrameProps {
   /** above the buckets and outside their scope, as the screen's filters are */
   children?: ReactNode;
   onSelectPr?: (pr: PrSummary, bucket: MyPrsList) => void;
+  onReviewChanges?: ComponentProps<typeof PrBuckets>["onReviewChanges"];
   onOpenDialog?: ComponentProps<typeof PrBuckets>["onOpenDialog"];
 }
 
@@ -65,6 +66,7 @@ function BucketsFrame({
   prsByBucket,
   children,
   onSelectPr = fn(),
+  onReviewChanges = fn(),
   onOpenDialog = fn(),
 }: BucketsFrameProps): ReactNode {
   return (
@@ -81,6 +83,7 @@ function BucketsFrame({
           currentUser={currentUser}
           onSelectPr={onSelectPr}
           onStartReview={fn(() => Promise.resolve())}
+          onReviewChanges={onReviewChanges}
           onEnableAutoMerge={fn(() => Promise.resolve())}
           onOpenDialog={onOpenDialog}
         />
@@ -275,6 +278,80 @@ export const ChangesRequestedStory: StoryObj<typeof PrBuckets> = {
       pushedSincePr,
       "changes-requested",
     );
+    await expect(onSelectRow).not.toHaveBeenCalled();
+  },
+};
+
+const onReviewRowChanges = fn();
+const decidedPr: PrSummary = {
+  ...buildPr(440, "Hold the lists still"),
+  viewerReviewProgress: "decided",
+  viewerCanDecline: true,
+};
+
+export const ReviewsAskedAgainStory: StoryObj<typeof PrBuckets> = {
+  name: "PrBuckets Reviews asked again",
+  render: () => (
+    <BucketsFrame
+      prsByBucket={loadedBuckets({
+        ...initialFeed,
+        "re-requested-reviews": [
+          decidedPr,
+          {
+            ...buildPr(441, "Only started"),
+            viewerReviewProgress: "started",
+            viewerCanDecline: true,
+          },
+          {
+            ...buildPr(442, "Asked through a team"),
+            viewerReviewProgress: "decided",
+          },
+          {
+            ...buildPr(443, "Started, through a team"),
+            viewerReviewProgress: "started",
+          },
+        ],
+      })}
+      onSelectPr={onSelectRow}
+      onReviewChanges={onReviewRowChanges}
+      onOpenDialog={onOpenRowDialog}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    onSelectRow.mockClear();
+    onReviewRowChanges.mockClear();
+    onOpenRowDialog.mockClear();
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole("button", {
+        name: "Review changes on reviewflow/reviewflow#440",
+      }),
+    );
+    await expect(onReviewRowChanges).toHaveBeenCalledExactlyOnceWith(
+      decidedPr,
+      "re-requested-reviews",
+    );
+    await userEvent.click(
+      canvas.getByRole("button", {
+        name: "Decline review on reviewflow/reviewflow#440",
+      }),
+    );
+    await expect(onOpenRowDialog).toHaveBeenCalledExactlyOnceWith(
+      "decline",
+      decidedPr,
+      "re-requested-reviews",
+    );
+    const namesOf = (number: number): (string | null)[] =>
+      canvas
+        .queryAllByRole("button", { name: new RegExp(`#${number}$`) })
+        .map((button: HTMLElement) => button.getAttribute("aria-label"));
+    await expect(namesOf(441)).toEqual([
+      "Decline review on reviewflow/reviewflow#441",
+    ]);
+    await expect(namesOf(442)).toEqual([
+      "Review changes on reviewflow/reviewflow#442",
+    ]);
+    await expect(namesOf(443)).toEqual([]);
     await expect(onSelectRow).not.toHaveBeenCalled();
   },
 };

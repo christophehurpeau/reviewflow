@@ -4,7 +4,10 @@ import type {
   MongoStores,
   Notification,
 } from "@reviewflow/core";
-import type { NotificationDoneReason } from "@reviewflow/modules";
+import type {
+  NotificationDoneReason,
+  ReviewProgress,
+} from "@reviewflow/modules";
 
 export interface RequestedReviewer extends AccountInfo {
   /** absent when reviewflow did not see the request being made */
@@ -32,7 +35,16 @@ export interface ReviewRequestsState {
   endedBy?: Extract<NotificationDoneReason, "closed" | "draft" | "merged">;
   reviewers: readonly RequestedReviewer[];
   teams: readonly RequestedTeam[];
+  getProgress: (reviewerId: number) => ReviewProgress;
 }
+
+/** declining by name would leave a request of their team pending */
+export const canDecline = (
+  recipientId: number,
+  { reviewers, teams }: Pick<ReviewRequestsState, "reviewers" | "teams">,
+): boolean =>
+  reviewers.some(({ id }) => id === recipientId) &&
+  !teams.some(({ members }) => members.some(({ id }) => id === recipientId));
 
 export interface ReviewRequestsEvent {
   receivedRequest?: ReceivedRequest;
@@ -112,13 +124,20 @@ const hasSameContent = (
     pr,
     recipient,
     teamIds,
-  }: Pick<Notification, "pr" | "recipient" | "teamIds">,
+    reviewProgress,
+    canDecline: canRecipientDecline,
+  }: Pick<
+    Notification,
+    "canDecline" | "pr" | "recipient" | "reviewProgress" | "teamIds"
+  >,
 ): boolean =>
   previous.pr.title === pr.title &&
   previous.pr.id === pr.id &&
   previous.recipient.login === recipient.login &&
   previous.teamIds.length === teamIds.length &&
-  previous.teamIds.every((teamId) => teamIds.includes(teamId));
+  previous.teamIds.every((teamId) => teamIds.includes(teamId)) &&
+  previous.reviewProgress === reviewProgress &&
+  previous.canDecline === canRecipientDecline;
 
 interface ApplyReviewRequestsOptions {
   notifications: Pick<
@@ -163,7 +182,13 @@ export const applyReviewRequests = async ({
     const isPending = previous?.status === "todo";
     const isNewRequest =
       !!received && (!isPending || !previous.slack || isNowByName);
-    const content = { pr, recipient, teamIds };
+    const content = {
+      pr,
+      recipient,
+      teamIds,
+      reviewProgress: state.getProgress(recipient.id),
+      canDecline: canDecline(recipient.id, state),
+    };
     const requestedBy = received?.requestedBy;
     const notifiedAt = received ? now : (requestedAt ?? now);
 

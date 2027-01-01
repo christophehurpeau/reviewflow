@@ -77,6 +77,8 @@ const toNotificationSummary = (
   isTeamRequest: notification.teamIds.length > 0,
   notifiedAt: notification.notifiedAt,
   doneReason: notification.doneReason ?? null,
+  viewerReviewProgress: notification.reviewProgress ?? "none",
+  viewerCanDecline: notification.canDecline ?? false,
 });
 
 type DmSettingsAction = Parameters<

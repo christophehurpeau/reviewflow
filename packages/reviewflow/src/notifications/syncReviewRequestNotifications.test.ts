@@ -122,6 +122,42 @@ describe("syncReviewRequestNotifications", () => {
     );
   });
 
+  it("stores what the webapp offers the recipient, and follows its changes", async () => {
+    await requestJane();
+    expect(await readStored()).toEqual([
+      expect.objectContaining({ reviewProgress: "none", canDecline: true }),
+    ]);
+
+    await sync({
+      reviewers: [jane],
+      teams: [web],
+      reviewed: [{ ...jane, endedAt: new Date("2026-02-01T09:00:00Z") }],
+    });
+    expect(await readStored()).toEqual([
+      expect.objectContaining({
+        recipient: jane,
+        teamIds: [],
+        reviewProgress: "decided",
+        canDecline: false,
+      }),
+      expect.objectContaining({
+        recipient: bob,
+        reviewProgress: "none",
+        canDecline: false,
+      }),
+    ]);
+  });
+
+  it("writes nothing on an event that changes nothing", async () => {
+    await requestJane();
+    const write = vi.spyOn(stores.notifications, "partialUpdateOne");
+
+    await sync({ reviewers: [jane] });
+
+    expect(write).not.toHaveBeenCalled();
+    write.mockRestore();
+  });
+
   it("notifies a requested reviewer once", async () => {
     await requestJane();
     await requestJane();

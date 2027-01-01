@@ -1,6 +1,7 @@
 import type {
   PrRowDialogAction,
   PrSummary,
+  PrsService,
   PullRequestsService,
 } from "@reviewflow/modules";
 import type { Meta, StoryObj } from "@storybook/react-native";
@@ -23,6 +24,8 @@ const row: PrSummary = {
 };
 
 const readDetail = fn(() => Promise.resolve(fixtures.detail));
+const getReviewDecline = fn<PrsService["operations"]["getReviewDecline"]>();
+const declineReview = fn<PrsService["operations"]["declineReview"]>();
 const edit = fn<PullRequestsService["operations"]["edit"]>();
 let server: FakeServer;
 
@@ -30,12 +33,18 @@ const createServer = (): FakeServer => {
   server = createFakeServer(
     { id: 1, login: "chris", isAdmin: false },
     {
-      getReviewflowPr: () =>
-        Promise.resolve({
-          pr: { ...fixtures.reviewflowPr, requestedReviewers: [] },
-        }),
-      getPart: readDetail,
-      edit,
+      prs: {
+        getReviewDecline,
+        declineReview,
+      },
+      pullRequests: {
+        getReviewflowPr: () =>
+          Promise.resolve({
+            pr: { ...fixtures.reviewflowPr, requestedReviewers: [] },
+          }),
+        getPart: readDetail,
+        edit,
+      },
     },
   );
   return server;
@@ -47,13 +56,13 @@ interface ListProps {
 }
 
 function List({ action, pr }: ListProps): ReactNode {
-  const { dialog, openDialog } = useRowDialog(fn());
+  const { dialog, openDialog } = useRowDialog();
   return (
     <View className="items-start p-l">
       <Button
         text="Open"
         onPress={() => {
-          openDialog(action, pr, "ready-to-merge");
+          openDialog(action, pr, fn());
         }}
       />
       {dialog}
@@ -77,6 +86,13 @@ const meta = {
     readDetail.mockReset();
     readDetail.mockResolvedValue(fixtures.detail);
     edit.mockReset();
+    declineReview.mockReset();
+    getReviewDecline.mockReset();
+    getReviewDecline.mockResolvedValue({
+      ...row,
+      isClosed: false,
+      state: "requested-by-name",
+    });
   },
 } satisfies Meta<typeof List>;
 
@@ -86,6 +102,15 @@ type Story = StoryObj<typeof List>;
 
 const openDialog = async (): Promise<void> => {
   await userEvent.click(await screen.findByRole("button", { name: "Open" }));
+};
+
+const reconnect = async (): Promise<void> => {
+  for (const state of ["reconnect-scheduled", "connected"] as const) {
+    server.setConnectionState(state);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+  }
 };
 
 export const PushedSinceTheRowStory: Story = {
@@ -162,6 +187,40 @@ export const ReviewRequestStory: Story = {
   },
 };
 
+export const DeclinedInTwoStepsStory: Story = {
+  name: "useRowDialog Declined, its request removed on the second press",
+  args: { action: "decline" },
+  play: async () => {
+    const declined = { ...row, isClosed: false };
+    declineReview
+      .mockResolvedValueOnce({ ...declined, state: "reason-posted" })
+      .mockResolvedValueOnce({ ...declined, state: "declined" });
+    await openDialog();
+    await userEvent.type(
+      await screen.findByRole("textbox", { name: /Reason/ }),
+      "I am away this week",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Decline review" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Remove the request" }),
+    );
+    await expect(declineReview.mock.calls).toEqual([
+      [{ prId: row._id, reason: "I am away this week" }],
+      [{ prId: row._id, reason: null }],
+    ]);
+    await waitFor(async () => {
+      await expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    await expect(readDetail).not.toHaveBeenCalled();
+
+    await expect(getReviewDecline).toHaveBeenCalledOnce();
+    await reconnect();
+    await expect(getReviewDecline).toHaveBeenCalledOnce();
+  },
+};
+
 export const ReopenedStory: Story = {
   name: "useRowDialog Reopened",
   play: async ({ step }) => {
@@ -177,14 +236,7 @@ export const ReopenedStory: Story = {
           await expect(screen.queryByRole("dialog")).toBeNull();
         });
         await queryClient.invalidateQueries({ refetchType: "none" });
-        server.setConnectionState("reconnect-scheduled");
-        await new Promise((resolve) => {
-          setTimeout(resolve, 50);
-        });
-        server.setConnectionState("connected");
-        await new Promise((resolve) => {
-          setTimeout(resolve, 50);
-        });
+        await reconnect();
         await expect(readDetail).toHaveBeenCalledOnce();
       },
     );

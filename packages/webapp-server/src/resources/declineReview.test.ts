@@ -41,7 +41,10 @@ const buildPr = (
   }) as unknown as ReviewflowPr;
 
 /** jane is a member of org 1, in its team web, and of nothing else */
-const createService = (pr: ReviewflowPr | undefined) => {
+const createService = (
+  pr: ReviewflowPr | undefined,
+  memberTeams: { teams?: (typeof web)[] } = { teams: [web] },
+) => {
   const partialUpdateOne = vi.fn(
     (stored: ReviewflowPr, { $set }: { $set: Record<string, Date> }) => {
       const [[key, postedAt] = []] = Object.entries($set);
@@ -59,7 +62,7 @@ const createService = (pr: ReviewflowPr | undefined) => {
       }: Record<string, number>) =>
         Promise.resolve(
           orgId === 1 && userId === jane.id
-            ? { org: { id: 1 }, user: { id: userId }, teams: [web] }
+            ? { org: { id: 1 }, user: { id: userId }, ...memberTeams }
             : null,
         ),
     },
@@ -166,6 +169,12 @@ describe("declineReview", () => {
     );
 
     await expect(decline()).resolves.toMatchObject({ state: "declined" });
+  });
+
+  it("reads a member stored before the teams", async () => {
+    const { read } = createService(buildPr(requestedByName), {});
+
+    expect(await read()).toMatchObject({ state: "requested-by-name" });
   });
 
   it("refuses without a reason", async () => {

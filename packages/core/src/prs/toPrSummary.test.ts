@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ReviewflowPr } from "@reviewflow/core";
+import { defaultPrAccountOptions } from "../prAccountOptions.ts";
+import type { PrSummaryViewer } from "./toPrSummary.ts";
 import { toPrSummary, toPrSummaryWithoutAutoMerge } from "./toPrSummary.ts";
 
 const summarize = (
@@ -586,5 +588,58 @@ describe("toPrSummary reviewersToAskAgain", () => {
     );
 
     expect(reviewersToAskAgain).toEqual([{ id: 1, login: "erin" }]);
+  });
+});
+
+describe("toPrSummary review asked from the viewer", () => {
+  const web = { id: 100, name: "web" };
+  const jane = { id: 42, login: "jane" };
+  const decidedAt = new Date("2026-02-01T09:00:00Z");
+  const requestOf = (
+    reviews: Partial<ReviewflowPr["reviews"]>,
+    viewer?: PrSummaryViewer,
+  ) => {
+    const { viewerReviewProgress, viewerCanDecline } = toPrSummary(
+      buildPr({ reviews: reviews as ReviewflowPr["reviews"] }),
+      defaultPrAccountOptions,
+      viewer,
+    );
+    return { viewerReviewProgress, viewerCanDecline };
+  };
+
+  it("can be declined when asked by name", () => {
+    expect(
+      requestOf({ reviewRequested: [jane] }, { id: 42, teamIds: [100] }),
+    ).toEqual({ viewerReviewProgress: "none", viewerCanDecline: true });
+  });
+
+  it("cannot be declined when asked through one of their teams too", () => {
+    const reviews = { reviewRequested: [jane], teamReviewRequested: [web] };
+
+    expect(
+      requestOf(reviews, { id: 42, teamIds: [100] }).viewerCanDecline,
+    ).toBe(false);
+    expect(
+      requestOf(reviews, { id: 42, teamIds: [101] }).viewerCanDecline,
+    ).toBe(true);
+  });
+
+  it("tells who decided before, asked through their team or not", () => {
+    expect(
+      requestOf(
+        {
+          teamReviewRequested: [web],
+          reviewed: [{ ...jane, endedAt: decidedAt }],
+        },
+        { id: 42, teamIds: [100] },
+      ),
+    ).toEqual({ viewerReviewProgress: "decided", viewerCanDecline: false });
+  });
+
+  it("is not told when nobody reads it", () => {
+    expect(requestOf({ reviewRequested: [jane] })).toEqual({
+      viewerReviewProgress: undefined,
+      viewerCanDecline: undefined,
+    });
   });
 });

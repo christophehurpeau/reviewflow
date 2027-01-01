@@ -1,7 +1,9 @@
 /**
  * Writes the notifications of the reviews already requested when the bot
  * started to write them: until then, the webapp only lists a pending review
- * once its pull request receives an event.
+ * once its pull request receives an event. Also fills the `reviewProgress` and
+ * `canDecline` of the notifications written before them, which decide the
+ * actions the webapp offers.
  *
  * Usage (run from packages/reviewflow, `@reviewflow/core` built):
  *   node scripts/backfill-review-request-notifications.ts [--write]

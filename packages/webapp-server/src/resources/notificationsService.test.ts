@@ -205,6 +205,7 @@ describe("queryMyNotifications", () => {
         recipient: { id: 42, login: "jane" },
         requestedBy: { id: 1, login: "frank" },
         teamIds: [7],
+        reviewProgress: "decided",
         status: "todo",
         notifiedAt: new Date(0),
         slack: { channel: "D1", ts: "1", message: { text: "secret" } },
@@ -221,6 +222,8 @@ describe("queryMyNotifications", () => {
       isTeamRequest: true,
       notifiedAt: new Date(0),
       doneReason: null,
+      viewerReviewProgress: "decided",
+      viewerCanDecline: false,
     });
   });
 });

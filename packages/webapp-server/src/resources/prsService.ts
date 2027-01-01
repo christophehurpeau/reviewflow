@@ -303,6 +303,12 @@ export const createPrsService = (
             bucket === "closed"
               ? buildClosedPrsQuery(context)
               : buildPrBucketQuery(bucket, context);
+          const viewersByAccountId = new Map(
+            context.accounts.map(({ accountId: id, teams = [] }) => [
+              id,
+              { id: user.id, teamIds: teams.map((team) => team.id) },
+            ]),
+          );
           return mongoStores.prs.createQueryCollection({
             criteria: scope ? criteria : matchNothing,
             sort,
@@ -311,6 +317,7 @@ export const createPrsService = (
               toPrSummary(
                 pr,
                 prAccountOptionsOf(scope?.accountsOptions ?? {}, pr.account.id),
+                viewersByAccountId.get(pr.account.id),
               ),
           });
         };

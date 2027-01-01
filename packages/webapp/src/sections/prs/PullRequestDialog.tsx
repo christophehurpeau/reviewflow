@@ -12,10 +12,14 @@ import type { ReactElement, ReactNode } from "react";
 import { errorToMessage } from "#/errorToMessage.ts";
 import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
 
+/** What a dialog is given of the row it was opened from. */
+export type RowPullRequest = PullRequestAddress &
+  Pick<PrSummary, "_id" | "headSha" | "title">;
+
 /** What the dialog of a row's action is given by the list. */
 export interface RowDialogProps {
   /** as the row shows it */
-  pr: PullRequestAddress & Pick<PrSummary, "headSha" | "title">;
+  pr: RowPullRequest;
   visible: boolean;
   onClose: () => void;
   onOpenPullRequest: () => void;
@@ -27,6 +31,7 @@ interface PullRequestDialogProps<PullRequest> {
   target: LinkedPullRequestTarget<PullRequest>;
   visible: boolean;
   confirm: ActionHandle;
+  confirmErrorToMessage?: (error: unknown) => string;
   /** the button's place while loading */
   loadingButton: ReactElement;
   renderDetails: (pr: PullRequest) => ReactNode;
@@ -40,6 +45,7 @@ export function PullRequestDialog<PullRequest>({
   target,
   visible,
   confirm,
+  confirmErrorToMessage = errorToMessage,
   loadingButton,
   renderDetails,
   renderButton,
@@ -67,7 +73,7 @@ export function PullRequestDialog<PullRequest>({
         />
         <ActionErrorMessage
           action={confirm}
-          errorToMessage={errorToMessage}
+          errorToMessage={confirmErrorToMessage}
           variant="flat"
         />
       </View>

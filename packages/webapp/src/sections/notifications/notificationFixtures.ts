@@ -17,6 +17,8 @@ export const buildNotification = (
   isTeamRequest: false,
   notifiedAt: new Date("2026-12-22T09:30:00Z"),
   doneReason: null,
+  viewerReviewProgress: "none",
+  viewerCanDecline: true,
   ...overrides,
 });
 

@@ -50,7 +50,8 @@ export default function PrsPage(): ReactNode {
   const { orgsService, prsService, usersService } = useReviewflowServices();
 
   const me = useResource(usersService.queries.queryMe, { subscribe: true }, []);
-  const { openPullRequest, startReviewAndOpen } = usePullRequestOpener(me.data);
+  const { openPullRequest, openReviewChanges, startReviewAndOpen } =
+    usePullRequestOpener(me.data);
   const orgs = useResource(
     orgsService.queries.queryMyOrgs,
     { subscribe: true },
@@ -102,9 +103,7 @@ export default function PrsPage(): ReactNode {
     filters,
   });
 
-  const { dialog, openDialog } = useRowDialog((pr, bucket) => {
-    openPullRequest(pr, listOf(bucket));
-  });
+  const { dialog, openDialog } = useRowDialog();
 
   return (
     <>
@@ -157,7 +156,14 @@ export default function PrsPage(): ReactNode {
             withSkipCi,
           });
         }}
-        onOpenDialog={openDialog}
+        onReviewChanges={(pr, bucket) => {
+          openReviewChanges(pr, listOf(bucket));
+        }}
+        onOpenDialog={(action, pr, bucket) => {
+          openDialog(action, pr, () => {
+            openPullRequest(pr, listOf(bucket));
+          });
+        }}
       />
       {dialog}
     </>

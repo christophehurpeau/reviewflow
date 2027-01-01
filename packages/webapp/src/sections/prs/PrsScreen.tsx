@@ -61,6 +61,7 @@ interface PrsScreenProps {
   onSelectPr: (pr: PrSummary, bucket: MyPrsList) => void;
   /** must reject on failure: the row's button renders the message itself */
   onStartReview: (pr: PrSummary, bucket: MyPrsList) => Promise<void>;
+  onReviewChanges: (pr: PrSummary, bucket: MyPrsList) => void;
   /** must reject on failure: the row's button renders the message itself */
   onEnableAutoMerge: (
     pr: PrSummary,
@@ -155,6 +156,7 @@ export function PrsScreen({
   onFiltersChange,
   onSelectPr,
   onStartReview,
+  onReviewChanges,
   onEnableAutoMerge,
   onOpenDialog,
 }: PrsScreenProps): ReactNode {
@@ -243,6 +245,7 @@ export function PrsScreen({
                         currentUser={user ?? undefined}
                         onSelectPr={onSelectPr}
                         onStartReview={onStartReview}
+                        onReviewChanges={onReviewChanges}
                         onEnableAutoMerge={onEnableAutoMerge}
                         onOpenDialog={onOpenDialog}
                       />

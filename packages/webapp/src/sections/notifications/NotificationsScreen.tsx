@@ -42,6 +42,9 @@ interface NotificationsScreenProps {
     notification: NotificationSummary,
     prId: string,
   ) => Promise<void>;
+  onReviewChanges: (notification: NotificationSummary) => void;
+  /** asks to confirm it, in a dialog that outlives the row */
+  onDecline: (notification: NotificationSummary, prId: string) => void;
 }
 
 const emptyStates: Record<NotificationsFilter, ReactNode> = {
@@ -69,6 +72,8 @@ export function NotificationsScreen({
   onTypeChange,
   onOpen,
   onStartReview,
+  onReviewChanges,
+  onDecline,
 }: NotificationsScreenProps): ReactNode {
   const total = notifications.fetched ? notifications.meta.total : 0;
   const isNarrowed = selectedAccountLogin !== undefined || type !== undefined;
@@ -106,6 +111,8 @@ export function NotificationsScreen({
               emptyState={isNarrowed ? noMatch : emptyStates[filter]}
               onOpen={onOpen}
               onStartReview={onStartReview}
+              onReviewChanges={onReviewChanges}
+              onDecline={onDecline}
             />
             {total > list.length ? (
               <Text className="text-sm text-muted">
