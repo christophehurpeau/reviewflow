@@ -77,6 +77,13 @@ export const createStartReviewLink = (prId: string): string =>
 export const createMergeLink = (prId: string): string =>
   createLink(webappUrl(`/merge?prId=${encodeURIComponent(prId)}`), "Merge");
 
+/** Same again: the webapp asks for the reviews as the signed-in user. */
+export const createRequestReviewLink = (prId: string): string =>
+  createLink(
+    webappUrl(`/request-review?prId=${encodeURIComponent(prId)}`),
+    "Re-request review",
+  );
+
 export const createPrChangesInformationFromPullRequestRest = (
   pr: PullRequestFromRestEndpoint,
 ): string | null => {

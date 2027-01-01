@@ -9,6 +9,7 @@ import type {
 import { obtainRepoContext } from "../../../context/repoContext.ts";
 import { syncReviewRequestNotifications } from "../../../notifications/syncReviewRequestNotifications.ts";
 import type { ProbotEvent } from "../../probot-types.ts";
+import { syncReRequestReviewLinks } from "../actions/syncReRequestReviewLinks.ts";
 import type { PullRequestDataMinimumData } from "./PullRequestData";
 import type {
   CreatePrContextOptions,
@@ -138,6 +139,15 @@ export const createPullRequestHandler = <
             payload: context.payload,
             reviewflowPr: reviewflowPrContext?.reviewflowPr ?? null,
           });
+
+          if (reviewflowPrContext) {
+            await syncReRequestReviewLinks({
+              appContext,
+              repoContext,
+              pullRequest,
+              reviewflowPr: reviewflowPrContext.reviewflowPr,
+            });
+          }
         },
       );
     });
