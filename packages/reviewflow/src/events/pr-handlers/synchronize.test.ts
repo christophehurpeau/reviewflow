@@ -12,12 +12,14 @@ import {
 } from "../../tests/setup.ts";
 import { createEmptyReviews } from "./utils/groupReviewsWithState.ts";
 
-const { updateMessage } = vi.hoisted(() => ({
+const { updateHome, updateMessage } = vi.hoisted(() => ({
+  updateHome: vi.fn<TeamSlack["updateHome"]>(),
   updateMessage: vi.fn<TeamSlack["updateMessage"]>(() => Promise.resolve(null)),
 }));
 
 vi.mock("../../context/slack/initTeamSlack", () => ({
-  initTeamSlack: () => Promise.resolve({ ...voidTeamSlack(), updateMessage }),
+  initTeamSlack: () =>
+    Promise.resolve({ ...voidTeamSlack(), updateHome, updateMessage }),
 }));
 
 nock.disableNetConnect();
@@ -100,6 +102,7 @@ describe("synchronize", (): void => {
     postedStatusDescriptions = [];
     sentMessages = [];
     updateMessage.mockClear();
+    updateHome.mockClear();
     probot = await initializeProbotApp({
       slackSentMessages: {
         findAll: ({ type }: { type: string }) =>
@@ -306,6 +309,34 @@ describe("synchronize", (): void => {
 
       expect(deletedPaths).not.toContain(automergeLabelPath);
     });
+  });
+
+  test("republishes the owner's home once the review can be asked again", async () => {
+    // the push is dated by the payload's `updated_at`, in 2019
+    const reviewer = { id: 2, login: "reviewer", type: "User" };
+    storedPr = {
+      reviews: {
+        ...createEmptyReviews(),
+        changesRequested: [reviewer],
+        reviewed: [{ ...reviewer, endedAt: new Date("2019-01-01T00:00:00Z") }],
+      },
+    };
+
+    await receiveSynchronize();
+
+    expect(partialUpdateOnePr).toHaveBeenCalledWith(expect.anything(), {
+      $set: {
+        slackHomeOwnerActions: {
+          canMerge: false,
+          reviewerIdsToAskAgain: [reviewer.id],
+        },
+      },
+    });
+    expect(updateHome).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: pullRequestOpened.payload.pull_request.user.id,
+      }),
+    );
   });
 
   test("merges the pushed head once its push is handled", async () => {

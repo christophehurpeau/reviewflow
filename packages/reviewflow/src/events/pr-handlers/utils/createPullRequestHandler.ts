@@ -10,6 +10,7 @@ import { obtainRepoContext } from "../../../context/repoContext.ts";
 import { syncReviewRequestNotifications } from "../../../notifications/syncReviewRequestNotifications.ts";
 import type { ProbotEvent } from "../../probot-types.ts";
 import { syncReRequestReviewLinks } from "../actions/syncReRequestReviewLinks.ts";
+import { syncSlackHomeOwnerActions } from "../actions/syncSlackHomeOwnerActions.ts";
 import type { PullRequestDataMinimumData } from "./PullRequestData";
 import type {
   CreatePrContextOptions,
@@ -142,6 +143,12 @@ export const createPullRequestHandler = <
 
           if (reviewflowPrContext) {
             await syncReRequestReviewLinks({
+              appContext,
+              repoContext,
+              pullRequest,
+              reviewflowPr: reviewflowPrContext.reviewflowPr,
+            });
+            await syncSlackHomeOwnerActions({
               appContext,
               repoContext,
               pullRequest,

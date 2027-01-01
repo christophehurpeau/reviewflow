@@ -346,6 +346,14 @@ export interface ReviewflowPr extends MongoBaseModel {
     failedUpdates?: number;
   }[];
   /**
+   * What the slack home offers the author and the assignees: compared after
+   * each event, so that their home is only republished when it changes.
+   */
+  slackHomeOwnerActions?: {
+    canMerge: boolean;
+    reviewerIdsToAskAgain: number[];
+  };
+  /**
    * By reviewer id, when they posted why they decline the review asked from
    * them by name. Kept once their request is removed: the bot does not ask
    * them by itself. Ended when a person asks them by name again, or when

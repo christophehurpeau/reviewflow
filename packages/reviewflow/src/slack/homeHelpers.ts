@@ -1,9 +1,10 @@
-import type { PrSummaryWithoutAutoMerge, ReviewflowPr } from "@reviewflow/core";
-import { toPrSummaryWithoutAutoMerge } from "@reviewflow/core";
+import type { PrAccountOptions, ReviewflowPr } from "@reviewflow/core";
+import { toPrSummary } from "@reviewflow/core";
 import type {
   PrOwners,
   PrRowDisplayOptions,
   PrRowStatus,
+  PrSummary,
 } from "@reviewflow/modules";
 import {
   formatPrChanges,
@@ -15,10 +16,20 @@ import {
 import type { KnownBlock } from "@slack/web-api";
 import type { OctokitRestCompat } from "../octokit.ts";
 import { prsUrl } from "../webappUrl.ts";
+import type { RequestedViewer } from "./reviewRequestRules.ts";
 import {
+  canDecline,
+  hasDecided,
+  isReviewRequested,
+} from "./reviewRequestRules.ts";
+import {
+  createDeclineReviewLink,
   createInlineCode,
   createInlineCodeLink,
   createLink,
+  createMergeLink,
+  createRequestReviewLink,
+  createReviewChangesLink,
   createStartReviewLink,
   escapeText,
 } from "./utils.ts";
@@ -28,6 +39,11 @@ export type GithubSearchResponse = Awaited<
 >;
 
 type GithubSearchItem = GithubSearchResponse["data"]["items"][number];
+
+/** the member whose home it is: rights go by ids, the login only names them */
+export interface HomeViewer extends RequestedViewer {
+  login: string;
+}
 
 /**
  * A section title already states the bucket every row in it belongs to, so a row
@@ -69,6 +85,9 @@ const createCheckName = (name: string): string =>
 
 const createCheckNameLink = (name: string, url: string | null): string =>
   createInlineCodeLink(url, truncateCheckName(name));
+
+/** slack rejects the whole home view when a section text is longer */
+const maxSectionTextLength = 3000;
 
 /** slack rejects the whole home view when a text is longer than 3000 */
 const maxContextTextLength = 2900;
@@ -179,7 +198,7 @@ const createRowContextBlock = (
 
 /** without the links when their urls would get the line cut, possibly inside one */
 const formatStatusWithCheckLinks = (
-  pr: PrSummaryWithoutAutoMerge,
+  pr: PrSummary,
   options: PrRowDisplayOptions,
 ): string | undefined => {
   const format = (
@@ -194,40 +213,99 @@ const formatStatusWithCheckLinks = (
   return format(createCheckName);
 };
 
-const createBlocksForPrSummary = (
-  pr: PrSummaryWithoutAutoMerge,
-  userLogin: string,
+interface ActionLinksOptions {
+  pr: ReviewflowPr;
+  summary: PrSummary;
+  viewer: HomeViewer;
+  showStartReview: boolean;
+}
+
+/** what the slack messages offer the viewer on this pull request */
+const createActionLinks = ({
+  pr,
+  summary,
+  viewer,
+  showStartReview,
+}: ActionLinksOptions): string[] => {
+  const isUnderReview = !pr.isClosed && !pr.isDraft;
+  const isOwner =
+    summary.creator?.id === viewer.id ||
+    summary.assignees.some(({ id }) => id === viewer.id);
+
+  const reviewLink = (() => {
+    if (
+      isUnderReview &&
+      isReviewRequested(pr, viewer) &&
+      hasDecided(pr, viewer)
+    ) {
+      return createReviewChangesLink(
+        `${pr.account.login}/${pr.repo.name}`,
+        pr.pr.number,
+      );
+    }
+    return showStartReview ? createStartReviewLink(pr._id) : undefined;
+  })();
+
+  return [
+    reviewLink,
+    isUnderReview && canDecline(pr, viewer)
+      ? createDeclineReviewLink(pr._id)
+      : undefined,
+    isOwner && summary.isReadyToMerge ? createMergeLink(pr._id) : undefined,
+    isOwner && summary.reviewersToAskAgain.some(({ id }) => id !== viewer.id)
+      ? createRequestReviewLink(pr._id)
+      : undefined,
+  ].filter((link) => link !== undefined);
+};
+
+/** without the actions rather than have slack reject the whole home view */
+const createRowTitle = (
+  details: (string | undefined)[],
+  actionLinks: string[],
+): string => {
+  const title = joinSegments([...details, ...actionLinks]);
+  return title.length > maxSectionTextLength ? joinSegments(details) : title;
+};
+
+/** `checksAllowedToFail` and the rest of `accountOptions`: the account's */
+export const createBlocksForDataFromMongoPr = (
+  pr: ReviewflowPr,
+  viewer: HomeViewer,
+  accountOptions: PrAccountOptions,
   {
     showStartReview = false,
     ...displayOptions
   }: PrRowDisplayOptions & PrRowOptions = {},
 ): KnownBlock[] => {
-  const owners = selectPrOwners(pr, {
-    currentUserLogin: userLogin,
+  const summary = toPrSummary(pr, accountOptions);
+  const owners = selectPrOwners(summary, {
+    currentUserLogin: viewer.login,
     selfLabel: slackSelfLabel,
   });
 
-  const title = joinSegments([
-    createLink(pr.url, `${pr.repoName}#${pr.number}`),
-    ...pr.statusLinks
-      .filter(({ type }) => type === "success")
-      .map(({ url, label }) => createLink(url, label)),
-    `*${createLink(pr.url, pr.title)}*`,
-    pr.changes
-      ? createLink(`${pr.url}/files`, formatPrChanges(pr.changes))
-      : undefined,
-    showStartReview ? createStartReviewLink(pr._id) : undefined,
-  ]);
+  const title = createRowTitle(
+    [
+      createLink(summary.url, `${summary.repoName}#${summary.number}`),
+      ...summary.statusLinks
+        .filter(({ type }) => type === "success")
+        .map(({ url, label }) => createLink(url, label)),
+      `*${createLink(summary.url, summary.title)}*`,
+      summary.changes
+        ? createLink(`${summary.url}/files`, formatPrChanges(summary.changes))
+        : undefined,
+    ],
+    createActionLinks({ pr, summary, viewer, showStartReview }),
+  );
 
   const context = createRowContextBlock(owners, [
     owners?.label,
-    formatStatusWithCheckLinks(pr, {
+    formatStatusWithCheckLinks(summary, {
       ...displayOptions,
-      currentUserLogin: userLogin,
+      currentUserLogin: viewer.login,
       selfLabel: slackSelfLabel,
       escapeTeamName: escapeText,
     }),
-    formatPrFlowDate(pr),
+    formatPrFlowDate(summary),
   ]);
 
   return [
@@ -238,19 +316,6 @@ const createBlocksForPrSummary = (
     ...(context ? [context] : []),
   ];
 };
-
-/** `checksAllowedToFail`: the account's option */
-export const createBlocksForDataFromMongoPr = (
-  pr: ReviewflowPr,
-  userLogin: string,
-  checksAllowedToFail: readonly string[],
-  options?: PrRowOptions,
-): KnownBlock[] =>
-  createBlocksForPrSummary(
-    toPrSummaryWithoutAutoMerge(pr, checksAllowedToFail),
-    userLogin,
-    options,
-  );
 
 /**
  * How many rows each section may render to keep the whole view under the block
@@ -311,9 +376,8 @@ const createSectionBlocks = ({
 };
 
 export interface BuildBlocksFromMongoOptions {
-  userLogin: string;
-  /** the account's option */
-  checksAllowedToFail: readonly string[];
+  viewer: HomeViewer;
+  accountOptions: PrAccountOptions;
   title: string;
   results: ReviewflowPr[];
   /** how many rows the block budget leaves this section */
@@ -322,8 +386,8 @@ export interface BuildBlocksFromMongoOptions {
 }
 
 export const buildBlocksForDataFromMongo = ({
-  userLogin,
-  checksAllowedToFail,
+  viewer,
+  accountOptions,
   title,
   results,
   limit = results.length,
@@ -337,12 +401,7 @@ export const buildBlocksForDataFromMongo = ({
     rows: results
       .slice(0, limit)
       .map((pr) =>
-        createBlocksForDataFromMongoPr(
-          pr,
-          userLogin,
-          checksAllowedToFail,
-          rowOptions,
-        ),
+        createBlocksForDataFromMongoPr(pr, viewer, accountOptions, rowOptions),
       ),
   });
 };
@@ -382,9 +441,8 @@ export interface UntrackedPr {
 }
 
 export interface BuildBlocksFromGithubAndMongoOptions {
-  userLogin: string;
-  /** the account's option */
-  checksAllowedToFail: readonly string[];
+  viewer: HomeViewer;
+  accountOptions: PrAccountOptions;
   title: string;
   response: GithubSearchResponse | undefined;
   mongoResults?: ReviewflowPr[];
@@ -398,8 +456,8 @@ export interface BuildBlocksFromGithubAndMongoOptions {
 }
 
 export const buildBlocksForDataFromGithubAndMongo = ({
-  userLogin,
-  checksAllowedToFail,
+  viewer,
+  accountOptions,
   title,
   response,
   mongoResults = [],
@@ -450,8 +508,8 @@ export const buildBlocksForDataFromGithubAndMongo = ({
         if (prFromMongo) {
           return createBlocksForDataFromMongoPr(
             prFromMongo,
-            userLogin,
-            checksAllowedToFail,
+            viewer,
+            accountOptions,
             rowOptions,
           );
         }

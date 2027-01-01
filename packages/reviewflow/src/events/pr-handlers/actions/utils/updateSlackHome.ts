@@ -12,9 +12,18 @@ interface UpdateSlackHomeForPrOptions {
   otherUsers?: GithubUser[];
 }
 
+/** an issue comment carries the pull request as an issue, without reviewers */
+export type SlackHomePullRequest = Pick<
+  PullRequestWithDecentData,
+  "assignees" | "user"
+> &
+  Partial<
+    Pick<PullRequestWithDecentData, "requested_reviewers" | "requested_teams">
+  >;
+
 export function updateSlackHomeForPr(
   repoContext: RepoContext,
-  pullRequest: PullRequestWithDecentData,
+  pullRequest: SlackHomePullRequest,
   {
     owners,
     requestedReviewers,

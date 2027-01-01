@@ -4,8 +4,11 @@ import type {
   OrgMember,
   ReviewflowPr,
 } from "@reviewflow/core";
-import { buildPrBucketQuery } from "@reviewflow/core";
-import { defaultAccountOptions } from "@reviewflow/modules";
+import {
+  buildPrBucketQuery,
+  defaultPrAccountOptions,
+  toPrAccountOptions,
+} from "@reviewflow/core";
 import type { PrBucket } from "@reviewflow/modules";
 import type { KnownBlock } from "@slack/web-api";
 import { WebClient } from "@slack/web-api";
@@ -55,12 +58,21 @@ export const createSlackHomeWorker = (
     });
     if (!member?.slack?.id) return;
 
-    const accountOptions = await mongoStores.accountOptions.findByKey(
+    const storedOptions = await mongoStores.accountOptions.findByKey(
       member.org.id,
     );
-    const checksAllowedToFail =
-      accountOptions?.options.checksAllowedToFail ??
-      defaultAccountOptions.checksAllowedToFail;
+    const accountOptions = storedOptions
+      ? toPrAccountOptions(storedOptions.options)
+      : defaultPrAccountOptions;
+    const viewer = {
+      id: member.user.id,
+      login: member.user.login,
+      // older org member documents were stored without any team
+      teamIds:
+        (member.teams as typeof member.teams | undefined)?.map(
+          ({ id }) => id,
+        ) ?? [],
+    };
 
     const findPrsInBucket = (bucket: PrBucket): Promise<ReviewflowPr[]> => {
       const { criteria, sort } = buildPrBucketQuery(bucket, {
@@ -176,8 +188,8 @@ export const createSlackHomeWorker = (
       // above the requested reviews: a review asked again is one the member has
       // already been through, so it comes before the ones they have not seen
       ...buildBlocksForDataFromMongo({
-        userLogin: member.user.login,
-        checksAllowedToFail,
+        viewer,
+        accountOptions,
         title: ":eyeglasses: Re-Requested reviews",
         results: prsWithReRequestedReviews,
         limit: reRequestedReviewsLimit,
@@ -185,8 +197,8 @@ export const createSlackHomeWorker = (
         rowOptions: { showReRequests: false, reviewRequestVerb: "requested" },
       }),
       ...buildBlocksForDataFromGithubAndMongo({
-        userLogin: member.user.login,
-        checksAllowedToFail,
+        viewer,
+        accountOptions,
         title: ":eyes: Requested reviews",
         response: prsWithRequestedReviewsFromGithub,
         mongoResults: prsWithRequestedReviewsFromMongo,
@@ -211,16 +223,16 @@ export const createSlackHomeWorker = (
         },
       }),
       ...buildBlocksForDataFromMongo({
-        userLogin: member.user.login,
-        checksAllowedToFail,
+        viewer,
+        accountOptions,
         title: ":white_check_mark: Ready to merge",
         results: prsToMerge,
         limit: readyToMergeLimit,
         rowOptions: { reviewRequestVerb: "requested" },
       }),
       ...buildBlocksForDataFromMongo({
-        userLogin: member.user.login,
-        checksAllowedToFail,
+        viewer,
+        accountOptions,
         title: ":x: Changes requested",
         results: prsWithRequestedChanges,
         limit: changesRequestedLimit,
@@ -239,23 +251,23 @@ export const createSlackHomeWorker = (
           },
         },
         ...buildBlocksForDataFromMongo({
-          userLogin: member.user.login,
-          checksAllowedToFail,
+          viewer,
+          accountOptions,
           title: ":warning: Missing request for review",
           results: openedPrsWithNoActionPlanned,
           limit: missingReviewRequestLimit,
         }),
         ...buildBlocksForDataFromMongo({
-          userLogin: member.user.login,
-          checksAllowedToFail,
+          viewer,
+          accountOptions,
           title: ":construction: Drafts",
           results: prsInDraft,
           limit: draftsLimit,
           rowOptions: { showDraft: false, showPassedChecks: false },
         }),
         ...buildBlocksForDataFromMongo({
-          userLogin: member.user.login,
-          checksAllowedToFail,
+          viewer,
+          accountOptions,
           title: ":clock1: Waiting for review",
           results: myOpenedPrsWaitingForRequestedReview,
           limit: waitingForReviewLimit,

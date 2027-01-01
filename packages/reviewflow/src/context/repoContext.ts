@@ -9,6 +9,7 @@ import {
   shouldIgnoreRepo,
 } from "@reviewflow/core";
 import { Lock } from "lock";
+import { syncSlackHomeOwnerActions } from "../events/pr-handlers/actions/syncSlackHomeOwnerActions.ts";
 import { tryToAutomergeFromReschedule } from "../events/pr-handlers/actions/tryToAutomerge.ts";
 import {
   createRepositorySettings,
@@ -363,6 +364,12 @@ async function initRepoContext<T extends EventsWithRepository>(
                 user,
                 fromRescheduleTime: time,
                 fromRescheduleAttempt: attempt,
+              });
+              await syncSlackHomeOwnerActions({
+                appContext,
+                repoContext,
+                pullRequest,
+                reviewflowPr: reviewflowPrContext.reviewflowPr,
               });
             },
           );

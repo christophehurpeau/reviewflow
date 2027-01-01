@@ -134,12 +134,14 @@ const receiveAndReschedule = async (
 
 describe("check_suite.completed", (): void => {
   let probot: Probot;
+  const partialUpdateOnePr = vi.fn();
 
   afterEach(() => {
     vi.useRealTimers();
   });
 
   beforeEach(async () => {
+    partialUpdateOnePr.mockClear();
     // approved, so that the label is the only thing missing on #30
     probot = await initializeProbotApp({
       prs: {
@@ -154,6 +156,7 @@ describe("check_suite.completed", (): void => {
             assignees: [],
             unresolvedThreads: [],
           }),
+        partialUpdateOne: partialUpdateOnePr,
       },
     });
     mockAccessToken();
@@ -183,6 +186,29 @@ describe("check_suite.completed", (): void => {
     expect(prWithAutoMergeScope.isDone()).toBe(true);
     expect(mergeWithAutoMergeScope.isDone()).toBe(true);
     expect(mergeWithoutAutoMergeScope.isDone()).toBe(false);
+  });
+
+  test("syncs what the home offers after a rescheduled merge", async (): Promise<void> => {
+    mockReviewflowComment(31);
+    mockMergeablePr(31, [codeNeedsReviewLabel, autoMergeLabel]);
+    mockMerge(31);
+    mockChecksAndStatuses();
+
+    await receiveAndReschedule(probot, {
+      ...checkSuiteCompletedPayload,
+      check_suite: {
+        ...checkSuiteCompletedPayload.check_suite,
+        pull_requests: [{ id: 324_609_851, number: 31 }],
+      },
+    });
+
+    const isSynced = (): boolean =>
+      partialUpdateOnePr.mock.calls.some(
+        ([, update]) => "slackHomeOwnerActions" in (update.$set ?? {}),
+      );
+    await waitFor(isSynced);
+
+    expect(isSynced()).toBe(true);
   });
 
   test("does not merge when another check failed on the head commit", async (): Promise<void> => {
