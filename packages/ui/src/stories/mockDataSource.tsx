@@ -9,6 +9,7 @@ import type {
   PullRequestSummary,
   ReviewflowPrResponse,
 } from "@reviewflow/sdk";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { fn } from "storybook/test";
 import type {
@@ -62,6 +63,8 @@ export interface MockDataSourceOptions {
   diffsByHead?: Record<string, PullRequestDiffResponse>;
   /** reviewflow's copy, as `useReviewflowPr` answers it; absent: no such hook */
   reviewflowPr?: ReviewflowPrResponse;
+  /** reviewflow's copy still being read, over `reviewflowPr` */
+  reviewflowPrArrival?: Promise<ReviewflowPrResponse>;
   /** the questions asked to the agent; absent: no agent to ask */
   questions?: PullRequestQuestion[];
   /** told of each question asked */
@@ -69,6 +72,15 @@ export interface MockDataSourceOptions {
   /** told of each edit sent; they all succeed */
   onEdit?: (edit: PullRequestEdit) => void;
 }
+
+const useArrival = <T,>(arrival: Promise<T>): PullRequestReadState<T> => {
+  const [value, setValue] = useState<T | null>(null);
+  useEffect(() => {
+    // a story's arrival is never rejected
+    arrival.then(setValue, () => {});
+  }, [arrival]);
+  return value === null ? pending() : answered(value);
+};
 
 /** A data source over fixtures, no network: what every story renders against. */
 export const createMockDataSource = ({
@@ -82,6 +94,7 @@ export const createMockDataSource = ({
   impacts,
   diffsByHead = {},
   reviewflowPr,
+  reviewflowPrArrival,
   questions,
   onAsk,
   onEdit,
@@ -104,6 +117,9 @@ export const createMockDataSource = ({
       : {
           useReviewflowPr: () => (loading ? pending() : answered(reviewflowPr)),
         }),
+    ...(reviewflowPrArrival === undefined
+      ? {}
+      : { useReviewflowPr: () => useArrival(reviewflowPrArrival) }),
     usePart: (_ref, part) =>
       loading ? pending() : answered(parts[part] as never),
     useCandidates: () => (loading ? pending() : answered(fixtures.candidates)),
