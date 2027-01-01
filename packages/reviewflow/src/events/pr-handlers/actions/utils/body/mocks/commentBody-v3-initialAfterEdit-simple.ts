@@ -1,6 +1,6 @@
 export default `
 <!-- reviewflow-options -->
-- [ ] <!-- reviewflow-autoMerge -->[:vertical_traffic_light: automerge](https://github.com/christophehurpeau/reviewflow/labels/%3Avertical_traffic_light%3A%20automerge): Merge this PR automatically once its checks and reviews have passed. When the branch has to be up to date, the base branch is merged into it first, one PR at a time in the repository.
+- [ ] <!-- reviewflow-autoMerge -->[:vertical_traffic_light: automerge](https://github.com/christophehurpeau/reviewflow/labels/%3Avertical_traffic_light%3A%20automerge): Merge this PR automatically once its checks and reviews have passed. A branch that has to be up to date is not updated automatically.
 - [ ] <!-- reviewflow-autoMergeWithSkipCi -->[:vertical_traffic_light: skip-ci](https://github.com/christophehurpeau/reviewflow/labels/%3Avertical_traffic_light%3A%20skip-ci): Add \`[skip ci]\` to the commit when this PR is merged by automerge.
 
 **Actions**

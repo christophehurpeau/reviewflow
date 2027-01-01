@@ -62,7 +62,7 @@ export const optionsDescriptions: OptionDisplay[] = [
     key: "autoMerge",
     labelKey: "merge/automerge",
     description:
-      "Merge this PR automatically once its checks and reviews have passed. When the branch has to be up to date, the base branch is merged into it first, one PR at a time in the repository.",
+      "Merge this PR automatically once its checks and reviews have passed. A branch that has to be up to date is not updated automatically.",
     isTurnedOff: ({ disableAutoMerge }) => disableAutoMerge,
     getUnavailableReason: (
       { defaultBranchProtectionRules, allowAutoMerge },
