@@ -3,6 +3,7 @@ import type {
   OrgSummary,
   PrBucket,
   PrFilters,
+  PrRowDialogAction,
   PrStateFilter,
   PrSummary,
   UserSummary,
@@ -65,8 +66,12 @@ interface PrsScreenProps {
     pr: PrSummary,
     options: { withSkipCi: boolean },
   ) => Promise<void>;
-  /** only asks to confirm it, in a dialog that outlives the row */
-  onMerge: (pr: PrSummary, bucket: MyPrsList) => void;
+  /** asks to confirm the action, in a dialog that outlives the row */
+  onOpenDialog: (
+    action: PrRowDialogAction,
+    pr: PrSummary,
+    bucket: MyPrsList,
+  ) => void;
 }
 
 function PrsNoMatch(): ReactNode {
@@ -151,7 +156,7 @@ export function PrsScreen({
   onSelectPr,
   onStartReview,
   onEnableAutoMerge,
-  onMerge,
+  onOpenDialog,
 }: PrsScreenProps): ReactNode {
   const hasOpenPrs = prBucketsInOrder.some((bucket) =>
     hasBucketContent(prsByBucket[bucket], pending, filters),
@@ -239,7 +244,7 @@ export function PrsScreen({
                         onSelectPr={onSelectPr}
                         onStartReview={onStartReview}
                         onEnableAutoMerge={onEnableAutoMerge}
-                        onMerge={onMerge}
+                        onOpenDialog={onOpenDialog}
                       />
                     ) : null}
                   </ListHoldScope>

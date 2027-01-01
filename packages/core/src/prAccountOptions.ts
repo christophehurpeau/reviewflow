@@ -36,6 +36,8 @@ export interface PrAccountOptions {
   checksAllowedToFail: string[];
   /** the accounts whose approval an automerge waits for; null: anyone's */
   autoMergeApproverIds: number[] | null;
+  /** see `isBotUser` */
+  botUsers: AccountOptions["botUsers"];
 }
 
 /**
@@ -57,6 +59,7 @@ export const toPrAccountOptions = (
   checksAllowedToFail: options.checksAllowedToFail,
   autoMergeApproverIds:
     options.restrictAutoMergeTo?.map(({ id }) => id) ?? null,
+  botUsers: options.botUsers,
 });
 
 export const defaultPrAccountOptions: PrAccountOptions = toPrAccountOptions(

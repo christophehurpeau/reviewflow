@@ -4,11 +4,8 @@ import { errorToMessage } from "#/errorToMessage.ts";
 import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
 import { LinkedPullRequestScreen } from "./LinkedPullRequestScreen.tsx";
 import type { MergeActions, PullRequestToMerge } from "./MergeDetails.tsx";
-import {
-  MergeDetails,
-  MergeStepButton,
-  useConfirmMerge,
-} from "./MergeDetails.tsx";
+import { MergeDetails, MergeStepButton } from "./MergeDetails.tsx";
+import { useConfirmEdit } from "./useConfirmEdit.ts";
 
 interface MergeScreenProps extends MergeActions {
   target: LinkedPullRequestTarget<PullRequestToMerge>;
@@ -19,7 +16,7 @@ export function MergeScreen({
   onConfirm,
   ...actions
 }: MergeScreenProps): ReactNode {
-  const confirm = useConfirmMerge(target, onConfirm);
+  const confirm = useConfirmEdit(target, onConfirm);
 
   return (
     <LinkedPullRequestScreen target={target}>

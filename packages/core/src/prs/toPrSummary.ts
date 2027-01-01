@@ -4,6 +4,7 @@ import type {
   PrSummary,
   PrUserSummary,
 } from "@reviewflow/modules";
+import { isBotUser } from "../botUsers.ts";
 import { buildPullRequestUrl } from "../buildPullRequestUrl.ts";
 import type { FailedOrWaitingChecksAndStatuses } from "../checksAndStatuses/getFailedOrWaitingChecksAndStatuses.ts";
 import { getFailedOrWaitingChecksAndStatuses } from "../checksAndStatuses/getFailedOrWaitingChecksAndStatuses.ts";
@@ -13,6 +14,7 @@ import type { ReviewflowStatus } from "../models/ReviewflowStatus.ts";
 import type { ReviewflowPr } from "../mongo.ts";
 import type { PrAccountOptions } from "../prAccountOptions.ts";
 import { isReadyToMerge } from "./isReadyToMerge.ts";
+import { getReviewersToAskAgain } from "./reviewersToAskAgain.ts";
 
 export interface PrChecksAndStatuses extends ChecksAndStatuses {
   result: FailedOrWaitingChecksAndStatuses;
@@ -125,7 +127,10 @@ const selectRequestedReviewers = (
 
 export type PrSummaryWithoutAutoMerge = Omit<
   PrSummary,
-  "autoMergeSkipCi" | "canEnableAutoMerge" | "isReadyToMerge"
+  | "autoMergeSkipCi"
+  | "canEnableAutoMerge"
+  | "isReadyToMerge"
+  | "reviewersToAskAgain"
 >;
 
 /** what a pull request shows without its account's labels */
@@ -212,7 +217,12 @@ const autoMergeSkipCi = (
 
 export const toPrSummary = (
   pr: ReviewflowPr,
-  { automergeLabel, skipCiLabel, checksAllowedToFail }: PrAccountOptions,
+  {
+    automergeLabel,
+    botUsers,
+    checksAllowedToFail,
+    skipCiLabel,
+  }: PrAccountOptions,
 ): PrSummary => ({
   ...toPrSummaryWithoutAutoMerge(pr, checksAllowedToFail),
   canEnableAutoMerge: canEnableAutoMerge(pr, automergeLabel),
@@ -221,4 +231,7 @@ export const toPrSummary = (
     pr,
     isAutomergeLabel: ({ name }) => name === automergeLabel,
   }),
+  reviewersToAskAgain: toUserSummaries(
+    getReviewersToAskAgain(pr).filter((user) => !isBotUser(botUsers, user)),
+  ),
 });

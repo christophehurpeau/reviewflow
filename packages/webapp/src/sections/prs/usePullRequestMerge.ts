@@ -3,15 +3,12 @@ import { mergeStep } from "@reviewflow/ui";
 import { useState } from "react";
 import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
 import type { MergeActions, PullRequestToMerge } from "./MergeDetails.tsx";
-import { useLinkedPullRequestDataSource } from "./useLinkedPullRequestDataSource.ts";
+import type { UsePullRequestToConfirmOptions } from "./usePullRequestToConfirm.ts";
+import { usePullRequestToConfirm } from "./usePullRequestToConfirm.ts";
 
-interface UsePullRequestMergeOptions {
-  /** merged, or its auto-merge enabled */
-  onDone: () => void;
+interface UsePullRequestMergeOptions extends UsePullRequestToConfirmOptions {
   /** the head the merge was asked for; null or absent: the first one read */
   shownHeadSha?: string | null;
-  /** false: nothing is read any more, what was read stays */
-  isReading?: boolean;
 }
 
 interface PullRequestMerge extends Omit<MergeActions, "onOpenPullRequest"> {
@@ -19,29 +16,17 @@ interface PullRequestMerge extends Omit<MergeActions, "onOpenPullRequest"> {
 }
 
 /**
- * Reads and merges through the pull request page's data source: on GitHub, as
- * the signed-in user. Only one head is merged, whatever is pushed since:
- * mount it anew to start again. Holds only under the `queryClient`'s provider.
+ * Only one head is merged, whatever is pushed since: mount it anew to start
+ * again.
  */
 export const usePullRequestMerge = (
   pr: PullRequestAddress,
-  {
-    onDone,
-    shownHeadSha: askedHeadSha = null,
-    isReading,
-  }: UsePullRequestMergeOptions,
+  { shownHeadSha: askedHeadSha = null, ...options }: UsePullRequestMergeOptions,
 ): PullRequestMerge => {
-  const dataSource = useLinkedPullRequestDataSource({ isReading });
-  const ref = {
-    ownerRepo: `${pr.orgLogin}/${pr.repoName}`,
-    number: pr.number,
-  };
-  const detail = dataSource.usePart(ref, "detail");
+  const { dataSource, ref, detail, detailError, onConfirm } =
+    usePullRequestToConfirm(pr, options);
   const reviewflow = dataSource.useReviewflowPr(ref);
-  // reviewflow's copy, shown by the page until GitHub answers, decides nothing
-  const pullRequest = detail.cached
-    ? null
-    : (detail.value?.pullRequest ?? null);
+  const pullRequest = detail?.pullRequest ?? null;
   const [shownHeadSha, setShownHeadSha] = useState(askedHeadSha);
   if (shownHeadSha === null && pullRequest !== null) {
     setShownHeadSha(pullRequest.headSha);
@@ -54,7 +39,7 @@ export const usePullRequestMerge = (
       reviewflow.value === null ||
       shownHeadSha === null
     ) {
-      const error = detail.error ?? reviewflow.error;
+      const error = detailError ?? reviewflow.error;
       return error === null
         ? { status: "loading" }
         : { status: "failed", error };
@@ -70,8 +55,8 @@ export const usePullRequestMerge = (
       pr: {
         ...pullRequest,
         step:
-          step.kind === "computing" && detail.error !== null
-            ? { ...step, reason: detail.error }
+          step.kind === "computing" && detailError !== null
+            ? { ...step, reason: detailError }
             : step,
       },
     };
@@ -79,18 +64,7 @@ export const usePullRequestMerge = (
 
   return {
     target,
-    onConfirm: async (edit) => {
-      try {
-        await dataSource.edit(ref, edit);
-      } catch (error) {
-        // a refusal usually means the state moved: what is shown follows
-        await dataSource.reload(ref, ["detail"]);
-        throw error;
-      }
-      onDone();
-      // for the pull request's page, which may hold these parts already
-      await dataSource.reload(ref);
-    },
+    onConfirm,
     onReadAgain: () => dataSource.reload(ref, ["detail"]),
   };
 };

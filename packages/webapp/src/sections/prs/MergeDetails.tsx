@@ -1,18 +1,9 @@
 import type { PullRequestDetail, PullRequestEdit } from "@reviewflow/sdk";
 import type { MergeStep } from "@reviewflow/ui";
-import {
-  ActionButton,
-  Button,
-  Code,
-  InfoMessage,
-  Text,
-  View,
-  useAction,
-} from "alouette";
+import { ActionButton, Button, Code, InfoMessage, Text, View } from "alouette";
 import type { ActionHandle } from "alouette";
 import type { ReactNode } from "react";
 import { errorToMessage } from "#/errorToMessage.ts";
-import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
 
 export interface PullRequestToMerge extends Pick<
   PullRequestDetail,
@@ -68,25 +59,9 @@ export function MergeDetails({
   );
 }
 
-/**
- * The press of `MergeStepButton`, merging or enabling the auto-merge. Its
- * rejection is for an `ActionErrorMessage` under the button's whole row.
- */
-export const useConfirmMerge = (
-  target: LinkedPullRequestTarget<PullRequestToMerge>,
-  onConfirm: MergeActions["onConfirm"],
-): ActionHandle =>
-  useAction(
-    async () => {
-      if (target.status !== "loaded" || !("edit" in target.pr.step)) return;
-      await onConfirm(target.pr.step.edit);
-    },
-    { expectedDurationMs: 1000 },
-  );
-
 interface MergeStepButtonProps extends Omit<MergeActions, "onConfirm"> {
   step: MergeStep;
-  /** from `useConfirmMerge` */
+  /** from `useConfirmEdit` */
   confirm: ActionHandle;
 }
 

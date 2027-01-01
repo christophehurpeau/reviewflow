@@ -2,6 +2,7 @@ import type {
   MyPrsList,
   PrBucket,
   PrFilters,
+  PrRowDialogAction,
   PrSummary,
   UserSummary,
 } from "@reviewflow/modules";
@@ -11,6 +12,7 @@ import {
   selectPrRowAction,
 } from "@reviewflow/modules";
 import { Button, useHeldList } from "alouette";
+import type { Accent } from "alouette";
 import { BarricadeRegularIcon } from "alouette-icons/phosphor-icons/Barricade";
 import { CheckCircleRegularIcon } from "alouette-icons/phosphor-icons/CheckCircle";
 import { ClockRegularIcon } from "alouette-icons/phosphor-icons/Clock";
@@ -37,6 +39,34 @@ import {
 
 const bucketOfRow = ({ bucket }: PrBucketRow): string => bucket;
 
+interface DialogButtonProps {
+  text: string;
+  "aria-label": string;
+  accent?: Accent;
+  onPress: () => void;
+}
+
+function DialogButton({
+  text,
+  "aria-label": ariaLabel,
+  accent,
+  onPress,
+}: DialogButtonProps): ReactNode {
+  return (
+    <Button
+      text={text}
+      aria-label={ariaLabel}
+      accent={accent}
+      size="sm"
+      // the whole row opens the pull request, so the button must keep the press
+      onPress={(event) => {
+        event.stopPropagation();
+        onPress();
+      }}
+    />
+  );
+}
+
 interface PrBucketsProps {
   prsByBucket: Record<PrBucket, PrBucketResource>;
   /** the account filter is still unresolved, so no bucket has been queried yet */
@@ -51,8 +81,12 @@ interface PrBucketsProps {
     pr: PrSummary,
     options: { withSkipCi: boolean },
   ) => Promise<void>;
-  /** only asks to confirm it, in a dialog that outlives the row */
-  onMerge: (pr: PrSummary, bucket: MyPrsList) => void;
+  /** asks to confirm the action, in a dialog that outlives the row */
+  onOpenDialog: (
+    action: PrRowDialogAction,
+    pr: PrSummary,
+    bucket: MyPrsList,
+  ) => void;
 }
 
 /**
@@ -72,7 +106,7 @@ export function PrBuckets({
   onSelectPr,
   onStartReview,
   onEnableAutoMerge,
-  onMerge,
+  onOpenDialog,
 }: PrBucketsProps): ReactNode {
   const rowsOf = (bucket: PrBucket): PrBucketRow[] =>
     selectPrBucketRows({ bucket, prs: prsByBucket[bucket], pending, filters });
@@ -95,15 +129,23 @@ export function PrBuckets({
       }
       case "merge": {
         return (
-          <Button
+          <DialogButton
             text="Merge"
             aria-label={`Merge ${pr.orgLogin}/${pr.repoName}#${pr.number}`}
             accent="success"
-            size="sm"
-            // the whole row opens the pull request, so the button must keep the press
-            onPress={(event) => {
-              event.stopPropagation();
-              onMerge(pr, bucket);
+            onPress={() => {
+              onOpenDialog(action, pr, bucket);
+            }}
+          />
+        );
+      }
+      case "requestReview": {
+        return (
+          <DialogButton
+            text="Re-request review"
+            aria-label={`Re-request review on ${pr.orgLogin}/${pr.repoName}#${pr.number}`}
+            onPress={() => {
+              onOpenDialog(action, pr, bucket);
             }}
           />
         );

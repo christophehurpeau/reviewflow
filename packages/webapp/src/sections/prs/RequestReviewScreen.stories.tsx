@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-native";
 import { ResourcesServerError } from "liwi-resources-client";
 import { expect, fn, userEvent, within } from "storybook/test";
-import type { PullRequestToRequestReview } from "./RequestReviewScreen.tsx";
+import type { PullRequestToRequestReview } from "./RequestReviewDetails.tsx";
 import { RequestReviewScreen } from "./RequestReviewScreen.tsx";
 
 const requestStep = (

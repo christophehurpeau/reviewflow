@@ -27,6 +27,7 @@ const actionOf = (
       canEnableAutoMerge: false,
       checks: passed,
       lintFailed: false,
+      reviewersToAskAgain: [],
       ...pr,
     },
     { bucket, currentUserId },
@@ -93,6 +94,33 @@ describe("selectPrRowAction", () => {
     );
     expect(actionOf("waiting-for-review", assignee.id, pr)).toBeNull();
     expect(actionOf("changes-requested", author.id, pr)).toBeNull();
+  });
+
+  it("asks again who requested changes, for the author and the assignees", () => {
+    const pr = { reviewersToAskAgain: [reviewer] };
+
+    expect(actionOf("changes-requested", author.id, pr)).toBe("requestReview");
+    expect(actionOf("changes-requested", assignee.id, pr)).toBe(
+      "requestReview",
+    );
+    expect(actionOf("changes-requested", reviewer.id, pr)).toBeNull();
+  });
+
+  it("does not offer an assignee to ask themselves again", () => {
+    expect(
+      actionOf("changes-requested", assignee.id, {
+        reviewersToAskAgain: [assignee],
+      }),
+    ).toBeNull();
+  });
+
+  it("asks again rather than enabling an auto-merge that waits for it", () => {
+    expect(
+      actionOf("waiting-for-review", author.id, {
+        reviewersToAskAgain: [reviewer],
+        canEnableAutoMerge: true,
+      }),
+    ).toBe("requestReview");
   });
 
   it("offers nothing when there is nothing to do", () => {
