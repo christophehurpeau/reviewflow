@@ -19,6 +19,7 @@
   },
   "scripts": {
     "build": "expo export --platform web --output-dir dist",
+    "build:app-screenshots": "node scripts/app-screenshots/capture.ts",
     "build:comment-animations": "node build-comment-animations.ts",
     "build:logos": "node build-logos.ts",
     "build:theme": "node build-theme.ts && pnpm run build:logos && pnpm run build:comment-animations",

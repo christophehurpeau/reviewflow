@@ -44,6 +44,7 @@ import {
 import { appLogger } from "nightingale-app-console";
 import { cloneWithGh } from "./clone.ts";
 import type { PullRequestOperations } from "./routes.ts";
+import { readToolsStatus } from "./toolsStatus.ts";
 
 /** Parsed bindings by blob, kept for the life of the server: stepping through commits parses only what differs. */
 const bindingsCache = createBindingsCache();
@@ -97,6 +98,7 @@ export const operations: PullRequestOperations = {
   readCheckoutFileAtHead,
   saveCheckoutFile,
   watchCheckout,
+  readToolsStatus,
   cloneRepository: async (plan) => {
     cloneLogger.info("cloning", { ...plan });
     try {

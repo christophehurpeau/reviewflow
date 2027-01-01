@@ -1,8 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { planClone } from "./clone.ts";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { killProcessTree, planClone } from "./clone.ts";
 
 let root: string;
 let dev: string;
@@ -100,5 +100,30 @@ describe("planClone", () => {
         folder: missing,
       }),
     ).toEqual({ refused: `${missing} does not exist or is not a directory` });
+  });
+});
+
+describe("killProcessTree", () => {
+  test("ends the tree with taskkill on Windows", () => {
+    const run = vi.fn(() => ({ on: vi.fn() }));
+    const signal = vi.fn();
+
+    killProcessTree(12, "win32", run as never, signal);
+
+    expect(run).toHaveBeenCalledWith("taskkill", ["/pid", "12", "/T", "/F"], {
+      stdio: "ignore",
+      windowsHide: true,
+    });
+    expect(signal).not.toHaveBeenCalled();
+  });
+
+  test("signals the process group elsewhere", () => {
+    const run = vi.fn();
+    const signal = vi.fn();
+
+    killProcessTree(12, "darwin", run as never, signal);
+
+    expect(signal).toHaveBeenCalledWith(-12, "SIGTERM");
+    expect(run).not.toHaveBeenCalled();
   });
 });

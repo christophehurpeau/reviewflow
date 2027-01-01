@@ -6,6 +6,7 @@ import {
   ErrorMessage,
   ExternalLinkText,
   Icon,
+  InternalLinkButton,
   Paragraph,
   ScrollView,
   Text,
@@ -19,6 +20,7 @@ import { SlackLogoRegularIcon } from "alouette-icons/phosphor-icons/SlackLogo";
 import { SquaresFourRegularIcon } from "alouette-icons/phosphor-icons/SquaresFour";
 import { TagRegularIcon } from "alouette-icons/phosphor-icons/Tag";
 import type { ReactNode } from "react";
+import { desktopHref } from "#/components/desktop-app-link.tsx";
 import { PageContainer } from "#/components/page-container.tsx";
 
 const sourceUrl = "https://github.com/christophehurpeau/reviewflow";
@@ -110,6 +112,12 @@ export function LandingScreen({
                 text="Sign in with GitHub"
                 icon={<GithubLogoRegularIcon />}
                 onPress={onSignIn}
+              />
+              <InternalLinkButton
+                accent="neutral"
+                variant="soft"
+                href={desktopHref}
+                text="Get the desktop app"
               />
             </View>
           </View>

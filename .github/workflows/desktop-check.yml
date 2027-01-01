@@ -1,0 +1,81 @@
+name: Desktop check
+
+on:
+  pull_request:
+    paths:
+      - "packages/desktop/**"
+      - "packages/app/**"
+      - "packages/app-expo/**"
+      - "packages/sdk/**"
+      - "packages/ui/**"
+      - "scripts/desktop-release/**"
+      - ".github/workflows/desktop-*.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # without the signing secrets: what a pull request builds is never signed
+  build:
+    uses: ./.github/workflows/desktop-build.yml
+
+  release-files:
+    name: Release files
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          path: artifacts
+
+      - name: Check that the builds can be published
+        run: |
+          node scripts/desktop-release/prepare.ts \
+            --artifacts=artifacts \
+            --output=release \
+            --repository="$GITHUB_REPOSITORY" \
+            --version="$(node -p 'require("./packages/desktop/package.json").version')"
+          head release/stable/SHA256SUMS release/feeds/*
+
+  test-windows:
+    name: Tests on Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Keep the line ends of the repository
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm -r --filter "@reviewflow/app..." run build
+
+      - name: Test
+        run: pnpm exec vitest run --project sdk --project app --project desktop
+        env:
+          TZ: UTC

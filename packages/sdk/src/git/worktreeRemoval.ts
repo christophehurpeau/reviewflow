@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
 import { lstat, readdir, unlink } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { pid } from "node:process";
 import type {
   LocalOnlyIgnored,
@@ -360,13 +360,16 @@ const regenerableDirectoryNames = new Set([
   "Pods",
 ]);
 
-/** The path down to its first regenerable directory, null when none of its directories is one. */
+/**
+ * The path down to its first regenerable directory, null when none of its
+ * directories is one. git's paths, `/` separated on every system.
+ */
 const regenerableAncestor = (relativePath: string): string | null => {
-  const segments = relativePath.split(sep);
+  const segments = relativePath.split("/");
   const index = segments.findIndex((segment) =>
     regenerableDirectoryNames.has(segment),
   );
-  return index === -1 ? null : segments.slice(0, index + 1).join(sep);
+  return index === -1 ? null : segments.slice(0, index + 1).join("/");
 };
 
 interface DirectoryWalk {
@@ -386,7 +389,7 @@ const walkDirectory = async (
   }).catch(() => []);
   const walks = await Promise.all(
     entries.map(async (entry): Promise<DirectoryWalk> => {
-      const path = join(relativeDirectory, entry.name);
+      const path = `${relativeDirectory}/${entry.name}`;
       if (entry.isFile()) return { files: 1, regenerable: [] };
       if (!entry.isDirectory()) return emptyWalk;
       if (regenerableDirectoryNames.has(entry.name)) {

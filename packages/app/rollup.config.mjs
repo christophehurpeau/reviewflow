@@ -5,8 +5,16 @@ import run from "@pob/rollup-esbuild/plugin-run.cjs";
 
 const watch = process.env.ROLLUP_WATCH === "true";
 
-export default createRollupConfig({
+const configs = createRollupConfig({
   cwd: dirname(fileURLToPath(import.meta.url)),
   outDirectory: "build",
-  plugins: [watch && run({ execArgv: ["--enable-source-maps"] })],
 });
+
+// the plugin runs one entry: shared between the builds, it would run the last
+if (watch) {
+  configs
+    .find(({ input }) => input.endsWith("index.ts"))
+    .plugins.push(run({ execArgv: ["--enable-source-maps"] }));
+}
+
+export default configs;

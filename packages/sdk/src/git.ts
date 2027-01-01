@@ -2,6 +2,9 @@
  * Node-only surface: reads a pull request diff from a local git checkout.
  * Import it as `@reviewflow/sdk/git`; the root entry stays browser-safe.
  */
+export { setAnalysisProcessStarter } from "./git/bindingsParser.ts";
+export type { AnalysisProcess } from "./git/bindingsParser.ts";
+export type { AnalysisAnswer, AnalysisJob } from "./git/analysisProtocol.ts";
 export { git, gitFailedCode, gitOrNull, reasonLine } from "./git/run.ts";
 export type { GitOptions } from "./git/run.ts";
 export { ownerRepoOfRemote, readOriginUrl } from "./git/originRemote.ts";

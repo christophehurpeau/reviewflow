@@ -1,0 +1,142 @@
+name: Desktop build
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Commit to build, the one of the event by default"
+        type: string
+        default: ""
+    # None is required: without them, the apps are built unsigned.
+    secrets:
+      MAC_CSC_LINK:
+        required: false
+      MAC_CSC_KEY_PASSWORD:
+        required: false
+      APPLE_API_KEY_P8:
+        required: false
+      APPLE_API_KEY_ID:
+        required: false
+      APPLE_API_ISSUER:
+        required: false
+      WIN_CSC_LINK:
+        required: false
+      WIN_CSC_KEY_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: mac
+            runner: macos-latest
+            # one runner packages both archs, each with its native bindings
+            install-options: --cpu=arm64,x64
+          - system: windows
+            runner: windows-latest
+          - system: linux
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - name: Keep the line ends of the repository
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile ${{ matrix.install-options }}
+
+      - name: Build the server and the page
+        run: pnpm -r --filter "@reviewflow/app..." --filter "@reviewflow/app-expo..." run build
+
+      - name: Package
+        shell: bash
+        env:
+          # electron-builder skips every signature on a pull request, the ad hoc
+          # one which macOS requires included. No certificate reaches these runs.
+          CSC_FOR_PULL_REQUEST: "true"
+          CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
+          APPLE_API_KEY_P8: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY_P8 || '' }}
+          APPLE_API_KEY_ID: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY_ID || '' }}
+          APPLE_API_ISSUER: ${{ runner.os == 'macOS' && secrets.APPLE_API_ISSUER || '' }}
+          WIN_CSC_LINK: ${{ runner.os == 'Windows' && secrets.WIN_CSC_LINK || '' }}
+          WIN_CSC_KEY_PASSWORD: ${{ runner.os == 'Windows' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
+        run: |
+          # electron-builder takes an empty variable for a broken certificate
+          for name in CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER WIN_CSC_LINK WIN_CSC_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then unset "$name"; fi
+          done
+          if [ -n "${APPLE_API_KEY_P8:-}" ]; then
+            export APPLE_API_KEY="$RUNNER_TEMP/apple-api-key.p8"
+            trap 'rm -f "$APPLE_API_KEY"' EXIT
+            (umask 077 && printf '%s\n' "$APPLE_API_KEY_P8" > "$APPLE_API_KEY")
+            unset APPLE_API_KEY_P8
+          fi
+          node packages/desktop/scripts/build.ts
+
+      - name: Smoke test
+        if: runner.os != 'Linux'
+        run: node packages/desktop/scripts/smoke.ts
+
+      # installed: the package holds the AppArmor profile Chromium's sandbox needs
+      - name: Smoke test of the deb
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes xvfb ./packages/desktop/dist/reviewflow-*-linux-x64.deb
+          xvfb-run --auto-servernum node packages/desktop/scripts/smoke.ts /opt/reviewflow/reviewflow
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.system }}
+          path: |
+            packages/desktop/dist/reviewflow-*
+            packages/desktop/dist/latest*.yml
+          if-no-files-found: error
+          # installers and zips: already compressed
+          compression-level: 0
+          retention-days: 7
+
+  smoke-mac-x64:
+    name: mac on Intel
+    needs: build
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: desktop-mac
+          path: artifacts
+
+      - name: Smoke test
+        run: |
+          ditto -x -k artifacts/reviewflow-*-mac-x64.zip extracted
+          node packages/desktop/scripts/smoke.ts "$PWD/extracted/reviewflow.app/Contents/MacOS/reviewflow"

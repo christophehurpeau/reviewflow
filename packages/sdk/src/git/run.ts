@@ -1,5 +1,5 @@
 import { execFile, spawn } from "node:child_process";
-import { env } from "node:process";
+import { env, platform } from "node:process";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
@@ -8,6 +8,20 @@ const timeoutMs = 30_000;
 const networkTimeoutMs = 60_000;
 const defaultMaxBuffer = 4 * 1024 * 1024;
 const batchMaxBuffer = 256 * 1024 * 1024;
+
+/**
+ * Windows looks a bare command name up in the working directory first, here a
+ * checkout whose files anyone may have committed: a `git.exe` among them would
+ * run. This variable, read from the spawning process, turns that off.
+ */
+export const guardExecutableSearch = (
+  system: NodeJS.Platform,
+  environment: NodeJS.ProcessEnv,
+): void => {
+  if (system === "win32") environment.NoDefaultCurrentDirectoryInExePath = "1";
+};
+
+guardExecutableSearch(platform, env);
 
 export interface GitOptions {
   /** a fetch, pull or push: talks to a remote */
@@ -107,6 +121,7 @@ const runUninterruptible = async (
       env,
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
     });
     let stdout = "";
     let stderr = "";
@@ -154,6 +169,7 @@ export const git = async (
       timeout,
       maxBuffer: options.maxBuffer ?? defaultMaxBuffer,
       env: options.network ? networkEnv() : env,
+      windowsHide: true,
       ...(options.signal === undefined ? {} : { signal: options.signal }),
     });
     return stdout;
@@ -222,6 +238,7 @@ export const catFiles = async (
       cwd,
       env,
       timeout: timeoutMs,
+      windowsHide: true,
       ...(signal === undefined ? {} : { signal }),
     });
     const chunks: Buffer[] = [];
