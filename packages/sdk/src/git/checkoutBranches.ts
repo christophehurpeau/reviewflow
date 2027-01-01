@@ -11,6 +11,7 @@ import {
   readStatusV2,
   toCheckoutStatus,
 } from "./checkoutSync.ts";
+import { toNativePath } from "./nativePath.ts";
 import { git, gitOrNull } from "./run.ts";
 import { toIsoDate } from "./toIsoDate.ts";
 import { withLockSessions } from "./worktreeLock.ts";
@@ -65,7 +66,10 @@ export const listWorktrees = async (cwd: string): Promise<CheckoutWorktree[]> =>
   parseWorktreeList(await git(cwd, ["worktree", "list", "--porcelain"]))
     .map((worktree, index) => ({ ...worktree, main: index === 0 }))
     .filter(({ bare }) => !bare)
-    .map(({ bare: _bare, ...worktree }) => worktree);
+    .map(({ bare: _bare, path, ...worktree }) => ({
+      path: toNativePath(path),
+      ...worktree,
+    }));
 
 const readStatusOrNull = (
   worktree: CheckoutWorktree,
@@ -223,7 +227,8 @@ const toBranch = (ref: ListedRef, merged: Set<string>): CheckoutBranch => {
     behind,
     upstreamGone: gone,
     merged: merged.has(name),
-    worktreePath: ref.worktreePath === "" ? null : ref.worktreePath,
+    worktreePath:
+      ref.worktreePath === "" ? null : toNativePath(ref.worktreePath),
     lastCommit: {
       subject: ref.subject,
       committedAt: toIsoDate(ref.committedAt),

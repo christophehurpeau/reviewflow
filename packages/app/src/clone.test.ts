@@ -1,8 +1,14 @@
+import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
-import { killProcessTree, planClone } from "./clone.ts";
+import {
+  cloneWithGh,
+  killProcessTree,
+  planClone,
+  stopRunningClones,
+} from "./clone.ts";
 
 let root: string;
 let dev: string;
@@ -125,5 +131,23 @@ describe("killProcessTree", () => {
 
     expect(signal).toHaveBeenCalledWith(-12, "SIGTERM");
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("stopRunningClones", () => {
+  test("stops a clone still running, which fails saying why", async () => {
+    const plan = { ownerRepo: "christophehurpeau/widgets", target: "unused" };
+    const cloning = cloneWithGh(plan, () =>
+      spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
+        detached: process.platform !== "win32",
+        stdio: ["ignore", "ignore", "pipe"],
+      }),
+    );
+    const failed = expect(cloning).rejects.toThrow(
+      "gh repo clone christophehurpeau/widgets failed: stopped, the app closing",
+    );
+
+    await stopRunningClones();
+    await failed;
   });
 });

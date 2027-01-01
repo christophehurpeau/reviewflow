@@ -138,12 +138,18 @@ describe("serveApp close", () => {
       started.resolve();
       return new Promise(() => {});
     });
-    const server = await serveApp({ ...options, writeTimeoutMs: 10 });
+    const stopWrites = vi.fn(async () => {});
+    const server = await serveApp({
+      ...options,
+      writeTimeoutMs: 10,
+      stopWrites,
+    });
     const written = storeToken(server.url);
     const refused = expect(written).rejects.toThrow("fetch failed");
     await started.promise;
 
     await server.close();
     await refused;
+    expect(stopWrites).toHaveBeenCalled();
   });
 });

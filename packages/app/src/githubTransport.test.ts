@@ -1,6 +1,12 @@
 /* oxlint-disable typescript/require-await */
 import { describe, expect, test, vi } from "vitest";
-import { createAuthenticatedSend, ghCandidates } from "./githubTransport.ts";
+import {
+  createAuthenticatedSend,
+  ghCandidates,
+  ghTimedOutCode,
+  ghTokenOf,
+  runCommand,
+} from "./githubTransport.ts";
 
 const request = {
   method: "GET",
@@ -79,4 +85,35 @@ describe("ghCandidates", () => {
       ).toEqual(["/x/gh"]);
     },
   );
+});
+
+describe("ghTokenOf", () => {
+  const answer = { stdout: "", stderr: "", code: 0, timedOut: false };
+
+  test("reads the token", () => {
+    expect(ghTokenOf({ ...answer, stdout: "t\n" })).toBe("t");
+  });
+
+  test("tells gh has none", () => {
+    expect(() =>
+      ghTokenOf({ ...answer, code: 1, stderr: "no oauth token found\n" }),
+    ).toThrow("gh has no GitHub token: no oauth token found");
+  });
+
+  test("tells a gh killed for not answering apart", () => {
+    expect(() => ghTokenOf({ ...answer, code: null, timedOut: true })).toThrow(
+      expect.objectContaining({ code: ghTimedOutCode }),
+    );
+  });
+});
+
+describe("runCommand", () => {
+  test("kills a command past its timeout, and says so", async () => {
+    const result = await runCommand(
+      process.execPath,
+      ["-e", "setInterval(() => {}, 1000)"],
+      50,
+    );
+    expect(result.timedOut).toBe(true);
+  });
 });

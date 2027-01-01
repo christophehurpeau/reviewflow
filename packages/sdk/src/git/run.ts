@@ -1,4 +1,6 @@
 import { execFile, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { win32 } from "node:path";
 import { env, platform } from "node:process";
 import { promisify } from "node:util";
 
@@ -23,6 +25,44 @@ export const guardExecutableSearch = (
 
 guardExecutableSearch(platform, env);
 
+const windowsGitDirectories = [
+  ["ProgramFiles", "Git\\cmd"],
+  ["LOCALAPPDATA", "Programs\\Git\\cmd"],
+] as const;
+
+/**
+ * A process keeps the PATH it started with, so on Windows a git installed since
+ * is on it only once its folder is added here, for git and for what runs it
+ * (`gh`). Nothing to do while a `git.exe` is found.
+ */
+export const ensureGitOnPath = (
+  system: NodeJS.Platform = platform,
+  environment: NodeJS.ProcessEnv = env,
+  exists: (path: string) => boolean = existsSync,
+): void => {
+  if (system !== "win32") return;
+  const key =
+    environment.PATH === undefined && environment.Path !== undefined
+      ? "Path"
+      : "PATH";
+  const path = environment[key] ?? "";
+  const holdsGit = (directory: string): boolean =>
+    exists(win32.join(directory, "git.exe"));
+  const onPath = path
+    .split(";")
+    .map((directory) => directory.replaceAll('"', ""))
+    .some((directory) => directory !== "" && holdsGit(directory));
+  if (onPath) return;
+  const installed = windowsGitDirectories
+    .flatMap(([variable, directory]) => {
+      const base = environment[variable];
+      return base ? [win32.join(base, directory)] : [];
+    })
+    .find(holdsGit);
+  if (installed === undefined) return;
+  environment[key] = path === "" ? installed : `${path};${installed}`;
+};
+
 export interface GitOptions {
   /** a fetch, pull or push: talks to a remote */
   network?: boolean;
@@ -42,9 +82,11 @@ export interface GitOptions {
    *
    * - **No timeout**, and `maxBuffer`, `network` and `signal` are ignored. On a
    *   worktree with a populated `node_modules` it outlasts any read timeout.
-   * - **Its own process group**, so a signal sent to the caller's group (Ctrl-C
-   *   in a terminal, a service manager stopping the job) does not reach it:
-   *   past a kill of the caller it still finishes.
+   * - **Out of reach of the caller's signals** (Ctrl-C in a terminal, a service
+   *   manager stopping the job): its own process group, and past a kill of the
+   *   caller it still finishes. On Windows it has a hidden console of its own
+   *   but dies with the caller, which therefore waits for
+   *   `uninterruptibleGitSettled` before exiting.
    *
    * A caller that must also run its own bookkeeping afterwards holds its
    * shutdown until the promise settles.
@@ -119,7 +161,8 @@ const runUninterruptible = async (
     const child = spawn("git", args, {
       cwd,
       env,
-      detached: true,
+      // detached, Windows would give each hook a console window
+      detached: platform !== "win32",
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     });
@@ -145,6 +188,24 @@ const runUninterruptible = async (
     });
   });
 
+const uninterruptibles = new Set<Promise<string>>();
+
+/** Resolves once the `uninterruptible` commands now running have ended. */
+export const uninterruptibleGitSettled = async (): Promise<void> => {
+  await Promise.allSettled(uninterruptibles);
+};
+
+const trackUninterruptible = async (
+  running: Promise<string>,
+): Promise<string> => {
+  uninterruptibles.add(running);
+  try {
+    return await running;
+  } finally {
+    uninterruptibles.delete(running);
+  }
+};
+
 /**
  * git reads are on-demand: nothing here caches, and every call names the repository it ran in so a failure is actionable.
  *
@@ -162,8 +223,11 @@ export const git = async (
   options: GitOptions = {},
 ): Promise<string> => {
   const timeout = options.network ? networkTimeoutMs : timeoutMs;
+  ensureGitOnPath();
   try {
-    if (options.uninterruptible) return await runUninterruptible(cwd, args);
+    if (options.uninterruptible) {
+      return await trackUninterruptible(runUninterruptible(cwd, args));
+    }
     const { stdout } = await execFileAsync("git", args, {
       cwd,
       timeout,
@@ -233,6 +297,7 @@ export const catFiles = async (
   const asked = paths.filter((path) => !path.includes("\n"));
   if (asked.length === 0) return new Map();
   const args = ["cat-file", "--batch"];
+  ensureGitOnPath();
   return new Promise((resolve, reject) => {
     const child = spawn("git", args, {
       cwd,

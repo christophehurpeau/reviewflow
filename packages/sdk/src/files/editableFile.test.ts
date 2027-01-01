@@ -223,8 +223,11 @@ describe("saveEditableFile", () => {
     write("a\n");
     chmodSync(path, 0o600);
     await saveEditableFile({ path, source: "b\n", validate: accept });
-    // oxlint-disable-next-line no-bitwise
-    expect(statSync(path).mode & 0o777).toBe(0o600);
+    // Windows has no such modes, only a read-only flag
+    if (process.platform !== "win32") {
+      // oxlint-disable-next-line no-bitwise
+      expect(statSync(path).mode & 0o777).toBe(0o600);
+    }
   });
 
   it("leaves no temporary file behind", async () => {

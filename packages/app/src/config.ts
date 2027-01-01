@@ -7,7 +7,11 @@ import { env } from "node:process";
 import type { DiffRefusal } from "@reviewflow/sdk";
 import { defaultRepoPaths } from "@reviewflow/sdk";
 import type { FileValidation } from "@reviewflow/sdk/files";
-import { ownerRepoOfRemote, readOriginUrl } from "@reviewflow/sdk/git";
+import {
+  ownerRepoOfRemote,
+  readOriginUrl,
+  toNativePath,
+} from "@reviewflow/sdk/git";
 
 export const configHome = (): string => {
   const override = env.REVIEWFLOW_APP_HOME;
@@ -23,7 +27,7 @@ const homePrefix = /^~(?=$|[/\\])/;
 
 /** `~` and `~/…` resolved against the user's home; `~user/…` is left as is. */
 export const expandHome = (path: string): string =>
-  path.replace(homePrefix, () => homedir());
+  homePrefix.test(path) ? join(homedir(), path.slice(1)) : path;
 
 export interface AppConfig {
   /** `owner/repo` to its checkout, expanded */
@@ -47,7 +51,7 @@ const readRepos = (
         `${configPath}: repos["${ownerRepo}"] must be a path`,
       );
     }
-    result[ownerRepo] = expandHome(path);
+    result[ownerRepo] = toNativePath(expandHome(path));
   }
   return result;
 };

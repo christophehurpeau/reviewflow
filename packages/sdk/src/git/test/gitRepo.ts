@@ -19,7 +19,7 @@ const testIdentity = {
 };
 
 export interface GitRepoFixture {
-  /** the realpath, so it matches what git reports back */
+  /** the realpath, long names on Windows, so it matches what git reports back */
   path: string;
   git: (args: string[], cwd?: string) => string;
   /** `committedAt` pins the committer date, so ordering assertions are stable */
@@ -93,7 +93,9 @@ export const createGitRepo = ({
   initialCommit = true,
   branch = "main",
 }: CreateGitRepoOptions = {}): GitRepoFixture => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "reviewflow-git-")));
+  const root = realpathSync.native(
+    mkdtempSync(join(tmpdir(), "reviewflow-git-")),
+  );
   const path = join(root, "repo");
   const template = join(root, "empty-template");
   mkdirSync(path, { recursive: true });
@@ -176,7 +178,9 @@ export interface BareRemoteFixture {
 
 /** A local bare repository standing in for GitHub, so no test reaches the network. */
 export const createBareRemote = (): BareRemoteFixture => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "reviewflow-remote-")));
+  const root = realpathSync.native(
+    mkdtempSync(join(tmpdir(), "reviewflow-remote-")),
+  );
   const path = join(root, "remote.git");
   const elsewhere = join(root, "elsewhere");
   const template = join(root, "empty-template");
