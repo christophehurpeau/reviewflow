@@ -31,6 +31,7 @@ interface ScreenCaseProps extends MockDataSourceOptions {
   /** the app's button to where checkouts are configured */
   withSettingsAction?: boolean;
   draftStore?: DraftStore;
+  openSinceLastReview?: boolean;
 }
 
 /** The tab is controlled by the app; here, by state, so the tabs can be pressed. */
@@ -39,6 +40,7 @@ function ScreenCase({
   slots,
   withSettingsAction = false,
   draftStore,
+  openSinceLastReview,
   ...options
 }: ScreenCaseProps): ReactNode {
   const [tab, setTab] = useState<PullRequestTab>(initialTab);
@@ -64,6 +66,7 @@ function ScreenCase({
               : undefined
           }
           draftStore={draftStore}
+          openSinceLastReview={openSinceLastReview}
           onTabChange={setTab}
           {...slots}
         />
@@ -599,6 +602,57 @@ export const AutoMergeSkipCiLabelledStory: Story = {
         name: "Enable auto-merge [skip ci]",
       }),
     ).toBeVisible();
+  },
+};
+
+const lastReview = {
+  oid: fixtures.baseSha,
+  submittedAt: "2026-11-05T09:05:00.000Z",
+};
+
+export const ReviewSinceLastReviewStory: Story = {
+  name: "PullRequestScreen Review, opened since the last review",
+  render: () => (
+    <ScreenCase
+      openSinceLastReview
+      initialTab="review"
+      viewerLastReview={lastReview}
+      walkthrough={{
+        version: 2,
+        head: fixtures.headSha,
+        base: fixtures.baseSha,
+        writtenAt: "2026-11-05T12:00:00.000Z",
+        title: "Cache the cart's totals",
+        ticket: null,
+        problem: {
+          text: "The totals are computed at each render.",
+          sources: [],
+        },
+        weaknesses: [],
+        chapters: [],
+        hunks: {},
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const since = await canvas.findByRole(
+      "tab",
+      { name: "Since your last review" },
+      { timeout: 10_000 },
+    );
+    await expect(since).toHaveAttribute("aria-selected", "true");
+    await expect(canvas.getByRole("tab", { name: "Files" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await userEvent.click(canvas.getByRole("tab", { name: "All changes" }));
+    await waitFor(() =>
+      expect(canvas.getByRole("tab", { name: "All changes" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      ),
+    );
   },
 };
 

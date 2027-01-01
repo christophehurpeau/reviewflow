@@ -640,6 +640,8 @@ export interface PullRequestPanelProps extends EditableProps {
   /** the commit whose diff is open on the Commits tab; absent: the tab holds it */
   openCommit?: string | null;
   onOpenCommitChange?: (oid: string | null) => void;
+  /** opens the Review tab's files on the changes since the viewer's last review */
+  openSinceLastReview?: boolean;
   /** at the start of the title pinned while scrolling: a back button */
   pinnedStart?: ReactNode;
   /** at the end of the title pinned while scrolling */
@@ -662,6 +664,7 @@ export function PullRequestPanel({
   onTabChange,
   openCommit,
   onOpenCommitChange,
+  openSinceLastReview,
   pinnedStart,
   pinnedEnd,
 }: PullRequestPanelProps): ReactNode {
@@ -697,7 +700,13 @@ export function PullRequestPanel({
     }
     if (tab === "checks") return <ChecksTab pullRequest={pullRequest} />;
     if (tab === "review") {
-      return <PullRequestReview detail={detail} onEdited={onEdited} />;
+      return (
+        <PullRequestReview
+          detail={detail}
+          openSinceLastReview={openSinceLastReview}
+          onEdited={onEdited}
+        />
+      );
     }
     return <TimelineTab detail={detail} onEdited={onEdited} />;
   })();
