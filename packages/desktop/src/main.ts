@@ -11,6 +11,9 @@ import { readPort } from "./port.ts";
 import { setUpQuitting } from "./quitting.ts";
 import { setUpUpdates } from "./updates.ts";
 
+/** Development only: the dev server of the page, which reloads it by itself. */
+const { DESKTOP_DEV_URL } = process.env;
+
 /** the one of `npx @reviewflow/app`, which the links of the webapp open */
 const defaultPort = app.isPackaged ? 7450 : 7460;
 /** given by `scripts/smoke.ts` */
@@ -19,13 +22,21 @@ const lockEveryMs = 250;
 const lockTimeoutMs = 15_000;
 
 const start = async (): Promise<void> => {
+  if (!app.isPackaged) {
+    // the one of Electron otherwise
+    app.dock?.setIcon(join(import.meta.dirname, "../assets/icon-mac.png"));
+  }
   log.info(`reviewflow ${app.getVersion()} on ${process.platform}`);
   const port = readPort(process.env.REVIEWFLOW_APP_PORT, defaultPort);
   const mainWindow = createMainWindow({
     startsHidden: process.argv.includes(hiddenFlag),
   });
   const { window, show } = mainWindow;
-  const server = createAppServer([port, port + 1], mainWindow);
+  const server = createAppServer({
+    ports: [port, port + 1],
+    mainWindow,
+    devUrl: app.isPackaged ? null : (DESKTOP_DEV_URL ?? null),
+  });
   const quitting = setUpQuitting(server, mainWindow);
   const updates = setUpUpdates({
     ask: mainWindow.ask,

@@ -1,5 +1,8 @@
 import { startAppServer } from "@reviewflow/app/startAppServer";
-import type { RunningAppServer } from "@reviewflow/app/startAppServer";
+import type {
+  RunningAppServer,
+  StartAppServerOptions,
+} from "@reviewflow/app/startAppServer";
 import { setAnalysisProcessStarter } from "@reviewflow/sdk/git";
 import type { ServerCommand, ServerEvent } from "../serverProtocol.ts";
 import { createAnalysisClient } from "./analysisClient.ts";
@@ -21,9 +24,9 @@ setAnalysisProcessStarter(analysis.start);
 
 let server: RunningAppServer | null = null;
 
-const start = async (port: number, distDirectory: string): Promise<void> => {
+const start = async (options: StartAppServerOptions): Promise<void> => {
   try {
-    server = await startAppServer({ port, distDirectory });
+    server = await startAppServer(options);
     tell({ type: "listening", url: server.url });
   } catch (error) {
     const { code } = error as { code?: unknown };
@@ -47,9 +50,11 @@ const stop = async (): Promise<void> => {
 parentPort.on("message", ({ data, ports }) => {
   const command = data as ServerCommand;
   switch (command.type) {
-    case "start":
-      start(command.port, command.distDirectory).catch(console.error);
+    case "start": {
+      const { port, distDirectory, allowDevOrigins } = command;
+      start({ port, distDirectory, allowDevOrigins }).catch(console.error);
       break;
+    }
     case "stop":
       stop().catch(console.error);
       break;

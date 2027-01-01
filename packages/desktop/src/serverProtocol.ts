@@ -1,6 +1,11 @@
 /** What `serverProcess.ts` and the server's utility process tell each other. */
 export type ServerCommand =
-  | { type: "start"; port: number; distDirectory: string }
+  | {
+      type: "start";
+      port: number;
+      distDirectory: string;
+      allowDevOrigins: boolean;
+    }
   | { type: "stop" }
   /** comes with the port which talks to the process */
   | { type: "analysisStarted"; id: number }

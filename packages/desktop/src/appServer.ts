@@ -18,11 +18,20 @@ export interface AppServer {
   stop: () => Promise<void>;
 }
 
+export interface AppServerOptions {
+  /** the one to use, and the one offered in its place */
+  ports: [number, number];
+  mainWindow: MainWindow;
+  /** opened in place of the page the server has */
+  devUrl: string | null;
+}
+
 /** The server and its page: starts it, and says when it stops. */
-export const createAppServer = (
-  ports: [number, number],
-  { open, ask }: MainWindow,
-): AppServer => {
+export const createAppServer = ({
+  ports,
+  mainWindow: { open, ask },
+  devUrl,
+}: AppServerOptions): AppServer => {
   let running: ServerProcess | null = null;
   let url: string | null = null;
   let isStopping = false;
@@ -52,7 +61,7 @@ export const createAppServer = (
     environment ??= readShellEnvironment();
     const read = await environment;
     if (isStopping) return null;
-    const started = startServerProcess(read);
+    const started = startServerProcess(read, devUrl !== null);
     running = started;
     const opened = await findPort({
       ports,
@@ -68,7 +77,7 @@ export const createAppServer = (
     started.exited
       .then(() => (running === started && !isStopping ? onCrash() : null))
       .catch(log.error);
-    return opened;
+    return devUrl ?? opened;
   };
 
   /** false to quit */

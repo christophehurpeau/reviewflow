@@ -18,6 +18,7 @@
     "build:linux": "node scripts/build.ts --system=linux",
     "build:mac": "node scripts/build.ts --system=darwin",
     "build:windows": "node scripts/build.ts --system=win32",
+    "dev": "node scripts/dev.ts",
     "lint": "pnpm run lint:oxlint && pnpm run lint:eslint",
     "lint:eslint": "pnpm --dir '../..' exec eslint --quiet 'packages/desktop'",
     "lint:oxlint": "pnpm --dir '../..' exec oxlint --quiet 'packages/desktop'",

@@ -19,6 +19,7 @@ export interface ServerProcess {
 
 export const startServerProcess = (
   environment: NodeJS.ProcessEnv,
+  allowDevOrigins: boolean,
 ): ServerProcess => {
   const root = app.getAppPath();
   const entries = join(root, "build/server");
@@ -79,7 +80,7 @@ export const startServerProcess = (
       const answered = new Promise<ListenAnswer>((resolve) => {
         answerListen = resolve;
       });
-      send({ type: "start", port, distDirectory });
+      send({ type: "start", port, distDirectory, allowDevOrigins });
       return Promise.race([
         answered,
         exited.then(() => ({
