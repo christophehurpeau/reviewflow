@@ -1,4 +1,4 @@
-import type { PullRequestAddress } from "@reviewflow/modules";
+import type { PrSummary, PullRequestAddress } from "@reviewflow/modules";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
   ActionErrorMessage,
@@ -99,7 +99,8 @@ export function MergeDialogContent({
 }
 
 interface MergeDialogProps {
-  pr: PullRequestAddress & { title: string };
+  /** as its row shows it: only that head is merged */
+  pr: PullRequestAddress & Pick<PrSummary, "headSha" | "title">;
   visible: boolean;
   onClose: () => void;
   onOpenPullRequest: () => void;
@@ -111,7 +112,12 @@ function MergeDialogOfPullRequest({
   onClose,
   onOpenPullRequest,
 }: MergeDialogProps): ReactNode {
-  const merge = usePullRequestMerge(pr, { onDone: onClose });
+  const merge = usePullRequestMerge(pr, {
+    onDone: onClose,
+    shownHeadSha: pr.headSha,
+    // closed, it stays mounted to fade out
+    isReading: visible,
+  });
 
   return (
     <MergeDialogContent

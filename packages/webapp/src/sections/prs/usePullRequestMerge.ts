@@ -8,6 +8,10 @@ import { useLinkedPullRequestDataSource } from "./useLinkedPullRequestDataSource
 interface UsePullRequestMergeOptions {
   /** merged, or its auto-merge enabled */
   onDone: () => void;
+  /** the head the merge was asked for; null or absent: the first one read */
+  shownHeadSha?: string | null;
+  /** false: nothing is read any more, what was read stays */
+  isReading?: boolean;
 }
 
 interface PullRequestMerge extends Omit<MergeActions, "onOpenPullRequest"> {
@@ -16,14 +20,18 @@ interface PullRequestMerge extends Omit<MergeActions, "onOpenPullRequest"> {
 
 /**
  * Reads and merges through the pull request page's data source: on GitHub, as
- * the signed-in user. The head first read is the only one merged: mount it
- * anew to start again. Holds only under the `queryClient`'s provider.
+ * the signed-in user. Only one head is merged, whatever is pushed since:
+ * mount it anew to start again. Holds only under the `queryClient`'s provider.
  */
 export const usePullRequestMerge = (
   pr: PullRequestAddress,
-  { onDone }: UsePullRequestMergeOptions,
+  {
+    onDone,
+    shownHeadSha: askedHeadSha = null,
+    isReading,
+  }: UsePullRequestMergeOptions,
 ): PullRequestMerge => {
-  const dataSource = useLinkedPullRequestDataSource();
+  const dataSource = useLinkedPullRequestDataSource({ isReading });
   const ref = {
     ownerRepo: `${pr.orgLogin}/${pr.repoName}`,
     number: pr.number,
@@ -34,7 +42,7 @@ export const usePullRequestMerge = (
   const pullRequest = detail.cached
     ? null
     : (detail.value?.pullRequest ?? null);
-  const [shownHeadSha, setShownHeadSha] = useState<string | null>(null);
+  const [shownHeadSha, setShownHeadSha] = useState(askedHeadSha);
   if (shownHeadSha === null && pullRequest !== null) {
     setShownHeadSha(pullRequest.headSha);
   }

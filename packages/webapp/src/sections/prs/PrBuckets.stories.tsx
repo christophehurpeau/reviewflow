@@ -218,12 +218,15 @@ export const ReadyToMergeStory: StoryObj<typeof PrBuckets> = {
   play: async ({ canvasElement }) => {
     onSelectReadyPr.mockClear();
     onMergeReadyPr.mockClear();
-    const [authored, ...others] = await within(canvasElement).findAllByRole(
-      "button",
-      { name: "Merge" },
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole("button", {
+        name: "Merge reviewflow/reviewflow#431",
+      }),
     );
-    await expect(others).toHaveLength(1);
-    await userEvent.click(authored!);
+    await expect(
+      canvas.getAllByRole("button", { name: /^Merge / }),
+    ).toHaveLength(2);
     await expect(onMergeReadyPr).toHaveBeenCalledExactlyOnceWith(
       readyPr,
       "ready-to-merge",

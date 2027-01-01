@@ -97,6 +97,7 @@ export function PrBuckets({
         return (
           <Button
             text="Merge"
+            aria-label={`Merge ${pr.orgLogin}/${pr.repoName}#${pr.number}`}
             accent="success"
             size="sm"
             // the whole row opens the pull request, so the button must keep the press

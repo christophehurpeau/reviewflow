@@ -3,7 +3,6 @@ import type {
   PrFilters,
   PrList,
   PrStateFilter,
-  PrSummary,
 } from "@reviewflow/modules";
 import {
   parsePrFilters,
@@ -13,12 +12,10 @@ import {
 } from "@reviewflow/modules";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
-import { useState } from "react";
 import { useResource } from "react-liwi";
-import { MergeDialog } from "#/sections/prs/MergeDialog.tsx";
 import { PrsScreen } from "#/sections/prs/PrsScreen.tsx";
 import { buildPrAccounts } from "#/sections/prs/prAccounts.ts";
-import { forgetPullRequest } from "#/sections/pull-request/pullRequestQueries.ts";
+import { useMergeDialog } from "#/sections/prs/useMergeDialog.tsx";
 import { usePullRequestOpener } from "#/sections/pull-request/usePullRequestOpener.ts";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
 import { useMyPrsByBucket } from "#/services/useMyPrsByBucket.ts";
@@ -33,15 +30,6 @@ const noPrFilterParams = {
   review: undefined,
   label: undefined,
 } satisfies Record<keyof PrFilters, undefined>;
-
-interface MergeToConfirm {
-  /** kept while the dialog is open, whatever becomes of its row */
-  pr: PrSummary;
-  bucket: MyPrsList;
-  /** kept on close, for the dialog to fade out */
-  visible: boolean;
-  openedCount: number;
-}
 
 export default function PrsPage(): ReactNode {
   const router = useRouter();
@@ -94,13 +82,6 @@ export default function PrsPage(): ReactNode {
     [accountId, pending, state],
   );
 
-  const [mergeToConfirm, setMergeToConfirm] = useState<MergeToConfirm | null>(
-    null,
-  );
-  const closeMergeDialog = (): void => {
-    setMergeToConfirm((current) => current && { ...current, visible: false });
-  };
-
   const showPrs = (next: {
     login: string | undefined;
     state: PrStateFilter;
@@ -119,6 +100,10 @@ export default function PrsPage(): ReactNode {
     bucket,
     accountLogin: selectedAccount?.login,
     filters,
+  });
+
+  const { dialog, openDialog } = useMergeDialog((pr, bucket) => {
+    openPullRequest(pr, listOf(bucket));
   });
 
   return (
@@ -172,32 +157,9 @@ export default function PrsPage(): ReactNode {
             withSkipCi,
           });
         }}
-        onMerge={(pr, bucket) => {
-          // read anew at each opening: the last one may be why it changed
-          forgetPullRequest({
-            ownerRepo: `${pr.orgLogin}/${pr.repoName}`,
-            number: pr.number,
-          });
-          setMergeToConfirm((current) => ({
-            pr,
-            bucket,
-            visible: true,
-            openedCount: (current?.openedCount ?? 0) + 1,
-          }));
-        }}
+        onMerge={openDialog}
       />
-      {mergeToConfirm === null ? null : (
-        <MergeDialog
-          key={mergeToConfirm.openedCount}
-          pr={mergeToConfirm.pr}
-          visible={mergeToConfirm.visible}
-          onClose={closeMergeDialog}
-          onOpenPullRequest={() => {
-            closeMergeDialog();
-            openPullRequest(mergeToConfirm.pr, listOf(mergeToConfirm.bucket));
-          }}
-        />
-      )}
+      {dialog}
     </>
   );
 }
