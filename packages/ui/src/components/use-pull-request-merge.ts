@@ -1,10 +1,10 @@
-import type { PullRequestAddress } from "@reviewflow/modules";
-import { mergeStep } from "@reviewflow/ui";
+import type { PullRequestRef } from "@reviewflow/sdk";
 import { useState } from "react";
-import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
-import type { MergeActions, PullRequestToMerge } from "./MergeDetails.tsx";
-import type { UsePullRequestToConfirmOptions } from "./usePullRequestToConfirm.ts";
-import { usePullRequestToConfirm } from "./usePullRequestToConfirm.ts";
+import type { MergeActions, PullRequestToMerge } from "./merge-details.tsx";
+import { mergeStep } from "./merge-step.ts";
+import type { PullRequestTarget } from "./use-confirm-edit.ts";
+import type { UsePullRequestToConfirmOptions } from "./use-pull-request-to-confirm.ts";
+import { usePullRequestToConfirm } from "./use-pull-request-to-confirm.ts";
 
 interface UsePullRequestMergeOptions extends UsePullRequestToConfirmOptions {
   /** the head the merge was asked for; null or absent: the first one read */
@@ -12,7 +12,7 @@ interface UsePullRequestMergeOptions extends UsePullRequestToConfirmOptions {
 }
 
 interface PullRequestMerge extends Omit<MergeActions, "onOpenPullRequest"> {
-  target: LinkedPullRequestTarget<PullRequestToMerge>;
+  target: PullRequestTarget<PullRequestToMerge>;
 }
 
 /**
@@ -20,11 +20,14 @@ interface PullRequestMerge extends Omit<MergeActions, "onOpenPullRequest"> {
  * again.
  */
 export const usePullRequestMerge = (
-  pr: PullRequestAddress,
+  ref: PullRequestRef,
   { shownHeadSha: askedHeadSha = null, ...options }: UsePullRequestMergeOptions,
 ): PullRequestMerge => {
-  const { dataSource, ref, detail, detailError, onConfirm } =
-    usePullRequestToConfirm(pr, options);
+  const { dataSource } = options;
+  const { detail, detailError, onConfirm } = usePullRequestToConfirm(
+    ref,
+    options,
+  );
   const reviewflow = dataSource.useReviewflowPr(ref);
   const pullRequest = detail?.pullRequest ?? null;
   const [shownHeadSha, setShownHeadSha] = useState(askedHeadSha);
@@ -32,7 +35,7 @@ export const usePullRequestMerge = (
     setShownHeadSha(pullRequest.headSha);
   }
 
-  const target = ((): LinkedPullRequestTarget<PullRequestToMerge> => {
+  const target = ((): PullRequestTarget<PullRequestToMerge> => {
     if (
       pullRequest === null ||
       // without it, the commit message reviewflow expects is not known

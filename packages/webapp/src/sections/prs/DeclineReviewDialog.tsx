@@ -1,4 +1,6 @@
 import type { ReviewDecline } from "@reviewflow/modules";
+import type { PullRequestTarget } from "@reviewflow/ui";
+import { PullRequestDialog } from "@reviewflow/ui";
 import { Button } from "alouette";
 import type { ReactNode } from "react";
 import type { DeclineReviewActions } from "./DeclineReviewDetails.tsx";
@@ -8,15 +10,13 @@ import {
   DeclineReviewStepButton,
   declineErrorToMessage,
 } from "./DeclineReviewDetails.tsx";
-import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
-import type { RowDialogProps } from "./PullRequestDialog.tsx";
-import { PullRequestDialog } from "./PullRequestDialog.tsx";
+import type { RowDialogProps } from "./rowDialogProps.ts";
 import { useReviewDecline } from "./useReviewDecline.ts";
 
 interface DeclineReviewDialogContentProps
   extends DeclineReviewActions, Omit<RowDialogProps, "pr"> {
   title: string;
-  target: LinkedPullRequestTarget<ReviewDecline>;
+  target: PullRequestTarget<ReviewDecline>;
 }
 
 /** Everything but where its data comes from, which a story replaces. */

@@ -12,6 +12,7 @@ import {
   prBucketsInOrder,
   selectPrRowAction,
 } from "@reviewflow/modules";
+import { ReviewRequestActions } from "@reviewflow/ui";
 import { Button, useHeldList } from "alouette";
 import type { Accent } from "alouette";
 import { BarricadeRegularIcon } from "alouette-icons/phosphor-icons/Barricade";
@@ -24,7 +25,6 @@ import { XCircleRegularIcon } from "alouette-icons/phosphor-icons/XCircle";
 import type { ReactNode } from "react";
 import { Columns } from "#/components/columns.tsx";
 import { EnableAutoMergeButton } from "#/components/enable-auto-merge-button.tsx";
-import { ReviewRequestActions } from "#/components/review-request-actions.tsx";
 import { PrBucketSection } from "./PrBucketSection.tsx";
 import { PrGroupSection } from "./PrGroupSection.tsx";
 import type {
@@ -166,13 +166,18 @@ export function PrBuckets({
           <ReviewRequestActions
             pullRequest={`${pr.orgLogin}/${pr.repoName}#${pr.number}`}
             action={action}
-            canDecline={canDecline}
+            decline={
+              canDecline
+                ? {
+                    onPress: () => {
+                      onOpenDialog("decline", pr, bucket);
+                    },
+                  }
+                : null
+            }
             onStartReview={() => onStartReview(pr, bucket)}
             onReviewChanges={() => {
               onReviewChanges(pr, bucket);
-            }}
-            onDecline={() => {
-              onOpenDialog("decline", pr, bucket);
             }}
           />
         );

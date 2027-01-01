@@ -1,4 +1,4 @@
-import type { PrSummary, PullRequestAddress } from "@reviewflow/modules";
+import type { PullRequestRef } from "@reviewflow/sdk";
 import {
   ActionErrorMessage,
   Button,
@@ -9,17 +9,15 @@ import {
 } from "alouette";
 import type { ActionHandle } from "alouette";
 import type { ReactElement, ReactNode } from "react";
-import { errorToMessage } from "#/errorToMessage.ts";
-import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
-
-/** What a dialog is given of the row it was opened from. */
-export type RowPullRequest = PullRequestAddress &
-  Pick<PrSummary, "_id" | "headSha" | "title">;
+import { errorToMessage } from "../services/errorToMessage.ts";
+import type { PullRequestTarget } from "./use-confirm-edit.ts";
+import type { PullRequestConfirmDataSource } from "./use-pull-request-to-confirm.ts";
 
 /** What the dialog of a row's action is given by the list. */
-export interface RowDialogProps {
+export interface PullRequestActionDialogProps {
   /** as the row shows it */
-  pr: RowPullRequest;
+  pr: PullRequestRef & { title: string };
+  dataSource: PullRequestConfirmDataSource;
   visible: boolean;
   onClose: () => void;
   onOpenPullRequest: () => void;
@@ -28,7 +26,7 @@ export interface RowDialogProps {
 interface PullRequestDialogProps<PullRequest> {
   /** the pull request's, as its row shows it */
   title: string;
-  target: LinkedPullRequestTarget<PullRequest>;
+  target: PullRequestTarget<PullRequest>;
   visible: boolean;
   confirm: ActionHandle;
   confirmErrorToMessage?: (error: unknown) => string;
@@ -39,7 +37,7 @@ interface PullRequestDialogProps<PullRequest> {
   onClose: () => void;
 }
 
-/** Confirms one action on a pull request, as `LinkedPullRequestScreen` does in a page. */
+/** Confirms one action on a pull request, above the list it was asked from. */
 export function PullRequestDialog<PullRequest>({
   title,
   target,

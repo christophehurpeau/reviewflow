@@ -1,16 +1,16 @@
 import { Button } from "alouette";
 import type { ReactNode } from "react";
-import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
-import type { MergeActions, PullRequestToMerge } from "./MergeDetails.tsx";
-import { MergeDetails, MergeStepButton } from "./MergeDetails.tsx";
-import type { RowDialogProps } from "./PullRequestDialog.tsx";
-import { PullRequestDialog } from "./PullRequestDialog.tsx";
-import { useConfirmEdit } from "./useConfirmEdit.ts";
-import { usePullRequestMerge } from "./usePullRequestMerge.ts";
+import type { MergeActions, PullRequestToMerge } from "./merge-details.tsx";
+import { MergeDetails, MergeStepButton } from "./merge-details.tsx";
+import type { PullRequestActionDialogProps } from "./pull-request-dialog.tsx";
+import { PullRequestDialog } from "./pull-request-dialog.tsx";
+import type { PullRequestTarget } from "./use-confirm-edit.ts";
+import { useConfirmEdit } from "./use-confirm-edit.ts";
+import { usePullRequestMerge } from "./use-pull-request-merge.ts";
 
 interface MergeDialogContentProps extends MergeActions {
   title: string;
-  target: LinkedPullRequestTarget<PullRequestToMerge>;
+  target: PullRequestTarget<PullRequestToMerge>;
   visible: boolean;
   onClose: () => void;
 }
@@ -42,12 +42,22 @@ export function MergeDialogContent({
   );
 }
 
-export function MergeDialog({ pr, ...props }: RowDialogProps): ReactNode {
+export interface MergeDialogProps extends PullRequestActionDialogProps {
+  pr: PullRequestActionDialogProps["pr"] & {
+    /** the head the merge is asked for; null or absent: the first one read */
+    headSha?: string | null;
+  };
+}
+
+export function MergeDialog({
+  pr,
+  dataSource,
+  ...props
+}: MergeDialogProps): ReactNode {
   const merge = usePullRequestMerge(pr, {
+    dataSource,
     onDone: props.onClose,
     shownHeadSha: pr.headSha,
-    // closed, it stays mounted to fade out
-    isReading: props.visible,
   });
 
   return <MergeDialogContent {...props} {...merge} title={pr.title} />;

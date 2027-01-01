@@ -1,7 +1,7 @@
 import type { GetPrHeadingParams, PrHeading } from "@reviewflow/modules";
+import type { PullRequestTarget } from "@reviewflow/ui";
 import { useEffect, useState } from "react";
 import { useTransportClientIsReady } from "react-liwi";
-import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
 
 interface UsePullRequestReadOptions {
   /** false: nothing is read any more, what was read stays */
@@ -13,9 +13,9 @@ export const usePullRequestRead = <PullRequest extends PrHeading>(
   prId: string | undefined,
   read: (params: GetPrHeadingParams) => Promise<PullRequest>,
   { isReading = true }: UsePullRequestReadOptions = {},
-): LinkedPullRequestTarget<PullRequest> => {
+): PullRequestTarget<PullRequest> => {
   const isReady = useTransportClientIsReady();
-  const [target, setTarget] = useState<LinkedPullRequestTarget<PullRequest>>({
+  const [target, setTarget] = useState<PullRequestTarget<PullRequest>>({
     status: "loading",
   });
 

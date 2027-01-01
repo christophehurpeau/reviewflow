@@ -1,4 +1,5 @@
 import type { PrHeading, ReviewDecline } from "@reviewflow/modules";
+import type { PullRequestTarget } from "@reviewflow/ui";
 import { ActionErrorMessage, DecisionBar, Text, View } from "alouette";
 import type { ReactNode } from "react";
 import type { DeclineReviewActions } from "./DeclineReviewDetails.tsx";
@@ -8,11 +9,10 @@ import {
   DeclineReviewStepButton,
   declineErrorToMessage,
 } from "./DeclineReviewDetails.tsx";
-import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
 import { LinkedPullRequestScreen } from "./LinkedPullRequestScreen.tsx";
 
 interface DeclineReviewScreenProps extends DeclineReviewActions {
-  target: LinkedPullRequestTarget<ReviewDecline>;
+  target: PullRequestTarget<ReviewDecline>;
   onOpenPullRequest: (pr: PrHeading) => void;
 }
 

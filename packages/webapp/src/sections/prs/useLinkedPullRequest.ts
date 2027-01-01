@@ -7,20 +7,20 @@ import type {
   PrHeading,
   PullRequestAddress,
 } from "@reviewflow/modules";
+import type { PullRequestTarget } from "@reviewflow/ui";
 import { useRouter } from "expo-router";
 import { useResource } from "react-liwi";
 import { pullRequestHref } from "#/sections/pull-request/pullRequestHref.ts";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
-import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
 import { usePullRequestRead } from "./usePullRequestRead.ts";
 
-const missingPrId: LinkedPullRequestTarget<never> = {
+const missingPrId: PullRequestTarget<never> = {
   status: "failed",
   error: new Error("This link carries no pull request"),
 };
 
 export interface LinkedPullRequest<PullRequest> {
-  target: LinkedPullRequestTarget<PullRequest>;
+  target: PullRequestTarget<PullRequest>;
   /** goes on to the pull request, in the place the user chose */
   leaveToPullRequest: (pr: PullRequestAddress, tab?: "review") => void;
 }
@@ -37,7 +37,7 @@ export const useLinkedPullRequestWith = <PullRequest extends PrHeading>(
   const isChoiceKnown = me.fetched || me.initialError;
   const readTarget = usePullRequestRead(prId, read);
 
-  const target = ((): LinkedPullRequestTarget<PullRequest> => {
+  const target = ((): PullRequestTarget<PullRequest> => {
     if (!prId) return missingPrId;
     if (readTarget.status === "loaded" && !isChoiceKnown) {
       return { status: "loading" };

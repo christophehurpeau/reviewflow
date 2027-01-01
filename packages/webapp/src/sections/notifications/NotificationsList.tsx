@@ -1,5 +1,6 @@
 import type { NotificationSummary } from "@reviewflow/modules";
 import { formatDay, selectReviewRequestAction } from "@reviewflow/modules";
+import { ReviewRequestActions } from "@reviewflow/ui";
 import {
   HeldListItem,
   PressableListItem,
@@ -9,7 +10,6 @@ import {
 } from "alouette";
 import type { HeldEntry } from "alouette";
 import type { ReactNode } from "react";
-import { ReviewRequestActions } from "#/components/review-request-actions.tsx";
 import { NotificationRow } from "./NotificationRow.tsx";
 
 const keyOfNotification = ({ _id }: NotificationSummary): string => _id;
@@ -58,13 +58,18 @@ export function NotificationsList({
       <ReviewRequestActions
         pullRequest={`${orgLogin}/${repoName}#${number}`}
         action={action}
-        canDecline={canDecline}
+        decline={
+          canDecline
+            ? {
+                onPress: () => {
+                  onDecline(notification, prId);
+                },
+              }
+            : null
+        }
         onStartReview={() => onStartReview(notification, prId)}
         onReviewChanges={() => {
           onReviewChanges(notification);
-        }}
-        onDecline={() => {
-          onDecline(notification, prId);
         }}
       />
     );

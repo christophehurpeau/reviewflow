@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-native";
 import { PressableListItem, Text, View } from "alouette";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
-import { ReviewRequestActions } from "#/components/review-request-actions.tsx";
-import { Story } from "#storybook/Story.tsx";
+import { Story } from "../stories/Story.tsx";
+import { ReviewRequestActions } from "./review-request-actions.tsx";
 
 const pullRequest = "reviewflow/reviewflow#412";
 
@@ -12,6 +12,7 @@ const fails = (): Promise<void> =>
   Promise.reject(new Error("You can not review your own pull request"));
 
 const onPressRow = fn();
+const onDecline = fn();
 
 const meta = {
   component: ReviewRequestActions,
@@ -21,10 +22,9 @@ const meta = {
   args: {
     pullRequest,
     action: "startReview",
-    canDecline: true,
+    decline: { onPress: onDecline },
     onStartReview: fn(succeeds),
     onReviewChanges: fn(),
-    onDecline: fn(),
   },
 } satisfies Meta<typeof ReviewRequestActions>;
 
@@ -42,16 +42,20 @@ export const VariantsStory: StoryObj<typeof ReviewRequestActions> = {
         <ReviewRequestActions {...args} />
       </Story.Section>
       <Story.Section title="asked through a team">
-        <ReviewRequestActions {...args} canDecline={false} />
+        <ReviewRequestActions {...args} decline={null} />
       </Story.Section>
       <Story.Section title="asked again after having decided">
         <ReviewRequestActions {...args} action="reviewChanges" />
       </Story.Section>
       <Story.Section title="asked again through a team">
+        <ReviewRequestActions {...args} action="reviewChanges" decline={null} />
+      </Story.Section>
+      <Story.Section title="declined outside the app">
         <ReviewRequestActions
           {...args}
-          action="reviewChanges"
-          canDecline={false}
+          decline={{
+            href: "https://reviewflow.example.com/decline-review?prId=412",
+          }}
         />
       </Story.Section>
       <Story.Section title="only started">
@@ -77,8 +81,9 @@ export const VariantsStory: StoryObj<typeof ReviewRequestActions> = {
       </Story.Section>
     </Story>
   ),
-  play: async ({ args, canvasElement }) => {
+  play: async ({ canvasElement }) => {
     onPressRow.mockClear();
+    onDecline.mockClear();
     const canvas = within(canvasElement);
     await userEvent.click(
       canvas.getByRole("button", {
@@ -93,7 +98,7 @@ export const VariantsStory: StoryObj<typeof ReviewRequestActions> = {
         name: "Decline review on reviewflow/reviewflow#415",
       }),
     );
-    await expect(args.onDecline).toHaveBeenCalledOnce();
+    await expect(onDecline).toHaveBeenCalledOnce();
     await expect(onPressRow).not.toHaveBeenCalled();
   },
 };
@@ -101,7 +106,8 @@ export const VariantsStory: StoryObj<typeof ReviewRequestActions> = {
 export const StartingStory: StoryObj<typeof ReviewRequestActions> = {
   name: "ReviewRequestActions Starting, cannot be declined meanwhile",
   args: { onStartReview: fn(() => new Promise<void>(() => {})) },
-  play: async ({ args, canvasElement }) => {
+  play: async ({ canvasElement }) => {
+    onDecline.mockClear();
     const canvas = within(canvasElement);
     await userEvent.click(
       canvas.getByRole("button", { name: /^Start review/ }),
@@ -111,6 +117,6 @@ export const StartingStory: StoryObj<typeof ReviewRequestActions> = {
       await expect(decline).toHaveAttribute("aria-disabled", "true");
     });
     decline.click();
-    await expect(args.onDecline).not.toHaveBeenCalled();
+    await expect(onDecline).not.toHaveBeenCalled();
   },
 };

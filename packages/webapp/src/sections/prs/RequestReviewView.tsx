@@ -1,7 +1,9 @@
 import type { PrHeading } from "@reviewflow/modules";
+import { useReviewRequest } from "@reviewflow/ui";
 import type { ReactNode } from "react";
 import { RequestReviewScreen } from "./RequestReviewScreen.tsx";
-import { useReviewRequest } from "./useReviewRequest.ts";
+import { pullRequestRefOf } from "./pullRequestRefOf.ts";
+import { useLinkedPullRequestDataSource } from "./useLinkedPullRequestDataSource.ts";
 
 interface RequestReviewViewProps {
   pr: PrHeading;
@@ -12,7 +14,11 @@ export function RequestReviewView({
   pr,
   onLeave,
 }: RequestReviewViewProps): ReactNode {
-  const request = useReviewRequest(pr, { onDone: onLeave });
+  const dataSource = useLinkedPullRequestDataSource();
+  const request = useReviewRequest(pullRequestRefOf(pr), {
+    dataSource,
+    onDone: onLeave,
+  });
 
   return <RequestReviewScreen {...request} onOpenPullRequest={onLeave} />;
 }

@@ -1,14 +1,16 @@
+import type {
+  MergeActions,
+  PullRequestTarget,
+  PullRequestToMerge,
+} from "@reviewflow/ui";
+import { MergeDetails, MergeStepButton, useConfirmEdit } from "@reviewflow/ui";
 import { ActionErrorMessage, Text, View } from "alouette";
 import type { ReactNode } from "react";
 import { errorToMessage } from "#/errorToMessage.ts";
-import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
 import { LinkedPullRequestScreen } from "./LinkedPullRequestScreen.tsx";
-import type { MergeActions, PullRequestToMerge } from "./MergeDetails.tsx";
-import { MergeDetails, MergeStepButton } from "./MergeDetails.tsx";
-import { useConfirmEdit } from "./useConfirmEdit.ts";
 
 interface MergeScreenProps extends MergeActions {
-  target: LinkedPullRequestTarget<PullRequestToMerge>;
+  target: PullRequestTarget<PullRequestToMerge>;
 }
 
 export function MergeScreen({

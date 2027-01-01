@@ -1,28 +1,28 @@
-import type { PullRequestAddress } from "@reviewflow/modules";
-import { requestReviewStep } from "@reviewflow/ui";
-import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
+import type { PullRequestRef } from "@reviewflow/sdk";
 import type {
   PullRequestToRequestReview,
   RequestReviewActions,
-} from "./RequestReviewDetails.tsx";
-import type { UsePullRequestToConfirmOptions } from "./usePullRequestToConfirm.ts";
-import { usePullRequestToConfirm } from "./usePullRequestToConfirm.ts";
+} from "./request-review-details.tsx";
+import { requestReviewStep } from "./request-review-step.ts";
+import type { PullRequestTarget } from "./use-confirm-edit.ts";
+import type { UsePullRequestToConfirmOptions } from "./use-pull-request-to-confirm.ts";
+import { usePullRequestToConfirm } from "./use-pull-request-to-confirm.ts";
 
 interface ReviewRequest extends Pick<RequestReviewActions, "onConfirm"> {
-  target: LinkedPullRequestTarget<PullRequestToRequestReview>;
+  target: PullRequestTarget<PullRequestToRequestReview>;
 }
 
 /** Who can be asked again for their review, read from GitHub. */
 export const useReviewRequest = (
-  pr: PullRequestAddress,
+  ref: PullRequestRef,
   options: UsePullRequestToConfirmOptions,
 ): ReviewRequest => {
   const { detail, detailError, onConfirm } = usePullRequestToConfirm(
-    pr,
+    ref,
     options,
   );
 
-  const target = ((): LinkedPullRequestTarget<PullRequestToRequestReview> => {
+  const target = ((): PullRequestTarget<PullRequestToRequestReview> => {
     if (detail === null) {
       return detailError === null
         ? { status: "loading" }

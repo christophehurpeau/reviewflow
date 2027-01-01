@@ -1,7 +1,7 @@
+import type { PullRequestToMerge } from "@reviewflow/ui";
 import type { Meta, StoryObj } from "@storybook/react-native";
 import { ResourcesServerError } from "liwi-resources-client";
 import { expect, fn, userEvent, within } from "storybook/test";
-import type { PullRequestToMerge } from "./MergeDetails.tsx";
 import { MergeScreen } from "./MergeScreen.tsx";
 
 const headSha = "9f2c1d7a4b3e8f60a1b2c3d4e5f60718293a4b5c";

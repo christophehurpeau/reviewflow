@@ -40,6 +40,37 @@ export type { MergeStep } from "./components/merge-step.ts";
 export { mergeStep } from "./components/merge-step.ts";
 export type { RequestReviewStep } from "./components/request-review-step.ts";
 export { requestReviewStep } from "./components/request-review-step.ts";
+export type {
+  MergeActions,
+  PullRequestToMerge,
+} from "./components/merge-details.tsx";
+export { MergeDetails, MergeStepButton } from "./components/merge-details.tsx";
+export type {
+  PullRequestToRequestReview,
+  RequestReviewActions,
+} from "./components/request-review-details.tsx";
+export {
+  RequestReviewDetails,
+  RequestReviewStepButton,
+} from "./components/request-review-details.tsx";
+export type { MergeDialogProps } from "./components/merge-dialog.tsx";
+export { MergeDialog } from "./components/merge-dialog.tsx";
+export { RequestReviewDialog } from "./components/request-review-dialog.tsx";
+export type { PullRequestActionDialogProps } from "./components/pull-request-dialog.tsx";
+export { PullRequestDialog } from "./components/pull-request-dialog.tsx";
+export type {
+  ReviewDeclineAction,
+  ReviewRequestAction,
+  ReviewRequestActionsProps,
+} from "./components/review-request-actions.tsx";
+export { ReviewRequestActions } from "./components/review-request-actions.tsx";
+export type { PullRequestTarget } from "./components/use-confirm-edit.ts";
+export { useConfirmEdit } from "./components/use-confirm-edit.ts";
+export type { PullRequestConfirmDataSource } from "./components/use-pull-request-to-confirm.ts";
+export { usePullRequestMerge } from "./components/use-pull-request-merge.ts";
+export { useReviewRequest } from "./components/use-review-request.ts";
+export type { SubjectDialog } from "./components/use-subject-dialog.ts";
+export { useSubjectDialog } from "./components/use-subject-dialog.ts";
 export { PullRequestTimeline } from "./components/pull-request-timeline.tsx";
 export { PullRequestFiles } from "./components/pull-request-files.tsx";
 export type { QuestionDraft } from "./components/pull-request-questions.tsx";

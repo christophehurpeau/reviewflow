@@ -1,18 +1,73 @@
-import type { ReviewRequestAction } from "@reviewflow/modules";
-import { ActionErrorMessage, Button, View, useAction } from "alouette";
+import {
+  ActionErrorMessage,
+  Button,
+  ExternalLinkButton,
+  View,
+  useAction,
+} from "alouette";
 import type { ReactNode } from "react";
-import { errorToMessage } from "#/errorToMessage.ts";
+import type { GestureResponderEvent } from "react-native";
+import { errorToMessage } from "../services/errorToMessage.ts";
 
-interface ReviewRequestActionsProps {
+export type ReviewRequestAction = "reviewChanges" | "startReview";
+
+/** `href`: where it is declined, outside the app */
+export type ReviewDeclineAction = { href: string } | { onPress: () => void };
+
+interface DeclineButtonProps {
+  pullRequest: string;
+  decline: ReviewDeclineAction;
+  disabled: boolean;
+}
+
+function DeclineButton({
+  pullRequest,
+  decline,
+  disabled,
+}: DeclineButtonProps): ReactNode {
+  const ariaLabel = `Decline review on ${pullRequest}`;
+  if ("href" in decline) {
+    return (
+      <ExternalLinkButton
+        href={decline.href}
+        text="Decline"
+        aria-label={ariaLabel}
+        accent="neutral"
+        variant="soft"
+        size="sm"
+        disabled={disabled}
+        onPress={(event: GestureResponderEvent) => {
+          event.stopPropagation();
+        }}
+      />
+    );
+  }
+  return (
+    <Button
+      text="Decline"
+      aria-label={ariaLabel}
+      accent="neutral"
+      variant="soft"
+      size="sm"
+      disabled={disabled}
+      onPress={(event) => {
+        event.stopPropagation();
+        decline.onPress();
+      }}
+    />
+  );
+}
+
+export interface ReviewRequestActionsProps {
   /** `owner/repo#1`, to name the buttons: the rows all have the same */
   pullRequest: string;
   /** null: nothing but declining */
   action: ReviewRequestAction | null;
-  canDecline: boolean;
+  /** null: it cannot be declined */
+  decline: ReviewDeclineAction | null;
   /** must reject on failure: the message shows under the buttons */
   onStartReview: () => Promise<void>;
   onReviewChanges: () => void;
-  onDecline: () => void;
 }
 
 /**
@@ -22,10 +77,9 @@ interface ReviewRequestActionsProps {
 export function ReviewRequestActions({
   pullRequest,
   action,
-  canDecline,
+  decline,
   onStartReview,
   onReviewChanges,
-  onDecline,
 }: ReviewRequestActionsProps): ReactNode {
   const startReview = useAction(
     (event) => {
@@ -57,20 +111,13 @@ export function ReviewRequestActions({
             action={startReview}
           />
         ) : null}
-        {canDecline ? (
-          <Button
-            text="Decline"
-            aria-label={`Decline review on ${pullRequest}`}
-            accent="neutral"
-            variant="soft"
-            size="sm"
+        {decline === null ? null : (
+          <DeclineButton
+            pullRequest={pullRequest}
+            decline={decline}
             disabled={startReview.state === "loading"}
-            onPress={(event) => {
-              event.stopPropagation();
-              onDecline();
-            }}
           />
-        ) : null}
+        )}
       </View>
       {/* the row is already a raised surface */}
       <ActionErrorMessage

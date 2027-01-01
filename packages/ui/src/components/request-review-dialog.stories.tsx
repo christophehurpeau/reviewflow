@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-native";
-import { ResourcesServerError } from "liwi-resources-client";
-import { expect, fn, screen, userEvent } from "storybook/test";
-import type { PullRequestToRequestReview } from "./RequestReviewDetails.tsx";
-import { RequestReviewDialogContent } from "./RequestReviewDialog.tsx";
+import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
+import type { PullRequestToRequestReview } from "./request-review-details.tsx";
+import { RequestReviewDialogContent } from "./request-review-dialog.tsx";
 
 const title = "feat(webapp): ask a review again from the board";
 
@@ -81,10 +80,7 @@ export const RefusedByGithubStory: Story = {
   args: {
     onConfirm: fn(() =>
       Promise.reject(
-        new ResourcesServerError(
-          "BAD_REQUEST",
-          "Reviews may only be requested from collaborators.",
-        ),
+        new Error("Reviews may only be requested from collaborators."),
       ),
     ),
   },
@@ -92,9 +88,13 @@ export const RefusedByGithubStory: Story = {
     await userEvent.click(
       await screen.findByRole("button", { name: "Re-request review" }),
     );
-    await expect(
-      await screen.findByText(/only be requested from collaborators/),
-    ).toBeVisible();
+    const refusal = await screen.findByText(
+      /only be requested from collaborators/,
+    );
+    // the dialog fades in
+    await waitFor(async () => {
+      await expect(refusal).toBeVisible();
+    });
   },
 };
 
@@ -108,8 +108,7 @@ export const FailedStory: Story = {
   args: {
     target: {
       status: "failed",
-      error: new ResourcesServerError(
-        "NOT_FOUND",
+      error: new Error(
         "Reviewflow follows no such repository in your accounts",
       ),
     },

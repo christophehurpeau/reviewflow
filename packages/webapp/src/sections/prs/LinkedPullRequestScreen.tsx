@@ -1,14 +1,10 @@
+import type { PullRequestTarget } from "@reviewflow/ui";
 import { ErrorMessage, Text, View } from "alouette";
 import type { ReactNode } from "react";
 import { errorToMessage } from "#/errorToMessage.ts";
 
-export type LinkedPullRequestTarget<PullRequest> =
-  | { status: "loading" }
-  | { status: "failed"; error: unknown }
-  | { status: "loaded"; pr: PullRequest };
-
 interface LinkedPullRequestScreenProps<PullRequest> {
-  target: LinkedPullRequestTarget<PullRequest>;
+  target: PullRequestTarget<PullRequest>;
   failedTitle?: string;
   /** the confirmation: a link alone, which anyone can send, must not act */
   children: (pr: PullRequest) => ReactNode;

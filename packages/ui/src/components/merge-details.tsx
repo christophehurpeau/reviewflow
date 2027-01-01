@@ -1,9 +1,9 @@
 import type { PullRequestDetail, PullRequestEdit } from "@reviewflow/sdk";
-import type { MergeStep } from "@reviewflow/ui";
 import { ActionButton, Button, Code, InfoMessage, Text, View } from "alouette";
 import type { ActionHandle } from "alouette";
 import type { ReactNode } from "react";
-import { errorToMessage } from "#/errorToMessage.ts";
+import { errorToMessage } from "../services/errorToMessage.ts";
+import type { MergeStep } from "./merge-step.ts";
 
 export interface PullRequestToMerge extends Pick<
   PullRequestDetail,

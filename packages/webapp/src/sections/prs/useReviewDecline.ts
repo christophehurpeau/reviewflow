@@ -1,8 +1,8 @@
 import type { ReviewDecline } from "@reviewflow/modules";
+import type { PullRequestTarget } from "@reviewflow/ui";
 import { useState } from "react";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
 import type { DeclineReviewActions } from "./DeclineReviewDetails.tsx";
-import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
 import { usePullRequestRead } from "./usePullRequestRead.ts";
 
 interface UseReviewDeclineOptions {
@@ -13,7 +13,7 @@ interface UseReviewDeclineOptions {
 }
 
 interface ReviewDeclineOfList extends DeclineReviewActions {
-  target: LinkedPullRequestTarget<ReviewDecline>;
+  target: PullRequestTarget<ReviewDecline>;
 }
 
 /** Whether the review asked from the user can be declined, as the server answers it. */

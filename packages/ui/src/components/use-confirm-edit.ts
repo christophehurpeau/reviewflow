@@ -1,7 +1,12 @@
 import type { PullRequestEdit } from "@reviewflow/sdk";
 import { useAction } from "alouette";
 import type { ActionHandle } from "alouette";
-import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
+
+/** The pull request an action is confirmed on, as it is read. */
+export type PullRequestTarget<PullRequest> =
+  | { status: "loading" }
+  | { status: "failed"; error: unknown }
+  | { status: "loaded"; pr: PullRequest };
 
 interface PullRequestToConfirm {
   /** what can be done, or why nothing can */
@@ -13,7 +18,7 @@ interface PullRequestToConfirm {
  * `ActionErrorMessage` under the button's whole row, where it has the room.
  */
 export const useConfirmEdit = (
-  target: LinkedPullRequestTarget<PullRequestToConfirm>,
+  target: PullRequestTarget<PullRequestToConfirm>,
   onConfirm: (edit: PullRequestEdit) => Promise<void>,
 ): ActionHandle =>
   useAction(

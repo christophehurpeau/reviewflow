@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-native";
-import { ResourcesServerError } from "liwi-resources-client";
 import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
-import type { PullRequestToMerge } from "./MergeDetails.tsx";
-import { MergeDialogContent } from "./MergeDialog.tsx";
+import type { PullRequestToMerge } from "./merge-details.tsx";
+import { MergeDialogContent } from "./merge-dialog.tsx";
 
 const headSha = "9f2c1d7a4b3e8f60a1b2c3d4e5f60718293a4b5c";
 const title = "feat(webapp): merge from the board";
@@ -126,18 +125,17 @@ export const RefusedByGithubStory: Story = {
   args: {
     onConfirm: fn(() =>
       Promise.reject(
-        new ResourcesServerError(
-          "BAD_REQUEST",
-          "Head branch was modified. Review and try the merge again.",
-        ),
+        new Error("Head branch was modified. Review and try the merge again."),
       ),
     ),
   },
   play: async () => {
     await userEvent.click(await screen.findByRole("button", { name: "Merge" }));
-    await expect(
-      await screen.findByText(/Head branch was modified/),
-    ).toBeVisible();
+    const refusal = await screen.findByText(/Head branch was modified/);
+    // the dialog fades in
+    await waitFor(async () => {
+      await expect(refusal).toBeVisible();
+    });
   },
 };
 
@@ -151,8 +149,7 @@ export const FailedStory: Story = {
   args: {
     target: {
       status: "failed",
-      error: new ResourcesServerError(
-        "NOT_FOUND",
+      error: new Error(
         "Reviewflow follows no such repository in your accounts",
       ),
     },

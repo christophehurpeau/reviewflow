@@ -1,12 +1,12 @@
 import type { PrHeading } from "@reviewflow/modules";
+import type { PullRequestTarget } from "@reviewflow/ui";
 import { ActionButton, Text, View } from "alouette";
 import type { ReactNode } from "react";
 import { errorToMessage } from "#/errorToMessage.ts";
-import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
 import { LinkedPullRequestScreen } from "./LinkedPullRequestScreen.tsx";
 
 interface StartReviewScreenProps {
-  target: LinkedPullRequestTarget<PrHeading>;
+  target: PullRequestTarget<PrHeading>;
   /** must reject on failure: ActionButton renders the message itself */
   onStartReview: () => Promise<void>;
 }

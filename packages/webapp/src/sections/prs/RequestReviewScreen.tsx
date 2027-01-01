@@ -1,20 +1,20 @@
-import { ActionErrorMessage, Text, View } from "alouette";
-import type { ReactNode } from "react";
-import { errorToMessage } from "#/errorToMessage.ts";
-import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
-import { LinkedPullRequestScreen } from "./LinkedPullRequestScreen.tsx";
 import type {
+  PullRequestTarget,
   PullRequestToRequestReview,
   RequestReviewActions,
-} from "./RequestReviewDetails.tsx";
+} from "@reviewflow/ui";
 import {
   RequestReviewDetails,
   RequestReviewStepButton,
-} from "./RequestReviewDetails.tsx";
-import { useConfirmEdit } from "./useConfirmEdit.ts";
+  useConfirmEdit,
+} from "@reviewflow/ui";
+import { ActionErrorMessage, Text, View } from "alouette";
+import type { ReactNode } from "react";
+import { errorToMessage } from "#/errorToMessage.ts";
+import { LinkedPullRequestScreen } from "./LinkedPullRequestScreen.tsx";
 
 interface RequestReviewScreenProps extends RequestReviewActions {
-  target: LinkedPullRequestTarget<PullRequestToRequestReview>;
+  target: PullRequestTarget<PullRequestToRequestReview>;
 }
 
 export function RequestReviewScreen({

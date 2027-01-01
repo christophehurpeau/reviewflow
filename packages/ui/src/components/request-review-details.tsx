@@ -1,8 +1,8 @@
 import type { PullRequestDetail, PullRequestEdit } from "@reviewflow/sdk";
-import type { RequestReviewStep } from "@reviewflow/ui";
 import { Button, InfoMessage, Text } from "alouette";
 import type { ActionHandle } from "alouette";
 import type { ReactNode } from "react";
+import type { RequestReviewStep } from "./request-review-step.ts";
 
 export interface PullRequestToRequestReview extends Pick<
   PullRequestDetail,

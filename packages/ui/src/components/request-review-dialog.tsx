@@ -1,22 +1,22 @@
 import { Button } from "alouette";
 import type { ReactNode } from "react";
-import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
-import type { RowDialogProps } from "./PullRequestDialog.tsx";
-import { PullRequestDialog } from "./PullRequestDialog.tsx";
+import type { PullRequestActionDialogProps } from "./pull-request-dialog.tsx";
+import { PullRequestDialog } from "./pull-request-dialog.tsx";
 import type {
   PullRequestToRequestReview,
   RequestReviewActions,
-} from "./RequestReviewDetails.tsx";
+} from "./request-review-details.tsx";
 import {
   RequestReviewDetails,
   RequestReviewStepButton,
-} from "./RequestReviewDetails.tsx";
-import { useConfirmEdit } from "./useConfirmEdit.ts";
-import { useReviewRequest } from "./useReviewRequest.ts";
+} from "./request-review-details.tsx";
+import type { PullRequestTarget } from "./use-confirm-edit.ts";
+import { useConfirmEdit } from "./use-confirm-edit.ts";
+import { useReviewRequest } from "./use-review-request.ts";
 
 interface RequestReviewDialogContentProps extends RequestReviewActions {
   title: string;
-  target: LinkedPullRequestTarget<PullRequestToRequestReview>;
+  target: PullRequestTarget<PullRequestToRequestReview>;
   visible: boolean;
   onClose: () => void;
 }
@@ -56,12 +56,12 @@ export function RequestReviewDialogContent({
 
 export function RequestReviewDialog({
   pr,
+  dataSource,
   ...props
-}: RowDialogProps): ReactNode {
+}: PullRequestActionDialogProps): ReactNode {
   const request = useReviewRequest(pr, {
+    dataSource,
     onDone: props.onClose,
-    // closed, it stays mounted to fade out
-    isReading: props.visible,
   });
 
   return (
