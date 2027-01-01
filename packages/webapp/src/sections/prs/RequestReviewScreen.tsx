@@ -1,85 +1,46 @@
-import type { PullRequestDetail, PullRequestEdit } from "@reviewflow/sdk";
-import type { RequestReviewStep } from "@reviewflow/ui";
-import { ActionButton, Button, InfoMessage, Text, View } from "alouette";
+import { ActionErrorMessage, Text, View } from "alouette";
 import type { ReactNode } from "react";
 import { errorToMessage } from "#/errorToMessage.ts";
 import type { LinkedPullRequestTarget } from "./LinkedPullRequestScreen.tsx";
 import { LinkedPullRequestScreen } from "./LinkedPullRequestScreen.tsx";
+import type {
+  PullRequestToRequestReview,
+  RequestReviewActions,
+} from "./RequestReviewDetails.tsx";
+import {
+  RequestReviewDetails,
+  RequestReviewStepButton,
+} from "./RequestReviewDetails.tsx";
+import { useConfirmEdit } from "./useConfirmEdit.ts";
 
-export interface PullRequestToRequestReview extends Pick<
-  PullRequestDetail,
-  "number" | "ownerRepo" | "title"
-> {
-  step: RequestReviewStep;
-}
-
-interface RequestReviewScreenProps {
+interface RequestReviewScreenProps extends RequestReviewActions {
   target: LinkedPullRequestTarget<PullRequestToRequestReview>;
-  /** must reject on failure: ActionButton renders the message itself */
-  onConfirm: (edit: PullRequestEdit) => Promise<void>;
-  onOpenPullRequest: () => void;
 }
 
-interface RequestReviewStepActionProps extends Omit<
-  RequestReviewScreenProps,
-  "target"
-> {
-  step: RequestReviewStep;
-}
-
-function RequestReviewStepAction({
-  step,
-  onConfirm,
-  onOpenPullRequest,
-}: RequestReviewStepActionProps): ReactNode {
-  if (step.kind === "refused") {
-    return (
-      <>
-        <InfoMessage>{step.reason}</InfoMessage>
-        <View className="flex-row">
-          <Button
-            text="Open the pull request"
-            accent="neutral"
-            onPress={onOpenPullRequest}
-          />
-        </View>
-      </>
-    );
-  }
-
-  return (
-    <>
-      <Text className="text-muted">
-        {`A new review will be requested from ${step.logins.map((login) => `@${login}`).join(", ")}.`}
-      </Text>
-      <View className="flex-row">
-        <ActionButton
-          expectedDurationMs={1000}
-          text="Re-request review"
-          errorToMessage={errorToMessage}
-          onPress={() => onConfirm(step.edit)}
-        />
-      </View>
-    </>
-  );
-}
-
-/** Asking for a review acts as the user on github, so it waits for their press. */
 export function RequestReviewScreen({
   target,
-  ...actions
+  onConfirm,
+  onOpenPullRequest,
 }: RequestReviewScreenProps): ReactNode {
+  const confirm = useConfirmEdit(target, onConfirm);
+
   return (
     <LinkedPullRequestScreen target={target}>
       {(pr) => (
         <>
-          <View className="gap-xs">
-            <Text className="font-heading-extrabold text-2xl">{pr.title}</Text>
-            <Text className="font-mono text-muted">
-              {`${pr.ownerRepo}#${String(pr.number)}`}
-            </Text>
+          <Text className="font-heading-extrabold text-2xl">{pr.title}</Text>
+          <RequestReviewDetails pr={pr} />
+          <View className="flex-row">
+            <RequestReviewStepButton
+              step={pr.step}
+              confirm={confirm}
+              onOpenPullRequest={onOpenPullRequest}
+            />
           </View>
-          <RequestReviewStepAction {...actions} step={pr.step} />
+          <ActionErrorMessage
+            action={confirm}
+            errorToMessage={errorToMessage}
+          />
         </>
       )}
     </LinkedPullRequestScreen>

@@ -434,6 +434,7 @@ describe("toPrSummary canEnableAutoMerge", () => {
         skipCiLabel: null,
         checksAllowedToFail: [],
         autoMergeApproverIds: null,
+        botUsers: [],
       }).canEnableAutoMerge,
     ).toBe(true);
   });
@@ -445,6 +446,7 @@ describe("toPrSummary canEnableAutoMerge", () => {
         skipCiLabel: null,
         checksAllowedToFail: [],
         autoMergeApproverIds: null,
+        botUsers: [],
       }).canEnableAutoMerge,
     ).toBe(false);
   });
@@ -461,6 +463,7 @@ describe("toPrSummary canEnableAutoMerge", () => {
           skipCiLabel: null,
           checksAllowedToFail: [],
           autoMergeApproverIds: null,
+          botUsers: [],
         }).canEnableAutoMerge,
       ).toBe(false);
     }
@@ -473,6 +476,7 @@ describe("toPrSummary canEnableAutoMerge", () => {
         skipCiLabel: null,
         checksAllowedToFail: [],
         autoMergeApproverIds: null,
+        botUsers: [],
       }).canEnableAutoMerge,
     ).toBe(false);
   });
@@ -489,6 +493,7 @@ describe("toPrSummary autoMergeSkipCi", () => {
       skipCiLabel: label,
       checksAllowedToFail: [],
       autoMergeApproverIds: null,
+      botUsers: [],
     }).autoMergeSkipCi;
 
   it("is on once the label is on the pull request, available before", () => {
@@ -521,11 +526,48 @@ describe("toPrSummary isReadyToMerge", () => {
         skipCiLabel: null,
         checksAllowedToFail: [],
         autoMergeApproverIds: null,
+        botUsers: [],
       },
     ).isReadyToMerge;
 
   it("is true once approved, until the account's automerge label is added", () => {
     expect(isReady()).toBe(true);
     expect(isReady({ labels: [{ id: 7, name: label }] })).toBe(false);
+  });
+});
+
+describe("toPrSummary reviewersToAskAgain", () => {
+  it("lists the people to ask again, without the account's bots", () => {
+    const requesters = [
+      { id: 1, login: "erin", type: "User" },
+      { id: 2, login: "lint-bot", type: "User" },
+      { id: 3, login: "robot", type: "User" },
+    ];
+    const { reviewersToAskAgain } = toPrSummary(
+      buildPr({
+        reviews: {
+          approved: [],
+          changesRequested: requesters,
+          commented: [],
+          dismissed: [],
+          reviewRequested: [],
+          teamReviewRequested: [],
+          reviewed: requesters.map((requester) => ({
+            ...requester,
+            endedAt: new Date("2026-02-01T09:00:00Z"),
+          })),
+        },
+        lastPushes: [{ userId: 4, at: new Date("2026-02-01T10:00:00Z") }],
+      }),
+      {
+        automergeLabel: null,
+        skipCiLabel: null,
+        checksAllowedToFail: [],
+        autoMergeApproverIds: null,
+        botUsers: [{ id: 3, login: "robot" }],
+      },
+    );
+
+    expect(reviewersToAskAgain).toEqual([{ id: 1, login: "erin" }]);
   });
 });

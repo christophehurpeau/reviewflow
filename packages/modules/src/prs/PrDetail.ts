@@ -71,6 +71,7 @@ export interface PrDetail extends Omit<
   | "isMerged"
   | "isReadyToMerge"
   | "openedAt"
+  | "reviewersToAskAgain"
 > {
   accountId: number;
   repoId: number;

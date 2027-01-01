@@ -36,6 +36,7 @@ const pr = (overrides: Partial<PrSummary> = {}): PrSummary => ({
   canEnableAutoMerge: false,
   autoMergeSkipCi: null,
   isReadyToMerge: false,
+  reviewersToAskAgain: [],
   ...overrides,
 });
 

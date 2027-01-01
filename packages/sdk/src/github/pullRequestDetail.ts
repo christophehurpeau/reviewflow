@@ -161,8 +161,8 @@ export const pullRequestDetailQuery = pullRequestQuery({
           }
         }
       }
-      latestOpinionatedReviews(first: 50) { nodes { author { __typename login } state submittedAt } }
-      dismissedReviews: reviews(states: [DISMISSED], last: 50) { nodes { author { __typename login } state submittedAt } }
+      latestOpinionatedReviews(first: 50) { nodes { author { __typename login } state submittedAt commit { oid } } }
+      dismissedReviews: reviews(states: [DISMISSED], last: 50) { nodes { author { __typename login } state submittedAt commit { oid } } }
       commits { totalCount }`,
 });
 
@@ -469,6 +469,7 @@ interface GhReviewSummary {
   author: { __typename?: string; login: string } | null;
   state: string;
   submittedAt: string | null;
+  commit?: { oid: string } | null;
 }
 
 interface GhReviewSummaries {
@@ -643,6 +644,7 @@ const toReview = (review: GhReviewSummary): PullRequestReview => ({
   author: review.author?.login ?? "ghost",
   state: reviewStates.get(review.state) ?? "commented",
   submittedAt: review.submittedAt,
+  ...(review.commit ? { commitOid: review.commit.oid } : {}),
   ...(review.author?.__typename === "Bot" ? { authorIsBot: true } : {}),
   ...(review.author === null ? { authorIsDeleted: true } : {}),
 });

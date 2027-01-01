@@ -6,6 +6,7 @@ export * from "./prDefaultOptionsMigration.ts";
 export * from "./codeConfigOptionsMigration.ts";
 export * from "./prLintOptionsMigration.ts";
 export type * from "./prLintTypes.ts";
+export * from "./botUsers.ts";
 export * from "./buildPullRequestUrl.ts";
 export * from "./checksAndStatuses/getFailedOrWaitingChecksAndStatuses.ts";
 export * from "./exitWithoutMongo.ts";

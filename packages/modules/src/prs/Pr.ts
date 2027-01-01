@@ -113,4 +113,9 @@ export interface PrSummary {
    * all that is left. GitHub, read before merging, has the last word.
    */
   isReadyToMerge: boolean;
+  /**
+   * The people whose request for changes stands while commits were pushed since.
+   * GitHub, read before asking them again, has the last word.
+   */
+  reviewersToAskAgain: PrUserSummary[];
 }

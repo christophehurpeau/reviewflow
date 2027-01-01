@@ -11,7 +11,7 @@ export type RequestReviewStep =
 export interface RequestReviewStepParams {
   pullRequest: Pick<
     PullRequestDetail,
-    "requestedReviewers" | "reviews" | "state" | "viewerCanUpdate"
+    "headSha" | "requestedReviewers" | "reviews" | "state" | "viewerCanUpdate"
   >;
   viewer: string;
 }
@@ -83,7 +83,14 @@ export const requestReviewStep = ({
       `A review is already requested again from ${mentions(requesters)}.`,
     );
   }
-  const logins = waiting
+  // a commit not known is taken for an older one
+  const pushedSince = waiting.filter(
+    (review) => review.commitOid !== pullRequest.headSha,
+  );
+  if (pushedSince.length === 0) {
+    return refused("No commits were pushed since changes were requested.");
+  }
+  const logins = pushedSince
     .filter((review) => canAskReviewAgain(pullRequest, viewer, review))
     .map((review) => review.author);
   if (logins.length === 0) {

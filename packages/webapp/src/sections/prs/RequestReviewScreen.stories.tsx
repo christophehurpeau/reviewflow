@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-native";
 import { ResourcesServerError } from "liwi-resources-client";
 import { expect, fn, userEvent, within } from "storybook/test";
-import type { PullRequestToRequestReview } from "./RequestReviewScreen.tsx";
+import type { PullRequestToRequestReview } from "./RequestReviewDetails.tsx";
 import { RequestReviewScreen } from "./RequestReviewScreen.tsx";
 
 const requestStep = (
@@ -89,6 +89,13 @@ export const ClosedStory: Story = {
 export const NoChangesRequestedStory: Story = {
   name: "RequestReviewScreen No changes requested",
   args: { target: refusedWith("No one is requesting changes.") },
+};
+
+export const NothingPushedStory: Story = {
+  name: "RequestReviewScreen Nothing pushed since",
+  args: {
+    target: refusedWith("No commits were pushed since changes were requested."),
+  },
 };
 
 export const AlreadyAskedStory: Story = {

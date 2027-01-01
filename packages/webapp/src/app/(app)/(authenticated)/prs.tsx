@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
 import { useResource } from "react-liwi";
 import { PrsScreen } from "#/sections/prs/PrsScreen.tsx";
 import { buildPrAccounts } from "#/sections/prs/prAccounts.ts";
-import { useMergeDialog } from "#/sections/prs/useMergeDialog.tsx";
+import { useRowDialog } from "#/sections/prs/useRowDialog.tsx";
 import { usePullRequestOpener } from "#/sections/pull-request/usePullRequestOpener.ts";
 import { useReviewflowServices } from "#/services/ReviewflowServicesProvider.tsx";
 import { useMyPrsByBucket } from "#/services/useMyPrsByBucket.ts";
@@ -102,7 +102,7 @@ export default function PrsPage(): ReactNode {
     filters,
   });
 
-  const { dialog, openDialog } = useMergeDialog((pr, bucket) => {
+  const { dialog, openDialog } = useRowDialog((pr, bucket) => {
     openPullRequest(pr, listOf(bucket));
   });
 
@@ -157,7 +157,7 @@ export default function PrsPage(): ReactNode {
             withSkipCi,
           });
         }}
-        onMerge={openDialog}
+        onOpenDialog={openDialog}
       />
       {dialog}
     </>

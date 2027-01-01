@@ -59,6 +59,8 @@ export interface PullRequestReview {
   author: string;
   state: PullRequestReviewState;
   submittedAt: IsoDateTime | null;
+  /** the head it was made on, absent when not known */
+  commitOid?: string;
   /** set for a bot, from which GitHub refuses a review request */
   authorIsBot?: boolean;
   /** set when the account is gone, `author` being then a stand-in login */

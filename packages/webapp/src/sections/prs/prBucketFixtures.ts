@@ -44,6 +44,7 @@ export const buildPr = (
   canEnableAutoMerge: false,
   autoMergeSkipCi: null,
   isReadyToMerge: false,
+  reviewersToAskAgain: [],
   openedAt: new Date("2026-01-05T15:04:00Z"),
 });
 

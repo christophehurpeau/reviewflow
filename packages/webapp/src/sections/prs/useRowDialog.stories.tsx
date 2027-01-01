@@ -1,4 +1,8 @@
-import type { PrSummary } from "@reviewflow/modules";
+import type {
+  PrRowDialogAction,
+  PrSummary,
+  PullRequestsService,
+} from "@reviewflow/modules";
 import type { Meta, StoryObj } from "@storybook/react-native";
 import { Button, View } from "alouette";
 import { ResourcesServerError } from "liwi-resources-client";
@@ -11,7 +15,7 @@ import * as fixtures from "../../../../ui/src/stories/fixtures.ts";
 import type { FakeServer } from "./fakeServer.tsx";
 import { FakeServerProvider, createFakeServer } from "./fakeServer.tsx";
 import { buildPr } from "./prBucketFixtures.ts";
-import { useMergeDialog } from "./useMergeDialog.tsx";
+import { useRowDialog } from "./useRowDialog.tsx";
 
 const row: PrSummary = {
   ...buildPr(fixtures.number, "Cache the cart totals per session"),
@@ -19,9 +23,7 @@ const row: PrSummary = {
 };
 
 const readDetail = fn(() => Promise.resolve(fixtures.detail));
-const edit = fn(() =>
-  Promise.resolve({ edited: "merge" as const, followUpError: null }),
-);
+const edit = fn<PullRequestsService["operations"]["edit"]>();
 let server: FakeServer;
 
 const createServer = (): FakeServer => {
@@ -40,17 +42,18 @@ const createServer = (): FakeServer => {
 };
 
 interface ListProps {
+  action: PrRowDialogAction;
   pr: PrSummary;
 }
 
-function List({ pr }: ListProps): ReactNode {
-  const { dialog, openDialog } = useMergeDialog(fn());
+function List({ action, pr }: ListProps): ReactNode {
+  const { dialog, openDialog } = useRowDialog(fn());
   return (
     <View className="items-start p-l">
       <Button
         text="Open"
         onPress={() => {
-          openDialog(pr, "ready-to-merge");
+          openDialog(action, pr, "ready-to-merge");
         }}
       />
       {dialog}
@@ -59,12 +62,12 @@ function List({ pr }: ListProps): ReactNode {
 }
 
 const meta = {
-  title: "sections/prs/useMergeDialog",
+  title: "sections/prs/useRowDialog",
   component: List,
   parameters: {
-    componentSubtitle: "A row's merge, from the list to a fake server",
+    componentSubtitle: "A row's action, from the list to a fake server",
   },
-  args: { pr: row },
+  args: { action: "merge", pr: row },
   render: (args) => (
     <FakeServerProvider createServer={createServer}>
       <List {...args} />
@@ -86,7 +89,7 @@ const openDialog = async (): Promise<void> => {
 };
 
 export const PushedSinceTheRowStory: Story = {
-  name: "useMergeDialog Commits pushed since the row was shown",
+  name: "useRowDialog Commits pushed since the row was shown",
   args: { pr: { ...row, headSha: fixtures.baseSha } },
   play: async () => {
     await openDialog();
@@ -98,7 +101,7 @@ export const PushedSinceTheRowStory: Story = {
 };
 
 export const RefusedThenUnreadableStory: Story = {
-  name: "useMergeDialog Refused, then the pull request cannot be read",
+  name: "useRowDialog Refused, then the pull request cannot be read",
   play: async () => {
     edit.mockRejectedValue(
       new ResourcesServerError("BAD_REQUEST", "Base branch was modified."),
@@ -120,8 +123,47 @@ export const RefusedThenUnreadableStory: Story = {
   },
 };
 
+export const ReviewRequestStory: Story = {
+  name: "useRowDialog Review asked again, but not on the current head",
+  args: { action: "requestReview" },
+  play: async () => {
+    const changesRequested = (author: string, commitOid: string) => ({
+      author,
+      state: "changesRequested" as const,
+      submittedAt: null,
+      commitOid,
+    });
+    readDetail.mockResolvedValue({
+      ...fixtures.detail,
+      pullRequest: {
+        ...fixtures.detail.pullRequest,
+        requestedReviewers: [],
+        reviews: [
+          changesRequested("linus", fixtures.baseSha),
+          changesRequested("ada", fixtures.headSha),
+        ],
+      },
+    });
+    edit.mockResolvedValue({ edited: "reviewers", followUpError: null });
+    await openDialog();
+    await screen.findByText("A new review will be requested from @linus.");
+    await expect(edit).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Re-request review" }),
+    );
+    await expect(edit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        edit: expect.objectContaining({ kind: "reviewers", add: ["linus"] }),
+      }),
+    );
+    await waitFor(async () => {
+      await expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  },
+};
+
 export const ReopenedStory: Story = {
-  name: "useMergeDialog Reopened",
+  name: "useRowDialog Reopened",
   play: async ({ step }) => {
     await openDialog();
     await screen.findByText("Commit message");

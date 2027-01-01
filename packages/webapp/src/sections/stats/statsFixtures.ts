@@ -223,6 +223,7 @@ const buildWaitingPr = (number: number, waitDays: number): WaitingPr => {
     canEnableAutoMerge: false,
     autoMergeSkipCi: null,
     isReadyToMerge: false,
+    reviewersToAskAgain: [],
     readyAt,
     daysOffMs: waitDays > 4 ? 2 * dayMs : 0,
   };
