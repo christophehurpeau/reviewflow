@@ -18,15 +18,19 @@ export interface RequestReviewStepParams {
 
 /**
  * Whether `viewer` is offered to ask the author of `review` to review again.
- * GitHub refuses it from a bot.
+ * GitHub refuses it from a bot, and a deleted account cannot be asked.
  */
 export const canAskReviewAgain = (
   pullRequest: Pick<PullRequestDetail, "state" | "viewerCanUpdate">,
   viewer: string,
-  review: Pick<PullRequestDetail["reviews"][number], "author" | "authorIsBot">,
+  review: Pick<
+    PullRequestDetail["reviews"][number],
+    "author" | "authorIsBot" | "authorIsDeleted"
+  >,
 ): boolean =>
   pullRequest.viewerCanUpdate &&
   review.authorIsBot !== true &&
+  review.authorIsDeleted !== true &&
   review.author !== viewer &&
   pullRequest.state !== "merged";
 
@@ -56,10 +60,15 @@ export const requestReviewStep = ({
     return refused("No one is requesting changes.");
   }
   // one refused login fails the whole request
-  const people = standing.filter((review) => review.authorIsBot !== true);
+  const people = standing.filter(
+    (review) => review.authorIsBot !== true && review.authorIsDeleted !== true,
+  );
   if (people.length === 0) {
+    const who = standing.every((review) => review.authorIsBot === true)
+      ? "bots"
+      : "deleted accounts or bots";
     return refused(
-      "Only bots are requesting changes, and a review cannot be requested from them.",
+      `Only ${who} are requesting changes, and a review cannot be requested from them.`,
     );
   }
   const requesters = people.map((review) => review.author);

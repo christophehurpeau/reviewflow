@@ -630,6 +630,7 @@ const toReview = (review: GhReviewSummary): PullRequestReview => ({
   state: reviewStates.get(review.state) ?? "commented",
   submittedAt: review.submittedAt,
   ...(review.author?.__typename === "Bot" ? { authorIsBot: true } : {}),
+  ...(review.author === null ? { authorIsDeleted: true } : {}),
 });
 
 /**

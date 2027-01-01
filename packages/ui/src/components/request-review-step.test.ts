@@ -76,6 +76,31 @@ describe("requestReviewStep", () => {
     ).toMatchObject({ kind: "request", logins: ["alice"] });
   });
 
+  const deletedReview = {
+    ...review("ghost", "changesRequested"),
+    authorIsDeleted: true,
+  };
+
+  test("leaves deleted accounts out", () => {
+    expect(
+      step({
+        reviews: [deletedReview, review("alice", "changesRequested")],
+      }),
+    ).toMatchObject({ kind: "request", logins: ["alice"] });
+    expect(step({ reviews: [deletedReview] })).toEqual({
+      kind: "refused",
+      reason:
+        "Only deleted accounts or bots are requesting changes, and a review cannot be requested from them.",
+    });
+    expect(
+      canAskReviewAgain(
+        { state: "open", viewerCanUpdate: true },
+        "author",
+        deletedReview,
+      ),
+    ).toBe(false);
+  });
+
   test("works on a draft", () => {
     expect(step({ state: "draft" })).toMatchObject({ kind: "request" });
   });

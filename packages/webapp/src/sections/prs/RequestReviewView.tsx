@@ -27,11 +27,13 @@ export function RequestReviewView({
   const detail = dataSource.usePart(ref, "detail");
 
   const target = ((): LinkedPullRequestTarget<PullRequestToRequestReview> => {
-    if (detail.error !== null) {
-      return { status: "failed", error: detail.error };
-    }
     // reviewflow's copy, shown by the page until GitHub answers, decides nothing
-    if (detail.cached || detail.value === null) return { status: "loading" };
+    if (detail.cached || detail.value === null) {
+      return detail.error === null
+        ? { status: "loading" }
+        : { status: "failed", error: detail.error };
+    }
+    // a later read failing keeps the screen, and what GitHub refused on it
     const { pullRequest, viewer } = detail.value;
     return {
       status: "loaded",

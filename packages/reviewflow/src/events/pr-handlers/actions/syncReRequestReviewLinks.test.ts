@@ -72,6 +72,7 @@ describe("syncReRequestReviewLinks", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     findAll.mockResolvedValue([sentMessage]);
+    updateMessage.mockResolvedValue({ ts: "1", channel: "D1" });
   });
 
   test("reads and sends nothing while nothing changes", async () => {
@@ -112,6 +113,36 @@ describe("syncReRequestReviewLinks", () => {
         ],
       },
     });
+  });
+
+  test("tries a refused update again at the next events, a few times", async () => {
+    updateMessage.mockResolvedValue(null);
+    const reviewflowPr = buildPr(false);
+
+    for (let event = 0; event < 5; event++) await sync(reviewflowPr);
+
+    expect(updateMessage).toHaveBeenCalledTimes(3);
+    expect(findAll).toHaveBeenCalledTimes(3);
+    expect(reviewflowPr.reRequestReviewMessages).toEqual([
+      {
+        reviewId: 5,
+        reviewerId: reviewer.id,
+        isLinkShown: true,
+        failedUpdates: 3,
+      },
+    ]);
+  });
+
+  test("stops trying once slack takes the update", async () => {
+    updateMessage.mockResolvedValueOnce(null);
+    const reviewflowPr = buildPr(false);
+
+    for (let event = 0; event < 3; event++) await sync(reviewflowPr);
+
+    expect(updateMessage).toHaveBeenCalledTimes(2);
+    expect(reviewflowPr.reRequestReviewMessages).toEqual([
+      { reviewId: 5, reviewerId: reviewer.id, isLinkShown: true },
+    ]);
   });
 
   test("moves the link off the message of an earlier request", async () => {

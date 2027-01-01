@@ -342,6 +342,8 @@ export interface ReviewflowPr extends MongoBaseModel {
     reviewId: number;
     reviewerId: number;
     isLinkShown: boolean;
+    /** slack did not take the last update: tried again while under a limit */
+    failedUpdates?: number;
   }[];
   creator?: BasicUser;
   assignees: BasicUser[];

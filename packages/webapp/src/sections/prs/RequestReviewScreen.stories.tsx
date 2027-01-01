@@ -149,10 +149,7 @@ export const FailedStory: Story = {
   args: {
     target: {
       status: "failed",
-      error: new ResourcesServerError(
-        "FORBIDDEN",
-        "You are not a member of this organization",
-      ),
+      error: "You are not a member of this organization",
     },
   },
 };

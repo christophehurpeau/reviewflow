@@ -12,45 +12,59 @@ type ReRequestReviewMessage = NonNullable<
   ReviewflowPr["reRequestReviewMessages"]
 >[number];
 
+/**
+ * Slack is not asked for ever: a refusal and a recipient it can no longer
+ * reach are answered alike.
+ */
+const MAX_UPDATE_ATTEMPTS = 3;
+
+const isRetryPending = ({ failedUpdates = 0 }: ReRequestReviewMessage) =>
+  failedUpdates > 0 && failedUpdates < MAX_UPDATE_ATTEMPTS;
+
 interface SyncContext {
   appContext: AppContext;
   repoContext: RepoContext;
 }
 
+/** whether slack took the update of every message */
 const setLink = async (
   { appContext, repoContext }: SyncContext,
   { reviewId, isLinkShown }: ReRequestReviewMessage,
-): Promise<void> => {
+): Promise<boolean> => {
   const sentMessages = await findSlackSentMessages(appContext, repoContext, {
     type: "review-submitted",
     typeId: reviewId,
   });
 
-  await Promise.all(
+  const results = await Promise.all(
     sentMessages.map(async (sentMessage: SlackSentMessage) => {
       const { reRequestReviewTexts: texts, isMarkedAsDone } = sentMessage;
-      if (!texts) return;
+      if (!texts) return true;
       const text = isLinkShown ? texts.withLink : texts.withoutLink;
       const message = {
         ...sentMessage.message,
         text,
         blocks: [createMrkdwnSectionBlock(text)],
       };
-      await Promise.all([
-        ...sentMessage.sentTo.map(({ user, ts, channel }) =>
-          repoContext.slack.updateMessage(
-            user,
-            ts,
-            channel,
-            isMarkedAsDone ? strikeSlackMessage(message) : message,
+      const [updates] = await Promise.all([
+        Promise.all(
+          sentMessage.sentTo.map(({ user, ts, channel }) =>
+            repoContext.slack.updateMessage(
+              user,
+              ts,
+              channel,
+              isMarkedAsDone ? strikeSlackMessage(message) : message,
+            ),
           ),
         ),
         appContext.mongoStores.slackSentMessages.partialUpdateOne(sentMessage, {
           $set: { message },
         }),
       ]);
+      return updates.every((update) => update !== null);
     }),
   );
+  return results.every(Boolean);
 };
 
 interface SyncReRequestReviewLinksOptions extends SyncContext {
@@ -85,19 +99,24 @@ export const syncReRequestReviewLinks = async ({
   );
   const isLatest = ({ reviewerId, reviewId }: ReRequestReviewMessage) =>
     latestReviewIds.get(reviewerId) === reviewId;
-  const synced = stored.map((entry) => ({
-    ...entry,
-    isLinkShown: isLatest(entry) && askableIds.has(entry.reviewerId),
-  }));
-  const changed = synced.filter(
-    (entry, index) => entry.isLinkShown !== stored[index]!.isLinkShown,
-  );
-  if (changed.length === 0) return;
+  const synced = await Promise.all(
+    stored.map(async (entry) => {
+      const isLinkShown = isLatest(entry) && askableIds.has(entry.reviewerId);
+      const isChange = isLinkShown !== entry.isLinkShown;
+      if (!isChange && !isRetryPending(entry)) return entry;
 
-  await Promise.all(
-    changed.map((entry) => setLink({ appContext, repoContext }, entry)),
+      const { reviewId, reviewerId } = entry;
+      const updated = { reviewId, reviewerId, isLinkShown };
+      if (await setLink({ appContext, repoContext }, updated)) return updated;
+      const previousFailures = isChange ? 0 : entry.failedUpdates!;
+      return { ...updated, failedUpdates: previousFailures + 1 };
+    }),
   );
-  const reRequestReviewMessages = synced.filter(isLatest);
+  if (synced.every((entry, index) => entry === stored[index])) return;
+
+  const reRequestReviewMessages = synced.filter(
+    (entry) => isLatest(entry) || isRetryPending(entry),
+  );
   reviewflowPr.reRequestReviewMessages = reRequestReviewMessages;
   await appContext.mongoStores.prs.partialUpdateOne(reviewflowPr, {
     $set: { reRequestReviewMessages },
