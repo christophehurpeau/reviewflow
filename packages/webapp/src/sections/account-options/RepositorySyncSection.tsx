@@ -273,7 +273,7 @@ export function RepositorySyncSection({
           )}
         />
       ) : (
-        <Text className="font-body">Not synced with a repository.</Text>
+        <Text className="font-body text-sm">Not synced with a repository.</Text>
       )}
       {disabled ? (
         <WarningMessage variant="flat">

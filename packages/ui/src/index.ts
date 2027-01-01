@@ -176,7 +176,6 @@ export { useCollapsedFiles } from "./components/branch-diff/use-collapsed-files.
 export { WhitespaceButton } from "./components/branch-diff/whitespace-button.tsx";
 export type { DiffDisplaySettings } from "./components/diff-settings-section.tsx";
 export { DiffSettingsSection } from "./components/diff-settings-section.tsx";
-export { GuardedEditableFile } from "./components/guarded-editable-file.tsx";
 export { useUnsavedEdit } from "./services/useUnsavedEdit.ts";
 export { CopyableCodeBlock } from "./components/copyable-code-block.tsx";
 export { PullRequestReviewDraftProvider } from "./services/PullRequestReviewDraftProvider.tsx";

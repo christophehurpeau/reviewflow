@@ -10,8 +10,8 @@ import {
 } from "@reviewflow/sdk";
 import {
   DiffSettingsSection,
-  GuardedEditableFile,
   errorToMessage,
+  useUnsavedEdit,
 } from "@reviewflow/ui";
 import type { QueryClient } from "@tanstack/react-query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -31,6 +31,7 @@ import {
   WarningAlertDialog,
   WarningMessage,
 } from "alouette";
+import { EditableFile } from "alouette-editor";
 import { useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -393,6 +394,8 @@ function CheckoutsEditor({
   file: ConfigFile;
   add: string | undefined;
 }): ReactNode {
+  const [dirty, setDirty] = useState(false);
+  useUnsavedEdit(() => dirty);
   const client = useQueryClient();
   // oxlint-disable-next-line react/hook-use-state -- held for the life of the editor, never set
   const [suggestion] = useState(() =>
@@ -401,7 +404,8 @@ function CheckoutsEditor({
       : insertCheckoutEntry(file.source, add),
   );
   return (
-    <GuardedEditableFile
+    <EditableFile
+      key={file.path}
       language="json"
       aria-label="config.json"
       path={file.path}
@@ -413,6 +417,7 @@ function CheckoutsEditor({
       onSave={(source, expectedSource) =>
         saveConfigFile(client, source, expectedSource)
       }
+      onDirtyChange={setDirty}
     />
   );
 }

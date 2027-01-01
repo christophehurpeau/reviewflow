@@ -101,7 +101,7 @@ export function MergeBySection({
         {intro}
       </Text>
       {applies ? (
-        <Text className="font-body">
+        <Text className="font-body text-sm">
           {"Applies now: "}
           <Text className="font-body-bold">{applies.value}</Text>
           {` (${applies.origin})`}
