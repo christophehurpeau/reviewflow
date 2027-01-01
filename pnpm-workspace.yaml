@@ -1,5 +1,6 @@
 allowBuilds:
   bufferutil: true
+  electron-winstaller: false
   esbuild: true
   mongodb-memory-server: false
   unrs-resolver: true

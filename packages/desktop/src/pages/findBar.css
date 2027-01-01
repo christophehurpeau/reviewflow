@@ -1,0 +1,76 @@
+:root {
+  color-scheme: light dark;
+  font:
+    13px system-ui,
+    sans-serif;
+}
+
+body {
+  height: 100vh;
+  margin: 0;
+  overflow: hidden;
+  background: light-dark(#ffffff, #151b23);
+  color: light-dark(#1f2328, #f0f6fc);
+}
+
+form {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0 6px 0 10px;
+  border: 1px solid light-dark(#d1d9e0, #3d444d);
+  border-radius: 8px;
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+output {
+  padding: 0 6px;
+  color: light-dark(#59636e, #9198a1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+}
+
+button:hover {
+  background: light-dark(#818b981f, #656c7633);
+}
+
+button:focus-visible {
+  outline: 2px solid light-dark(#0969da, #1f6feb);
+  outline-offset: -2px;
+}
+
+button:disabled {
+  opacity: 0.4;
+}
+
+svg {
+  width: 16px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

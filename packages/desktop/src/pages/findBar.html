@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'"
+    />
+    <title>Find in page</title>
+    <link rel="stylesheet" href="findBar.css" />
+    <script src="findBar.js" defer></script>
+  </head>
+  <body>
+    <form id="bar">
+      <input
+        id="text"
+        type="text"
+        placeholder="Find in page"
+        aria-label="Find in page"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <output id="matches" aria-live="polite"></output>
+      <button type="button" id="previous" aria-label="Previous match">
+        <svg viewBox="0 0 16 16"><path d="m4 10 4-4 4 4" /></svg>
+      </button>
+      <button type="button" id="next" aria-label="Next match">
+        <svg viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg>
+      </button>
+      <button type="button" id="close" aria-label="Close">
+        <svg viewBox="0 0 16 16"><path d="m4 4 8 8m0-8-8 8" /></svg>
+      </button>
+    </form>
+  </body>
+</html>

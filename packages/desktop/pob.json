@@ -7,5 +7,6 @@
     "type": "electron",
     "testing": true,
     "e2e": false
-  }
+  },
+  "gitignore": ["/build/"]
 }

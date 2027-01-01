@@ -1,17 +1,40 @@
 # What the systems know the app by: never change it once it is installed.
 appId: com.christophehurpeau.reviewflow
+productName: reviewflow
+# The name of the package ends up in the paths of the updater and of the deb.
+extraMetadata:
+  name: reviewflow
+  desktopName: reviewflow.desktop
 directories:
   output: dist
+  # the icons are named below
+  buildResources: assets
+icon: assets/icon.png
 files:
   - package.json
   - src/**/*
   - "!src/**/*.test.ts"
-  # The pages of the app. For the web export of another package, built first:
-  # - from: ../app/dist
-  #   to: web
-  #   filter: ["**/*", "!**/*.map"]
-  - web/**/*
-# icon: assets/icon.png
+  # bundled, see scripts/bundleServer.ts
+  - "!src/server"
+  - "!node_modules/**/*.map"
+  - build/server/**/*
+  - from: ../app-expo/dist
+    to: client
+    filter: ["**/*", "!**/*.map"]
+  # from sdk: the root of the repository has another version
+  - from: ../sdk/node_modules/oxc-parser
+    to: node_modules/oxc-parser
+    filter: [package.json, LICENSE, "src-js/**/*.{js,cjs}"]
+# electron-builder only does it for the modules it collects itself
+asarUnpack:
+  - "**/*.node"
+# no native dependency to compile
+npmRebuild: false
+# Where an installed app looks for its next version: a release which always stays.
+publish:
+  provider: generic
+  url: https://github.com/christophehurpeau/reviewflow/releases/download/desktop
+  useMultipleRangeRequest: false
 electronFuses:
   runAsNode: false
   enableNodeOptionsEnvironmentVariable: false
@@ -20,19 +43,44 @@ electronFuses:
   onlyLoadAppFromAsar: true
   resetAdHocDarwinSignature: true
 mac:
+  icon: assets/icon-mac.png
+  artifactName: reviewflow-${version}-mac-${arch}.${ext}
+  category: public.app-category.developer-tools
+  minimumSystemVersion: "13.0"
+  files:
+    - from: ../sdk/node_modules/@oxc-parser/binding-darwin-${arch}
+      to: node_modules/@oxc-parser/binding-darwin-${arch}
   target:
     - target: dmg
-      arch: universal
+    # what the updater installs
+    - target: zip
 win:
+  files:
+    - from: ../sdk/node_modules/@oxc-parser/binding-win32-${arch}-msvc
+      to: node_modules/@oxc-parser/binding-win32-${arch}-msvc
   target:
     - target: nsis
-      arch: x64
 # A double click installs it for the user, without a question or an admin.
 nsis:
+  artifactName: reviewflow-${version}-windows-x64-setup.${ext}
   oneClick: true
   perMachine: false
 linux:
-  category: Utility
+  # a png per size: the themes have no folder for a large one alone
+  icon: assets/icons
+  synopsis: Review GitHub pull requests
+  description: Review GitHub pull requests end to end, with the diffs of your local checkouts
+  # ${arch} is x86_64 or amd64 there
+  artifactName: reviewflow-${version}-linux-x64.${ext}
+  category: Development
+  files:
+    - from: ../sdk/node_modules/@oxc-parser/binding-linux-${arch}-gnu
+      to: node_modules/@oxc-parser/binding-linux-${arch}-gnu
   target:
     - target: AppImage
-      arch: x64
+    - target: deb
+deb:
+  packageCategory: devel
+toolsets:
+  # the former one always starts the app without its sandbox
+  appimage: 1.0.3

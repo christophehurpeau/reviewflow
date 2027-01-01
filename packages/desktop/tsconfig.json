@@ -13,5 +13,6 @@
     "erasableSyntaxOnly": true,
 
     "resolveJsonModule": true
-  }
+  },
+  "references": [{ "path": "../../packages/sdk/tsconfig.json" }]
 }

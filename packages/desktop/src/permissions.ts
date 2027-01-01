@@ -5,14 +5,24 @@ import { isSameOrigin } from "./origin.ts";
 const allowed: ReadonlySet<string> = new Set(["clipboard-sanitized-write"]);
 
 /** Without it, Electron grants everything to every page. */
-export const restrictPermissions = (session: Session, url: string): void => {
+export const restrictPermissions = (
+  session: Session,
+  pageUrl: () => string | null,
+): void => {
+  const isAllowed = (permission: string, requestingUrl: string): boolean => {
+    const url = pageUrl();
+    return (
+      allowed.has(permission) &&
+      url !== null &&
+      isSameOrigin(requestingUrl, url)
+    );
+  };
   session.setPermissionRequestHandler(
     (_contents, permission, answer, { requestingUrl }) => {
-      answer(allowed.has(permission) && isSameOrigin(requestingUrl, url));
+      answer(isAllowed(permission, requestingUrl));
     },
   );
-  session.setPermissionCheckHandler(
-    (_contents, permission, requestingOrigin) =>
-      allowed.has(permission) && isSameOrigin(requestingOrigin, url),
+  session.setPermissionCheckHandler((_contents, permission, requestingOrigin) =>
+    isAllowed(permission, requestingOrigin),
   );
 };

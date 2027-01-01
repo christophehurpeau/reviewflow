@@ -5,7 +5,6 @@
   "sortPackageJson": { "sortScripts": true },
   "ignorePatterns": [
     "**/storybook.requires.ts",
-    "/packages/*/dist",
     "/packages/*/build",
     "/packages/*/.expo/",
     "/packages/*/android/",
@@ -21,6 +20,7 @@
     "*.mobileprovision",
     "*.orig.*",
     "*.icon/",
+    "/packages/*/dist",
     "**/.claude/worktrees/",
     "CHANGELOG.md",
   ],
