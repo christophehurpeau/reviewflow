@@ -42,6 +42,8 @@ minimumReleaseAgeExclude:
   - alouette-file-tree
   - liwi-*
 nodeLinker: hoisted
+overrides:
+  tar@7: 8.2.3
 packages:
   - packages/*
 savePrefix: ""
