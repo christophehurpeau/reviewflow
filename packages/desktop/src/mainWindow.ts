@@ -53,6 +53,14 @@ export const createMainWindow = ({
     title: "reviewflow",
     show: !startsHidden,
     autoHideMenuBar: true,
+    // No bar on macOS: the page draws under the buttons, and reads in the
+    // `titlebar-area-*` of its CSS the room they take.
+    ...(process.platform === "darwin" && {
+      titleBarStyle: "hidden" as const,
+      titleBarOverlay: true,
+      // level with the first row of the page
+      trafficLightPosition: { x: 16, y: 27 },
+    }),
     // until the page draws its own: `--color-screen` of app-expo
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#1c2023" : "#eceeef",
     webPreferences: {

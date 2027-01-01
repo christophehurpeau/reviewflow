@@ -59,4 +59,14 @@ export const setUpBridge = ({
   webContents.on("render-process-gone", () => {
     commands.setListening(false);
   });
+
+  ipcMain.on("is-full-screen", (event) => {
+    // the page waits for it, whoever it is
+    event.returnValue = isOurs(event) && window.isFullScreen();
+  });
+  const tellFullScreen = (): void => {
+    webContents.send("full-screen", window.isFullScreen());
+  };
+  window.on("enter-full-screen", tellFullScreen);
+  window.on("leave-full-screen", tellFullScreen);
 };

@@ -38,4 +38,15 @@ contextBridge.exposeInMainWorld("reviewflowDesktop", {
       listenToCommands(-1);
     };
   },
+  onFullScreen: (listener) => {
+    const onFullScreen = (_event, isFullScreen) => {
+      listener(isFullScreen);
+    };
+    ipcRenderer.on("full-screen", onFullScreen);
+    // at once: the page would otherwise move as it opens
+    listener(ipcRenderer.sendSync("is-full-screen"));
+    return () => {
+      ipcRenderer.removeListener("full-screen", onFullScreen);
+    };
+  },
 });

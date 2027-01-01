@@ -1,10 +1,13 @@
 import { join } from "node:path";
 import type { BrowserWindow } from "electron";
 import { WebContentsView } from "electron";
+import { log } from "./log.ts";
 
 const width = 340;
 const height = 40;
 const margin = 12;
+/** A click on a region which drags the window never reaches the view above it. */
+const withoutDragging = "* { app-region: no-drag !important; }";
 
 export interface FindBar {
   open: () => void;
@@ -23,6 +26,7 @@ export const createFindBar = (window: BrowserWindow): FindBar => {
   let text = "";
   let isOpen = false;
   let opening: Promise<WebContentsView> | null = null;
+  let draggingStopped: Promise<string> | null = null;
 
   const place = (view: WebContentsView): void => {
     const { width: windowWidth } = window.getContentBounds();
@@ -40,11 +44,16 @@ export const createFindBar = (window: BrowserWindow): FindBar => {
     if (!isOpen) return;
     isOpen = false;
     page.stopFindInPage("keepSelection");
+    draggingStopped
+      ?.then((key) => page.removeInsertedCSS(key))
+      // gone with the page it was in
+      .catch(() => {});
+    draggingStopped = null;
     opening
       ?.then((view) => {
         window.contentView.removeChildView(view);
       })
-      .catch(console.error);
+      .catch(log.error);
     page.focus();
   };
 
@@ -91,6 +100,7 @@ export const createFindBar = (window: BrowserWindow): FindBar => {
   const open = (): void => {
     const wasOpen = isOpen;
     isOpen = true;
+    draggingStopped ??= page.insertCSS(withoutDragging);
     opening ??= load();
     opening
       .then((view) => {
@@ -104,7 +114,7 @@ export const createFindBar = (window: BrowserWindow): FindBar => {
         view.webContents.focus();
         view.webContents.send("find-open");
       })
-      .catch(console.error);
+      .catch(log.error);
   };
   // another page has other matches
   page.on("did-navigate", close);

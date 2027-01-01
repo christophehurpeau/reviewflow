@@ -12,6 +12,8 @@ body {
   margin: 0;
   background: light-dark(#eceeef, #1c2023);
   color: light-dark(#59636e, #9198a1);
+  /* the window of macOS has no bar of its own */
+  app-region: drag;
 }
 
 /* most starts are over before it could be read */
